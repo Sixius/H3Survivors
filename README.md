@@ -15,6 +15,14 @@ Pick a Town and a Hero, and survive 90 Days (about 16 minutes) as the Weeks brin
 - **Between runs,** spend what you found on your Town: buildings, dwellings, the Mage Guild and more
 - **5 difficulty levels**
 
+![A run in Month 1: Orrin and an Angel as the horde arrives](docs/screenshots/run_early.png)
+
+![Month 2: deep in the horde](docs/screenshots/run_horde.png)
+
+![Castle, fully built](docs/screenshots/town_castle.png)
+
+The screenshots show HoMM3's art as the game converts it from your copy; it is not part of this repository's licence.
+
 It is in beta: a run plays from start to finish, and parts are still to come. What is built and what is next: [docs/PROJECT-STATUS.md](docs/PROJECT-STATUS.md).
 
 ## Playing
@@ -48,7 +56,7 @@ Open `project.godot` in [Godot](https://godotengine.org/) 4.7 and press F5; the 
 
 ## HoMM3 content and copyright
 
-No HoMM3 game files, or anything extracted from them, belong in this repo. Only placeholder art will ship. Real art and sound are converted locally from your own copy into `assets/imported/`, which is gitignored. Only stats and names, entered by hand, may come from HoMM3 sources.
+No HoMM3 game files, or anything extracted from them, belong in this repo, apart from the screenshots above (`docs/screenshots/`). Only placeholder art will ship. Real art and sound are converted locally from your own copy into `assets/imported/`, which is gitignored. Only stats and names, entered by hand, may come from HoMM3 sources.
 
 ## Licence
 
