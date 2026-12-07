@@ -13,7 +13,7 @@ const FLIGHT_Z := 100
 
 ## Flies a picture from where it is to the Hero, then calls done (which gives it
 ## back to its pool). owner: the node the tween belongs to.
-static func fly(owner: Node, picture: Node2D, hero: Node2D, seconds: float, done: Callable) -> void:
+static func fly(Node, picture: Node2D, hero: Node2D, seconds: float, done: Callable) -> void:
 	picture.visible = true
 	if seconds <= 0.0 or not owner.is_inside_tree():
 		done.call()

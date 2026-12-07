@@ -33,7 +33,7 @@ Signals the run wires on single nodes: `Creature.hurt`, `ExperienceManager.colle
 
 The shared functions, fields, data keys and debug commands are listed in [SHARED-NAMES.md](SHARED-NAMES.md), by class. They bind like the names here. Don't read that file whole: grep it for the classes you touch. Only names that another script, scene, test or data file relies on are shared: `Events` signals, autoloads, data keys, asset ids, debug commands, and functions or fields one script calls on another. A name used only inside its own script or window (its buttons, labels, constants, helpers) is not listed and needs no approval.
 
-New shared names go in there as they are made, listed in the task's report. Only save fields and autoloads wait for the maintainer's approval first (`Events` signals and data keys are added at once): the report lists them; once approved, add them and an approval line to the report.
+New shared names go in there as they are made. New save fields and autoloads need the maintainer's approval first.
 
 ## Fixed names
 

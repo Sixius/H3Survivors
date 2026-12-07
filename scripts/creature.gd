@@ -51,7 +51,7 @@ var behavior: CreatureBehavior
 ## Who the behavior goes after, and where shooters put their projectiles.
 var target: Hero
 var shots: EnemyShots
-## Traits such as "undead", which some spells ignore. Filled in by Task 4.
+## Traits such as "undead", which some spells ignore.
 var flags: Array[String] = []
 ## "flying" is among flags, kept so the crowding needn't search them for each neighbor.
 var flies := false

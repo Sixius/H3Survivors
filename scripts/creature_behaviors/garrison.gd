@@ -35,7 +35,7 @@ static func role_for(flags: Array) -> String:
 	return WALKER
 
 
-func _init(owner: SiegeGarrison, flags: Array, at: Vector2) -> void:
+func _init(SiegeGarrison, flags: Array, at: Vector2) -> void:
 	garrison = owner
 	role = role_for(flags)
 	post = at

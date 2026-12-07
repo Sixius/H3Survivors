@@ -10,7 +10,7 @@ extends RefCounted
 const GENERAL := "text/general"
 
 
-## The owner's rewrite of own_words, else the game's line (id's key), else own_words.
+## A rewrite of own_words (data/ui_texts.json), else the game's line (id's key), else own_words.
 static func line(id: String, key: String, own_words: String) -> String:
 	var rewritten := UIText.t(own_words)
 	if rewritten != own_words:

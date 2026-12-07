@@ -213,7 +213,7 @@
         "flag_scale": {"type": "number", "minimum": 0.05, "description": "The flag's size against its art."},
         "rising": {
           "type": "object",
-          "description": "Shows the flag being raised, with no ring or bar (owner): text is announced when it starts rising, at most once each text_gap seconds; a glow of glow_radius map px pulses behind the flag every pulse_seconds while it rises, held at sinking_glow of its strength while it sinks.",
+          "description": "Shows the flag being raised, with no ring or bar: text is announced when it starts rising, at most once each text_gap seconds; a glow of glow_radius map px pulses behind the flag every pulse_seconds while it rises, held at sinking_glow of its strength while it sinks.",
           "required": ["text", "text_gap", "glow_radius", "glow_color", "pulse_seconds", "sinking_glow"],
           "additionalProperties": false,
           "properties": {

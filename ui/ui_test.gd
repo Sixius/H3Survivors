@@ -1,5 +1,5 @@
 extends Control
-## Debug scene for Task 1b: every UIKit component, with buttons held in each state.
+## Debug scene: every UIKit component, with buttons held in each state.
 
 
 func _ready() -> void:

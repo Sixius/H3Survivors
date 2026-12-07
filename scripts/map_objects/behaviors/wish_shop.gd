@@ -12,7 +12,7 @@ extends MapObjectBehavior
 ## here holds its own skills. Declining leaves it for later.
 ## Each wish is granted once a run (the manager's wishes_granted).
 ## "return_days" after a wish a new Market of Wishes stands elsewhere on the
-## map (owner: a Week), while wishes are left.
+## map (a Week), while wishes are left.
 
 
 ## The Ultimate unlock that brings it (data/ultimate.json).

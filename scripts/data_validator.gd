@@ -16,7 +16,7 @@ const KEYWORDS: Array[String] = [
 	"$defs", "$ref", "nullMeansNone",
 ]
 ## The keys a data file's _meta may hold: where its numbers come from,
-## and `note` for how the file is read. Why a number changed goes in the report.
+## and `note` for how the file is read. Why a number changed goes in the commit message.
 const META_KEYS: Array[String] = ["sources", "homm3", "design", "made_up", "history", "note"]
 ## The supplied files (Heroes, creatures, Towns): their _meta stays as written.
 const SUPPLIED_FILES: Array[String] = ["heroes.json", "creatures_h3.json", "towns.json"]
@@ -73,7 +73,7 @@ func _check_meta(data: Variant) -> void:
 		return
 	for key: String in meta:
 		if key not in META_KEYS:
-			warnings.append("%s: _meta.%s is not one of %s; why a number changed goes in the report" % [
+			warnings.append("%s: _meta.%s is not one of %s; why a number changed goes in the commit message" % [
 					_file, key, ", ".join(META_KEYS)])
 
 

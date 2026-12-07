@@ -1,5 +1,5 @@
 extends SceneTree
-## Quick check that finished tasks still work, until Task 8 brings real tests.
+## Smoke tests: quick checks that the game's features still work, in groups.
 ##
 ##     godot --headless --fixed-fps 60 --path . --script test/smoke.gd
 ##     godot --headless --fixed-fps 60 --path . --script test/smoke.gd -- --group=run,towns --times

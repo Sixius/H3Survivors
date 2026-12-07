@@ -67,7 +67,7 @@ const APPEAR := 0.5
 const FLASH := 0.9
 const SETTLE := 1.1
 const DONE := 2.1
-## Asked on entering a Town that holds a Grail (owner's wording).
+## Asked on entering a Town that holds a Grail.
 const GRAIL_QUESTION := "Complete the Grail hunt for this town?"
 ## Said under it, and once built: the Town's runs change to the Artifact hunt.
 const ARTIFACT_HUNT_NEXT := "Once it is built, this town's Heroes go on the Artifact hunt instead: Obelisks lead to buried artifacts, not to the Grail."

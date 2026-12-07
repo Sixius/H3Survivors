@@ -1,5 +1,5 @@
 extends Node2D
-## Debug scene for Task 1f: move a stand-in with the movement actions.
+## Debug scene: move a stand-in with the movement actions.
 
 const SPEED := 160.0
 

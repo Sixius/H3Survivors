@@ -162,7 +162,7 @@ func _ready() -> void:
 
 # Right-clicking the HUD still shows its cards (a skill, a spell, a stack)
 # while a window is up in front of it, the Victory and Defeat screens included
-# (owner, 2026-12-02 and 2026-12-06): the window's dim takes the mouse, so the
+#: the window's dim takes the mouse, so the
 # click is handed on here. Over the window itself it is the window's own. Here
 # rather than in the run, which stops while the window pauses the game.
 func _input(event: InputEvent) -> void:

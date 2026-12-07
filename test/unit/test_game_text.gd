@@ -1,6 +1,6 @@
 extends GutTest
 ## HoMM3's lines come from the imported text, our own words stand in without
-## it, and the owner's rewrite of our words wins over both.
+## it, and a rewrite of our words (data/ui_texts.json) wins over both.
 
 const TEST_PATH := "user://test_game_text_ui_texts.json"
 const OWN := "Leave the game?"
