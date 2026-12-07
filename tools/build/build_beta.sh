@@ -2,7 +2,8 @@
 # Builds the beta as one .exe, without game art:
 #   tools/build/build_beta.sh [version]    (builds/H3Survivors-beta-<v>.exe)
 # Players import from their own install on first start; the importer and an
-# embeddable Python (downloaded once from python.org into builds/cache/) come packed.
+# embeddable Python (downloaded once from python.org into builds/cache/, trimmed by
+# tools/build/trim_python.py) come packed.
 # Before building: nothing may wait to be committed (project.godot's version
 # aside), the version must be newer than the newest build in builds/ (FORCE=1
 # builds it anyway), and tools\check.ps1 -Quick must pass.
@@ -71,7 +72,9 @@ if [ ! -f "$PYTHON_ZIP" ]; then
 		"https://www.python.org/ftp/python/$PYTHON_VERSION/python-$PYTHON_VERSION-embed-amd64.zip"
 	mv "$PYTHON_ZIP.part" "$PYTHON_ZIP"
 fi
-EXTRAS=("$PWD/tools/importer" "res://tools/importer" "$PWD/$PYTHON_ZIP" "res://python/python-embed.zip"
+# Without the parts the importer never uses (tools/build/trim_python.py).
+python -I tools/build/trim_python.py "$PYTHON_ZIP" "$WORK/python-embed.zip"
+EXTRAS=("$PWD/tools/importer" "res://tools/importer" "$WORK/python-embed.zip" "res://python/python-embed.zip"
 	"$PWD/LICENSE" "res://LICENSE" "$PWD/THIRD-PARTY.txt" "res://THIRD-PARTY.txt")
 
 echo "Exporting the game..."

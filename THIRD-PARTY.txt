@@ -75,6 +75,10 @@ Python (Python Software Foundation License)
   importer. Copyright (c) 2001 Python Software Foundation; All Rights Reserved.
   Its licence comes with it, as LICENSE.txt inside python-embed.zip, and is at
   https://docs.python.org/3/license.html
+  Changes made (as the licence asks): files the importer never uses are left
+  out, namely the encryption and database libraries and the standard library's
+  e-mail, web, XML, async, test and documentation modules; the list is in
+  tools/build/trim_python.py. Nothing else is changed.
 
 
 Only in the source code (not in the game)
