@@ -45,7 +45,8 @@ static func newer_in(body: String, than: String) -> Array:
 	var version := _version_of(data.get("version", data.get("tag_name")))
 	if version == "" or not GameFolder.version_newer(version, than):
 		return []
-	var url: Variant = data.get("url", data.get("html_url", ""))
+	# A release's "url" is its API address; the page to open is its html_url.
+	var url: Variant = data.get("html_url", data.get("url", ""))
 	return [version, url if url is String and url.begins_with("https://") else ""]
 
 

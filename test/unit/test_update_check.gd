@@ -20,7 +20,8 @@ func test_bad_files_and_links_are_passed_over() -> void:
 
 
 func test_github_release_is_read() -> void:
-	var release := '{"tag_name": "beta-0.5.16", "html_url": "https://github.com/Sixius/H3Survivors/releases/tag/beta-0.5.16", "draft": false}'
+	# GitHub's release also carries "url", its API address, which is not the page to open.
+	var release := '{"tag_name": "beta-0.5.16", "url": "https://api.github.com/repos/Sixius/H3Survivors/releases/1", "html_url": "https://github.com/Sixius/H3Survivors/releases/tag/beta-0.5.16", "draft": false}'
 	assert_eq(UpdateCheck.newer_in(release, "0.5.15"),
 			["0.5.16", "https://github.com/Sixius/H3Survivors/releases/tag/beta-0.5.16"])
 	assert_eq(UpdateCheck.newer_in('{"tag_name": "v0.6.0"}', "0.5.15"), ["0.6.0", ""])
