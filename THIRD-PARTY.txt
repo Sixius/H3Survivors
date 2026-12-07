@@ -64,6 +64,12 @@ Hyllian's xBR-lv2 shader (MIT License)
   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
   SOFTWARE.
 
+"Crenulated shield" icon by Lorc (Creative Commons Attribution 3.0)
+  The game's icon (the .exe's, and the window's until the HoMM3 art is
+  imported), from https://game-icons.net/1x1/lorc/crenulated-shield.html,
+  recoloured blue and gold. Files: icon.svg, icon.ico.
+  Licence: https://creativecommons.org/licenses/by/3.0/
+
 Python (Python Software Foundation License)
   Released builds carry Python's embeddable package, which runs the art
   importer. Copyright (c) 2001 Python Software Foundation; All Rights Reserved.

@@ -10,7 +10,8 @@ const OURS := ["{H3 Survivors}", "An unofficial fan project.",
 	"Not affiliated with or endorsed by the owners of Heroes of Might and Magic.", "",
 	"Free software under the GNU General Public License, version 3 or later.",
 	"Source code: github.com/Sixius/H3Survivors", "",
-	"HD scaling: Hyllian's xBR-lv2 shader (MIT licence).", "", "{Godot Engine}", "Made with Godot (MIT licence)."]
+	"HD scaling: Hyllian's xBR-lv2 shader (MIT licence).",
+	"Icon: \"Crenulated shield\" by Lorc, game-icons.net (CC BY 3.0), recoloured.", "", "{Godot Engine}", "Made with Godot (MIT licence)."]
 const XBR_LICENSE := """Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
 
 The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
