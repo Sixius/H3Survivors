@@ -46,6 +46,8 @@ func _test_run() -> void:
 # Options' Run music: the combat playlist, or the terrain's track, which waits
 # terrain_linger seconds on new ground before it takes over.
 func _test_run_music(run: Node2D) -> void:
+	if _skip_without_art("the run music following Options and the ground"):
+		return
 	var settings: Node = _node("Settings")
 	var audio: Node = _node("AudioDB")
 	var map: Object = run.map

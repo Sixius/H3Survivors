@@ -1232,3 +1232,97 @@ def puzzle_table(game, output, job):
         output.write_json(f"{job['id']}.json", {"pieces": find_puzzle_table(path.read_bytes(), job["towns"])})
 
     yield job["id"], work
+
+
+def _pe_resources(program, kind):
+    """{resource id: bytes} of one resource type in a Windows program."""
+    pe = struct.unpack_from("<I", program, 0x3C)[0]
+    sections, optional_size = struct.unpack_from("<H", program, pe + 6)[0], struct.unpack_from("<H", program, pe + 20)[0]
+    optional = pe + 24
+    directories = optional + (96 if struct.unpack_from("<H", program, optional)[0] == 0x10B else 112)
+    table_rva = struct.unpack_from("<I", program, directories + 2 * 8)[0]
+    spans = []
+    for i in range(sections):
+        at = optional + optional_size + i * 40
+        virtual_size, virtual, raw_size, raw = struct.unpack_from("<IIII", program, at + 8)
+        spans.append((virtual, max(virtual_size, raw_size), raw))
+
+    def offset(rva):
+        for virtual, size, raw in spans:
+            if virtual <= rva < virtual + size:
+                return rva - virtual + raw
+        raise ValueError("a resource lies outside the program's sections")
+
+    base = offset(table_rva)
+
+    def entries(at):
+        count = sum(struct.unpack_from("<HH", program, at + 12))
+        return [struct.unpack_from("<II", program, at + 16 + i * 8) for i in range(count)]
+
+    found = {}
+    for type_id, to in entries(base):
+        if type_id != kind:
+            continue
+        for name, to_name in entries(base + (to & 0x7FFFFFFF)):
+            for _, to_language in entries(base + (to_name & 0x7FFFFFFF))[:1]:
+                rva, size = struct.unpack_from("<II", program, base + to_language)
+                found[name] = program[offset(rva):offset(rva) + size]
+    return found
+
+
+def _icon_image(data):
+    """One icon picture from a program's resources (a DIB with its mask) as an Image."""
+    if data[:4] == b"\x89PNG":
+        raise ValueError("PNG icons are not read")
+    header, width, height, _, bits, compression, _, _, _, used = struct.unpack_from("<IiiHHIIiiI", data, 0)
+    if compression or bits not in (4, 8, 24, 32):
+        raise ValueError(f"unsupported icon: {bits} bits, compression {compression}")
+    height //= 2
+    colors = used or (1 << bits if bits <= 8 else 0)
+    palette = [data[header + i * 4:header + i * 4 + 3] for i in range(colors)]
+    pixels_at = header + colors * 4
+    stride = (width * bits + 31) // 32 * 4
+    mask_at = pixels_at + stride * height
+    mask_stride = (width + 31) // 32 * 4
+    image = Image(width, height)
+    for y in range(height):
+        row = pixels_at + (height - 1 - y) * stride
+        mask = mask_at + (height - 1 - y) * mask_stride
+        for x in range(width):
+            if bits == 4:
+                b, g, r = palette[(data[row + x // 2] >> (4 if x % 2 == 0 else 0)) & 15]
+            elif bits == 8:
+                b, g, r = palette[data[row + x]]
+            else:
+                b, g, r = data[row + x * bits // 8:row + x * bits // 8 + 3]
+            if bits == 32:
+                alpha = data[row + x * 4 + 3]
+            else:
+                alpha = 0 if data[mask + x // 8] >> (7 - x % 8) & 1 else 255
+            image.pixels[(y * width + x) * 4:(y * width + x) * 4 + 4] = bytes((r, g, b, alpha))
+    return image
+
+
+@converter("program_icon")
+def program_icon(game, output, job):
+    """<id>.png: the largest, most colourful icon in a program of the install
+    ("source"), such as the game's own, for the window."""
+    def work():
+        from import_assets import child
+        path = child(game.folder, job["source"])
+        if not path.is_file():
+            raise ValueError(f"'{job['source']}' is missing")
+        program = path.read_bytes()
+        icons = _pe_resources(program, 3)
+        best = None
+        for group in _pe_resources(program, 14).values():
+            for i in range(struct.unpack_from("<H", group, 4)[0]):
+                width, _, _, _, _, bits, _, icon_id = struct.unpack_from("<BBBBHHIH", group, 6 + i * 14)
+                rank = (width or 256, bits)
+                if icon_id in icons and icons[icon_id][:4] != b"\x89PNG" and (best is None or rank > best[0]):
+                    best = (rank, icon_id)
+        if best is None:
+            raise ValueError(f"'{job['source']}' has no icon")
+        output.write(f"{job['id']}.png", _icon_image(icons[best[1]]).to_png())
+
+    yield job["id"], work

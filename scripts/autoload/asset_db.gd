@@ -22,6 +22,8 @@ const PROJECT_IMPORTED := "res://assets/imported/"
 ## Where the player's own import goes in GameFolder, in an exported build that ships without art.
 const USER_IMPORTED := "imported/"
 const FALLBACK_SIZE := 32
+## The game's own icon, from the importer.
+const WINDOW_ICON := "ui/app_icon"
 const GROUPS: Array[String] = ["idle", "move", "attack", "shoot", "hit", "death"]
 const LOOPING_GROUPS: Array[String] = ["idle", "move"]
 ## Devils' way of getting about: gone from one place, then there in another.
@@ -74,6 +76,7 @@ func _ready() -> void:
 	# Words in {braces} on any label are written in gold.
 	get_tree().node_added.connect(GoldWords.added)
 	Settings.changed.connect(_on_settings_changed)
+	_show_window_icon()
 
 
 # Another colour: everything is looked up afresh, the theme's frames too.
@@ -323,6 +326,19 @@ func refresh_roots(keep_loaded := false) -> void:
 		AssetUse.follow(_roots[0])
 		if not keep_loaded:
 			clear_cache()
+	_show_window_icon()
+
+
+# The window's and taskbar's icon: HoMM3's own, once imported (the importer
+# takes it from Heroes3.exe); until then the project's.
+func _show_window_icon() -> void:
+	for root: String in _roots.slice(0, _roots.size() - 1):
+		var path: String = root + WINDOW_ICON + ".png"
+		if FileAccess.file_exists(path):
+			var image := Image.new()
+			if image.load_png_from_buffer(FileAccess.get_file_as_bytes(path)) == OK:
+				DisplayServer.set_icon(image)
+			return
 
 
 ## Looks in folder (with a trailing "/") after the player's import and before the
