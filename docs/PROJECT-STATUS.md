@@ -2,7 +2,7 @@
 
 *Last updated 07 December 2026. Made by `tools/project_status.py` from the data files; edit that script, not this page.*
 
-**Latest build:** beta 0.5.19, made 07 December 2026
+**Latest build:** beta 0.5.20, made 07 December 2026
 
 ## At a glance
 
