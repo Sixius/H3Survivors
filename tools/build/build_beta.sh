@@ -11,10 +11,6 @@
 # beta-<version>, only the KEEP_BUILDS newest builds stay in builds/ (default 3;
 # the rest go to the Recycle Bin), and docs/PROJECT-STATUS.md is rebuilt and
 # committed if it changed.
-# RELEASE=1 also makes the GitHub release beta-<version> on RELEASE_REPO
-# (default Sixius/H3Survivors) with the .exe attached, which the game's update
-# check (UpdateCheck) reads as the latest version. It needs the GitHub CLI (gh),
-# logged in (gh auth login); without RELEASE=1 nothing goes to GitHub.
 # Set GODOT to your Godot console executable if it isn't at the default path.
 set -euo pipefail
 
@@ -43,15 +39,6 @@ if [ -n "$NEWEST" ] && [ "${FORCE:-0}" != 1 ] \
 		&& [ "$(printf '%s\n%s\n' "$NEWEST" "$VERSION" | sort_versions | tail -1)" = "$NEWEST" ]; then
 	echo "Version $VERSION is not newer than the last build, $NEWEST: give a newer one (or FORCE=1)." >&2
 	exit 1
-fi
-RELEASE_REPO="${RELEASE_REPO:-Sixius/H3Survivors}"
-if [ "${RELEASE:-0}" = 1 ]; then
-	command -v gh > /dev/null || { echo "RELEASE=1 needs the GitHub CLI (gh): https://cli.github.com" >&2; exit 1; }
-	gh auth status > /dev/null 2>&1 || { echo "RELEASE=1: log in first (gh auth login)." >&2; exit 1; }
-	if gh release view "beta-$VERSION" --repo "$RELEASE_REPO" > /dev/null 2>&1; then
-		echo "$RELEASE_REPO already has the release beta-$VERSION: give a newer version." >&2
-		exit 1
-	fi
 fi
 echo "Running tools\\check.ps1 -Quick..."
 powershell -NoProfile -ExecutionPolicy Bypass -File tools/check.ps1 -Quick > /dev/null 2>&1 \
@@ -108,15 +95,4 @@ python tools/project_status.py
 if ! git diff --quiet -- docs/PROJECT-STATUS.md; then
 	powershell -NoProfile -ExecutionPolicy Bypass -File tools/commit.ps1 \
 		-Message "Project status: update after building $(basename "$OUT")" docs/PROJECT-STATUS.md
-fi
-
-# The GitHub release, newest and not a pre-release, so GitHub's "latest" (the
-# update check's version_url) names it. GitHub puts the tag on its own default
-# branch, whose history is not this one's.
-if [ "${RELEASE:-0}" = 1 ]; then
-	echo "Making the GitHub release beta-$VERSION on $RELEASE_REPO..."
-	gh release create "beta-$VERSION" "$OUT" --repo "$RELEASE_REPO" --latest \
-		--title "H3 Survivors beta $VERSION" \
-		--notes "Download $(basename "$OUT") and run it; it imports the art from your own Heroes III install on first start." \
-		|| { echo "The GitHub release failed; the build is in $OUT. Make it by hand or run gh release create again." >&2; exit 1; }
 fi
