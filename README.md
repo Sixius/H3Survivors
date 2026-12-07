@@ -58,6 +58,12 @@ Open `project.godot` in [Godot](https://godotengine.org/) 4.7 and press F5; the 
 
 No HoMM3 game files, or anything extracted from them, belong in this repo, apart from the screenshots above (`docs/screenshots/`). Only placeholder art will ship. Real art and sound are converted locally from your own copy into `assets/imported/`, which is gitignored. Only stats and names, entered by hand, may come from HoMM3 sources.
 
+## Made with AI
+
+The code is written with [Claude Code](https://claude.com/claude-code) under human direction and review.
+
+AI is not used to make art, sound or music. The game's pictures, sound and music are HoMM3's own, converted from your copy. The few stand-in pictures in this repository are plain shapes drawn by a script ([tools/make_placeholder_ui.py](tools/make_placeholder_ui.py)), and the game's icon is Lorc's "Crenulated shield" from game-icons.net (see below).
+
 ## Licence
 
 H3 Survivors is free software: you can share and change it under the [GNU General Public License, version 3](LICENSE), or (at your option) any later version. It comes with no warranty.
