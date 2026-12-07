@@ -13,6 +13,8 @@ extends RefCounted
 ## never changed: inside one, only the new HOMM_FOLDER_NAME folder is added.
 
 const MARKER := "h3survivors_install.json"
+## The licence files a build carries and its install writes beside the .exe.
+const LICENCE_FILES: Array[String] = ["LICENSE", "THIRD-PARTY.txt"]
 ## In the user folder: where the game was last installed.
 const LAST_INSTALL := "user://install.json"
 ## LAST_INSTALL's key for the path of the game that did the last install.
@@ -366,7 +368,21 @@ static func copy_game(folder: String, progress: Callable) -> String:
 		return UIText.t("The installed game is running. Close it and install again.")
 	if DirAccess.rename_absolute(part, target) != OK:
 		return UIText.t("The game could not be copied there.")
+	_write_licences(folder)
 	return ""
+
+
+# The licence files the build carries (tools/build/build_beta.sh), beside the
+# installed .exe. A file that can't be written is left out: the Credits show
+# the same notices.
+static func _write_licences(folder: String) -> void:
+	for file: String in LICENCE_FILES:
+		var text := FileAccess.get_file_as_string("res://" + file)
+		if text.is_empty():
+			continue
+		var out := FileAccess.open(folder.path_join(file + (".txt" if file.get_extension().is_empty() else "")), FileAccess.WRITE)
+		if out != null:
+			out.store_string(text)
 
 
 ## True when the install's game can't be written to, as while it runs. False

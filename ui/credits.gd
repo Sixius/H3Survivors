@@ -1,7 +1,7 @@
 extends Control
 ## HoMM3's scrolling credits: ours, then those of the game the art and sound come
 ## from, as imported, then the notices of Godot's own parts, as the engine holds
-## them (their licences ask for them in every copy). Any press closes them. Add it over a screen; it frees
+## them, and the other parts' notices (their licences ask for them in every copy). Any press closes them. Add it over a screen; it frees
 ## itself and returns the focus.
 
 signal closed
@@ -11,6 +11,11 @@ const OURS := ["{H3 Survivors}", "An unofficial fan project.",
 	"Free software under the GNU General Public License, version 3 or later.",
 	"Source code: github.com/Sixius/H3Survivors", "",
 	"HD scaling: Hyllian's xBR-lv2 shader (MIT licence).", "", "{Godot Engine}", "Made with Godot (MIT licence)."]
+const XBR_LICENSE := """Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE."""
 const FROM_GAME := ["{Heroes of Might and Magic III}", "Art, sound and music from your own copy.", ""]
 
 var column := VBoxContainer.new()
@@ -40,6 +45,7 @@ func _ready() -> void:
 	for line: String in lines:
 		_add_line(line, width)
 	_add_godot_notices(width)
+	_add_other_notices(width)
 	_previous_focus = get_viewport().gui_get_focus_owner()
 	if _previous_focus != null:
 		_previous_focus.release_focus()
@@ -99,6 +105,21 @@ func _add_godot_notices(width: float) -> void:
 		_add_line("", width)
 		_add_line("{%s}" % kind, width)
 		_add_paragraphs(texts[kind], width)
+
+
+# The other parts' notices after Godot's, as THIRD-PARTY.txt gives them: the
+# HD shader's MIT notice, and Python's licence when the build carries Python.
+func _add_other_notices(width: float) -> void:
+	_add_line("", width)
+	_add_line("{Hyllian's xBR-lv2 shader}", width)
+	_add_line("Copyright (C) 2011-2016 Hyllian", width)
+	_add_line("Licence: MIT", width)
+	_add_line("", width)
+	_add_paragraphs(XBR_LICENSE, width)
+	if FileAccess.file_exists(ImporterRunner.BUNDLED_PYTHON):
+		_add_line("{Python}", width)
+		_add_line("Copyright (c) 2001 Python Software Foundation; All Rights Reserved.", width)
+		_add_line("Licence: Python Software Foundation License, in python-embed.zip's LICENSE.txt.", width)
 
 
 # Licence text joined into paragraphs, a line each, with a gap between.

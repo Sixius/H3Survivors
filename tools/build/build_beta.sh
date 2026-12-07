@@ -71,7 +71,8 @@ if [ ! -f "$PYTHON_ZIP" ]; then
 		"https://www.python.org/ftp/python/$PYTHON_VERSION/python-$PYTHON_VERSION-embed-amd64.zip"
 	mv "$PYTHON_ZIP.part" "$PYTHON_ZIP"
 fi
-EXTRAS=("$PWD/tools/importer" "res://tools/importer" "$PWD/$PYTHON_ZIP" "res://python/python-embed.zip")
+EXTRAS=("$PWD/tools/importer" "res://tools/importer" "$PWD/$PYTHON_ZIP" "res://python/python-embed.zip"
+	"$PWD/LICENSE" "res://LICENSE" "$PWD/THIRD-PARTY.txt" "res://THIRD-PARTY.txt")
 
 echo "Exporting the game..."
 "$GODOT" --headless --export-release "Windows Beta" "$WORK/game.exe" > "$WORK/export.log" 2>&1 \

@@ -2,7 +2,7 @@
 
 A Survivors-like built on Heroes of Might and Magic III (HoMM3): its Heroes, Towns, creatures, Spells and skills, in a run where the land throws ever more creatures at you.
 
-> Unofficial fan project, not affiliated with or endorsed by Ubisoft. Heroes of Might and Magic is a trademark of Ubisoft Entertainment. No game files are included: the game converts art and sound from your own copy of HoMM3 Complete.
+> Unofficial fan project, not affiliated with or endorsed by Ubisoft. Heroes of Might and Magic and Might and Magic are trademarks of Ubisoft Entertainment; all other names belong to their owners. No game files are included: the game converts art and sound from your own copy of HoMM3 Complete.
 
 ## The game
 
@@ -50,8 +50,18 @@ Open `project.godot` in [Godot](https://godotengine.org/) 4.7 and press F5; the 
 
 No HoMM3 game files, or anything extracted from them, belong in this repo. Only placeholder art will ship. Real art and sound are converted locally from your own copy into `assets/imported/`, which is gitignored. Only stats and names, entered by hand, may come from HoMM3 sources.
 
-This is an unofficial fan project, not affiliated with or endorsed by Ubisoft. Heroes of Might and Magic and Might and Magic are trademarks of Ubisoft Entertainment; all other names belong to their owners.
-
 ## Licence
 
-The code is free software under the [GNU General Public License, version 3](LICENSE) or (at your option) any later version. That covers this repository only: HoMM3's art, sound, music and text are not part of it and stay the property of their owners; the game reads them from your own install. Godot (MIT) and GUT (MIT, [addons/gut/LICENSE.md](addons/gut/LICENSE.md)) keep their own licences; the game's Credits show Godot's notices and those of its parts.
+H3 Survivors is free software: you can share and change it under the [GNU General Public License, version 3](LICENSE), or (at your option) any later version. It comes with no warranty.
+
+That covers this game's own code and data only. Heroes of Might and Magic III's art, sound, music and text are not part of it and stay the property of their owners; the game reads them from your own copy.
+
+The game is built with other people's work, which keeps its own licence. [THIRD-PARTY.txt](THIRD-PARTY.txt) has their copyrights and licence texts; released builds carry it and `LICENSE`, and write both beside the installed game.
+
+| Part | Licence | Licence text |
+| --- | --- | --- |
+| [Godot Engine](https://godotengine.org), and the parts it is made of | MIT (its parts: MIT, BSD, zlib, Apache and others) | [THIRD-PARTY.txt](THIRD-PARTY.txt); every part's notice at the end of the game's Credits and in [Godot's COPYRIGHT.txt](https://github.com/godotengine/godot/blob/master/COPYRIGHT.txt) |
+| Hyllian's xBR-lv2 shader (Options' HD scaling) | MIT | [THIRD-PARTY.txt](THIRD-PARTY.txt), [ui/screen_xbr.gdshader](ui/screen_xbr.gdshader), the Credits |
+| [Python](https://www.python.org), which runs the art importer | Python Software Foundation License | `LICENSE.txt` inside the build's Python, [python.org](https://docs.python.org/3/license.html) |
+| [GUT](https://github.com/bitwes/Gut), the test framework | MIT | [addons/gut/LICENSE.md](addons/gut/LICENSE.md) |
+| GUT's fonts (Anonymous Pro, Courier Prime, Lobster Two) | SIL Open Font License 1.1 | [addons/gut/fonts/OFL.txt](addons/gut/fonts/OFL.txt) |
