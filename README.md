@@ -58,6 +58,12 @@ Open `project.godot` in [Godot](https://godotengine.org/) 4.7 and press F5; the 
 
 No HoMM3 game files, or anything extracted from them, belong in this repo, apart from the screenshots above (`docs/screenshots/`). Only placeholder art will ship. Real art and sound are converted locally from your own copy into `assets/imported/`, which is gitignored. Only stats and names, entered by hand, may come from HoMM3 sources.
 
+## Thanks
+
+- [VCMI](https://vcmi.eu), the open-source HoMM3 engine, used for inspiration.
+- [Horn of the Abyss](https://h3hota.com), for balance ideas.
+- New World Computing and 3DO, who made Heroes of Might and Magic III.
+
 ## Made with AI
 
 The code is written with [Claude Code](https://claude.com/claude-code) under human direction and review.
@@ -76,6 +82,7 @@ The game is built with other people's work, which keeps its own licence. [THIRD-
 | --- | --- | --- |
 | [Godot Engine](https://godotengine.org), and the parts it is made of | MIT (its parts: MIT, BSD, zlib, Apache and others) | [THIRD-PARTY.txt](THIRD-PARTY.txt); every part's notice at the end of the game's Credits and in [Godot's COPYRIGHT.txt](https://github.com/godotengine/godot/blob/master/COPYRIGHT.txt) |
 | Hyllian's xBR-lv2 shader (Options' HD scaling) | MIT | [THIRD-PARTY.txt](THIRD-PARTY.txt), [ui/screen_xbr.gdshader](ui/screen_xbr.gdshader), the Credits |
+| [VCMI](https://vcmi.eu)'s data tables: terrain edge frames, siege and Town screen spots, map places' sounds and flag colours | GPL, version 2 or later (used under version 3) | [THIRD-PARTY.txt](THIRD-PARTY.txt), the Credits |
 | ["Crenulated shield"](https://game-icons.net/1x1/lorc/crenulated-shield.html) icon by Lorc, recoloured (the game's icon) | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | [THIRD-PARTY.txt](THIRD-PARTY.txt), the Credits |
 | [Python](https://www.python.org), which runs the art importer | Python Software Foundation License | `LICENSE.txt` inside the build's Python, [python.org](https://docs.python.org/3/license.html) |
 | [GUT](https://github.com/bitwes/Gut), the test framework | MIT | [addons/gut/LICENSE.md](addons/gut/LICENSE.md) |

@@ -64,6 +64,16 @@ Hyllian's xBR-lv2 shader (MIT License)
   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
   SOFTWARE.
 
+VCMI's data tables (GNU General Public License, version 2 or later)
+  A few tables in data/ come from VCMI's config files: the terrain edge frames
+  in data/feel.json (config/terrainViewPatterns.json), the siege pieces' spots
+  in data/siege.json and the Town screens' spots in data/buildings.json
+  (config/factions), and the map places' sounds and flag colours in
+  data/map_objects.json (config/objects and the player colours). https://vcmi.eu
+  Copyright (C) the VCMI team (see AUTHORS.h in VCMI's source).
+  Used under the GPL's "or any later version" as part of this game, under
+  version 3; see LICENSE. Source: https://github.com/vcmi/vcmi
+
 "Crenulated shield" icon by Lorc (Creative Commons Attribution 3.0)
   The game's icon (the .exe's, and the window's until the HoMM3 art is
   imported), from https://game-icons.net/1x1/lorc/crenulated-shield.html,

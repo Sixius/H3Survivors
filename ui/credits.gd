@@ -109,7 +109,7 @@ func _add_godot_notices(width: float) -> void:
 
 
 # The other parts' notices after Godot's, as THIRD-PARTY.txt gives them: the
-# HD shader's MIT notice, and Python's licence when the build carries Python.
+# HD shader's MIT notice, VCMI's data tables, and Python's licence when the build carries Python.
 func _add_other_notices(width: float) -> void:
 	_add_line("", width)
 	_add_line("{Hyllian's xBR-lv2 shader}", width)
@@ -117,6 +117,10 @@ func _add_other_notices(width: float) -> void:
 	_add_line("Licence: MIT", width)
 	_add_line("", width)
 	_add_paragraphs(XBR_LICENSE, width)
+	_add_line("{VCMI's data tables}", width)
+	_add_line("Copyright (C) the VCMI team", width)
+	_add_line("Licence: GNU General Public License, version 2 or later; used under version 3.", width)
+	_add_line("", width)
 	if FileAccess.file_exists(ImporterRunner.BUNDLED_PYTHON):
 		_add_line("{Python}", width)
 		_add_line("Copyright (c) 2001 Python Software Foundation; All Rights Reserved.", width)
