@@ -1,0 +1,26 @@
+{
+  "_meta": {
+    "sources": "experience.table: HoMM3's total Experience for levels 1 to 12 (heroes.thelazy.net; the game files don't hold it); scale shrinks it to a run's pace.",
+    "design": "luck_flatten 0 (Luck gives only lucky strikes); 'Raise a spell on level-up' off by default and no new spells at level-up; an extra slot with no spell to raise left out; no filler cards (only the primary skill rises when nothing is left); level_up_heal.",
+    "made_up": "Every other number, edge_scatter among them.",
+    "history": "Why a number is what it is: git log of this file."
+  },
+  "experience": {
+    "table": [0, 1000, 2000, 3200, 4600, 6200, 8000, 10000, 12200, 14700, 17500, 20600],
+    "growth_after": 1.2,
+    "scale": 0.05
+  },
+  "max_pickups": 200,
+  "magnet_acceleration": 900,
+  "collect_distance": 14,
+  "edge_margin": 24,
+  "edge_merge_distance": 20,
+  "edge_scatter": 96,
+  "skill_choices": 2,
+  "extra_choices": 1,
+  "spell_cap": 6,
+  "skill_cap": 6,
+  "owned_weight": 2.0,
+  "luck_flatten": 0.0,
+  "level_up_heal": 1
+}

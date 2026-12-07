@@ -1,0 +1,107 @@
+class_name Diplomacy
+extends Node
+## Diplomacy: an enemy up to join_max_level rolls once, the first time it comes
+## within reach of the Hero, to change sides (join_chance, twice as likely for
+## the Hero's own Town). One that joins fights for the Hero as an ally of its
+## kind for `days` Days, the one it joined on counting as the first (2 Days, was until the next Day), then walks off. It gives no Experience, takes
+## no army slot and isn't saved.
+
+const BALANCE_PATH := "res://data/balance.json"
+## How far the debug command looks, about a screen.
+const PARLEY_RADIUS := 800.0
+
+## Creatures won over this run, for the end screen.
+var won_over := 0
+## Takes a creature off the field without it dying, such as Run.dismiss_creature.
+var dismiss: Callable = func(_creature: Creature) -> void: pass
+
+var _hero: Hero
+var _allies: AllyManager
+var _rules: Dictionary = {}
+## Creature.serial -> true for those that have rolled.
+var _rolled: Dictionary = {}
+## The Day each guest walks off at the start of.
+var _leaves: Dictionary[Ally, int] = {}
+## Creature id -> its entry, for its Town and an ally's stats.
+var _entries: Dictionary = {}
+
+
+## Starts a run: nobody has rolled to join yet.
+func setup(hero: Hero, allies: AllyManager) -> void:
+	_hero = hero
+	_allies = allies
+	won_over = 0
+	_rolled.clear()
+	_leaves.clear()
+	_entries.clear()
+	for entry: Dictionary in ContentFilter.all_creatures():
+		_entries[entry["id"]] = entry
+	var rules: Variant = JsonFile.load_field(BALANCE_PATH, "skills")
+	_rules = rules["diplomacy"] if rules is Dictionary else {}
+	if not Events.day_started.is_connected(_on_day_started):
+		Events.day_started.connect(_on_day_started)
+
+
+## Whether this creature could change sides at all: weak enough and no boss.
+func may_join(creature: Creature, max_level: int) -> bool:
+	return creature.is_alive() and creature.level <= max_level and not creature.is_boss \
+			and creature.elite.is_empty() and _entries.has(creature.creature_id)
+
+
+## The chance this creature joins when it first reaches the Hero.
+func chance_for(creature: Creature) -> float:
+	var chance := _hero.stats.get_stat("join_chance")
+	if _entries.has(creature.creature_id) and _entries[creature.creature_id]["town"] == _hero.town:
+		chance *= float(_rules["own_town_factor"])
+	return chance
+
+
+# Each enemy that comes within reach rolls once to join.
+func _process(_delta: float) -> void:
+	if _hero == null or _rules.is_empty() or _hero.stats.get_stat("join_chance") <= 0.0:
+		return
+	var max_level := int(_hero.stats.get_stat("join_max_level"))
+	for creature in SpatialGrid.overlap_circle(_hero.position, float(_rules["reach"])):
+		if _rolled.has(creature.serial):
+			continue
+		_rolled[creature.serial] = true
+		if may_join(creature, max_level) and _allies.guests().size() < int(_rules["max_at_once"]) \
+				and Rng.randf() < chance_for(creature):
+			join(creature)
+
+
+## The creature changes sides now. False if it can't.
+func join(creature: Creature) -> bool:
+	if not _entries.has(creature.creature_id) or not creature.is_alive():
+		return false
+	var at := creature.position
+	dismiss.call(creature)
+	var guest := _allies.add_guest(_entries[creature.creature_id], at)
+	_leaves[guest] = Calendar.day + maxi(int(_rules.get("days", 1)), 1)
+	won_over += 1
+	return true
+
+
+## The nearest enemy that could join (debug). Without Diplomacy, up to level 4.
+func nearest_candidate() -> Creature:
+	var max_level := int(_hero.stats.get_stat("join_max_level"))
+	if max_level <= 0:
+		max_level = 4
+	var best: Creature = null
+	for creature in SpatialGrid.in_radius(_hero.position, PARLEY_RADIUS):
+		if may_join(creature, max_level) and (best == null \
+				or creature.position.distance_squared_to(_hero.position) < best.position.distance_squared_to(_hero.position)):
+			best = creature
+	return best
+
+
+# Guests whose Days are up walk off.
+func _on_day_started(day: int) -> void:
+	if _allies == null:
+		return
+	# Those whose Days are up; one with no Day noted goes too.
+	_allies.dismiss_guests(float(_rules.get("leave_seconds", 0.0)),
+			func(ally: Ally) -> bool: return day >= int(_leaves.get(ally, day)))
+	for ally: Ally in _leaves.keys():
+		if not ally in _allies.guests():
+			_leaves.erase(ally)

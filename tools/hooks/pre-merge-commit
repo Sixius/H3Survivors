@@ -1,0 +1,3 @@
+#!/bin/sh
+# Merge commits have nothing to check.
+exit 0

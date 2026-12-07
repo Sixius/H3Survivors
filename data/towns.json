@@ -1,0 +1,463 @@
+{
+  "_meta": {
+    "source": "https://heroes.thelazy.net/ (List of creatures, Mage Guild page, town pages)",
+    "note": "Town ids are lowercase and double as AssetDB ids (town/<id>). creatures lists the 7 tiers with base and upgraded creature ids; names, stats and levels live in creatures_h3.json (single source for stats), and the validator should check that each creature's town and level match this roster. mage_guild_max_level is the highest spell level a town's Mage Guild can hold; the game may use it to cap which spell_level a Hero of that town is offered. banned_spells is the list of spell ids that can never appear in that town's Mage Guild: the spells of a level its guild can hold whose chance there is 0 in SPTRAITS.TXT (as spells.json's chance); Settings.town_spell_bans decides whether they are kept out of its Heroes' offers. Restricted secondary skills belong to hero classes (classes.json), not towns.",
+    "verified_against_wiki": [
+      "castle",
+      "rampart",
+      "tower",
+      "inferno",
+      "necropolis",
+      "dungeon",
+      "stronghold",
+      "fortress (creatures, hero classes, Mage Guild max level 3)",
+      "mage_guild_max_level for castle (4), stronghold, fortress (3), and the other towns at 5"
+    ],
+    "unverified": [
+      "conflux.creatures (names entered from memory, not checked against the wiki list)"
+    ]
+  },
+  "towns": [
+    {
+      "id": "castle",
+      "name": "Castle",
+      "alignment": "good",
+      "native_terrain": "grass",
+      "hero_classes": {
+        "might": "Knight",
+        "magic": "Cleric"
+      },
+      "mage_guild_max_level": 4,
+      "creatures": [
+        {
+          "tier": 1,
+          "base": "pikeman",
+          "upgraded": "halberdier"
+        },
+        {
+          "tier": 2,
+          "base": "archer",
+          "upgraded": "marksman"
+        },
+        {
+          "tier": 3,
+          "base": "griffin",
+          "upgraded": "royal_griffin"
+        },
+        {
+          "tier": 4,
+          "base": "swordsman",
+          "upgraded": "crusader"
+        },
+        {
+          "tier": 5,
+          "base": "monk",
+          "upgraded": "zealot"
+        },
+        {
+          "tier": 6,
+          "base": "cavalier",
+          "upgraded": "champion"
+        },
+        {
+          "tier": 7,
+          "base": "angel",
+          "upgraded": "archangel"
+        }
+      ],
+      "banned_spells": ["death_ripple", "curse", "bloodlust", "armageddon", "animate_dead"]
+    },
+    {
+      "id": "rampart",
+      "name": "Rampart",
+      "alignment": "good",
+      "native_terrain": "grass",
+      "hero_classes": {
+        "might": "Ranger",
+        "magic": "Druid"
+      },
+      "mage_guild_max_level": 5,
+      "creatures": [
+        {
+          "tier": 1,
+          "base": "centaur",
+          "upgraded": "centaur_captain"
+        },
+        {
+          "tier": 2,
+          "base": "dwarf",
+          "upgraded": "battle_dwarf"
+        },
+        {
+          "tier": 3,
+          "base": "wood_elf",
+          "upgraded": "grand_elf"
+        },
+        {
+          "tier": 4,
+          "base": "pegasus",
+          "upgraded": "silver_pegasus"
+        },
+        {
+          "tier": 5,
+          "base": "dendroid_guard",
+          "upgraded": "dendroid_soldier"
+        },
+        {
+          "tier": 6,
+          "base": "unicorn",
+          "upgraded": "war_unicorn"
+        },
+        {
+          "tier": 7,
+          "base": "green_dragon",
+          "upgraded": "gold_dragon"
+        }
+      ],
+      "banned_spells": ["death_ripple", "curse", "bloodlust", "armageddon", "animate_dead", "sacrifice", "titans_lightning_bolt", "fire_elemental", "air_elemental"]
+    },
+    {
+      "id": "tower",
+      "name": "Tower",
+      "alignment": "good",
+      "native_terrain": "snow",
+      "hero_classes": {
+        "might": "Alchemist",
+        "magic": "Wizard"
+      },
+      "mage_guild_max_level": 5,
+      "creatures": [
+        {
+          "tier": 1,
+          "base": "gremlin",
+          "upgraded": "master_gremlin"
+        },
+        {
+          "tier": 2,
+          "base": "stone_gargoyle",
+          "upgraded": "obsidian_gargoyle"
+        },
+        {
+          "tier": 3,
+          "base": "stone_golem",
+          "upgraded": "iron_golem"
+        },
+        {
+          "tier": 4,
+          "base": "mage",
+          "upgraded": "arch_mage"
+        },
+        {
+          "tier": 5,
+          "base": "genie",
+          "upgraded": "master_genie"
+        },
+        {
+          "tier": 6,
+          "base": "naga",
+          "upgraded": "naga_queen"
+        },
+        {
+          "tier": 7,
+          "base": "giant",
+          "upgraded": "titan"
+        }
+      ],
+      "banned_spells": ["death_ripple", "bloodlust", "armageddon", "animate_dead", "sacrifice", "titans_lightning_bolt", "fire_elemental"]
+    },
+    {
+      "id": "inferno",
+      "name": "Inferno",
+      "alignment": "evil",
+      "native_terrain": "lava",
+      "hero_classes": {
+        "might": "Demoniac",
+        "magic": "Heretic"
+      },
+      "mage_guild_max_level": 5,
+      "creatures": [
+        {
+          "tier": 1,
+          "base": "imp",
+          "upgraded": "familiar"
+        },
+        {
+          "tier": 2,
+          "base": "gog",
+          "upgraded": "magog"
+        },
+        {
+          "tier": 3,
+          "base": "hell_hound",
+          "upgraded": "cerberus"
+        },
+        {
+          "tier": 4,
+          "base": "demon",
+          "upgraded": "horned_demon"
+        },
+        {
+          "tier": 5,
+          "base": "pit_fiend",
+          "upgraded": "pit_lord"
+        },
+        {
+          "tier": 6,
+          "base": "efreeti",
+          "upgraded": "efreet_sultan"
+        },
+        {
+          "tier": 7,
+          "base": "devil",
+          "upgraded": "arch_devil"
+        }
+      ],
+      "banned_spells": ["death_ripple", "frost_ring", "bless", "prayer", "ice_bolt", "magic_mirror", "animate_dead", "titans_lightning_bolt", "water_elemental", "air_elemental"]
+    },
+    {
+      "id": "necropolis",
+      "name": "Necropolis",
+      "alignment": "evil",
+      "native_terrain": "dirt",
+      "hero_classes": {
+        "might": "Death Knight",
+        "magic": "Necromancer"
+      },
+      "mage_guild_max_level": 5,
+      "creatures": [
+        {
+          "tier": 1,
+          "base": "skeleton",
+          "upgraded": "skeleton_warrior"
+        },
+        {
+          "tier": 2,
+          "base": "walking_dead",
+          "upgraded": "zombie"
+        },
+        {
+          "tier": 3,
+          "base": "wight",
+          "upgraded": "wraith"
+        },
+        {
+          "tier": 4,
+          "base": "vampire",
+          "upgraded": "vampire_lord"
+        },
+        {
+          "tier": 5,
+          "base": "lich",
+          "upgraded": "power_lich"
+        },
+        {
+          "tier": 6,
+          "base": "black_knight",
+          "upgraded": "dread_knight"
+        },
+        {
+          "tier": 7,
+          "base": "bone_dragon",
+          "upgraded": "ghost_dragon"
+        }
+      ],
+      "banned_spells": ["bless", "prayer", "cure", "destroy_undead", "hypnotize", "magic_mirror", "titans_lightning_bolt", "fire_elemental", "water_elemental"]
+    },
+    {
+      "id": "dungeon",
+      "name": "Dungeon",
+      "alignment": "evil",
+      "native_terrain": "subterranean",
+      "hero_classes": {
+        "might": "Overlord",
+        "magic": "Warlock"
+      },
+      "mage_guild_max_level": 5,
+      "creatures": [
+        {
+          "tier": 1,
+          "base": "troglodyte",
+          "upgraded": "infernal_troglodyte"
+        },
+        {
+          "tier": 2,
+          "base": "harpy",
+          "upgraded": "harpy_hag"
+        },
+        {
+          "tier": 3,
+          "base": "beholder",
+          "upgraded": "evil_eye"
+        },
+        {
+          "tier": 4,
+          "base": "medusa",
+          "upgraded": "medusa_queen"
+        },
+        {
+          "tier": 5,
+          "base": "minotaur",
+          "upgraded": "minotaur_king"
+        },
+        {
+          "tier": 6,
+          "base": "manticore",
+          "upgraded": "scorpicore"
+        },
+        {
+          "tier": 7,
+          "base": "red_dragon",
+          "upgraded": "black_dragon"
+        }
+      ],
+      "banned_spells": ["death_ripple", "prayer", "animate_dead", "titans_lightning_bolt", "air_elemental"]
+    },
+    {
+      "id": "stronghold",
+      "name": "Stronghold",
+      "alignment": "neutral",
+      "native_terrain": "rough",
+      "hero_classes": {
+        "might": "Barbarian",
+        "magic": "Battle Mage"
+      },
+      "mage_guild_max_level": 3,
+      "creatures": [
+        {
+          "tier": 1,
+          "base": "goblin",
+          "upgraded": "hobgoblin"
+        },
+        {
+          "tier": 2,
+          "base": "wolf_rider",
+          "upgraded": "wolf_raider"
+        },
+        {
+          "tier": 3,
+          "base": "orc",
+          "upgraded": "orc_chieftain"
+        },
+        {
+          "tier": 4,
+          "base": "ogre",
+          "upgraded": "ogre_mage"
+        },
+        {
+          "tier": 5,
+          "base": "roc",
+          "upgraded": "thunderbird"
+        },
+        {
+          "tier": 6,
+          "base": "cyclops",
+          "upgraded": "cyclops_king"
+        },
+        {
+          "tier": 7,
+          "base": "behemoth",
+          "upgraded": "ancient_behemoth"
+        }
+      ],
+      "banned_spells": ["death_ripple", "curse", "animate_dead"]
+    },
+    {
+      "id": "fortress",
+      "name": "Fortress",
+      "alignment": "neutral",
+      "native_terrain": "swamp",
+      "hero_classes": {
+        "might": "Beastmaster",
+        "magic": "Witch"
+      },
+      "mage_guild_max_level": 3,
+      "creatures": [
+        {
+          "tier": 1,
+          "base": "gnoll",
+          "upgraded": "gnoll_marauder"
+        },
+        {
+          "tier": 2,
+          "base": "lizardman",
+          "upgraded": "lizard_warrior"
+        },
+        {
+          "tier": 3,
+          "base": "serpent_fly",
+          "upgraded": "dragon_fly"
+        },
+        {
+          "tier": 4,
+          "base": "basilisk",
+          "upgraded": "greater_basilisk"
+        },
+        {
+          "tier": 5,
+          "base": "gorgon",
+          "upgraded": "mighty_gorgon"
+        },
+        {
+          "tier": 6,
+          "base": "wyvern",
+          "upgraded": "wyvern_monarch"
+        },
+        {
+          "tier": 7,
+          "base": "hydra",
+          "upgraded": "chaos_hydra"
+        }
+      ],
+      "banned_spells": ["death_ripple", "curse", "protection_from_earth", "animate_dead", "disguise"]
+    },
+    {
+      "id": "conflux",
+      "name": "Conflux",
+      "alignment": "neutral",
+      "native_terrain": "grass",
+      "hero_classes": {
+        "might": "Planeswalker",
+        "magic": "Elementalist"
+      },
+      "mage_guild_max_level": 5,
+      "creatures": [
+        {
+          "tier": 1,
+          "base": "pixie",
+          "upgraded": "sprite"
+        },
+        {
+          "tier": 2,
+          "base": "air_elemental",
+          "upgraded": "storm_elemental"
+        },
+        {
+          "tier": 3,
+          "base": "water_elemental",
+          "upgraded": "ice_elemental"
+        },
+        {
+          "tier": 4,
+          "base": "fire_elemental",
+          "upgraded": "energy_elemental"
+        },
+        {
+          "tier": 5,
+          "base": "earth_elemental",
+          "upgraded": "magma_elemental"
+        },
+        {
+          "tier": 6,
+          "base": "psychic_elemental",
+          "upgraded": "magic_elemental"
+        },
+        {
+          "tier": 7,
+          "base": "firebird",
+          "upgraded": "phoenix"
+        }
+      ],
+      "banned_spells": ["death_ripple", "curse", "armageddon", "animate_dead", "sacrifice", "titans_lightning_bolt"]
+    }
+  ]
+}

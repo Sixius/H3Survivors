@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Map places</title>
+<link rel="stylesheet" href="../common/base.css">
+<script src="../common/panels.js"></script>
+<link rel="stylesheet" href="../common/entries.css">
+<style>
+  #kinds { width: 100%; margin-top: 6px; }
+</style>
+<div id="left">
+  <input id="find" placeholder="Search" style="width:100%">
+  <select id="kinds"></select>
+  <div class="listtools" hidden><label><input type="checkbox" id="ingame" checked> The kind above</label></div>
+  <div class="listtools"><span id="count"></span></div>
+  <div id="list"></div>
+</div>
+<div id="main">
+  <div class="bar"><button id="save">Save</button><button id="revert">Revert</button><span class="state" id="state"></span></div>
+  <div class="pane">
+    <div id="edit">
+     <div id="wordscol">
+      <div class="notes" id="notes"></div>
+      <h1 id="title"></h1><p id="sub"></p>
+      <div id="words"></div>
+     </div>
+     <div id="allcol">
+      <h2>Every field <button class="small" id="toggle">Show every field</button></h2>
+      <p>The place as data/map_objects.json has it: its picture, sounds, how many stand on the map and where, and what it does. Saving writes only what changed.</p>
+      <div id="all"></div>
+     </div>
+    </div>
+    <div><div id="cards"></div></div>
+  </div>
+</div>
+<script src="../common/form.js"></script>
+<script src="../common/page.js"></script>
+<script src="../common/entries.js"></script>
+<script>
+Form.showHelp = true;
+// The fields of a place that say where and how many, shown with its words.
+const ON_MAP = ['placement', 'count', 'count_min', 'distance', 'weight', 'per_run', 'every_weeks', 'difficulties', 'size'];
+const kind = o => (o.effect || {}).type || '';
+// The effect's fields the game writes in its windows: text, empty_text, poor_text and the like.
+const textKeys = o => Object.keys(o.effect || {}).filter(k => typeof o.effect[k] === 'string' && (k.endsWith('text') || k.endsWith('_name') || k === 'caption'));
+function fillKinds() {
+  const all = Entries.D ? Entries.D.entries : [];
+  const counts = {};
+  all.forEach(o => { counts[kind(o)] = (counts[kind(o)] || 0) + 1; });
+  const keep = document.getElementById('kinds').value;
+  document.getElementById('kinds').replaceChildren(new Option(`Every kind (${all.length})`, ''),
+    ...Object.keys(counts).sort().map(k => new Option(`${k.replace(/_/g, ' ')} (${counts[k]})`, k)));
+  document.getElementById('kinds').value = keep;
+}
+Entries.init({
+  tool: 'map_places',
+  icon: o => 'art/' + o.art + '.png',
+  tag: o => kind(o).replace(/_/g, ' '),
+  // The kind picked above the list stands in for "in the game": every place is.
+  inGame: o => { const want = document.getElementById('kinds').value; return !want || kind(o) === want; },
+  sub: o => `${o.id} · ${kind(o).replace(/_/g, ' ')} · ${o.placement || ''}${o.count !== undefined ? ' · ' + o.count + ' on a map' : ''}`,
+  texts: o => [{label: 'name', help: 'on the map and its window', path: ['name']},
+    ...textKeys(o).map(k => ({label: k.replace(/_/g, ' '), help: Form.resolve(((Entries.D.schema.properties.objects.items.properties.effect || {}).properties || {})[k] || {}).description || '', path: ['effect', k]}))],
+  parts: o => {
+    const parts = [{label: 'What it does', help: kind(o).replace(/_/g, ' ') + ': the line under each field says what it means', path: ['effect']}];
+    for (const k of ON_MAP) if (k in o) parts.push({label: k.replace(/_/g, ' '), help: '', path: [k]});
+    return parts;
+  },
+  // As the game's window: its name, its picture and its words ({braces} in gold).
+  cards: o => [{title: 'Its window', node: Entries.card(o.name, 'art/' + o.art + '.png', [(o.effect || {}).text || ''], true)}],
+});
+document.getElementById('kinds').onchange = () => document.getElementById('find').oninput();
+// The kinds come from the entries, once they are loaded.
+const fill = setInterval(() => { if (Entries.D) { fillKinds(); clearInterval(fill); } }, 100);
+</script>

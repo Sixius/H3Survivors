@@ -1,0 +1,290 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "map_objects.json",
+  "description": "Places on the adventure map. Which effect fields each type needs is checked by its behavior (DataReferences).",
+  "type": "object",
+  "required": ["_meta", "rules", "objects"],
+  "additionalProperties": false,
+  "$defs": {
+    "color": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number", "minimum": 0}},
+    "range": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "number", "minimum": 0}},
+    "resource": {"enum": ["wood", "mercury", "ore", "sulfur", "crystal", "gems", "gold"]},
+    "points": {"type": "object", "additionalProperties": false, "properties": {"attack": {"type": "integer", "minimum": 1}, "defense": {"type": "integer", "minimum": 1}, "spell_power": {"type": "integer", "minimum": 1}, "knowledge": {"type": "integer", "minimum": 1}}}
+  },
+  "properties": {
+    "_meta": {"type": "object"},
+    "rules": {
+      "type": "object",
+      "required": ["reach", "spacing", "start_clear", "tries", "visited_tint", "drift", "flag", "bank"],
+      "additionalProperties": false,
+      "properties": {
+        "hero_top_cut": {"type": "number", "minimum": 0, "maximum": 0.9, "description": "Share of the Hero's body box (Hero.body_box) left off its top when touching places, so the head and lance tip don't count."},
+        "reach": {"type": "number", "minimum": 0, "description": "Pixels between a place's body and the Hero's (each the box round its picture's solid pixels, shadows left out) at which the Hero visits it, unless the place sets its own; 0: when they overlap."},
+        "spacing": {"type": "number", "minimum": 0, "description": "Fewest tiles between two places laid with the map."},
+        "start_clear": {"type": "number", "minimum": 0, "description": "Tiles around the start kept free of places."},
+        "tries": {"type": "integer", "minimum": 1, "description": "Spots tried for each place at each spacing: the full one, then each of closer's."},
+        "closer": {"type": "array", "items": {"type": "number", "minimum": 0, "maximum": 1}, "description": "Shares of spacing a place may stand at when it found no spot at the full spacing, tried in turn; after the last, it takes the open tile of its ring farthest from the other places, or failing that such a tile anywhere on the map. No place is left out."},
+        "bank_corners": {
+          "type": "object",
+          "description": "Creature banks stand one towards each corner of the map, a different kind in each while there are kinds enough; their count only says they may appear. Left out, banks are laid as other places.",
+          "required": ["cone_degrees", "fallback_distance"],
+          "additionalProperties": false,
+          "properties": {
+            "cone_degrees": {"type": "number", "minimum": 0, "maximum": 90, "description": "How wide round a corner's direction a bank may stand."},
+            "fallback_distance": {"$ref": "#/$defs/range", "description": "Distance shares tried when a bank's own distance finds no spot in its corner."}
+          }
+        },
+        "visited_tint": {"$ref": "#/$defs/color"},
+        "drift": {
+          "type": "object",
+          "required": ["first_delay", "interval", "max", "margin", "directions"],
+          "additionalProperties": false,
+          "properties": {
+            "first_delay": {"type": "number", "minimum": 0},
+            "interval": {"type": "number", "minimum": 1},
+            "max": {"type": "integer", "minimum": 1, "description": "Drifting places about at once; the oldest goes."},
+            "margin": {"type": "number", "minimum": 0},
+            "directions": {"type": "integer", "minimum": 1, "description": "Sides of the screen tried, round from a rolled one, for a spot clear of other places and scenery."}
+          }
+        },
+        "ambient": {
+          "type": "object",
+          "description": "Places' ambient loops (an entry's ambient), as VCMI plays HoMM3's: one loop of each sound, as loud as its nearest place is near the Hero.",
+          "required": ["volume", "distances"],
+          "additionalProperties": false,
+          "properties": {
+            "volume": {"type": "number", "minimum": 0, "maximum": 1, "description": "The loudest a loop plays, as a share of the effects volume: VCMI's 20%."},
+            "distances": {"type": "array", "minItems": 1, "items": {"type": "number", "minimum": 0, "maximum": 1}, "description": "Shares of volume by tiles (counted the long way, as a king moves) between the Hero and the place's ground: on it, 1 tile off and so on; farther is silent. VCMI's."}
+          }
+        },
+        "flag": {
+          "type": "object",
+          "required": ["ring_color"],
+          "additionalProperties": false,
+          "properties": {
+            "ring_color": {"$ref": "#/$defs/color"},
+            "ring_trim": {"type": "number", "minimum": 0, "maximum": 0.45, "description": "Share of the picture's solid pixels left off each side when finding its body (where the Hero touches it, and the capture ring's middle), so thin flagpoles and sparkles don't stretch it. Made up."},
+            "neutral_color": {"$ref": "#/$defs/color", "description": "The flag a place flies (mines, whose art has <art>_flag) until the Hero owns it: VCMI's neutral grey."},
+            "player_colors": {"type": "array", "minItems": 8, "maxItems": 8, "items": {"$ref": "#/$defs/color"}, "description": "The flag of an owned place, by Settings.player_color (red, blue, tan, green, orange, purple, teal, pink): VCMI's player colours."}
+          }
+        },
+        "bank": {
+          "type": "object",
+          "description": "Creature banks (behavior creature_bank). Made up.",
+          "required": ["show", "wake", "leash", "home_slack", "post", "scale", "guard_scale", "damage_per_guard", "damage_max_mult", "guest_leave_seconds", "guest_spread"],
+          "additionalProperties": false,
+          "properties": {
+            "show": {"type": "number", "minimum": 0, "description": "Pixels from the bank at which its guard first appears at its post."},
+            "by_difficulty": {
+              "type": "object",
+              "description": "Difficulty id -> multipliers on the bank rules at that difficulty: growth on guard_growth_per_week, reach on wake and leash, damage on damage_per_guard. Each left out is 1; a difficulty left out changes nothing.",
+              "additionalProperties": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "growth": {"type": "number", "minimum": 0},
+                  "reach": {"type": "number", "minimum": 0},
+                  "damage": {"type": "number", "minimum": 0}
+                }
+              }
+            },
+            "wake": {"type": "number", "minimum": 0, "description": "Pixels from the bank at which the Hero wakes the guard."},
+            "leash": {"type": "number", "minimum": 0, "description": "Pixels from the bank beyond which the guard goes back to its post and heals its top creature."},
+            "home_slack": {"type": "number", "minimum": 0, "description": "Pixels beyond its body radius at which the guard counts as at its post."},
+            "post": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "number"}, "description": "Where the guard waits, in pixels from the bank's foot."},
+            "scale": {"type": "number", "minimum": 0, "description": "How much larger the guard is drawn (and its body) than one creature."},
+            "guard_scale": {"type": "number", "minimum": 0, "description": "HoMM3's guard count is multiplied by this (at least 1 creature)."},
+            "guard_growth_per_week": {"type": "number", "minimum": 0, "description": "Each Week after the first adds this share of the Week 1 guard count, for a guard that first appears in that Week; a guard still standing grows to the new count as each Week starts. 0 when missing."},
+            "damage_per_guard": {"type": "number", "minimum": 0, "description": "The guard's blow grows by this share of one creature's for each creature left past the first, at first; less with each more (see damage_max_mult)."},
+            "damage_max_mult": {"type": "number", "minimum": 1, "description": "The most the guard's blow can be, times one creature's: a big stack nears it but never reaches it."},
+            "guest_leave_seconds": {"type": "number", "minimum": 0, "description": "How long the reward's guests take to walk off when their Week is up."},
+            "guest_spread": {"type": "number", "minimum": 0, "description": "Pixels from the bank at which the reward's guests appear."},
+            "tight_leash_hold": {"type": "number", "minimum": 0, "description": "Seconds after a hurt for which a guard with a tight_leash keeps the full leash."},
+            "post_gap": {"type": "number", "minimum": 0, "description": "Pixels between the edge of a bank's ground and the stacks of a mixed guard, which stand evenly around it."},
+            "burst_guard": {
+              "type": "object",
+              "description": "Keeps a bank's guard from falling all at once: within window seconds, a stack loses at most its share of its Hit Points; the rest of those blows is lost.",
+              "required": ["window", "share", "bank_level_cut", "least"],
+              "additionalProperties": false,
+              "properties": {
+                "window": {"type": "number", "minimum": 0.01, "description": "Seconds the share lasts; the next blow after them starts a new window."},
+                "share": {"type": "array", "minItems": 7, "maxItems": 7, "items": {"type": "number", "minimum": 0, "maximum": 1}, "description": "The share of its Hit Points a stack can lose within a window, by creature level 1 to 7."},
+                "bank_level_cut": {"type": "number", "minimum": 0, "description": "Taken off the share for each bank level past the first."},
+                "least": {"type": "number", "minimum": 0, "maximum": 1, "description": "The share never goes below this."}
+              }
+            }
+          }
+        }
+      }
+    },
+    "objects": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "art", "placement", "effect"],
+        "additionalProperties": false,
+        "properties": {
+          "id": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"},
+          "name": {"type": "string"},
+          "art": {"type": "string", "pattern": "^ui/map_object/[a-z0-9_]+$"},
+          "terrain_art": {
+            "type": "object",
+            "description": "Art on a terrain other than the usual.",
+            "additionalProperties": {"type": "string", "pattern": "^ui/map_object/[a-z0-9_]+$"}
+          },
+          "rare_art": {
+            "type": "object", "additionalProperties": false, "required": ["art", "chance"],
+            "description": "Another look some of them get, on any ground: art, and the chance (0 to 1) each one laid has of it.",
+            "properties": {"art": {"type": "string", "pattern": "^ui/map_object/[a-z0-9_]+$"}, "chance": {"type": "number", "minimum": 0, "maximum": 1}}
+          },
+          "tint": {"$ref": "#/$defs/color"},
+          "placement": {"enum": ["map", "drift"]},
+          "count": {"type": "integer", "minimum": 0, "description": "map: how many are laid (the most, with count_min)."},
+          "count_min": {"type": "integer", "minimum": 0, "description": "map: with it, each run lays a number from count_min to count, rolled by the run's seed."},
+          "difficulties": {"type": "array", "minItems": 1, "items": {"type": "string"}, "description": "The place appears only on these difficulties (ids in balance.json); on all when missing."},
+          "per_run": {"type": "integer", "minimum": 1, "description": "drift: the most times it turns up in a run."},
+          "gold_weight": {"$ref": "#/$defs/range", "description": "drift: weight in full while the Gold owned is below the first number, falling evenly to nothing at the second."},
+          "distance": {"$ref": "#/$defs/range", "description": "map: between these shares of the way from the start to the edge."},
+          "weight": {"type": "number", "minimum": 0, "description": "drift: how likely this one is to be the next."},
+          "day_one_research": {"type": "string", "description": "drift: a field of mage_guild.json's researches; with such a research bought in the Hero's Town, one more of this place turns up as the run starts."},
+          "every_weeks": {"type": "integer", "minimum": 1, "description": "drift: in place of weight, one turns up each time this many Weeks have passed (with 2: as Weeks 3, 5, 7 start). Earlier ones still unused stay."},
+          "leaves": {"type": "boolean", "description": "The place goes from the map once it is used up."},
+          "size": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "integer", "minimum": 1}, "description": "Tiles kept clear of scenery and roads, wide and high, above its foot."},
+          "reach": {"type": "number", "minimum": 0, "description": "Its own rules.reach: pixels between its body and the Hero's at which the Hero visits it."},
+          "sound": {"type": "string", "pattern": "^sfx/"},
+          "ambient": {"type": "string", "pattern": "^sfx/", "description": "The loop it plays while the Hero is near (rules.ambient). HoMM3's, from VCMI's config/objects."},
+          "removal_sounds": {"type": "array", "minItems": 1, "items": {"type": "string", "pattern": "^sfx/"}, "description": "For a place that leaves: one of these, rolled, plays as it goes (HoMM3's pickup sounds)."},
+          "effect": {
+            "type": "object",
+            "required": ["type"],
+            "additionalProperties": false,
+            "properties": {
+              "type": {"type": "string"},
+              "text": {"type": "string"},
+              "wishes": {"type": "array", "minItems": 1, "items": {"type": "object", "required": ["name", "icon", "becomes"], "additionalProperties": false, "properties": {"id": {"type": "string"}, "name": {"type": "string"}, "icon": {"type": "string"}, "description": {"type": "string"}, "becomes": {"description": "A place id, or a list of two or more (checked by wish_shop.gd)."}}}, "description": "wish_shop: the shops it can become, each once a run: another place's id, or a list of them (with id) of which it becomes the first and the rest stand around the Hero."},
+              "around_tiles": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "number", "minimum": 1}, "description": "wish_shop: how far from the Hero, least and most in tiles, a wish of several lays the places past the first."},
+              "gives_levels": {"type": "integer", "minimum": 1, "description": "buy_level: how many Hero levels it teaches."},
+              "copies": {"type": "integer", "minimum": 1, "description": "open_shop blacksmith: how many of each war machine may be had in the run."},
+              "shop": {"enum": ["blacksmith", "market"], "description": "open_shop: the Town building whose shop the place opens, the same window as in the Town: the Blacksmith's or the Marketplace's."},
+              "effectiveness": {"type": "number", "minimum": 0.01, "maximum": 1, "description": "open_shop market: the trading rate, as buildings.json's market effectiveness (HoMM3's Trading Post trades as five Marketplaces)."},
+              "offers": {"type": "integer", "minimum": 1, "description": "hire_creatures: how many kinds of creature a guild offers, rolled once."},
+              "top_tier_by_week": {"type": "array", "minItems": 1, "items": {"type": "integer", "minimum": 1, "maximum": 7}, "description": "hire_creatures: the highest tier offered by a guild first visited in each Week from Week 1; the last holds after."},
+              "tiers_below": {"type": "integer", "minimum": 0, "description": "hire_creatures: how many tiers under the highest may be offered too."},
+              "return_days": {"type": "integer", "minimum": 1, "description": "wish_shop: Days after a wish until a new Market of Wishes stands elsewhere on the map."},
+              "card_name": {"type": "string", "description": "reveal_map, open_pandora, buy_level: the name under the one card the window offers."},
+              "done_text": {"type": "string", "description": "reveal_map: said once the map is shown."},
+              "open_text": {"type": "string", "description": "open_pandora: said as the box opens; {mult} is score_mult."},
+              "score_mult": {"type": "number", "minimum": 1, "description": "open_pandora: how many times each Day from the box's opening counts in the score."},
+              "costs": {"type": "array", "minItems": 1, "items": {"type": "object", "additionalProperties": false, "properties": {"gems": {"type": "integer", "minimum": 1}, "gold": {"type": "integer", "minimum": 1}}}, "description": "buy_level: what a tree may ask for its level, one rolled for each place, each as likely; {} is free."},
+              "free_word": {"type": "string", "description": "buy_level: {price} in text for a tree that asks nothing."},
+              "classes": {"type": "array", "minItems": 1, "items": {"enum": ["treasure", "minor", "major", "relic"]}, "description": "sell_artifacts: the class of each artifact for sale, one each."},
+              "price_mult": {"type": "number", "minimum": 0.01, "description": "sell_artifacts: an artifact's price is its cost in artifacts.json times this, in Gold; in another resource at half that resource's market value."},
+              "primary": {"$ref": "#/$defs/points", "description": "raise_primary: primary skill points given all at once."},
+              "choose": {"type": "array", "minItems": 2, "items": {"$ref": "#/$defs/points"}, "description": "raise_primary: one of these taken, each one primary skill's points."},
+              "cost": {"type": "object", "additionalProperties": false, "properties": {"wood": {"type": "integer", "minimum": 1}, "mercury": {"type": "integer", "minimum": 1}, "ore": {"type": "integer", "minimum": 1}, "sulfur": {"type": "integer", "minimum": 1}, "crystal": {"type": "integer", "minimum": 1}, "gems": {"type": "integer", "minimum": 1}, "gold": {"type": "integer", "minimum": 1}}, "description": "raise_primary, reveal_map: paid from what is owned when the points or the map are taken."},
+              "poor_text": {"type": "string", "description": "raise_primary, reveal_map, buy_level: shown when what is owned can't pay; {gold} or {price} is what it costs."},
+              "min_level": {"type": "integer", "minimum": 1, "description": "raise_primary: the Hero level the place asks for."},
+              "level_text": {"type": "string", "description": "raise_primary: shown below min_level; %d is the level needed."},
+              "level_skill": {"type": "object", "required": ["skill", "levels"], "additionalProperties": false, "properties": {"skill": {"type": "string"}, "levels": {"type": "array", "minItems": 1, "maxItems": 3, "items": {"type": "integer", "minimum": 1}}}, "description": "raise_primary: a secondary skill lowering min_level to these Hero levels at Basic, Advanced and Expert."},
+              "nothing_text": {"type": "string"},
+              "wisdom_text": {"type": "string", "description": "learn_spell: shown instead of nothing_text when the Hero's Wisdom is too low for the shrine's spell level."},
+              "full_text": {"type": "string", "description": "learn_spell: said in the note over the Hero's head, with no window, when the spell book is full and nothing known can be raised here. learn_skill: when the Hero has no room for another skill; a place with no cost says it in a line, without a window."},
+              "caption": {"type": "string", "description": "reveal_puzzle: the Obelisks visited and laid, for a window without the puzzle."},
+              "resources": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/resource"}},
+              "resource": {"$ref": "#/$defs/resource"},
+              "amount": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "integer", "minimum": 0}},
+              "gold": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "integer", "minimum": 0}, "description": "give_resources: gold given in place of resources and amount, low and high, as HoMM3's numbers (scaled by balance.json's gold_rewards): the Water Wheel. dig_quest: the treasure's gold, the same way, more the farther the spot."},
+              "gold_by_difficulty": {"type": "object", "additionalProperties": {"type": "number", "minimum": 0}, "description": "dig_quest: what the treasure's gold is multiplied by on each difficulty (id: number; 1 for one not listed), on top of the difficulty's own gold_mult. The numbers are made up."},
+              "gold_per_plus": {"type": "number", "minimum": 0, "description": "dig_quest: added to gold_by_difficulty's number for each Impossible+ tier. Made up."},
+              "dig_distance": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "number", "minimum": 1}, "description": "dig_quest: how far the dig spot lies from the Hut, in tiles, nearest and farthest."},
+              "dig_reach": {"type": "number", "minimum": 0, "description": "dig_quest: a dig this many tiles from the spot, or nearer, finds the treasure."},
+              "again_text": {"type": "string", "description": "dig_quest: the Seer's map shown again before the treasure is found; %s is the way to it from the Hut."},
+              "found_text": {"type": "string", "description": "dig_quest: said when the treasure is dug up."},
+              "piles_of_gold": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "integer", "minimum": 1}, "description": "dig_quest: how many piles the treasure's gold springs out as, fewest and most."},
+              "glint": {"type": "object", "additionalProperties": false, "required": ["art", "every", "within", "scale"], "description": "dig_quest: an animation (art, drawn at scale) played on the buried spot once every so many seconds while the Hero is within so many tiles. Leave out for none.",
+                "properties": {"art": {"type": "string"}, "every": {"type": "number", "minimum": 0.5}, "within": {"type": "number", "minimum": 1}, "scale": {"type": "number", "minimum": 0.1}}},
+              "trail": {"type": "object", "additionalProperties": false, "required": ["share", "spacing", "start", "stop", "sway"], "description": "dig_quest: this share of the treasure's gold lies as equal piles every spacing tiles along the way from the Hut, from start tiles out to stop tiles short of the spot, each up to sway tiles to a side. Leave out for none.",
+                "properties": {"share": {"type": "number", "minimum": 0, "maximum": 1}, "keep": {"type": "number", "minimum": 0, "description": "What each pile holds of its share of the gold; the rest is lost. 1 when left out."}, "spacing": {"type": "number", "minimum": 1}, "start": {"type": "number", "minimum": 0}, "stop": {"type": "number", "minimum": 0}, "sway": {"type": "number", "minimum": 0}}},
+              "purse_bottom": {"type": "integer", "minimum": 1, "description": "dig_quest: with it, the treasure's first resource is the one the Towns' stock holds least of, and each other is rolled among this many of the lowest."},
+              "trail_text": {"type": "string", "description": "dig_quest: added to text and again_text while the quest laid a trail of gold; a hint to follow it."},
+              "kinds": {"type": "integer", "minimum": 1, "description": "dig_quest: how many different resources of its list the treasure holds, each an amount of its own."},
+              "pile_size": {"type": "integer", "minimum": 1, "description": "dig_quest: how much of the treasure's resource each pile holds."},
+              "refresh": {"enum": ["week"], "description": "give_resources, loot, timed_boost: a used place fills again as each Week starts, as HoMM3's Windmill does."},
+              "refresh_weeks": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "integer", "minimum": 1}, "description": "upgrade_allies, timed_boost: a used place is ready again this many Weeks later (rolled between the two per visit, as a Week starts); upgrade_allies' text names them with %d."},
+              "seconds": {"type": "number", "minimum": 0},
+              "drain": {"type": "number", "minimum": 0, "description": "capture: how fast the flag sinks while the Hero is away, against how fast it rises."},
+              "run_bonus": {"type": "number", "minimum": 0, "description": "capture: share added to the run's total of the resource, per place held."},
+              "ambush": {"type": "object", "additionalProperties": false, "required": ["creature", "count", "spread", "hop_height", "hop_seconds"], "description": "capture: creatures that jump out of the place's door when it is captured and go for the Hero (the Gold Mine's Troglodytes). spread is how far round the door they land, in pixels; hop_* is the jump's look. Made up.",
+                "properties": {
+                  "creature": {"type": "string", "pattern": "^[a-z0-9_]+$"},
+                  "count": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "integer", "minimum": 1}},
+                  "spread": {"type": "number", "minimum": 0},
+                  "hero_gap": {"type": "number", "minimum": 0, "description": "None lands nearer the Hero than this, in pixels."},
+                  "hop_height": {"type": "number", "minimum": 0},
+                  "hop_seconds": {"type": "number", "minimum": 0.01},
+                  "text": {"type": "string", "description": "Shown instead of the capture text."}
+                }},
+              "spell_level": {"type": "integer", "minimum": 1, "maximum": 5},
+              "choices": {"type": "integer", "minimum": 1},
+              "ask": {"type": "boolean", "description": "learn_skill without cost: offer the skills as cards with Decline instead of teaching at once (the Witch Hut)."},
+              "jingles": {
+                "type": "array",
+                "minItems": 1,
+                "description": "free_hero: the music played with the show, one chosen by weight. show is how flashy: base, rare or jackpot. heroes is how many Heroes it frees (fewer when the Town has fewer locked).",
+                "items": {
+                  "type": "object",
+                  "required": ["music", "weight", "show", "heroes"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "music": {"type": "string", "pattern": "^music/"},
+                    "weight": {"type": "number", "minimum": 0},
+                    "show": {"enum": ["base", "rare", "jackpot"]},
+                    "heroes": {"type": "integer", "minimum": 1, "maximum": 3}
+                  }
+                }
+              },
+              "lines": {
+                "type": "object",
+                "description": "free_hero: Hero id -> the joke under their name when freed.",
+                "additionalProperties": {"type": "string"}
+              },
+              "line": {"type": "string", "description": "free_hero: the joke for a Hero without one in lines."},
+              "guard": {"type": "string", "description": "creature_bank: the guard's creature id (for levels with guards)."},
+              "guard_scale": {"type": "number", "minimum": 0, "description": "creature_bank: this bank's own rules.bank.guard_scale. Made up."},
+              "tight_leash": {"type": "number", "minimum": 0, "description": "creature_bank: a shorter leash for this bank's guards, in pixels; the full rules.bank.leash counts for rules.bank.tight_leash_hold seconds after each hurt. Made up."},
+              "hurt_leash": {"type": "number", "minimum": 0, "description": "creature_bank: the leash that counts for tight_leash_hold seconds after each hurt, in pixels, in place of rules.bank.leash (never shorter than it): guards being hurt keep after the Hero. Made up."},
+              "tight_leash_hold": {"type": "number", "minimum": 0, "description": "creature_bank: this bank's own rules.bank.tight_leash_hold. Made up."},
+              "slow_resist": {"type": "number", "minimum": 0, "maximum": 1, "description": "creature_bank: the least share of every slowing this bank's guards shrug off, whatever their level (balance.json enemy_behavior.slow_resist is by level). Made up."},
+              "slow_resist_per_plus": {"type": "number", "minimum": 0, "description": "creature_bank: added to slow_resist for each Impossible+ tier. Made up."},
+              "slow_resist_max": {"type": "number", "minimum": 0, "maximum": 1, "description": "creature_bank: the most slow_resist may come to. Made up."},
+              "upgraded_guard": {"type": "string", "description": "creature_bank: the guard's creature id when upgraded."},
+              "upgrade_chance": {"type": "number", "minimum": 0, "maximum": 1, "description": "creature_bank: the chance its guard is upgraded."},
+              "levels": {"type": "array", "description": "creature_bank: HoMM3's levels of the bank, one picked by chance as the run starts.", "items": {"type": "object", "required": ["chance"], "additionalProperties": false, "properties": {"chance": {"type": "number", "minimum": 0}, "guards": {"type": "integer", "minimum": 1, "description": "HoMM3's guard count, before rules.bank.guard_scale (needs guard); a level has guards or stacks."}, "stacks": {"type": "object", "description": "A mixed guard: HoMM3's count by creature id, one stack of each, in place of guards.", "additionalProperties": {"type": "integer", "minimum": 1}}, "artifacts": {"type": "object", "description": "Artifacts given, by class; they hop out by the bank.", "additionalProperties": false, "properties": {"treasure": {"type": "integer", "minimum": 1}, "minor": {"type": "integer", "minimum": 1}, "major": {"type": "integer", "minimum": 1}, "relic": {"type": "integer", "minimum": 1}}}, "reward": {"type": "integer", "minimum": 0, "description": "Reward creatures given (needs reward_creature)."}, "resources": {"type": "object", "description": "Resources given, by resource; a level needs reward, resources or artifacts.", "additionalProperties": false, "properties": {"gold": {"type": "integer", "minimum": 1}, "wood": {"type": "integer", "minimum": 1}, "ore": {"type": "integer", "minimum": 1}, "mercury": {"type": "integer", "minimum": 1}, "sulfur": {"type": "integer", "minimum": 1}, "crystal": {"type": "integer", "minimum": 1}, "gems": {"type": "integer", "minimum": 1}}}}}},
+              "reward_creature": {"type": "string", "description": "creature_bank: the creature id that joins as guests for a Week, 7 Days (for levels with reward)."},
+              "reward_plural": {"type": "string", "description": "creature_bank: the reward creature's name for more than one."},
+              "guarded_text": {"type": "string", "description": "creature_bank: shown when the Hero touches the bank while its guard stands."},
+              "beaten_text": {"type": "string", "description": "creature_bank: shown when the guard is beaten."},
+              "stat": {"type": "string", "description": "timed_boost: the StatBlock stat raised, or invulnerable for no damage taken."},
+              "percent": {"type": "number", "description": "timed_boost: how much the stat is raised; 0.25 is +25%."},
+              "days": {"type": "number", "minimum": 0, "description": "timed_boost: how many Days it lasts; text names them with %d."},
+              "fade_text": {"type": "string", "description": "timed_boost: shown when it runs out."},
+              "warn_text": {"type": "string", "description": "timed_boost: shown warn_seconds before it runs out; %d is the seconds left."},
+              "warn_seconds": {"type": "number", "minimum": 0, "description": "timed_boost: how long before it runs out warn_text is shown."},
+              "outcomes": {"type": "array", "minItems": 1, "description": "loot: one chosen by chance.", "items": {"type": "object", "required": ["chance"], "additionalProperties": false, "properties": {"chance": {"type": "number", "minimum": 0}, "gold": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "integer", "minimum": 0}, "description": "Gold given too, or alone, low and high, as HoMM3's numbers (scaled by balance.json's gold_rewards)."}, "artifact": {"enum": ["treasure", "minor", "major", "relic"]}, "resources": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/resource"}}, "amount": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "integer", "minimum": 0}}}}},
+              "empty_text": {"type": "string", "description": "loot: shown when the outcome is nothing; sell_artifacts, hire_creatures: shown when all is sold."},
+              "boost": {"type": "object", "additionalProperties": false, "required": ["stat", "amount", "days", "text"], "description": "loot: a flat change to one of the Hero's stats for some Days that comes with whatever is found (the Warrior's Tomb's lost Morale); text may name the Days with %d.", "properties": {"stat": {"type": "string"}, "amount": {"type": "number"}, "days": {"type": "number", "minimum": 0}, "text": {"type": "string"}, "fade_text": {"type": "string"}}},
+              "points": {"type": "number", "description": "timed_boost: in place of percent, points added flat to the stat (+1 Luck)."},
+              "stats": {"type": "array", "minItems": 1, "items": {"type": "string"}, "description": "timed_boost: in place of stat, every stat of the list raised at once (the Rally Flag's Morale and Luck)."},
+              "points_by_weekday": {"type": "array", "minItems": 7, "maxItems": 7, "items": {"type": "number"}, "description": "timed_boost: in place of points, the points added on each Day of the Week, 1 to 7 (the Temple's +2 on Day 7)."},
+              "points_choices": {"type": "array", "minItems": 1, "items": {"type": "number"}, "description": "timed_boost: in place of points, one of these added, picked per visit by the run's seed (the Fountain of Fortune); text shows it with {points}."},
+              "regen": {"type": "object", "additionalProperties": false, "required": ["per_second", "seconds"], "description": "timed_boost: the Hero heals per_second HP a second for seconds after the visit; nothing is gained at full HP.", "properties": {"per_second": {"type": "number", "minimum": 0}, "seconds": {"type": "number", "minimum": 0}}},
+              "slow": {"type": "object", "additionalProperties": false, "required": ["percent", "seconds"], "description": "timed_boost: the Hero rides slower by percent (0.5 is half speed) for seconds after the visit (the Swan Pond's rest).", "properties": {"percent": {"type": "number", "minimum": 0, "maximum": 0.95}, "seconds": {"type": "number", "minimum": 0}}},
+              "stats_by_weekday": {"type": "array", "minItems": 7, "maxItems": 7, "items": {"type": "array", "minItems": 1, "items": {"type": "string"}}, "description": "timed_boost: in place of stat, the stats raised on each Day of the Week, 1 to 7 (the Idol of Fortune); {stats} in text names them."}
+            }
+          }
+        }
+      }
+    }
+  }
+}

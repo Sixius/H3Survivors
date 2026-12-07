@@ -1,0 +1,233 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "spells.json",
+  "$defs": {
+    "values": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "damage": {"type": "number"},
+        "count": {"type": "number"},
+        "area": {"type": "number"},
+        "hole": {"type": "number"},
+        "no_mark": {"type": "number", "description": "burst spells: 1 shows no circle where it will land while it waits its delay."},
+        "speed": {"type": "number"},
+        "duration": {"type": "number"},
+        "pierce": {"type": "number"},
+        "fork": {"type": "number", "description": "Ultimate: see the spell's behavior script."},
+        "fork_split": {"type": "number", "minimum": 0, "description": "Lightning Bolt's forks: above 0, the shot itself ends where it forks, so it splits into its forks."},
+        "fork_reach": {"type": "number", "description": "Ultimate: see the spell's behavior script."},
+        "fork_spread": {"type": "number", "description": "Ultimate: see the spell's behavior script."},
+        "fork_gap": {"type": "number", "minimum": 0, "description": "Lightning Bolt's forks: the least turn off the shot's line, in degrees, so the forks fly well apart; never more than half of fork_spread."},
+        "fork_mult": {"type": "number", "description": "Ultimate: see the spell's behavior script."},
+        "shards": {"type": "number", "description": "Ultimate: see the spell's behavior script."},
+        "shard_spread": {"type": "number", "description": "Ultimate: see the spell's behavior script."},
+        "shard_life": {"type": "number", "description": "Ultimate: see the spell's behavior script."},
+        "shard_mult": {"type": "number", "description": "Ultimate: see the spell's behavior script."},
+        "forks": {"type": "number", "description": "Ultimate: see the spell's behavior script."},
+        "burn": {"type": "number", "description": "Ultimate: see the spell's behavior script."},
+        "burn_interval": {"type": "number", "description": "Ultimate: see the spell's behavior script."},
+        "burn_mult": {"type": "number", "description": "Ultimate: see the spell's behavior script."},
+        "echo": {"type": "number", "description": "Ultimate: see the spell's behavior script."},
+        "echo_delay": {"type": "number", "description": "Ultimate: see the spell's behavior script."},
+        "returns": {"type": "number", "description": "Ultimate: see the spell's behavior script."},
+        "return_delay": {"type": "number", "description": "Ultimate: see the spell's behavior script."},
+        "burst": {"type": "number", "description": "Ultimate: see the spell's behavior script."},
+        "burst_reach": {"type": "number", "description": "Ultimate: see the spell's behavior script."},
+        "burst_speed": {"type": "number", "description": "Ultimate: see the spell's behavior script."},
+        "ring": {"type": "number", "description": "Ultimate: see the spell's behavior script."},
+        "ring_count": {"type": "number", "description": "Ultimate: see the spell's behavior script."},
+        "ring_radius": {"type": "number", "description": "Ultimate: see the spell's behavior script."},
+        "chain": {"type": "number", "description": "Ultimate: see the spell's behavior script."},
+        "chain_reach": {"type": "number", "description": "Ultimate: see the spell's behavior script."},
+        "chain_blast": {"type": "number", "description": "Ultimate: see the spell's behavior script."},
+        "blast": {"type": "number", "minimum": 0, "description": "Land Mine: how far round a mine its blast hurts others, in pixels."},
+        "blast_mult": {"type": "number", "minimum": 0, "description": "Land Mine: the share of its damage the others in its blast take."},
+        "all_kinds": {"type": "number", "description": "Ultimate: see the spell's behavior script."},
+        "reflect": {"type": "number", "description": "Ultimate: see the spell's behavior script."},
+        "linger": {"type": "number", "description": "Ultimate: see the spell's behavior script."},
+        "spreads": {"type": "number", "description": "Ultimate: see the spell's behavior script."},
+        "more": {"type": "number", "description": "Ultimate: see the spell's behavior script."},
+        "daily": {"type": "number", "description": "Ultimate: see the spell's behavior script."},
+        "days": {"type": "number", "description": "Ultimate: see the spell's behavior script."},
+        "door": {"type": "number", "description": "Ultimate: see the spell's behavior script."},
+        "flyers": {"type": "number", "description": "Ultimate: see the spell's behavior script."},
+        "throw": {"type": "number", "description": "Ultimate: see the spell's behavior script."},
+        "groups": {"type": "number", "description": "effect spells on enemies with all at 1: how many more groups get it after the biggest (Ultimate)."},
+        "hero_attack": {"type": "number", "description": "effect spells on stacks: 1 adds the Hero's own Attack to the Attack given (Ultimate)."},
+        "hero_defense": {"type": "number", "description": "effect spells on stacks: 1 adds the Hero's own Defense to the Defense given (Ultimate)."},
+        "permanent": {"type": "number", "description": "effect spells on stacks: 1 keeps it on every stack for good once cast (Ultimate Haste)."},
+        "lifetime": {"type": "number"},
+        "spread": {"type": "number"},
+        "lone_aim": {"type": "number", "minimum": 0, "description": "projectile spells: how many pixels further off each creature within lone_radius of a target makes it seem, so the shot leans a little toward creatures standing apart (Magic Arrow). Made up."},
+        "lone_radius": {"type": "number", "minimum": 0, "description": "projectile spells: how close another creature must stand to count against a target for lone_aim."},
+        "crowd_aim": {"type": "number", "description": "projectile spells: 1 aims along the line that passes through the most enemies in reach, not at the nearest one."},
+        "range": {"type": "number"},
+        "delay": {"type": "number"},
+        "size": {"type": "number"},
+        "hit_interval": {"type": "number"},
+        "effect": {"type": "number"},
+        "potency": {"type": "number"},
+        "mana_cost": {"type": "number"},
+        "per_power": {"type": "number"},
+        "all": {"type": "number", "description": "effect spells: 0 one target, 1 every one (all stacks, or all enemies in the area)."},
+        "attack": {"type": "number"},
+        "defense": {"type": "number"},
+        "max_damage": {"type": "number", "description": "Above 0: the stack always rolls the top of its damage range (Bless)."},
+        "damage_bonus": {"type": "number"},
+        "slow_bonus": {"type": "number"},
+        "flyer_slow": {"type": "number"},
+        "heal": {"type": "number", "description": "Hit Points healed on top of per_power x Spell Power (Cure)."},
+        "power_half": {"type": "number", "minimum": 0, "description": "Diminishing returns on Spell Power for a heal: Spell Power counts as SP / (1 + SP / power_half), so half of it counts at this much and less than half above (Cure)."},
+        "slayer_attack": {"type": "number"},
+        "slayer_kinds": {"type": "number", "description": "How many of the spell's slayer_kinds lists slayer_attack counts against."},
+        "luck": {"type": "number", "description": "effect spells on stacks: luck added (Fortune)."},
+        "morale": {"type": "number", "description": "effect spells on stacks: morale added (Mirth). Stacks whose morale can't change are passed by."},
+        "jump": {"type": "number", "description": "chain spells: how far the lightning leaps from one creature to the next."},
+        "falloff": {"type": "number", "description": "chain spells: each leap deals this share of the damage of the one before (HoMM3's 0.5)."},
+        "jump_falloff": {"type": "number", "minimum": 0, "maximum": 1, "description": "chain spells: a leap loses this share of its damage at the full jump, less for a shorter leap in proportion (0.5: a leap of the whole jump deals half, one of half the jump three quarters)."},
+        "group_radius": {"type": "number", "description": "chain spells: the first strike counts the enemies within this many pixels of each it could strike."},
+        "group_pull": {"type": "number", "description": "chain spells: each enemy counted within group_radius makes a first target count this many pixels nearer, so the lightning starts in a crowd."},
+        "once": {"type": "number", "description": "ground spells: 1 for mines, each blowing on the first creature to step on it; 0 for a wall burning every hit_interval."},
+        "gap": {"type": "number", "description": "ground spells (wall): pixels between the middles of two patches in the row."},
+        "min_reach": {"type": "number", "description": "ground spells: the least distance from the Hero a mine or patch is laid at, or the field's middle."},
+        "hold": {"type": "number", "description": "ground spells: above 0 for Quicksand, the seconds a creature on foot stepping on a patch is stuck."},
+        "block": {"type": "number", "description": "ground spells: 1 for a field creatures on foot can't enter (Force Field)."},
+        "seek": {"type": "number", "description": "effect spells (berserk): how far a creature looks for another to attack."},
+        "danger": {"type": "number", "description": "teleport spells: the radius counted round the Hero and round each spot tried."},
+        "crowd": {"type": "number", "description": "teleport spells: how many creatures within danger make the Hero jump."},
+        "hurt_danger": {"type": "number", "description": "teleport spells: the radius counted round the Hero instead of danger for hurt_seconds after the Hero is hurt (the larger of the two counts)."},
+        "hurt_seconds": {"type": "number", "description": "teleport spells: how long after the Hero is hurt hurt_danger counts."},
+        "tries": {"type": "number", "description": "teleport spells: how many spots round the Hero are tried."},
+        "leave": {"type": "number", "description": "guest spells: the seconds a guest takes to walk off when its time is up."}
+      }
+    },
+    "levels": {
+      "type": "object",
+      "required": ["basic", "advanced", "expert"],
+      "additionalProperties": false,
+      "properties": {
+        "basic": {"$ref": "#/$defs/values"},
+        "advanced": {"$ref": "#/$defs/values"},
+        "expert": {"$ref": "#/$defs/values"},
+        "ultimate": {"$ref": "#/$defs/values", "description": "The 4th level, reached only once Ultimate Spells are unlocked (docs/ULTIMATE-PLAN.md). max_level is 4 for a spell that has it."}
+      }
+    },
+    "target": {
+      "type": "string",
+      "enum": ["creatures", "hero", "allies"],
+      "description": "effect spells: enemies, the Hero, or the Hero's stacks."
+    },
+    "hero_stat": {
+      "type": "object",
+      "description": "effect spells on the Hero: the stat the effect changes, and how. Without it, move_speed by percent.",
+      "required": ["stat", "kind"],
+      "additionalProperties": false,
+      "properties": {
+        "stat": {"type": "string"},
+        "kind": {"type": "string", "enum": ["flat", "percent"]}
+      }
+    },
+    "roles": {
+      "type": "array",
+      "description": "effect spells on stacks: only stacks of these roles take it.",
+      "items": {"type": "string", "enum": ["attacker", "defender", "support"]}
+    },
+    "creature_effect": {"type": "string", "enum": ["slow", "curse", "weakness", "blind", "disrupt", "forget", "misfortune", "sorrow", "berserk"]},
+    "pick": {"type": "string", "enum": ["nearest", "toughest"], "description": "Which enemy a one-target cast picks."},
+    "level_descriptions": {"type": "array", "minItems": 3, "maxItems": 4, "items": {"type": "string"}},
+    "advanced_one_target": {
+      "type": "string",
+      "description": "The Advanced line when every target comes only at Expert (HoMM3's order, the default)."
+    }
+  },
+  "type": "object",
+  "required": ["spells"],
+  "additionalProperties": false,
+  "properties": {
+    "_meta": {"type": "object"},
+    "spells": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "school",
+          "spell_level",
+          "status",
+          "max_level",
+          "ignores_flags",
+          "chance",
+          "mana_cost"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"},
+          "name": {"type": "string"},
+          "school": {"type": "string", "enum": ["air", "earth", "fire", "water", "all"]},
+          "spell_level": {"type": "integer", "minimum": 1, "maximum": 5},
+          "status": {"type": "string", "enum": ["enabled", "unbuilt", "no_use"]},
+          "behavior": {
+            "type": "string",
+            "description": "A key of SpellManager.BEHAVIORS; the reference check holds it to that."
+          },
+          "target": {"$ref": "#/$defs/target"},
+          "hero_stat": {"$ref": "#/$defs/hero_stat"},
+          "always_offered": {"type": "boolean", "description": "Wherever spells of its level are offered (a shrine) and it can be learned, it is one of the choices, in every Town (Town Portal)."},
+          "name_only": {"type": "boolean", "description": "The game says nothing of this spell but its name: no level, school, cost or what it does (Town Portal). Its texts stay here for whoever edits the file."},
+          "reflect_stat": {"type": "string", "description": "effect spells on the Hero: the stat that reflect (Ultimate) adds to, a chance to throw the hit back."},
+          "roles": {"$ref": "#/$defs/roles"},
+          "creature_effect": {"$ref": "#/$defs/creature_effect"},
+          "pick": {"$ref": "#/$defs/pick"},
+          "slayer_kinds": {
+            "type": "array",
+            "description": "Slayer: creature ids by HoMM3's KING_1, KING_2, KING_3, as VCMI marks them.",
+            "items": {"type": "array", "items": {"type": "string"}}
+          },
+          "on_creatures": {
+            "type": "object",
+            "description": "Rules and texts used instead of the entry's while the option to put protection spells on the creatures is on.",
+            "required": ["target", "description", "level_descriptions", "base", "levels"],
+            "additionalProperties": false,
+            "properties": {
+              "target": {"$ref": "#/$defs/target"},
+              "roles": {"$ref": "#/$defs/roles"},
+              "description": {"type": "string"},
+              "level_descriptions": {"$ref": "#/$defs/level_descriptions"},
+              "advanced_one_target": {"$ref": "#/$defs/advanced_one_target"},
+              "base": {"$ref": "#/$defs/values"},
+              "levels": {"$ref": "#/$defs/levels"}
+            }
+          },
+          "max_level": {"type": "integer", "minimum": 1, "maximum": 4},
+          "base": {"$ref": "#/$defs/values"},
+          "levels": {"$ref": "#/$defs/levels"},
+          "ignores_flags": {"type": "array", "items": {"type": "string"}},
+          "guest_source": {"type": "string", "enum": ["enemy", "stack"], "description": "guest spells: an enemy won over (Hypnotize) or a copy of the Hero's stack (Clone)."},
+          "only_flags": {"type": "array", "items": {"type": "string"}, "description": "When given, the spell hurts only creatures with one of these flags (Destroy Undead)."},
+          "chance": {
+            "type": "object",
+            "required": [
+              "castle",
+              "rampart",
+              "tower",
+              "inferno",
+              "necropolis",
+              "dungeon",
+              "stronghold",
+              "fortress",
+              "conflux"
+            ],
+            "additionalProperties": {"type": "integer", "minimum": 0, "maximum": 100}
+          },
+          "mana_cost": {"type": "integer", "minimum": 0},
+          "description": {"type": "string"},
+          "level_descriptions": {"$ref": "#/$defs/level_descriptions"},
+          "advanced_one_target": {"$ref": "#/$defs/advanced_one_target"}
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "creature_costs.json",
+  "type": "object",
+  "required": ["gold"],
+  "additionalProperties": false,
+  "properties": {
+    "_meta": { "type": "object" },
+    "gold": {
+      "description": "What one creature costs to recruit in Gold, by creature id: what the Freelancer's Guild prices it from.",
+      "type": "object",
+      "additionalProperties": { "type": "integer", "minimum": 0 }
+    }
+  }
+}

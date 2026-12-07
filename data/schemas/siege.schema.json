@@ -1,0 +1,401 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "siege.json",
+  "description": "The enemy castle laid with the map. Points are on HoMM3's 800x556 siege battlefield, in its pixels.",
+  "type": "object",
+  "required": ["_meta", "town", "scale", "strip", "mirror_x", "frame", "gates", "inside", "distance", "tries", "margin", "round", "ragged", "ragged_frequency", "site_clear", "road", "ground", "catapult", "keep", "music", "garrison", "reward", "pieces"],
+  "additionalProperties": false,
+  "$defs": {
+    "point": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "number"}}
+  },
+  "properties": {
+    "_meta": {"type": "object"},
+    "town": {"type": "string", "description": "Whose castle is drawn by default; the rest of the file is its castle."},
+    "towns": {"type": "object", "additionalProperties": {"type": "object", "description": "Any of the keys above, laid over them for this town: dictionaries merged key by key, everything else replaced."}, "description": "Other towns' castles by town id, such as necropolis."},
+    "scale": {"type": "number", "minimum": 1, "description": "Map pixels per battlefield pixel."},
+    "strip": {"type": "integer", "minimum": 1, "description": "Battlefield pixels per upright slice; each slice sorts with the units by its own foot."},
+    "frame": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"type": "number"}, "description": "The battlefield rectangle [x, y, width, height] the castle fills on the map."},
+    "mirror_x": {"type": "number", "description": "Every piece is drawn again mirrored across this upright line, in battlefield pixels."},
+    "gates": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/point"}, "description": "Where each road ends, in front of a gate; the first is where the siege command goes."},
+    "inside": {"$ref": "#/$defs/point", "description": "A spot in the courtyard, where the siege_inside command goes."},
+    "distance": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "number", "minimum": 0, "maximum": 1}, "description": "Shares of the way from the start to the map's edge it lies between."},
+    "tries": {"type": "integer", "minimum": 1, "description": "Spots tried before the map has no castle."},
+    "margin": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"type": "integer", "minimum": 0}, "description": "Cleared grass tiles beyond the frame: [west, north, east, south]."},
+    "round": {"type": "number", "minimum": 1, "description": "How square the grass patch is: 2 an oval, higher squarer."},
+    "ragged": {"type": "number", "minimum": 0, "maximum": 1, "description": "How far the patch's edge bites in, as a share of the way to its middle."},
+    "ragged_frequency": {"type": "number", "minimum": 0, "description": "Noise frequency of the ragged edge, per tile."},
+    "site_clear": {"type": "integer", "minimum": 0, "description": "Tiles kept between the cleared patch and a region's middle, where roads begin."},
+    "road": {"enum": ["dirt", "gravel", "cobble"], "description": "The roads to the gates."},
+    "patch_terrain": {"type": "string", "description": "The ground of the cleared patch round the castle, a terrain id such as grass or snow. Grass when left out."},
+    "mines": {
+      "type": "object",
+      "description": "Land mines shown in front of the walls (Tower). Only the Hero sets one off; it blows once and is gone for the run. Left out: no mines.",
+      "required": ["art", "blast", "sound", "scale", "count", "near", "far", "spacing", "gate_clear", "reach", "damage"],
+      "additionalProperties": false,
+      "properties": {
+        "art": {"type": "string", "description": "AssetDB animation of a mine, drawn flat at its anchor."},
+        "blast": {"type": "string", "description": "AssetDB animation played once where a mine goes off."},
+        "sound": {"type": "string", "description": "AudioDB sound of a mine going off."},
+        "scale": {"type": "number", "exclusiveMinimum": 0, "description": "Drawn size of a mine and its blast against the art."},
+        "count": {"type": "integer", "minimum": 0, "description": "Mines on each side, west and east."},
+        "near": {"type": "number", "minimum": 0, "description": "Least distance out from the walls' foot, battlefield pixels."},
+        "far": {"type": "number", "minimum": 0, "description": "Greatest distance out from the walls' foot, battlefield pixels."},
+        "spacing": {"type": "number", "minimum": 0, "description": "Least distance between two mines, battlefield pixels."},
+        "gate_clear": {"type": "number", "minimum": 0, "description": "No mine this near a road's end in front of a gate, battlefield pixels."},
+        "reach": {"type": "number", "minimum": 0, "description": "How near the Hero's feet set a mine off, map pixels."},
+        "damage": {"type": "number", "minimum": 0, "description": "What a mine does to the Hero."}
+      }
+    },
+    "dwellings": {
+      "type": "object",
+      "description": "Creature dwellings standing in the courtyard, one for each creature level the garrison can field.",
+      "required": ["art", "door_below", "flipped", "spots"],
+      "additionalProperties": false,
+      "properties": {
+        "door_below": {"type": "number", "minimum": 0, "description": "How far under a dwelling's foot its defenders come out, battlefield pixels."},
+        "flipped": {"type": "array", "items": {"type": "integer", "minimum": 1, "maximum": 7}, "description": "Creature levels whose dwelling is drawn mirrored, so its front faces into the courtyard."},
+        "art": {"type": "string", "pattern": "%s", "description": "The dwelling's picture; %s is the id of the town's unupgraded creature of that level. None is drawn without the art."},
+        "spots": {"type": "array", "minItems": 7, "maxItems": 7, "items": {"$ref": "#/$defs/point"}, "description": "Each picture's top left corner, by creature level 1 to 7. Not mirrored."}
+      }
+    },
+    "courtyard": {
+      "type": "object",
+      "description": "The ground inside the walls, cut from the battle background.",
+      "required": ["art", "grow"],
+      "additionalProperties": false,
+      "properties": {
+        "art": {"type": "string", "description": "The whole battle background, 800x556."},
+        "grow": {"type": "integer", "minimum": 0, "description": "Ground cells it reaches under the walls."}
+      }
+    },
+    "ground": {
+      "type": "object",
+      "description": "What the castle does to movement. Distances are in battlefield pixels.",
+      "required": ["cell", "margin", "gates", "route_every", "slide_min", "straight_slack", "look_ahead", "hop_wait", "wall_foot_cells", "jam_seconds", "jam_pace", "hop_reach", "hop_seconds", "hop_height", "moat_speed", "moat_damage", "moat_tick", "ally_rejoin_seconds"],
+      "additionalProperties": false,
+      "properties": {
+        "cell": {"type": "integer", "minimum": 1, "description": "A ground cell's side. A cell is blocked where a wall is drawn solid over it."},
+        "margin": {"type": "number", "minimum": 0, "description": "Ground routed round beyond the frame."},
+        "base_only": {
+          "type": "object",
+          "description": "Pieces of these groups block only near their foot: in each column of a piece's picture, the solid pixels within depth of its lowest solid one. Above that, units walk behind and under the picture. Left out: every solid pixel blocks.",
+          "required": ["groups", "depth"],
+          "additionalProperties": false,
+          "properties": {
+            "groups": {"type": "array", "items": {"type": "string"}, "description": "The pieces' group names, such as keep."},
+            "depth": {"type": "number", "minimum": 0, "description": "How far up from a column's lowest solid pixel the piece still blocks, in battlefield pixels."}
+          }
+        },
+        "static_give": {"type": "integer", "minimum": 0, "description": "A static wall's cells within this many cells of a breakable section give way with it, so the static wall drawn behind a breach doesn't plug it. 0 or left out: only where the two overlap."},
+        "gates": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["section", "box"],
+            "additionalProperties": false,
+            "properties": {
+              "section": {"type": "string", "description": "Named with _west, and _east for its mirror image."},
+              "box": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"type": "number"}, "description": "The passage [x, y, width, height], shut until the gate opens."}
+            }
+          }
+        },
+        "route_every": {"type": "number", "minimum": 0, "description": "Seconds between new ways round the walls while the Hero moves."},
+        "route_cells_a_frame": {"type": "integer", "minimum": 0, "description": "Cells of a new way worked out each frame while the old one still serves; 0 works it all out at once."},
+        "slide_min": {"type": "number", "minimum": 0, "maximum": 1, "description": "Below this share of a step running along a wall, a unit walking into it stops instead of sliding."},
+        "straight_slack": {"type": "integer", "minimum": 0, "description": "Cells a way may be longer than a straight line and still be walked straight."},
+        "look_ahead": {"type": "integer", "minimum": 1, "description": "Cells ahead along the way a unit aims at, for smoother turns."},
+        "hop_wait": {"type": "number", "minimum": 0, "description": "Seconds an enemy with no way in waits at the wall before hopping over."},
+        "wall_foot_cells": {"type": "number", "minimum": 0.1, "description": "How close to the wall, in cells, an enemy with no way in counts as waiting at its foot."},
+        "jam_seconds": {"type": "number", "minimum": 0.1, "description": "How long an enemy going round to an opening is watched at a time; too slow over it, and it climbs instead, so gates don't become chokepoints."},
+        "jam_pace": {"type": "number", "minimum": 0, "maximum": 1, "description": "The share of its own pace along the way below which an enemy counts as jammed."},
+        "hop_reach": {"type": "number", "minimum": 0, "description": "The thickest wall an enemy hops."},
+        "hop_seconds": {"type": "number", "minimum": 0.05, "description": "How long a hop over the wall takes."},
+        "hop_height": {"type": "number", "minimum": 0, "description": "How high a hopping enemy's picture rises, in map pixels."},
+        "moat_speed": {"type": "number", "minimum": 0, "maximum": 1, "description": "What the Hero's and allies' speed is multiplied by in the moat."},
+        "moat_damage": {"type": "number", "minimum": 0, "description": "Damage to the Hero per tick in the moat."},
+        "moat_tick": {"type": "number", "minimum": 0.05, "description": "Seconds between moat hits."},
+        "moat_cost": {"type": "number", "minimum": 1, "description": "How many steps a step through the moat counts as on an enemy's way round the castle (1: no aversion). Optional, 1 when left out."},
+        "ally_rejoin_seconds": {"type": "number", "minimum": 0, "description": "Seconds an ally cut off by a wall waits before rejoining beside the Hero."}
+      }
+    },
+    "catapult": {
+      "type": "object",
+      "description": "Catapults the Hero sets up outside the walls to break the gates and sections. Distances are in map pixels unless said.",
+      "required": ["sites", "clear", "art", "scale", "stone", "hit", "per_level", "toughness", "place_reach", "fire_reach", "reload", "aim", "reload_fade", "release", "stone_gap", "stone_seconds", "stone_height", "release_height", "miss_spread", "miss_scale", "accuracy", "marker_radius", "marker_color", "ring_color", "sound_place", "sound_throw", "sound_hit", "sound_miss", "none_text", "first_week", "week_text"],
+      "additionalProperties": false,
+      "properties": {
+        "sites": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/point"}, "description": "Where catapults can stand on the west side, on the battlefield; the east side's are their mirror images."},
+        "clear": {"type": "integer", "minimum": 0, "description": "Tiles of grass kept clear round each site."},
+        "art": {"type": "string", "pattern": "^ui/siege/"},
+        "scale": {"type": "number", "minimum": 0.05, "description": "The catapult's drawn size against its art."},
+        "stone": {"type": "string", "pattern": "^ui/siege/"},
+        "hit": {"type": "string", "pattern": "^ui/siege/", "description": "The burst where a stone lands."},
+        "per_level": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"type": "integer", "minimum": 0}, "description": "Catapults for the run by Ballistics level, from none to Expert."},
+        "bought": {"type": "integer", "minimum": 0, "description": "Catapults the Blacksmith's Catapult gives for the run, when Ballistics gives fewer."},
+        "toughness": {"type": "integer", "minimum": 1, "description": "Points a gate or section takes to break; it shows damaged in between."},
+        "place_reach": {"type": "number", "minimum": 0, "description": "How close to an empty site the Hero sets up a catapult."},
+        "fire_reach": {"type": "number", "minimum": 0, "description": "The ring round a catapult the Hero stands in for it to throw."},
+        "reload": {"type": "number", "minimum": 0.1, "description": "Seconds a catapult takes to reload after a throw, with or without the Hero. No skill changes it."},
+        "aim": {"type": "number", "minimum": 0, "description": "Seconds a loaded catapult aims while the Hero stays in its ring before it throws; leaving pauses it. No skill changes it."},
+        "reload_fade": {"type": "number", "minimum": 0, "maximum": 1, "description": "How faint the ring is drawn while reloading."},
+        "reload_tint": {"type": "number", "minimum": 0, "maximum": 1, "description": "How dark the catapult is drawn while reloading (1: as ever)."},
+        "release": {"type": "number", "minimum": 0, "description": "Seconds into the throw when the stone leaves."},
+        "stone_gap": {"type": "number", "minimum": 0, "description": "Seconds between the stones of one throw."},
+        "stone_seconds": {"type": "number", "minimum": 0.05, "description": "How long a stone flies."},
+        "stone_height": {"type": "number", "minimum": 0, "description": "How high a stone's arc rises."},
+        "release_height": {"type": "number", "minimum": 0, "description": "How far above the catapult's foot the stone leaves."},
+        "miss_spread": {"type": "number", "minimum": 0, "description": "How far from its mark a missing stone lands, at most."},
+        "miss_scale": {"type": "number", "minimum": 0, "description": "The burst's size for a miss."},
+        "accuracy": {
+          "type": "array", "minItems": 4, "maxItems": 4,
+          "description": "By Ballistics level from none to Expert.",
+          "items": {
+            "type": "object",
+            "required": ["gate", "wall", "stones", "damage"],
+            "additionalProperties": false,
+            "properties": {
+              "gate": {"type": "number", "minimum": 0, "maximum": 1, "description": "Chance a stone hits the gate."},
+              "wall": {"type": "number", "minimum": 0, "maximum": 1, "description": "Chance a stone hits a section."},
+              "stones": {"type": "integer", "minimum": 1, "description": "Stones per throw."},
+              "damage": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number", "minimum": 0}, "description": "Odds a hit does 0, 1 or 2 points."}
+            }
+          }
+        },
+        "marker_radius": {"type": "number", "minimum": 0, "description": "The flat mark on an empty site."},
+        "marker_color": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"type": "number"}},
+        "sparkle": {
+          "type": "object",
+          "description": "Glints twinkling over an empty site while the castle stands: count at once, each a small cross of arm length size (map px) that brightens and fades over seconds, then shows elsewhere on the mark.",
+          "required": ["count", "size", "seconds", "color"],
+          "additionalProperties": false,
+          "properties": {
+            "count": {"type": "integer", "minimum": 0},
+            "size": {"type": "number", "minimum": 0},
+            "seconds": {"type": "number", "minimum": 0.1},
+            "color": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"type": "number"}}
+          }
+        },
+        "ring_color": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"type": "number"}},
+        "sound_place": {"type": "string"},
+        "sound_throw": {"type": "string"},
+        "sound_hit": {"type": "string"},
+        "sound_miss": {"type": "string"},
+        "none_text": {"type": "string", "description": "Shown when the Hero rides onto a site with no catapult left to set up."},
+        "first_week": {"type": "integer", "minimum": 1, "description": "The first Week catapults can be set up in (stage 5: not in Week 1, so the castle can't be taken that early)."},
+        "week_text": {"type": "string", "description": "Shown when the Hero rides onto a site before first_week."}
+      }
+    },
+    "keep": {
+      "type": "object",
+      "description": "The flag on the keep that takes the castle (stage 5).",
+      "required": ["reach", "seconds", "sink", "pole", "pole_height", "pole_width", "pole_color", "flag", "flag_scale", "won_text", "unlocked_text"],
+      "additionalProperties": false,
+      "properties": {
+        "reach": {"type": "number", "minimum": 0, "description": "How far beyond the keep's picture each way, in map pixels, the oval reaches in which the Hero (inside the walls) raises the flag."},
+        "seconds": {"type": "number", "minimum": 0.1, "description": "Seconds at the keep, in all, to raise the flag."},
+        "zone": {
+          "type": "object",
+          "description": "The line round the oval the Hero raises the flag in, on the ground under the castle's pictures: its color and width (pixels). It shows only while the Hero is raising the flag, fading in and out over fade_seconds.",
+          "additionalProperties": false,
+          "required": ["color", "width"],
+          "properties": {
+            "color": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"type": "number"}},
+            "width": {"type": "number", "minimum": 0.5},
+            "fade_seconds": {"type": "number", "minimum": 0}
+          }
+        },
+        "sink": {"type": "number", "minimum": 0, "description": "How fast the flag sinks away from the keep, as a share of its rising speed."},
+        "pole": {"$ref": "#/$defs/point", "description": "The pole's foot on the keep's top, on the battlefield."},
+        "pole_height": {"type": "number", "minimum": 1, "description": "In battlefield pixels."},
+        "pole_width": {"type": "number", "minimum": 0.5},
+        "pole_color": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"type": "number"}},
+        "flag": {"type": "string", "pattern": "^ui/siege/"},
+        "flag_scale": {"type": "number", "minimum": 0.05, "description": "The flag's size against its art."},
+        "rising": {
+          "type": "object",
+          "description": "Shows the flag being raised, with no ring or bar (owner): text is announced when it starts rising, at most once each text_gap seconds; a glow of glow_radius map px pulses behind the flag every pulse_seconds while it rises, held at sinking_glow of its strength while it sinks.",
+          "required": ["text", "text_gap", "glow_radius", "glow_color", "pulse_seconds", "sinking_glow"],
+          "additionalProperties": false,
+          "properties": {
+            "text": {"type": "string"},
+            "text_gap": {"type": "number", "minimum": 0},
+            "glow_radius": {"type": "number", "minimum": 0},
+            "glow_color": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"type": "number"}},
+            "pulse_seconds": {"type": "number", "minimum": 0.1},
+            "sinking_glow": {"type": "number", "minimum": 0, "maximum": 1}
+          }
+        },
+        "fireworks": {
+          "type": "object",
+          "description": "Small firework bursts over the keep when the castle is taken. Left out: none.",
+          "required": ["bursts", "seconds", "life", "sparks", "radius", "fall", "spread", "colors"],
+          "additionalProperties": false,
+          "properties": {
+            "bursts": {"type": "integer", "minimum": 1},
+            "seconds": {"type": "number", "minimum": 0, "description": "The bursts start spread evenly over this long."},
+            "life": {"type": "number", "minimum": 0.05, "description": "Seconds each burst lasts."},
+            "sparks": {"type": "integer", "minimum": 1, "description": "Streaks in each burst."},
+            "radius": {"type": "number", "minimum": 1, "description": "How far a burst's sparks fly, in map pixels."},
+            "fall": {"type": "number", "minimum": 0, "description": "How far a burst sinks over its life, in map pixels."},
+            "spread": {"$ref": "#/$defs/point", "description": "How far from the pole's top a burst may be: either side, and above."},
+            "colors": {"type": "array", "minItems": 1, "items": {"type": "string", "pattern": "^[0-9a-fA-F]{6}$"}}
+          }
+        },
+        "won_text": {"type": "string", "description": "Shown when the flag is up; %s is the town's name."},
+        "unlocked_text": {"type": "string", "description": "Added to won_text when taking the castle unlocks its Town; %s is the town's name."}
+      }
+    },
+    "music": {
+      "type": "object",
+      "description": "The castle's music (stage 5).",
+      "required": ["siege", "fade", "linger", "again_after", "won", "won_dip_db", "won_dip_fade"],
+      "additionalProperties": false,
+      "properties": {
+        "siege": {"type": "string", "pattern": "^music/", "description": "Plays while the Hero is by the walls (near)."},
+        "fade": {"type": "number", "minimum": 0, "description": "Seconds the crossfade into and out of the siege music takes."},
+        "linger": {"type": "number", "minimum": 0, "description": "Seconds the siege music plays on after the Hero leaves the castle's reach; coming back sooner keeps it."},
+        "again_after": {"type": "number", "minimum": 0, "description": "Seconds after the combat music came back before the siege music may start again."},
+        "near": {"type": "number", "minimum": 0, "description": "The siege music starts with the Hero within this many pixels of the walls. Left out: the garrison's near."},
+        "again_growth": {"type": "number", "minimum": 1, "description": "Each time the siege music has played, the wait before it may start again is this many times longer."},
+        "won": {"type": "string", "pattern": "^music/", "description": "Plays once when the flag is up, over the music."},
+        "won_dip_db": {"type": "number", "maximum": 0, "description": "How far the music is turned down while won plays."},
+        "won_dip_fade": {"type": "number", "minimum": 0, "description": "Seconds the music takes to dip, and to come back after."}
+      }
+    },
+    "reward": {
+      "type": "object",
+      "description": "What taking the castle gives besides the Town unlock (stage 6).",
+      "required": ["artifact_by_week"],
+      "additionalProperties": false,
+      "properties": {
+        "artifact_by_week": {
+          "type": "array",
+          "minItems": 1,
+          "description": "The class of the artifact dropped at the keep, by the Week the castle is taken: each entry holds from its Week on; before the first, the first.",
+          "items": {
+            "type": "object",
+            "required": ["from", "class"],
+            "additionalProperties": false,
+            "properties": {
+              "from": {"type": "integer", "minimum": 1},
+              "class": {"type": "string", "enum": ["treasure", "minor", "major", "relic"]}
+            }
+          }
+        },
+        "by_difficulty": {
+          "type": "object",
+          "description": "By difficulty id: how many artifacts drop at the keep (artifacts), and how many Weeks later than the real one artifact_by_week is read (weeks_ahead), so harder games give more and better ones. A difficulty left out gives one, by the real Week.",
+          "additionalProperties": {
+            "type": "object",
+            "required": ["artifacts", "weeks_ahead"],
+            "additionalProperties": false,
+            "properties": {
+              "artifacts": {"type": "integer", "minimum": 1},
+              "weeks_ahead": {"type": "integer", "minimum": 0}
+            }
+          }
+        }
+      }
+    },
+    "garrison": {
+      "type": "object",
+      "description": "The castle's defenders and its towers' arrows (stage 4). Distances are in map pixels unless said.",
+      "required": ["near", "leash", "wave_share", "size", "level_by_week", "upgraded_per_week", "upgraded_most", "trickle", "trickle_unbreached", "unbreached_xp", "shooter_reach", "shooter_wall_cells", "home_slack", "door", "towers"],
+      "additionalProperties": false,
+      "properties": {
+        "near": {"type": "number", "minimum": 0, "description": "How close to the castle's frame the Hero wakes the garrison; the trickle and towers run and waves thin while they stay this close."},
+        "leash": {"type": "number", "minimum": 0, "description": "Defenders come out after the Hero only while the Hero is this close to the castle's frame."},
+        "wave_share": {"type": "number", "minimum": 0, "maximum": 1, "description": "The share of their size waves come at while the Hero is near."},
+        "size": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "integer", "minimum": 0}, "description": "Full size: [in the first Week, more each Week, most]."},
+        "level_by_week": {"type": "array", "minItems": 1, "items": {"type": "integer", "minimum": 1, "maximum": 7}, "description": "The highest creature level in the garrison by the run's Week; the last holds after."},
+        "upgraded_per_week": {"type": "number", "minimum": 0, "description": "The chance a defender is upgraded grows this much each Week after the first."},
+        "upgraded_most": {"type": "number", "minimum": 0, "maximum": 1},
+        "by_towns": {
+          "type": "object",
+          "description": "What the siege gains with the Towns unlocked, in full once every Town that can be unlocked is (from none with one Town); it grows no further.",
+          "additionalProperties": false,
+          "properties": {
+            "note": {"type": "string"},
+            "size": {"type": "number", "minimum": 0, "description": "Share added to the garrison's full size and its most."},
+            "level": {"type": "integer", "minimum": 0, "maximum": 6, "description": "Levels added to the highest creature level (never above 7)."},
+            "upgraded": {"type": "number", "minimum": 0, "maximum": 1, "description": "Added to the chance a defender is upgraded, and to upgraded_most."},
+            "tower_damage": {"type": "number", "minimum": 0, "description": "Share added to the towers' arrow damage."}
+          }
+        },
+        "trickle": {"type": "number", "minimum": 0.1, "description": "Seconds between defenders coming out of the keep while the garrison is short and the Hero is not at the keep."},
+        "trickle_unbreached": {"type": "number", "minimum": 0.1, "description": "The trickle's seconds instead, until a gate or wall section is open."},
+        "unbreached_xp": {"type": "number", "minimum": 0, "maximum": 1, "description": "The share of its Experience a defender sent out by the trickle before the walls are breached gives."},
+        "shooter_reach": {"type": "number", "minimum": 0, "description": "Added to a garrison shooter's own shooting distance, to reach over the walls."},
+        "shooter_wall_cells": {"type": "integer", "minimum": 0, "description": "Shooters' posts lie within this many ground cells of a wall."},
+        "home_slack": {"type": "number", "minimum": 0, "description": "How near its post, beyond its own radius, a defender counts as there."},
+        "door": {"$ref": "#/$defs/point", "description": "Where the trickle leaves the keep, on the battlefield (the nearest open ground)."},
+        "towers": {
+          "type": "object",
+          "required": ["shooter", "posts", "shoot_height", "interval", "reach", "speed", "like"],
+          "additionalProperties": false,
+          "properties": {
+            "shooter": {"type": "string", "description": "The town's creature standing in each tower; the arrows are its shots and sounds."},
+            "posts": {
+              "type": "array",
+              "minItems": 1,
+              "description": "The towers of the west side, each mirrored for the east unless middle.",
+              "items": {
+                "type": "object",
+                "required": ["stand", "covers"],
+                "additionalProperties": false,
+                "properties": {
+                  "stand": {"$ref": "#/$defs/point", "description": "The shooter's feet, on the battlefield."},
+                  "middle": {"type": "boolean", "description": "Stands on mirror_x: one shooter, not mirrored."},
+                  "cut": {"type": "number", "description": "Battlefield y below which the shooter is not drawn: its battlement's top. Its feet when left out."},
+                  "own_side": {"type": "boolean", "description": "Each of the pair shoots only at targets on its own side of mirror_x."},
+                  "covers": {
+                    "type": "array",
+                    "description": "Pictures drawn over the shooter, such as the battlement.",
+                    "items": {
+                      "type": "object",
+                      "required": ["art", "at"],
+                      "additionalProperties": false,
+                      "properties": {
+                        "art": {"type": "string"},
+                        "at": {"$ref": "#/$defs/point"},
+                        "rows": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "integer", "minimum": 0}, "description": "Only these rows of the picture, from and to."},
+                        "both": {"type": "boolean", "description": "Also its mirror image across mirror_x."}
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "shoot_height": {"type": "number", "minimum": 0, "description": "How far above the shooter's feet the arrow leaves, in battlefield pixels."},
+            "interval": {"type": "number", "minimum": 0.1, "description": "Seconds between one tower's arrows."},
+            "reach": {"type": "number", "minimum": 0},
+            "speed": {"type": "number", "minimum": 1, "description": "The arrow's speed, in map pixels a second."},
+            "like": {"type": "string", "description": "A creature of the town whose damage an arrow does."}
+          }
+        }
+      }
+    },
+    "pieces": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["art", "at"],
+        "additionalProperties": false,
+        "properties": {
+          "art": {"type": "string", "pattern": "^ui/siege/"},
+          "at": {"$ref": "#/$defs/point", "description": "The picture's top left corner."},
+          "flat": {"type": "boolean", "description": "Lies on the ground under every unit, as the moat."},
+          "group": {"type": "string", "description": "Pieces of one group are joined first and sort as one, such as a tower and its roof."},
+          "section": {"type": "string", "description": "A wall section that breaks, named with _west, and _east for its mirror image."},
+          "static": {"type": "boolean", "description": "An unbreakable wall that gives way where a broken section overlaps it. Other unbreakable pieces never give way."},
+          "moat": {"type": "boolean", "description": "The moat's water."},
+          "bridge": {"type": "string", "description": "A gate's drawbridge: drawn, and keeping the moat under it dry, only while that gate is open."},
+          "damaged": {"type": "string", "pattern": "^ui/siege/", "description": "A section's picture once hit but still standing."},
+          "destroyed": {"type": "string", "pattern": "^ui/siege/", "description": "A section's picture once broken; on a bridge, the broken gate's."}
+        }
+      },
+      "description": "Back to front."
+    }
+  }
+}

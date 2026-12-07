@@ -1,0 +1,49 @@
+{
+  "_meta": {
+    "sources": "tiers.*.cost: 1000 Gold a tier (by design) and Horn of the Abyss's spell research cost, 2 each of Mercury, Sulfur, Crystal and Gems a spell level (heroes.thelazy.net). A card rerolled or banished isn't offered again at that level-up, as in Horn of the Abyss's spell research.",
+    "design": "Guild levels 4 and 5 add only mana; Full Mana taken out (the full_start rule kept for later); day_one_scholar; the researches' tiers, spots, names, texts and pictures (set with tools/mage_guild_page.py).",
+    "made_up": "The charges, mana_on_level_up 10, favored_weight 3, and the texts' first wording.",
+    "history": "Why a number is what it is: git log of this file."
+  },
+  "tiers": [
+    {"tier": 1, "cost": {"mercury": 2, "sulfur": 2, "crystal": 2, "gems": 2, "gold": 1000}},
+    {"tier": 2, "cost": {"mercury": 4, "sulfur": 4, "crystal": 4, "gems": 4, "gold": 2000}},
+    {"tier": 3, "cost": {"mercury": 6, "sulfur": 6, "crystal": 6, "gems": 6, "gold": 3000}}
+  ],
+  "texts": {
+    "research_more": "Bought once, for this Town's Heroes only, and kept for good.",
+    "rolled_name": "A rolled scroll",
+    "upgrade_text": "+1 %s for every Hero of this Town at the start of each run, for good. It can be bought again and again; each point costs more than the last.",
+    "mana_name": "Mana",
+    "mana_plate": "Mana +%s/s",
+    "mana_text": "Mana for this Town's Heroes: +%s each second",
+    "mana_more": "Each level of the Mage Guild adds to it.",
+    "spells_list": "A book of every spell in the game: what each does at every level, and what it costs.",
+    "skills_list": "Every secondary skill in the game and what each of its levels does.",
+    "list_more": "Only for reading: nothing is bought here."
+  },
+  "researches": [
+    {"id": "reroll_1", "icon": "spell/view_air", "name": "Reroll", "tier": 1, "rerolls": 1,
+      "text": "Once in each run, draw the skills offered at a level-up again. The spell offered stays."},
+    {"id": "banish_1", "icon": "spell/summon_boat", "name": "Banish", "tier": 1, "banishes": 1,
+      "text": "Once in each run, banish a skill offered at a level-up: it isn't offered again in that run, and another takes its place."},
+    {"id": "skill_slot_1", "icon": "spell/water_walk", "name": "Seventh Skill", "tier": 2, "skill_slots": 1,
+      "text": "The Hero can learn a seventh secondary skill."},
+    {"id": "reroll_2", "icon": "spell/view_earth", "name": "Second Reroll", "tier": 2, "requires": "reroll_1", "rerolls": 1,
+      "text": "A second reroll in each run: 2 in all."},
+    {"id": "single_reroll", "icon": "skill/air_magic", "name": "Careful Reroll", "tier": 2, "requires": "reroll_1", "single_reroll": 1,
+      "text": "A reroll draws only the chosen skill again and keeps the other."},
+    {"id": "mana_on_level_up", "icon": "skill/air_magic_advanced", "name": "Magic Insight", "tier": 2, "mana_on_level_up": 10,
+      "text": "Each level-up grants 10 mana instantly."},
+    {"id": "skill_slot_2", "icon": "spell/fly", "name": "Eighth Skill", "tier": 3, "requires": "skill_slot_1", "skill_slots": 1,
+      "text": "The Hero can learn an eighth secondary skill."},
+    {"id": "banish_2", "icon": "spell/scuttle_boat", "name": "Second Banish", "tier": 3, "requires": "banish_1", "banishes": 1,
+      "text": "A second banish in each run: 2 in all."},
+    {"id": "favored_skill", "icon": "spell/disguise", "name": "Favored Skill", "tier": 3, "favored_weight": 3, "unlock": "skills",
+      "text": "Pick a secondary skill on New Game: it is offered 3 times as often at level-ups."},
+    {"id": "sure_upgrade", "icon": "skill/air_magic_expert", "name": "Steady Study", "tier": 2, "sure_upgrade": 1, "spot": [52, 426],
+      "text": "One of the skills offered on level-up is always an existing skill the Hero has."},
+    {"id": "scholar_start", "icon": "ui/map_object/scholar", "name": "Extra Scholar", "tier": 1, "day_one_scholar": 1,
+      "text": "An extra Scholar spawns on Day 1 of each run.\nTouching the Scholar raises one random known spell a level."}
+  ]
+}

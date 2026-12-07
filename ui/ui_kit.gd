@@ -1,0 +1,158 @@
+class_name UIKit
+extends RefCounted
+## The shared theme: colors, sizes and font come from homm3_theme.tres, and the
+## textures and fonts are added here from AssetDB so imported art replaces them.
+
+const THEME_PATH := "res://ui/homm3_theme.tres"
+## Which of HoMM3's fonts each kind of text uses; "" is everything else. The main
+## menu's captions keep their own: it is closer to the words painted on the art.
+const FONTS := {
+	"": "medium", "HommTitle": "big", "HommCardName": "small",
+	"HommOutlinedLabel": "small", "HommBookInk": "small", "HommHighScore": "hiscore",
+	"HommSmallButton": "small", "HommSpellName": "tiny", "HommSpellLine": "tiny",
+}
+
+static var _theme: Theme
+## The engine's default Label font before _share_fonts: [font, size].
+static var _engine_label_font: Array = []
+
+
+## The game's theme, built once from homm3_theme.tres and the imported art.
+static func theme() -> Theme:
+	if _theme == null:
+		_theme = _build()
+		_share_fonts(_theme)
+		# A static would outlive the renderer and leak its textures at exit.
+		var root := (Engine.get_main_loop() as SceneTree).root
+		if not root.tree_exiting.is_connected(reload):
+			root.tree_exiting.connect(reload, CONNECT_ONE_SHOT)
+	return _theme
+
+
+## A size from the UIKit section of the theme.
+static func size(name: String) -> int:
+	return theme().get_constant(name, "UIKit")
+
+
+## Rebuild from the files on disk. Controls made earlier keep the old theme.
+static func reload() -> void:
+	_theme = null
+	_share_fonts(null)
+
+
+## The dark sheet a window lays over what is behind it, added to holder.
+static func add_dim(holder: Control) -> ColorRect:
+	var dim := ColorRect.new()
+	dim.color = theme().get_color("dialog_dim", "UIKit")
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	holder.add_child(dim)
+	return dim
+
+
+## Sets a screen up to hold one window: the theme, the whole view, the dark sheet
+## and a container that keeps the window in the middle, which is returned.
+## while_paused: it goes on running while the game is paused.
+static func center_window(screen: Control, while_paused := true) -> CenterContainer:
+	screen.theme = theme()
+	if while_paused:
+		screen.process_mode = Node.PROCESS_MODE_ALWAYS
+	screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_dim(screen)
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	screen.add_child(center)
+	return center
+
+
+## Uses the game's pointer, for the arrow and the pointing hand alike.
+static func apply_cursor() -> void:
+	# Also for the pointing hand, or Windows' own shows over what can be clicked.
+	for shape: Input.CursorShape in [Input.CURSOR_ARROW, Input.CURSOR_POINTING_HAND]:
+		Input.set_custom_mouse_cursor(AssetDB.get_texture("ui/cursor"), shape)
+	# Input would otherwise hold the texture past the renderer's shutdown.
+	var root := (Engine.get_main_loop() as SceneTree).root
+	var release := func() -> void:
+		for shape: Input.CursorShape in [Input.CURSOR_ARROW, Input.CURSOR_POINTING_HAND]:
+			Input.set_custom_mouse_cursor(null, shape)
+	if not root.tree_exiting.is_connected(release):
+		root.tree_exiting.connect(release, CONNECT_ONE_SHOT)
+
+
+# A copy of the theme file with the imported art's buttons, frames and fonts.
+static func _build() -> Theme:
+	var result: Theme = (load(THEME_PATH) as Theme).duplicate()
+	var button := result.get_constant("button_margin", "UIKit")
+	for state: String in ["normal", "hover", "pressed", "disabled", "focus"]:
+		result.set_stylebox(state, "HommButton", _box("ui/button_" + state, button))
+	result.set_stylebox("hover_pressed", "HommButton", result.get_stylebox("pressed", "HommButton"))
+	var panels := {
+		"HommWindow": ["ui/window_frame", "window_margin"],
+		"HommTitleBar": ["ui/window_title", "title_margin"],
+		"HommPanel": ["ui/panel_bg", "panel_margin"],
+		"HommStatusBar": ["ui/status_bar", "status_margin"],
+		"HommTooltip": ["ui/tooltip", "tooltip_margin"],
+	}
+	for type: String in panels:
+		var margin := result.get_constant(panels[type][1], "UIKit")
+		result.set_stylebox("panel", type, _box(panels[type][0], margin))
+	# HommTooltip draws its own background.
+	result.set_stylebox("panel", "TooltipPanel", StyleBoxEmpty.new())
+	_add_fonts(result)
+	return result
+
+
+# A Label not yet in a window measures itself with the default theme's Label
+# font, whatever its theme_type_variation (Godot reads that once in a window).
+# Sized then, it can't be smaller than that font's line: Godot's own was 23
+# pixels, so a game label sized before add_child kept a taller box than asked
+# and its text sat low in it. With the game's smallest font there, any box at
+# least that tall is kept; one too small for its real font grows in the window,
+# as it would anyway. null puts the engine's font back, at exit, so the game's
+# font texture doesn't outlive the renderer. Every game label has UIKit's theme
+# from a parent or its own, so this font is never drawn.
+static func _share_fonts(source: Theme) -> void:
+	var shared := ThemeDB.get_default_theme()
+	if _engine_label_font.is_empty():
+		_engine_label_font = [shared.get_font("font", "Label") if shared.has_font("font", "Label") else null,
+				shared.get_font_size("font_size", "Label") if shared.has_font_size("font_size", "Label") else -1]
+	var smallest: Font = null
+	if source != null:
+		for type: String in FONTS:
+			var font: Font = AssetDB.get_font("ui/font/" + FONTS[type])
+			if font != null and (smallest == null or font.get_height() < smallest.get_height()):
+				smallest = font
+	if smallest == null:
+		shared.set_font("font", "Label", _engine_label_font[0])
+		shared.set_font_size("font_size", "Label", _engine_label_font[1])
+	else:
+		shared.set_font("font", "Label", smallest)
+		shared.set_font_size("font_size", "Label", (smallest as FontFile).fixed_size)
+
+
+# The game's fonts carry their own shadow, so the theme's shadows and outlines go.
+static func _add_fonts(result: Theme) -> void:
+	for type: String in FONTS:
+		var font: Font = AssetDB.get_font("ui/font/" + FONTS[type])
+		if font == null:
+			continue
+		if type.is_empty():
+			result.default_font = font
+			result.default_font_size = font.fixed_size
+			result.set_color("font_shadow_color", "Label", Color.TRANSPARENT)
+			continue
+		result.set_font("font", type, font)
+		result.set_font_size("font_size", type, font.fixed_size)
+		result.set_constant("outline_size", type, 0)
+		result.set_color("font_shadow_color", type, Color.TRANSPARENT)
+
+
+# Nine-slice: the margin is both the fixed border and the space kept for content.
+static func _box(id: String, margin: int) -> StyleBoxTexture:
+	var box := StyleBoxTexture.new()
+	box.texture = AssetDB.get_texture(id)
+	box.set_texture_margin_all(margin)
+	box.set_content_margin_all(margin)
+	# Real textures such as leather must repeat, not stretch.
+	box.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_TILE_FIT
+	box.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_TILE_FIT
+	return box

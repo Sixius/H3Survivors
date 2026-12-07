@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Creatures</title>
+<link rel="stylesheet" href="../common/base.css">
+<script src="../common/panels.js"></script>
+<link rel="stylesheet" href="../common/entries.css">
+<style>
+  .stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px 14px; }
+  .stats label { display: block; color: #b8b09a; font-size: calc(12px * var(--text, 1)); margin-top: 6px; }
+  .stats label small { color: #8a8474; display: block; }
+  .stats input { width: 90px; }
+  .stats .f-null { color: #8a8474; }
+</style>
+<div id="left">
+  <input id="find" placeholder="Search (name, id, Town)" style="width:100%">
+  <div class="listtools"><label><input type="checkbox" id="ingame" checked> Only creatures in the game</label><span id="count"></span></div>
+  <div id="list"></div>
+</div>
+<div id="main">
+  <div class="bar"><button id="save">Save</button><button id="revert">Revert</button><span class="state" id="state"></span></div>
+  <div class="pane">
+    <div id="edit">
+     <div id="wordscol">
+      <div class="notes" id="notes"></div>
+      <h1 id="title"></h1><p id="sub"></p>
+      <p>data/creatures_h3.json is your own file (HoMM3's numbers): change what you like; a null stays null. Abilities are in the Creature abilities tab.</p>
+      <div id="words"></div>
+     </div>
+     <div id="allcol">
+      <h2>Every field <button class="small" id="toggle">Show every field</button></h2>
+      <p>Town, level, upgraded and the rest, as data/creatures_h3.json has them. Saving writes only what changed.</p>
+      <div id="all"></div>
+     </div>
+    </div>
+    <div><div id="cards"></div></div>
+  </div>
+</div>
+<script src="../common/form.js"></script>
+<script src="../common/page.js"></script>
+<script src="../common/notes.js"></script>
+<script src="../common/entries.js"></script>
+<script>
+const D = () => Entries.D;
+const el = (tag, props = {}, ...kids) => { const n = document.createElement(tag); Object.assign(n, props); n.append(...kids); return n; };
+const town = c => D().towns[c.town] || c.town;
+// What the game does with each number (the code that reads it).
+const STATS = [
+  ['att', 'Attack', 'your creature\'s Attack; with Defense, its Role'],
+  ['def', 'Defense', 'your creature\'s Defense: how much it slows enemies'],
+  ['dmg_min', 'Damage, least', 'each blow or shot'],
+  ['dmg_max', 'Damage, most', ''],
+  ['hp', 'Hit Points', 'as an enemy (times hp_scale); Necromancy'],
+  ['speed', 'Speed', 'how fast your creature moves'],
+  ['growth', 'Growth', 'map Dwellings\' offer, siege garrisons (not your army\'s Weekly growth)'],
+  ['ai_value', 'AI value', 'an enemy\'s Experience; wave and Week sizes'],
+];
+// As AllyManager.role_for.
+function role(c) {
+  if (c.flags.includes('ranged')) return 'support';
+  if (c.att !== c.def) return c.att > c.def ? 'attacker' : 'defender';
+  return c.level <= D().allies.defender_ties_up_to_level ? 'defender' : 'attacker';
+}
+function statsBox(c) {
+  const box = el('div', {className: 'stats'});
+  for (const [key, name, help] of STATS) {
+    const value = c[key];
+    let input;
+    if (value === null) input = el('span', {className: 'f-null', textContent: 'null', title: 'Left null on purpose: not editable here'});
+    else {
+      input = el('input', {type: 'number', value, step: 1, min: 0});
+      input.oninput = () => {
+        const n = Number(input.value);
+        const ok = input.value !== '' && Number.isInteger(n) && n >= 0;
+        input.classList.toggle('f-bad', !ok);
+        if (ok) { c[key] = n; Entries.changed(); }
+      };
+    }
+    box.append(el('label', {}, name, help ? el('small', {textContent: help}) : '', input));
+  }
+  return box;
+}
+// As CreatureCard in town: no Hero's bonus.
+function card(c) {
+  const rows = [
+    ['Attack', String(c.att)], ['Defense', String(c.def)],
+    ...(c.flags.includes('ranged') ? [['Shots', T('No limit')]] : []),
+    ['Damage', `${c.dmg_min} - ${c.dmg_max}`], ['Role', role(c).charAt(0).toUpperCase() + role(c).slice(1)],
+    ['Speed', String(c.speed)]];
+  const abilities = D().abilities[c.id] || [];
+  const traits = (c.flags.includes('flying') ? ['Flies'] : []).concat(abilities.length ? [abilities.join(', ')] : []);
+  const a = D().allies;
+  const slow = Math.min(c.def * a.slow_per_defense * (role(c) === 'defender' ? a.defender_slow_bonus : 1), D().max_slow);
+  const lines = rows.map(([k, v]) => `${k}: {${v}}`);
+  if (traits.length) lines.push(traits.join('. ') + '.');
+  lines.push(fmt(T('Slows enemies it touches by %d%%.'), Math.round(slow * 100)));
+  return Entries.card(c.name, 'art/ui/creature_big/' + c.id + '.png', lines);
+}
+Entries.init({
+  tool: 'creatures',
+  notes: {kind: 'creature', label: 'Change notes on its specialty', help: 'any creature, with one or not yet; saved to docs/CHANGE-NOTES.md with Save'},
+  icon: c => 'art/ui/creature_small/' + c.id + '.png',
+  tag: c => `${town(c)} L${c.level}${c.upgraded ? '+' : ''}`,
+  inGame: c => true,
+  sub: c => `${c.id} · ${town(c)} · level ${c.level}${c.upgraded ? ', upgraded' : ''}`,
+  texts: c => [{label: 'name', help: 'the Heroes III name', path: ['name']}],
+  parts: c => [
+    {label: 'Stats', help: 'what the game uses each for', node: statsBox(c)},
+    {label: 'flags', help: 'flying, ranged, undead, non_living (separated by commas)', path: ['flags']},
+  ],
+  cards: c => {
+    const out = [{title: 'The creature card (in Town, no Hero\'s bonus)', node: card(c)}];
+    const notes = [];
+    if (D().specialists[c.id]) notes.push('Specialty of ' + D().specialists[c.id].join(', ') + ' (and its upgrade\'s).');
+    if (D().immune.includes(c.id)) notes.push('Has spell immunities (Creature abilities tab).');
+    if (notes.length) out.push({title: 'Elsewhere', node: Entries.card('', '', notes)});
+    return out;
+  },
+});
+</script>

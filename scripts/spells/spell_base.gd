@@ -1,0 +1,215 @@
+class_name SpellBase
+extends RefCounted
+## One spell in the Hero's Spellbook. A behavior overrides fire(), update() for
+## whatever stays in the world, and has_target()/is_busy() where they matter.
+## SpellManager decides when it is cast. All times are GameClock seconds.
+
+## Level blocks in spells.json, in the order level_up() adds them.
+const LEVEL_KEYS: Array[String] = ["basic", "advanced", "expert", "ultimate"]
+## Stats the Hero's StatBlock scales.
+const MULTIPLIERS := {"damage": "damage_mult", "area": "area_mult", "hole": "area_mult",
+		"duration": "spell_duration_mult"}
+## Seconds over which casts_per_second() is measured.
+const RATE_WINDOW := 10.0
+
+var id := ""
+var data: Dictionary = {}
+var level := 1
+var manager: SpellManager
+var hero: Hero
+## Collected towards the next cast, when each spell fills its own meter.
+var mana := 0.0
+var last_cast := -INF
+
+var _learned_at := 0.0
+var _recent_casts: Array[float] = []
+
+
+## Ties the spell to its data, its Spellbook and the Hero who casts it.
+func setup(spell_data: Dictionary, spell_manager: SpellManager, owner_hero: Hero) -> void:
+	data = spell_data
+	id = data["id"]
+	manager = spell_manager
+	hero = owner_hero
+	_learned_at = GameClock.now()
+
+
+## A value from base plus the level blocks reached, with the Hero's multiplier.
+## Damage is HoMM3's: per_power x Spell Power + the level's bonus, scaled down
+## by balance.json spell_damage for spells that use Spell Power.
+func stat(name: String) -> float:
+	var value := _raw(name, rules()["base"].get(name, 0.0))
+	if name == "damage":
+		var per_power := _raw("per_power", rules()["base"].get("per_power", 0.0))
+		if per_power > 0.0:
+			value = (value + per_power * effective_power(hero.stats.get_stat("spell_power", filter()))) \
+					* float(damage_rules()["scale"])
+	if MULTIPLIERS.has(name):
+		value *= hero.stats.get_stat(MULTIPLIERS[name], filter())
+	if name == "damage":
+		# For spells that hit seldom and therefore harder.
+		value *= rules()["base"].get("potency", 1.0)
+	return value
+
+
+## Spell Power as damage spells count it: each point in full up to
+## full_power_up_to, then power_after of a point each.
+static func effective_power(spell_power: float) -> float:
+	var damage := damage_rules()
+	var full := float(damage["full_power_up_to"])
+	if spell_power <= full:
+		return spell_power
+	return full + (spell_power - full) * float(damage["power_after"])
+
+
+## balance.json spell_damage.
+static func damage_rules() -> Dictionary:
+	return JsonFile.cached_field(SpellManager.BALANCE_PATH, "spell_damage")
+
+
+## The entry, or the block standing in for it while an option says so
+## (SpellData.side): base, levels, target and what goes with them.
+func rules() -> Dictionary:
+	return SpellData.side(data)
+
+
+## Mana one cast takes now, after the levels, balance.json's cost_mult and the
+## Hero's cost cuts (magic schools).
+func mana_cost() -> float:
+	return maxf(_raw("mana_cost", data["mana_cost"]) * SpellManager.cost_mult()
+			* hero.stats.get_stat("mana_cost_mult", filter()), 0.0)
+
+
+## The StatBlock filter for this spell's school and behavior.
+func filter() -> Dictionary:
+	return {"school": data["school"], "behavior": data["behavior"]}
+
+
+## The highest level a spell may reach now: its 4th, Ultimate, only once Ultimate
+## Spells are unlocked (docs/ULTIMATE-PLAN.md).
+static func top_level(spell: Dictionary) -> int:
+	return Ultimate.top_level(int(spell.get("max_level", 0)), "spells")
+
+
+## Raises the spell a level. False when it is at the highest it may reach now.
+func level_up() -> bool:
+	if level >= top_level(data):
+		return false
+	level += 1
+	if level > Ultimate.BASE_LEVELS:
+		SaveData.mark_ultimate_seen("spells", data["id"])
+	return true
+
+
+## Casts the spell and notes when. False means there was nothing to cast it at.
+func cast() -> bool:
+	if not fire():
+		return false
+	last_cast = GameClock.now()
+	_recent_casts.append(last_cast)
+	return true
+
+
+## The values this behavior reads from a spell's "base"; the data check asks for
+## them. Every behavior says its own.
+static func needs(_data: Dictionary) -> Array[String]:
+	return []
+
+
+## Does what the spell does. False if there was nothing to cast it at.
+func fire() -> bool:
+	return true
+
+
+## Whether casting now would reach something.
+func has_target() -> bool:
+	return true
+
+
+## True while the last cast is still working. Unless Settings.cast_when_full, it
+## is not cast again meanwhile.
+func is_busy() -> bool:
+	return false
+
+
+## True while a buff on the Hero or their stacks from the last cast is still on:
+## it waits for it to wear off, even when casting when full.
+func holds_back() -> bool:
+	return false
+
+
+## Each frame: moves on whatever the spell left in the world.
+func update(_delta: float) -> void:
+	pass
+
+
+## Releases whatever the spell has in the world.
+func clear() -> void:
+	pass
+
+
+## How often it has been cast lately (over RATE_WINDOW seconds).
+func casts_per_second() -> float:
+	var now := GameClock.now()
+	while not _recent_casts.is_empty() and now - _recent_casts[0] > RATE_WINDOW:
+		_recent_casts.pop_front()
+	var span := clampf(now - _learned_at, 1.0, RATE_WINDOW)
+	return _recent_casts.size() / span
+
+
+## Deals the spell's damage, unless the creature has a flag the spell ignores
+## (then "Immune" rises over it). mult: a share of it (Chain Lightning's later leaps).
+## art_scale sizes the hit animation; 0 shows none.
+func hit(creature: Creature, mult := 1.0, art_scale := 1.0) -> void:
+	if ignores(creature):
+		creature.show_immune()
+	else:
+		if art_scale > 0.0:
+			var node := manager.impact(art("hit"), creature.position, creature)
+			if node != null and art_scale != 1.0:
+				node.scale_by(art_scale)
+		var damage := stat("damage") * hero.skills.spell_mult(id, creature.level) * mult
+		DamageTally.add("spell/" + id, creature, damage)
+		creature.take_damage(damage)
+
+
+## True for a creature the spell passes by: one with a flag it ignores, one
+## without any of its only_flags (Destroy Undead), or one immune to spells of
+## its level (abilities.json spell_immunity: the Dragons).
+func ignores(creature: Creature) -> bool:
+	if int(data["spell_level"]) <= immune_up_to(creature.creature_id):
+		return true
+	# all_kinds (Ultimate Destroy Undead) lifts the spell's only_flags.
+	var only: Array = data.get("only_flags", [])
+	if not only.is_empty() and stat("all_kinds") <= 0.0 \
+			and not only.any(func(flag: String) -> bool: return flag in creature.flags):
+		return true
+	return data["ignores_flags"].any(func(flag: String) -> bool: return flag in creature.flags)
+
+
+## The highest spell level a creature is immune to, 0 for none.
+static func immune_up_to(creature_id: String) -> int:
+	var immunity: Variant = JsonFile.cached_field(AllyAbilities.PATH, "spell_immunity")
+	return int(immunity.get(creature_id, 0)) if immunity is Dictionary else 0
+
+
+## The spell's own sound (sfx/spell/<id>), when it has one.
+func play_cast_sound() -> void:
+	AudioDB.play_sfx("sfx/spell/" + id)
+
+
+## Art for the spell: "effect" is the thing itself, "area" the circle it covers,
+## "hit" what plays on a creature it reaches.
+func art(kind: String) -> String:
+	return "spell/%s/%s" % [id, kind]
+
+
+# A value from base plus each level block reached, in the order level_order()
+# gives, without the Hero's multipliers.
+func _raw(name: String, base: float) -> float:
+	var levels: Dictionary = rules()["levels"]
+	var order := SpellData.level_order(rules())
+	# A block without an Ultimate level stays at its Expert values.
+	for i in mini(level, order.size()):
+		base += levels[order[i]].get(name, 0.0)
+	return base

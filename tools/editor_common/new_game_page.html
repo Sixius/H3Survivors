@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>New Game</title>
+<link rel="stylesheet" href="../common/base.css">
+<script src="../common/panels.js"></script>
+<style>
+  body { display: flex; height: 100vh; }
+  #left { flex: 1; overflow: auto; padding: 12px 16px 40px; }
+  #right { width: 320px; overflow: auto; background: #26221c; border-left: 2px solid #8a6a2a; }
+  #right .pane { padding: 8px 12px 40px; }
+  .tools { display: flex; gap: 14px; align-items: center; margin: 8px 0; font-size: calc(13px * var(--text, 1)); }
+  #canvas { display: block; image-rendering: pixelated; background: #222; }
+  #status { color: #b8b09a; font: calc(12px * var(--text, 1)) monospace; height: 18px; margin: 4px 0; }
+  .row { display: flex; gap: 6px; align-items: center; margin: 8px 0; font-size: calc(13px * var(--text, 1)); color: #b8b09a; }
+  .row input { width: 64px; }
+  .row input.changed { border-color: #ffd040; }
+  h3 { color: #f0d878; font-weight: normal; margin: 14px 0 2px; font-size: calc(14px * var(--text, 1)); }
+  .note { font-size: calc(12px * var(--text, 1)); color: #8a8474; }
+</style>
+<div id="left">
+  <h1>New Game</h1>
+  <p>The game's own New Game window, drawn by the game with the places set here (saved or not, with this folder's save). Drag the mini Tavern anywhere, the difficulty text box (dashed) up or down, and the top edge of the Victory or the Loss box (blue): both boxes grow or shrink alike, the Hero box above gives or takes the room, everything below stays. Arrow keys nudge what was dragged last, Shift for 10. While you drag, plain pictures stand in; the game's picture follows a moment later.</p>
+  <div class="tools">
+    <label>Zoom <select id="zoom"><option>1</option><option selected>1.5</option><option>2</option></select></label>
+    <label><input type="checkbox" id="marks" checked> Outlines</label>
+    <label title="Off: the plain pictures only, drawn here (quicker, but without the window's buttons and texts)"><input type="checkbox" id="real" checked> The game's picture</label>
+    <span id="shotstate" class="note"></span>
+  </div>
+  <canvas id="canvas" tabindex="0"></canvas>
+  <div id="status"></div>
+</div>
+<div id="right">
+  <div class="bar"><button id="save">Save</button><button id="revert">Revert</button><span class="state" id="state"></span></div>
+  <div class="pane">
+    <div class="notes" id="notes"></div>
+    <p class="note">Written to data/feel.json, new_game.</p>
+    <h3>Mini Tavern</h3>
+    <div class="row">x <span id="tx"></span> y <span id="ty"></span></div>
+    <p class="note">Pixels from the middle of the starting bonus box.</p>
+    <h3>Difficulty text</h3>
+    <div class="row">top <span id="dy"></span></div>
+    <h3>Victory and Loss boxes</h3>
+    <div class="row">each taller by <span id="gc"></span></div>
+    <p class="note">The Hero box above is shorter by twice that.</p>
+  </div>
+</div>
+<script src="../common/page.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+let D = null, N = null, saved = '', drag = null, last = 'tavern';
+const images = {};
+function image(name) {
+  if (!images[name]) {
+    const img = new Image();
+    img.onload = () => { img.used = usedRect(img); draw(); };
+    img.src = name;
+    images[name] = img;
+  }
+  return images[name];
+}
+// The painted part of a picture, as the game cuts the Tavern (get_used_rect).
+function usedRect(img) {
+  const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+  const g = c.getContext('2d'); g.drawImage(img, 0, 0);
+  const d = g.getImageData(0, 0, img.width, img.height).data;
+  let x0 = img.width, y0 = img.height, x1 = -1, y1 = -1;
+  for (let y = 0; y < img.height; y++) for (let x = 0; x < img.width; x++) {
+    if (d[(y * img.width + x) * 4 + 3] > 0) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+  }
+  return x1 < 0 ? [0, 0, img.width, img.height] : [x0, y0, x1 - x0 + 1, y1 - y0 + 1];
+}
+const zoom = () => Number($('zoom').value);
+const clamp = (v, lim) => Math.max(lim[0] ?? -1e9, Math.min(lim[1] ?? 1e9, v));
+
+async function load() {
+  D = await (await fetch('data')).json();
+  N = D.new_game;
+  if (!Page.restoring) saved = JSON.stringify(N);
+  side(); draw(); Page.clean();
+}
+function touched() { JSON.stringify(N) === saved ? Page.clean() : Page.dirty(); side(); draw(); }
+
+// ------------------------------------------------------------- where things are
+function tavernRect() {
+  const L = D.layout, b = L.bonus_box, img = image('tavern.png');
+  const box = [b[0] + N.tavern.x, b[1] - L.tavern_over + N.tavern.y, b[2], b[3] + 2 * L.tavern_over];
+  if (!img.used) return box;
+  const u = img.used, s = Math.min(box[2] / u[2], box[3] / u[3]);
+  const w = u[2] * s, h = u[3] * s;
+  return [box[0] + (box[2] - w) / 2, box[1] + (box[3] - h) / 2, w, h];
+}
+function boxes() {
+  const L = D.layout, c = N.goal_box_change, at = L.info_at;
+  const on = (r, dy, dh) => [r[0] + at[0], r[1] + at[1] + dy, r[2], r[3] + dh];
+  return {hero: on(L.hero_box, 0, -2 * c), victory: on(L.victory_box, -2 * c, c), loss: on(L.loss_box, -c, c)};
+}
+// Cut off at the left page's box, as the game does.
+function textRect() {
+  const t = D.layout.difficulty_text, y = N.difficulty_text_y;
+  return [t[0], y, t[2], Math.max(0, Math.min(t[3], D.layout.difficulty_bottom - y))];
+}
+
+// -------------------------------------------------------------------- drawing
+// A part of a picture stretched over a rect, its edges kept (a nine-patch).
+function patch(g, img, src, dst, m) {
+  const [sx, sy, sw, sh] = src, [dx, dy, dw, dh] = dst;
+  const xs = [[sx, m, dx, m], [sx + m, sw - 2 * m, dx + m, dw - 2 * m], [sx + sw - m, m, dx + dw - m, m]];
+  const ys = [[sy, m, dy, m], [sy + m, sh - 2 * m, dy + m, dh - 2 * m], [sy + sh - m, m, dy + dh - m, m]];
+  for (const x of xs) for (const y of ys) if (x[1] > 0 && y[1] > 0 && x[3] > 0 && y[3] > 0) g.drawImage(img, x[0], y[0], x[1], y[1], x[2], y[2], x[3], y[3]);
+}
+// The window from its two plain pictures, the Tavern and a sample of the
+// difficulty text: what stands in while the game draws its own picture.
+function plain(g, L) {
+  const options = image('options.png'), info = image('info.png'), tavern = image('tavern.png');
+  if (options.complete) g.drawImage(options, 0, 0);
+  if (info.complete) {
+    g.drawImage(info, L.info_at[0], L.info_at[1]);
+    if (N.goal_box_change !== 0) {
+      const b = boxes(), h = L.hero_box;
+      const whole = [b.hero[0] - 2, h[1] + L.info_at[1] - 2, h[2] + 4, L.loss_box[1] + L.loss_box[3] - h[1] + 4];
+      // The marble under, tiled down.
+      const m = L.marble;
+      for (let y = whole[1]; y < whole[1] + whole[3]; y += m[3]) g.drawImage(info, m[0], m[1], m[2], Math.min(m[3], whole[1] + whole[3] - y), whole[0], y, whole[2], Math.min(m[3], whole[1] + whole[3] - y));
+      patch(g, info, L.hero_box, b.hero, L.box_margin);
+      patch(g, info, L.victory_box, b.victory, L.box_margin);
+      patch(g, info, L.loss_box, b.loss, L.box_margin);
+    }
+  }
+  if (tavern.complete && tavern.used) { const r = tavernRect(), u = tavern.used; g.drawImage(tavern, u[0], u[1], u[2], u[3], r[0], r[1], r[2], r[3]); }
+  const t = textRect();
+  g.save(); g.beginPath(); g.rect(t[0], t[1], t[2], t[3]); g.clip();
+  g.fillStyle = '#f0e8c8'; g.font = '13px serif';
+  ['Difficulty: Normal', '', 'Creatures: 100% of Normal', 'Gold: 100%', 'Mana: unchanged'].forEach((line, i) => g.fillText(line, t[0], t[1] + 13 + i * 16));
+  g.restore();
+}
+// The game's own picture of the window for the places on the page now
+// (tools/new_game_shot.gd, through the server), asked for a moment after the
+// last change; null until it has come.
+const shots = {};
+let shotWait = null, shotOff = false;
+function shotUrl() {
+  return 'shot/' + btoa(JSON.stringify(N)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') + '.png';
+}
+function gameShot() {
+  if (shotOff || !$('real').checked) return null;
+  const url = shotUrl(), img = shots[url];
+  if (img && img.complete && img.naturalWidth) return img;
+  if (!img) { clearTimeout(shotWait); shotWait = setTimeout(() => fetchShot(url), drag ? 900 : 350); }
+  return null;
+}
+function fetchShot(url) {
+  if (shots[url] || url !== shotUrl()) return;
+  const img = new Image();
+  shots[url] = img;
+  $('shotstate').textContent = 'The game is drawing the window...';
+  img.onload = () => { if (url === shotUrl()) $('shotstate').textContent = ''; draw(); };
+  img.onerror = () => {
+    delete shots[url];
+    shotOff = true;
+    $('shotstate').textContent = 'The game couldn\'t draw it (Godot not found, or it failed): plain pictures shown.';
+    draw();
+  };
+  img.src = url;
+}
+function draw() {
+  if (!D) return;
+  const L = D.layout, z = zoom(), cv = $('canvas'), g = cv.getContext('2d');
+  cv.width = L.size[0] * z; cv.height = L.size[1] * z;
+  g.imageSmoothingEnabled = false;
+  g.setTransform(z, 0, 0, z, 0, 0);
+  g.clearRect(0, 0, L.size[0], L.size[1]);
+  const shot = gameShot();
+  if (shot) g.drawImage(shot, 0, 0);
+  else plain(g, L);
+  if ($('marks').checked) {
+    const t = textRect();
+    g.lineWidth = 1 / z;
+    g.setLineDash([4 / z, 3 / z]); g.strokeStyle = '#ffd040'; g.strokeRect(t[0], t[1], t[2], t[3]);
+    g.setLineDash([]);
+    const b = boxes();
+    g.strokeStyle = '#60d0ff';
+    for (const k of ['victory', 'loss']) { const r = b[k]; g.beginPath(); g.moveTo(r[0], r[1] + 1); g.lineTo(r[0] + r[2], r[1] + 1); g.stroke(); }
+    const r = tavernRect(); g.strokeStyle = '#ff8040'; g.strokeRect(r[0], r[1], r[2], r[3]);
+  }
+}
+
+// ---------------------------------------------------------------- dragging
+const inside = (p, r, pad = 0) => p[0] >= r[0] - pad && p[0] <= r[0] + r[2] + pad && p[1] >= r[1] - pad && p[1] <= r[1] + r[3] + pad;
+function point(e) { const r = $('canvas').getBoundingClientRect(), z = zoom() * uiScale(); return [(e.clientX - r.left) / z, (e.clientY - r.top) / z]; }
+function hit(p) {
+  const b = boxes();
+  for (const k of ['victory', 'loss']) { const r = b[k]; if (Math.abs(p[1] - r[1]) <= 4 && p[0] >= r[0] && p[0] <= r[0] + r[2]) return k; }
+  if (inside(p, tavernRect(), 2)) return 'tavern';
+  if (inside(p, textRect())) return 'text';
+  return null;
+}
+$('canvas').onpointermove = e => {
+  const p = point(e);
+  if (!drag) {
+    const k = hit(p);
+    $('canvas').style.cursor = k === 'tavern' ? 'move' : k ? 'ns-resize' : 'default';
+    $('status').textContent = `${Math.round(p[0])}, ${Math.round(p[1])}` + (k ? ' · ' + k : '');
+    return;
+  }
+  const dx = Math.round(p[0] - drag.from[0]), dy = Math.round(p[1] - drag.from[1]);
+  if (drag.what === 'tavern') N.tavern = {x: drag.was.x + dx, y: drag.was.y + dy};
+  else if (drag.what === 'text') N.difficulty_text_y = clamp(drag.was + dy, D.limits.difficulty_text_y);
+  // The Victory box's top moves up twice the change, the Loss box's top (the line between) once.
+  else if (drag.what === 'victory') N.goal_box_change = clamp(drag.was - Math.round(dy / 2), D.limits.goal_box_change);
+  else if (drag.what === 'loss') N.goal_box_change = clamp(drag.was - dy, D.limits.goal_box_change);
+  touched();
+};
+$('canvas').onpointerdown = e => {
+  const p = point(e), what = hit(p);
+  if (!what) return;
+  last = what === 'loss' ? 'victory' : what;
+  const was = what === 'tavern' ? {...N.tavern} : what === 'text' ? N.difficulty_text_y : N.goal_box_change;
+  drag = {what, from: p, was};
+  $('canvas').setPointerCapture(e.pointerId);
+};
+$('canvas').onpointerup = () => { drag = null; };
+$('canvas').onkeydown = e => {
+  const step = e.shiftKey ? 10 : 1;
+  const move = {ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step]}[e.key];
+  if (!move) return;
+  e.preventDefault();
+  if (last === 'tavern') N.tavern = {x: N.tavern.x + move[0], y: N.tavern.y + move[1]};
+  else if (last === 'text') N.difficulty_text_y = clamp(N.difficulty_text_y + move[1], D.limits.difficulty_text_y);
+  else N.goal_box_change = clamp(N.goal_box_change - move[1], D.limits.goal_box_change);
+  touched();
+};
+
+// --------------------------------------------------------------- the numbers
+function num(get, set, old, lim) {
+  const box = document.createElement('input');
+  box.type = 'number'; box.value = get();
+  box.classList.toggle('changed', get() !== old);
+  box.onchange = () => { if (box.value !== '' && Number.isFinite(Number(box.value))) { set(clamp(Math.round(Number(box.value)), lim || [])); touched(); } };
+  return box;
+}
+function side() {
+  const old = JSON.parse(saved);
+  $('tx').replaceChildren(num(() => N.tavern.x, v => { N.tavern = {...N.tavern, x: v}; }, old.tavern.x));
+  $('ty').replaceChildren(num(() => N.tavern.y, v => { N.tavern = {...N.tavern, y: v}; }, old.tavern.y));
+  $('dy').replaceChildren(num(() => N.difficulty_text_y, v => { N.difficulty_text_y = v; }, old.difficulty_text_y, D.limits.difficulty_text_y));
+  $('gc').replaceChildren(num(() => N.goal_box_change, v => { N.goal_box_change = v; }, old.goal_box_change, D.limits.goal_box_change));
+}
+function body() {
+  const old = JSON.parse(saved), changes = [];
+  for (const k of ['x', 'y']) if (N.tavern[k] !== old.tavern[k]) changes.push({path: ['new_game', 'tavern', k], value: N.tavern[k]});
+  for (const k of ['difficulty_text_y', 'goal_box_change']) if (N[k] !== old[k]) changes.push({path: ['new_game', k], value: N[k]});
+  return {stamp: D.stamp, changes};
+}
+$('zoom').onchange = draw; $('marks').onchange = draw;
+$('real').onchange = () => { shotOff = false; draw(); };
+Page.init({tool: 'new_game', load, body});
+</script>

@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Texts</title>
+<link rel="stylesheet" href="../common/base.css">
+<script src="../common/panels.js"></script>
+<style>
+  main { padding: 10px 16px 60px; max-width: 1700px; }
+  .tools { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin: 8px 0 12px; }
+  #find { width: 280px; }
+  .t { display: grid; grid-template-columns: minmax(330px, 30%) 1fr; gap: 10px; padding: 5px 0; border-bottom: 1px solid #2e2a22; }
+  .t .where { color: #b8b09a; font-size: calc(12px * var(--text, 1)); overflow-wrap: anywhere; }
+  .t .where b { color: #8a8474; font-weight: normal; display: block; font-family: monospace; }
+  .t textarea { height: auto; min-height: 30px; }
+  .t.changed textarea { border-color: #ffd040; }
+  .t .look { grid-column: 2; font-size: calc(12px * var(--text, 1)); color: #e8e0c8; white-space: pre-wrap; }
+  .t .look span { color: #f0c040; }
+  h2 { position: sticky; top: 45px; background: #1d1d1d; padding: 4px 0; z-index: 1; }
+  #count { color: #8a8474; font-size: calc(12px * var(--text, 1)); }
+</style>
+<div class="bar"><button id="save">Save</button><button id="revert">Revert</button><span class="state" id="state"></span></div>
+<main>
+  <h1>Texts</h1>
+  <p>Every text the game shows from <code>data/</code>: tooltips, cards, windows. <code>{braces}</code> mark keywords the game writes in gold; a line break is a new line. Only the words change: every other byte of the file stays as it was. A text that isn't in a file yet (such as a building's own tooltip) is added in the tab for that file. Spells have a tab of their own with their cards.</p>
+  <div class="notes" id="notes"></div>
+  <div class="tools">
+    <label>File <select id="file"></select></label>
+    <input id="find" placeholder="Search words or where they are">
+    <label><input type="checkbox" id="only"> Only changed</label>
+    <span id="count"></span>
+  </div>
+  <div id="list"></div>
+</main>
+<script src="../common/page.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => { const n = document.createElement(tag); Object.assign(n, props); n.append(...kids); return n; };
+let D = null;
+const changes = {};   // "file|path" -> new words
+const key = (file, t) => file + '|' + JSON.stringify(t.path);
+
+// The words as the game writes them: keywords in gold.
+// How the game shows it, keywords in gold: only for a text with {braces} or
+// line breaks, where it looks different from the box.
+function look(text) {
+  const node = el('div', {className: 'look', hidden: !/[{}\n]|\\n/.test(text)});
+  text.split(/(\{[^}]*\})/).forEach(part => node.append(part.startsWith('{') ? el('span', {textContent: part.slice(1, -1)}) : part));
+  return node;
+}
+async function load() {
+  D = await (await fetch('data')).json();
+  for (const k of Object.keys(changes)) delete changes[k];
+  const keep = $('file').value;
+  $('file').replaceChildren(el('option', {value: '', textContent: 'All files'}),
+    ...D.files.map(f => el('option', {value: f.file, textContent: `${f.file} (${f.texts.length})`})));
+  if (D.files.some(f => f.file === keep)) $('file').value = keep;
+  draw();
+  Page.clean();
+}
+function draw() {
+  const words = $('find').value.toLowerCase();
+  const list = $('list');
+  list.replaceChildren();
+  let shown = 0;
+  for (const f of D.files) {
+    if ($('file').value && $('file').value !== f.file) continue;
+    const rows = f.texts.filter(t => {
+      const k = key(f.file, t), now = changes[k] ?? t.value;
+      if ($('only').checked && !(k in changes)) return false;
+      return !words || now.toLowerCase().includes(words) || t.label.toLowerCase().includes(words);
+    });
+    if (!rows.length) continue;
+    list.append(el('h2', {textContent: f.file}));
+    for (const t of rows.slice(0, 400)) {
+      const k = key(f.file, t);
+      const row = el('div', {className: 't' + (k in changes ? ' changed' : '')});
+      const box = el('textarea', {value: changes[k] ?? t.value});
+      const preview = look(box.value);
+      const fit = () => { box.style.height = 'auto'; box.style.height = (box.scrollHeight + 2) + 'px'; };
+      box.oninput = () => {
+        if (box.value === t.value) delete changes[k]; else changes[k] = box.value;
+        row.classList.toggle('changed', k in changes);
+        row.lastChild.replaceWith(look(box.value));
+        fit();
+        Object.keys(changes).length ? Page.dirty() : Page.clean();
+        $('count').textContent = $('count').textContent.replace(/\d+ changed/, Object.keys(changes).length + ' changed');
+      };
+      row.append(el('div', {className: 'where'}, t.label, el('b', {textContent: t.path.join('.')})), box, preview);
+      list.append(row);
+      requestAnimationFrame(fit);
+      shown++;
+    }
+    if (rows.length > 400) list.append(el('p', {textContent: `${rows.length - 400} more: search to narrow it down.`}));
+  }
+  $('count').textContent = shown + ' shown, ' + Object.keys(changes).length + ' changed';
+}
+function body() {
+  const files = {};
+  for (const [k, value] of Object.entries(changes)) {
+    const [file, path] = [k.slice(0, k.indexOf('|')), JSON.parse(k.slice(k.indexOf('|') + 1))];
+    const f = D.files.find(x => x.file === file);
+    (files[file] ??= {stamp: f.stamp, changes: []}).changes.push({path, value});
+  }
+  return {files};
+}
+$('file').onchange = draw;
+$('find').oninput = draw;
+$('only').onchange = draw;
+// Undo keeps the changed texts only (D is the file's).
+Page.init({tool: 'texts', load, body, snap: () => ({changes}), describe: (before, after) => {
+  // The step's name: where the first changed text is, with its words before and after.
+  for (const f of D.files) for (const t of f.texts) {
+    const k = key(f.file, t), a = before.changes[k] ?? t.value, b = after.changes[k] ?? t.value;
+    if (a === b) continue;
+    const cut = s => s.length > 30 ? s.slice(0, 28) + '…' : s;
+    return `${f.file} › ${t.label}: "${cut(a)}" → "${cut(b)}"`;
+  }
+  return null;
+}, put: value => {
+  for (const k of Object.keys(changes)) delete changes[k];
+  Object.assign(changes, value.changes);
+  draw();
+}});
+</script>

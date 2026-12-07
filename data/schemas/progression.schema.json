@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "progression.json",
+  "type": "object",
+  "required": ["experience", "max_pickups", "magnet_acceleration", "collect_distance", "edge_margin", "edge_merge_distance", "skill_choices", "extra_choices", "spell_cap",
+    "skill_cap", "owned_weight", "luck_flatten"],
+  "additionalProperties": false,
+  "properties": {
+    "_meta": { "type": "object" },
+    "experience": {
+      "description": "Experience needed for each Hero level: table holds the total for levels 1, 2, 3 and so on; past its end each level needs growth_after times the one before; every total is then multiplied by scale.",
+      "type": "object",
+      "required": ["table", "growth_after", "scale"],
+      "additionalProperties": false,
+      "properties": {
+        "table": { "type": "array", "minItems": 2, "items": { "type": "number", "minimum": 0 } },
+        "growth_after": { "type": "number", "minimum": 1.01 },
+        "scale": { "type": "number", "minimum": 0.0001 }
+      }
+    },
+    "max_pickups": { "description": "Most Experience pickups lying on the map at once; past this, new Experience joins the nearest piece.", "type": "integer", "minimum": 1 },
+    "level_up_heal": { "type": "number", "minimum": 0, "description": "Hit Points each level gained gives back to the Hero." },
+    "magnet_acceleration": { "description": "How fast a pickup pulled towards the Hero speeds up, in pixels per second each second.", "type": "number", "minimum": 1 },
+    "collect_distance": { "description": "How close, in pixels, a pulled pickup must come to the Hero to be collected.", "type": "number", "minimum": 1 },
+    "edge_margin": { "description": "Experience lying further than this many pixels outside the view is dragged to the view's border, so it isn't lost behind the Hero.", "type": "number", "minimum": 0 },
+    "edge_merge_distance": { "description": "Dragged Experience pieces this many pixels apart or closer on the border combine into one.", "type": "number", "minimum": 1 },
+    "edge_scatter": { "type": "number", "minimum": 0, "description": "Dragged Experience lies up to this many pixels further out than edge_margin, each piece at its own depth, so it never lines up in a single row." },
+    "skill_choices": { "description": "How many cards a level-up offers.", "type": "integer", "minimum": 0, "maximum": 4 },
+    "extra_choices": { "description": "Extra cards a level-up offers when the option to offer Spells at level-up is on.", "type": "integer", "minimum": 0, "maximum": 4 },
+    "spell_cap": { "description": "Most Spells a Hero can know; past it, level-ups only offer better levels of known ones.", "type": "integer", "minimum": 1 },
+    "skill_cap": { "description": "Most Secondary skills a Hero can learn; the Town's Mage Guild research can add more.", "type": "integer", "minimum": 1 },
+    "owned_weight": { "description": "How much more likely a level-up offers a better level of a Spell or skill the Hero already has, than a new one.", "type": "number", "minimum": 0 },
+    "luck_flatten": { "description": "How much Luck evens out the level-up weights, so rarer cards turn up more often; 0 turns this off.", "type": "number", "minimum": 0 }
+  }
+}

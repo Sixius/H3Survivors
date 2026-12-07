@@ -1,0 +1,118 @@
+extends SpellBase
+## Marks a spot, waits delay, then damages everything within area of it. The spot
+## is a random creature within range, or a random point if there is none. With a
+## hole the middle is spared, and the spot is set beside the creature so that it
+## stands in the ring. With no_mark, or Settings.spell_circles off, the spot isn't
+## shown before it lands. Ultimate: with burn, the ground burns for that many
+## seconds after, hurting those on it every burn_interval for burn_mult of the
+## damage (Fireball); a Fire Field (the spell's "burn" art) lies there meanwhile,
+## fading in and out (feel.json spells.burn_width, burn_fade). With echo, a second blast follows echo_delay later at the
+## same spot, its animation played backwards (Frost Ring).
+
+var _pending: Array[Dictionary] = []
+## Ground left burning: {"spot", "from", "until", "next", "field"} (field: its Fire Field, or null).
+var _burning: Array[Dictionary] = []
+
+
+static func needs(_data: Dictionary) -> Array[String]:
+	return ["damage", "count", "area", "range", "delay"]
+
+
+# A creature within range to drop it on.
+func has_target() -> bool:
+	return not SpatialGrid.in_radius(hero.position, stat("range")).is_empty()
+
+
+# Picks the spots, marks them when shown, and lets them land after delay.
+func fire() -> bool:
+	var targets := SpatialGrid.in_radius(hero.position, stat("range"))
+	for i in int(stat("count")):
+		var spot: Vector2
+		if targets.is_empty():
+			spot = hero.position + Vector2.from_angle(Rng.randf() * TAU) * Rng.randf() * stat("range")
+		else:
+			spot = targets[Rng.randi_range(0, targets.size() - 1)].position
+			if stat("hole") > 0.0:
+				spot += Vector2.from_angle(Rng.randf() * TAU) * (stat("hole") + stat("area")) / 2.0
+		var mark: Variant = null
+		if stat("no_mark") <= 0.0 and Settings.spell_circles:
+			mark = manager.take_effect(art("area"), spot, Vector2.ONE * stat("area") * 2.0, true)
+		_pending.append({"spot": spot, "at": GameClock.now() + stat("delay"), "mark": mark})
+	return true
+
+
+# Burning ground hurts; each blast due lands, hitting what stands in its area
+# (or ring), plays its art and sound, and may leave fire or an echo.
+func update(_delta: float) -> void:
+	_burn()
+	for i in range(_pending.size() - 1, -1, -1):
+		var blast := _pending[i]
+		if GameClock.now() < blast["at"]:
+			continue
+		for creature in SpatialGrid.overlap_circle(blast["spot"], stat("area")):
+			if creature.position.distance_to(blast["spot"]) >= stat("hole"):
+				hit(creature)
+		if blast["mark"] != null:
+			manager.release_effect(blast["mark"])
+		# The game's blast plays through; the stand-in just fades.
+		# A ring's art has its own width, set so it spreads to about the area.
+		var width: String = "ring_width" if stat("hole") > 0.0 else "blast_width"
+		var size := Vector2(stat("area") * JsonFile.feel("spells")[width], 0.0)
+		var shown := manager.animate(art("effect"), blast["spot"], size)
+		if shown == null:
+			manager.flash(art("effect"), blast["spot"], size, JsonFile.feel("spells")["blast_seconds"])
+		elif blast.get("echo", false):
+			shown.play_backwards()
+		play_cast_sound()
+		_pending.remove_at(i)
+		if stat("burn") > 0.0:
+			_start_burning(blast["spot"])
+		if stat("echo") > 0.0 and not blast.get("echo", false):
+			_pending.append({"spot": blast["spot"], "at": GameClock.now() + stat("echo_delay"), "mark": null,
+					"echo": true})
+
+
+# The ground a blast left burning, with its Fire Field on the ground under the creatures.
+func _start_burning(spot: Vector2) -> void:
+	var now := GameClock.now()
+	var field: Variant = null
+	if AssetDB.has_texture(art("burn")):
+		var width: float = stat("area") * float(JsonFile.feel("spells")["burn_width"])
+		field = manager.take_effect(art("burn"), spot, Vector2(width, width), true)
+		(field as Node2D).modulate.a = 0.0
+	_burning.append({"spot": spot, "from": now, "until": now + stat("burn"), "next": now + stat("burn_interval"),
+			"field": field})
+
+
+# Ultimate Fireball: the ground a blast left burning hurts those standing on it.
+func _burn() -> void:
+	var now := GameClock.now()
+	var fade := float(JsonFile.feel("spells")["burn_fade"])
+	for i in range(_burning.size() - 1, -1, -1):
+		var fire := _burning[i]
+		if now >= fire["next"]:
+			fire["next"] = now + stat("burn_interval")
+			for creature in SpatialGrid.overlap_circle(fire["spot"], stat("area")):
+				hit(creature, stat("burn_mult"), 0.0)
+			# Without the Fire Field the area's art flashes once a burn.
+			if fire["field"] == null and AssetDB.has_texture(art("area")):
+				manager.flash(art("area"), fire["spot"], Vector2.ONE * stat("area") * 2.0, stat("burn_interval"), true)
+		if now >= fire["until"]:
+			if fire["field"] != null:
+				manager.release_effect(fire["field"])
+			_burning.remove_at(i)
+		elif fire["field"] != null:
+			var shown := 1.0 if fade <= 0.0 else minf(minf(now - fire["from"], fire["until"] - now) / fade, 1.0)
+			(fire["field"] as Node2D).modulate.a = clampf(shown, 0.0, 1.0)
+
+
+# Takes the marks and fire fields out of the world.
+func clear() -> void:
+	for blast in _pending:
+		if blast["mark"] != null:
+			manager.release_effect(blast["mark"])
+	_pending.clear()
+	for fire in _burning:
+		if fire["field"] != null:
+			manager.release_effect(fire["field"])
+	_burning.clear()

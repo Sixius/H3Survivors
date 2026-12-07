@@ -1,0 +1,613 @@
+extends CenterContainer
+## The Options window, laid out as VCMI's settings window: 600 by 480 inside the
+## game's dialog frame, tabs along the top, the settings of the chosen tab on the
+## left, and on the right the volumes and Mute over HoMM3's six System Options
+## buttons. On the main menu the buttons offer Reset Progress, the Credits and a way back; in a run they
+## leave it, restart or quit. Both open the spell and skill browsers. Changes
+## apply and are saved at once.
+
+## Return to the game or the menu.
+signal closed
+## Only in a run.
+signal restart_requested
+signal main_menu_requested
+signal quit_requested
+
+const CREDITS := preload("res://ui/credits.gd")
+const SPELL_BROWSER := preload("res://ui/spell_browser.gd")
+const SKILL_BROWSER := preload("res://ui/skill_browser.gd")
+## HoMM3's System Options: its buttons, boxes and two-box row are taken from it.
+const ART := "ui/system_options"
+## The game's dialog frame around VCMI's 600 by 480; INSIDE is where that starts,
+## and the positions below are from there, as in VCMI's settings files.
+const SIZE := Vector2(640, 520)
+const INSIDE := Vector2(20, 20)
+const TAB := Rect2(10, 6, 142, 36)
+const TAB_STEP := 146.0
+## VCMI's lines: under the tabs, between the columns, and over the buttons.
+const LINE_TABS := Rect2(10, 45, 580, 2)
+const LINE_COLUMNS := Rect2(370, 50, 2, 420)
+const LINE_BUTTONS := Rect2(375, 289, 220, 2)
+## The tabs, their rows and every setting's words, and which settings are
+## shown, hidden, disabled or deleted, come from data/options.json (OptionsData).
+## Options that belong to a part of Ultimate (docs/ULTIMATE-PLAN.md), with the
+## unlock that part needs: hidden until then, so nothing tells of it early.
+const ULTIMATE_OPTIONS := {"town_portal_cancel": "spells"}
+## How a disabled setting is drawn: faded.
+const DISABLED_LOOK := Color(1, 1, 1, 0.45)
+## The game's version (project.godot's config/version), under the settings column.
+const VERSION_LINE := Rect2(10, 446, 355, 20)
+## The settings column, as VCMI's: titles and boxes at the left, words after the box.
+const LEFT := 10.0
+const TOP := 55.0
+const GROUP_HEIGHT := 28.0
+const GROUP_GAP := 8.0
+const ROW_STEP := 30.0
+const ROW_WIDTH := 355.0
+const LABEL_LEFT := 45.0
+const LABEL_SIZE := Vector2(310, 24)
+const CHOICE_TITLE := Vector2(195, 18)
+const CHOICE_BOX := Vector2(97, 37)
+const CHOICE_STEP := 98.0
+const CHOICE_HEIGHT := 66.0
+## On the art: an empty box, and the painted two-box row.
+const BOX := Rect2(247, 55, 32, 24)
+const TWO_BOXES := Rect2i(25, 273, 195, 37)
+## The right column: the volumes, then the buttons where VCMI puts them.
+const RIGHT := 380.0
+const VOLUMES := {
+	"master_volume": ["Overall volume", 78.0],
+	"music_volume": ["Music volume", 136.0],
+	"effects_volume": ["Effects volume", 194.0],
+}
+## The Mute switch under the volumes, on every tab: ticked, everything is silent.
+const SOUND_TOP := 258.0
+const SOUND_WIDTH := 210.0
+const VOLUME_SIZE := Vector2(190, 36)
+const VOLUME_TITLE := 18.0
+const BUTTON := Vector2(100, 46)
+## The six places, from the top left; and where each painted button is on the art.
+const SLOTS: Array[Vector2] = [Vector2(380, 306), Vector2(490, 306), Vector2(380, 364),
+		Vector2(490, 364), Vector2(380, 422), Vector2(490, 422)]
+const ART_RESTART := Vector2(246, 357)
+const ART_MAIN_MENU := Vector2(357, 357)
+const ART_QUIT := Vector2(246, 415)
+const ART_RETURN := Vector2(357, 415)
+## Within the painted Restart button: where the words are, the first word's line,
+## how far down it moves to stand alone, and bare gold to paint the rest with.
+const WORDS := Rect2i(7, 8, 89, 33)
+const FIRST_WORD := Rect2i(7, 8, 89, 16)
+const WORD_DROP := 8
+const BARE_LEFT := 4
+const BARE_WIDTH := 3
+
+## Reset Progress asks these in turn, then says the last.
+const RESET_QUESTIONS: Array[String] = [
+	"Reset all progress? Your Towns' buildings and resources, the Towns and Heroes unlocked, Grails, artifacts " +
+			"and high scores will be forgotten. Settings are kept.",
+	"Are you sure? This can't be undone.",
+]
+const RESET_DONE := "All progress is reset. New Game will ask you to choose a starting Town and Hero."
+## The Ultimate Prestige (docs/ULTIMATE-PLAN.md), once it is unlocked: asked
+## twice as Reset Progress is, then told.
+const PRESTIGE := "prestige"
+const PRESTIGE_QUESTIONS: Array[String] = [
+	"Take the Ultimate Prestige? You give up everything you have unlocked: your Towns' buildings and resources, " +
+			"the Towns and Heroes unlocked, Grails, artifacts, research and all of Ultimate. " +
+			"High scores and settings are kept. The main menu will wear a badge with how many times you have done it. " +
+			"The badge is the only reward: the Ultimate Prestige gives nothing else. " +
+			"This can't be undone.",
+	"Are you sure? Everything you have unlocked is lost for good, for nothing but the badge: the Ultimate Prestige can never be undone.",
+]
+const PRESTIGE_DONE := "Ultimate Prestige %d. You start over: New Game will ask you to choose a starting Town and Hero."
+
+## The tab shown last, shown again when the window opens next.
+static var last_tab := "general"
+
+## Set before adding it, for the window shown during a run.
+var in_run := false
+
+var volume_bars: Dictionary[String, VolumeBar] = {}
+var switch_spots: Dictionary[String, ChoiceIcon] = {}
+var cycle_spots: Dictionary[String, ChoiceIcon] = {}
+## Setting -> its two boxes, in its choices' order.
+var choice_spots: Dictionary[String, Array] = {}
+## What each button of the window is, by its name; for tests too.
+var buttons: Dictionary[String, HommButton] = {}
+## Tab id -> its button along the top.
+var tab_buttons: Dictionary[String, HommButton] = {}
+## The spell or skill browser while it is up.
+var browser: Control
+## "Version 0.3.6" under the settings; null when the project names no version.
+var version_label: Label
+## The message box last shown (Reset Progress), for tests too.
+var dialog: HommDialog
+
+## Of TextureRect with the art, of Label without it.
+var _marks: Dictionary[String, Control] = {}
+## A cycle setting -> the line naming its title and value.
+var _cycle_labels: Dictionary[String, Label] = {}
+## Tab id -> the settings shown under it.
+var _pages: Dictionary[String, Control] = {}
+var _window: ArtWindow
+## Everything placed from INSIDE.
+var _inside: Control
+
+
+# Lays out the frame, the lines, the tabs, the volumes, the version and the
+# buttons, then shows the tab shown last.
+func _ready() -> void:
+	theme = UIKit.theme()
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_window = ArtWindow.new("", SIZE)
+	add_child(_window)
+	var frame := Panel.new()
+	frame.add_theme_stylebox_override("panel", theme.get_stylebox("panel", "HommWindow"))
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.size = SIZE
+	_window.add_child(frame)
+	_inside = Control.new()
+	_inside.position = INSIDE
+	_inside.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_window.add_child(_inside)
+	for line: Rect2 in [LINE_TABS, LINE_COLUMNS, LINE_BUTTONS]:
+		_line(line)
+	_build_tabs()
+	_build_volumes()
+	_build_version()
+	if in_run:
+		_build_run_buttons()
+	else:
+		_build_menu_buttons()
+	show_tab(last_tab if _pages.has(last_tab) else (_pages.keys()[0] if not _pages.is_empty() else ""))
+	_refresh()
+	(buttons["return"] as Control).grab_focus()
+
+
+## A tab's id (data/options.json).
+func show_tab(tab: String) -> void:
+	last_tab = tab
+	for id: String in _pages:
+		_pages[id].visible = id == tab
+		tab_buttons[id].set_pressed_no_signal(id == tab)
+
+
+## direction is -1 or 1.
+func step(setting: String, direction: int) -> void:
+	Settings.set(setting, VolumeBar.stepped(Settings.get(setting), direction))
+	_refresh()
+
+
+## Switches Mute.
+func toggle_mute() -> void:
+	toggle("sound")
+
+
+## A choice setting's value. A disabled or deleted setting stays as it is.
+func choose(setting: String, value: Variant) -> void:
+	if OptionsData.locked(setting):
+		return
+	Settings.set(setting, value)
+	_refresh()
+
+
+## A cycle setting: its next value, after the last the first.
+func cycle(setting: String) -> void:
+	if OptionsData.locked(setting):
+		return
+	var choices: Array = _choices(setting).map(func(option: Dictionary) -> Variant: return _value(setting, option["value"]))
+	Settings.set(setting, choices[(choices.find(Settings.get(setting)) + 1) % choices.size()])
+	_refresh()
+
+
+## Switches a setting on or off; a disabled or deleted one stays as it is.
+func toggle(switch: String) -> void:
+	if OptionsData.locked(switch):
+		return
+	if switch == "sound":
+		Settings.muted = not Settings.muted
+	else:
+		Settings.set(switch, not Settings.get(switch))
+	_refresh()
+
+
+# Escape closes.
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		closed.emit()
+
+
+# VCMI's line: light over dark, faint, so the leather shows through.
+func _line(rect: Rect2) -> void:
+	var across := rect.size.x >= rect.size.y
+	for i in 2:
+		var part := ColorRect.new()
+		part.color = Color(1, 1, 1, 0.25) if i == 0 else Color(0, 0, 0, 0.25)
+		part.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		part.position = rect.position + (Vector2(0, i) if across else Vector2(i, 0))
+		part.size = Vector2(rect.size.x, 1) if across else Vector2(1, rect.size.y)
+		_inside.add_child(part)
+
+
+# A button along the top and a page of settings for each tab.
+func _build_tabs() -> void:
+	var group := ButtonGroup.new()
+	var i := 0
+	for entry: Dictionary in OptionsData.tabs():
+		var tab := String(entry["id"])
+		var button := HommButton.new(String(entry["title"]), String(entry["hint"]))
+		button.toggle_mode = true
+		button.button_group = group
+		button.custom_minimum_size = TAB.size
+		button.position = TAB.position + Vector2(i * TAB_STEP, 0)
+		button.size = TAB.size
+		button.pressed.connect(show_tab.bind(tab))
+		_inside.add_child(button)
+		tab_buttons[tab] = button
+		var page := Control.new()
+		page.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_inside.add_child(page)
+		_pages[tab] = page
+		_build_page(page, _drawn_rows(entry["rows"]))
+		i += 1
+
+
+## Whether a setting is drawn: shown or disabled in data/options.json, and an
+## option of Ultimate's only once what it is about is unlocked.
+func is_drawn(id: String) -> bool:
+	if not OptionsData.in_window(id) or OptionsData.setting(id).is_empty():
+		return false
+	return not ULTIMATE_OPTIONS.has(id) or Ultimate.is_unlocked(ULTIMATE_OPTIONS[id])
+
+
+# The rows to draw as [kind, id]: the drawn settings, and the group titles that
+# still have one under them.
+func _drawn_rows(rows: Array) -> Array:
+	var drawn: Array = []
+	var title: Variant = null
+	for row: Dictionary in rows:
+		if row.has("group"):
+			title = row["group"]
+			continue
+		var id := String(row.get("setting", ""))
+		if not is_drawn(id):
+			continue
+		if title != null:
+			drawn.append(["group", title])
+			title = null
+		drawn.append([String(OptionsData.setting(id)["kind"]), id])
+	return drawn
+
+
+# A tab's settings down the left column: group titles, switches, cycles, choices.
+func _build_page(page: Control, rows: Array) -> void:
+	var y := TOP
+	for row: Array in rows:
+		var id: String = row[1]
+		match row[0]:
+			"group":
+				if y > TOP:
+					y += GROUP_GAP
+				_label(page, Rect2(LEFT, y, ROW_WIDTH, 20), id, &"HommHeading")
+				y += GROUP_HEIGHT
+			"switch":
+				_switch(page, Vector2(LEFT, y), ROW_WIDTH, id)
+				y += ROW_STEP
+			"cycle":
+				# The art's own empty box, since a tick or a cross would say on or off.
+				var box := _box(page, Vector2(LEFT, y), "")
+				_cycle_labels[id] = _label(page, Rect2(Vector2(LABEL_LEFT, y), LABEL_SIZE), "")
+				cycle_spots[id] = _row_spot(page, Vector2(LEFT, y), ROW_WIDTH, _title(id), cycle.bind(id))
+				_grey(id, [box, _cycle_labels[id], cycle_spots[id]])
+				y += ROW_STEP
+			"choice":
+				_choice(page, y, id)
+				y += CHOICE_HEIGHT
+
+
+# A label in a rect.
+func _label(parent: Control, rect: Rect2, text: String, variation := &"") -> Label:
+	var line := Label.new()
+	line.text = text
+	line.theme_type_variation = variation
+	line.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	line.clip_text = true
+	line.position = rect.position
+	line.size = rect.size
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(line)
+	return line
+
+
+# A copy of part of the art, or null without it.
+func _art(region: Rect2i, at: Vector2, parent: Control) -> TextureRect:
+	if not AssetDB.has_texture(ART):
+		return null
+	var piece := TextureRect.new()
+	piece.texture = ImageTexture.create_from_image(AssetDB.get_texture(ART).get_image().get_region(region))
+	piece.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	piece.position = at
+	parent.add_child(piece)
+	return piece
+
+
+# A tick box and its words, at the start of a row this wide.
+func _switch(parent: Control, at: Vector2, width: float, id: String) -> void:
+	_marks[id] = _box(parent, at, "ui/check_off")
+	var words := _label(parent, Rect2(at + Vector2(LABEL_LEFT - LEFT, 0), Vector2(width - LABEL_LEFT + LEFT, LABEL_SIZE.y)),
+			_title(id))
+	switch_spots[id] = _row_spot(parent, at, width, _title(id), toggle.bind(id))
+	InfoPopup.attach(switch_spots[id], switch_card.bind(id))
+	_grey(id, [_marks[id], words, switch_spots[id]])
+
+
+## The right-click window about a switch: what on and off do.
+func switch_card(id: String) -> Control:
+	var info: Array = OptionsData.setting(id).get("info", [])
+	return InfoCards.card(_title(id), null, ["\n\n".join(info)])
+
+
+# A setting's title from options.json.
+func _title(id: String) -> String:
+	return String(OptionsData.setting(id).get("title", id))
+
+
+# A setting's choices from options.json.
+func _choices(id: String) -> Array:
+	var choices: Variant = OptionsData.setting(id).get("choices", [])
+	return choices if choices is Array else []
+
+
+# A choice's value as Settings holds it: JSON has no whole numbers.
+func _value(id: String, value: Variant) -> Variant:
+	return int(value) if value is float and Settings.get(id) is int else value
+
+
+# A disabled setting is drawn faded and can't be clicked.
+func _grey(id: String, parts: Array) -> void:
+	if OptionsData.state(id) != OptionsData.DISABLED:
+		return
+	for part: Variant in parts:
+		if part is Control:
+			(part as Control).modulate = DISABLED_LOOK
+		if part is BaseButton:
+			(part as BaseButton).disabled = true
+
+
+# The box at the start of a row: the tick box id, or the art's empty one for "".
+func _box(page: Control, at: Vector2, id: String) -> Control:
+	if id.is_empty():
+		return _art(Rect2i(BOX), at, page)
+	if AssetDB.has_texture(id):
+		var mark := TextureRect.new()
+		mark.texture = AssetDB.get_texture(id)
+		mark.position = at
+		mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		page.add_child(mark)
+		return mark
+	return _label(page, Rect2(at, BOX.size), "", &"HommHeading")
+
+
+# A row to press, framed while it has the keyboard.
+func _row_spot(page: Control, at: Vector2, width: float, hint: String, action: Callable) -> ChoiceIcon:
+	var spot := ChoiceIcon.new(null, Vector2(width, BOX.size.y), hint)
+	spot.position = at
+	spot.focus_entered.connect(spot.set_chosen.bind(true))
+	spot.focus_exited.connect(spot.set_chosen.bind(false))
+	spot.pressed.connect(action)
+	page.add_child(spot)
+	return spot
+
+
+# A choice setting: its title over the art's two boxes, a word in each.
+func _choice(page: Control, y: float, setting: String) -> void:
+	var parts: Array = [_label(page, Rect2(Vector2(LEFT, y), CHOICE_TITLE), _title(setting))]
+	var boxes_y := y + CHOICE_TITLE.y + 2.0
+	parts.append(_art(TWO_BOXES, Vector2(LEFT, boxes_y), page))
+	var spots: Array[ChoiceIcon] = []
+	var j := 0
+	# The art has two boxes.
+	for option: Dictionary in _choices(setting).slice(0, 2):
+		var at := Rect2(Vector2(LEFT + j * CHOICE_STEP, boxes_y), CHOICE_BOX)
+		var word := _label(page, at, String(option["word"]), &"HommOutlinedLabel")
+		word.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var spot := ChoiceIcon.new(null, CHOICE_BOX, String(option["hint"]))
+		spot.position = at.position
+		spot.pressed.connect(choose.bind(setting, _value(setting, option["value"])))
+		page.add_child(spot)
+		spots.append(spot)
+		parts.append_array([word, spot])
+		j += 1
+	choice_spots[setting] = spots
+	_grey(setting, parts)
+
+
+# The three volume bars and Mute.
+func _build_volumes() -> void:
+	_label(_inside, Rect2(RIGHT, TOP, 210, 20), "Audio", &"HommHeading")
+	for setting: String in VOLUMES:
+		var title: String = VOLUMES[setting][0]
+		var top: float = VOLUMES[setting][1] + VOLUME_TITLE
+		_label(_inside, Rect2(RIGHT, top - VOLUME_TITLE, VOLUME_SIZE.x, VOLUME_TITLE), title)
+		if AssetDB.has_texture("ui/volume/track"):
+			var track := TextureRect.new()
+			track.texture = AssetDB.get_texture("ui/volume/track")
+			track.position = Vector2(RIGHT, top)
+			track.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			_inside.add_child(track)
+		var bar := VolumeBar.new(VOLUME_SIZE, title)
+		bar.position = Vector2(RIGHT, top)
+		bar.picked.connect(func(percent: float) -> void:
+			Settings.set(setting, percent)
+			_refresh())
+		_inside.add_child(bar)
+		volume_bars[setting] = bar
+	if is_drawn("sound"):
+		_switch(_inside, Vector2(RIGHT, SOUND_TOP), SOUND_WIDTH, "sound")
+
+
+# The game's version under the settings.
+func _build_version() -> void:
+	var version := String(ProjectSettings.get_setting("application/config/version", ""))
+	if not version.is_empty():
+		version_label = _label(_inside, VERSION_LINE, "Version " + version)
+
+
+# In a run: Spells, Skills, Restart, Main Menu, Quit and Return.
+func _build_run_buttons() -> void:
+	# Saving and loading a run are not made, so the browsers take their places.
+	_button("spells", "Spells", UIText.t("Every spell"), SLOTS[0], _show_browser.bind(SPELL_BROWSER))
+	_button("skills", "Skills", UIText.t("Every secondary skill"), SLOTS[1], _show_browser.bind(SKILL_BROWSER))
+	_painted("restart", "Restart", UIText.t("Start this run again"), ART_RESTART, SLOTS[2],
+			func() -> void: restart_requested.emit())
+	_shorten_restart()
+	_painted("main_menu", UIText.t("Main Menu"), UIText.t("Leave this run"), ART_MAIN_MENU, SLOTS[3],
+			func() -> void: main_menu_requested.emit())
+	_painted("quit", UIText.t("Quit Game"), UIText.t("Leave the game"), ART_QUIT, SLOTS[4], func() -> void: quit_requested.emit())
+	_painted("return", UIText.t("Return to Game"), UIText.t("Return to the game"), ART_RETURN, SLOTS[5], func() -> void: closed.emit())
+
+
+# On the main menu: Spells, Skills, Reset Progress, Ultimate Prestige once
+# unlocked, Credits and Back.
+func _build_menu_buttons() -> void:
+	_button("spells", "Spells", UIText.t("Every spell"), SLOTS[0], _show_browser.bind(SPELL_BROWSER))
+	_button("skills", "Skills", UIText.t("Every secondary skill"), SLOTS[1], _show_browser.bind(SKILL_BROWSER))
+	_button("reset", "Reset\nProgress", UIText.t("Forget all progress and start over"), SLOTS[2], ask_reset)
+	# Not a word of it before it is unlocked, nor once taken: the reset locks it again.
+	if Ultimate.is_unlocked(PRESTIGE):
+		_button(PRESTIGE, "Ultimate\nPrestige", UIText.t("Give up every unlock for a badge on the main menu, and no other reward"), SLOTS[3],
+				ask_prestige)
+	_button("credits", "Credits", UIText.t("Who made this"), SLOTS[4], _show_credits)
+	_button("return", "Back", UIText.t("Return to the main menu"), SLOTS[5], func() -> void: closed.emit())
+
+
+# A plain button in one of the six places.
+func _button(id: String, text: String, hint: String, at: Vector2, action: Callable) -> void:
+	var button := HommButton.new(text, hint)
+	button.custom_minimum_size = BUTTON
+	button.position = at
+	button.size = BUTTON
+	button.pressed.connect(action)
+	_inside.add_child(button)
+	buttons[id] = button
+
+
+# The art's painted button, moved to its place; without the art a plain one.
+func _painted(id: String, text: String, hint: String, from: Vector2, at: Vector2, action: Callable) -> void:
+	if not AssetDB.has_texture(ART):
+		_button(id, text, hint, at, action)
+		return
+	_art(Rect2i(Rect2(from, BUTTON)), at, _inside)
+	var spot := ChoiceIcon.new(null, BUTTON, hint)
+	spot.position = at
+	spot.focus_entered.connect(spot.set_chosen.bind(true))
+	spot.focus_exited.connect(spot.set_chosen.bind(false))
+	spot.pressed.connect(action)
+	_inside.add_child(spot)
+	buttons[id] = spot
+
+
+# The art says "Restart Scenario": the second word is painted out and the first
+# moved to the middle.
+func _shorten_restart() -> void:
+	if not AssetDB.has_texture(ART):
+		return
+	var art := AssetDB.get_texture(ART).get_image().get_region(Rect2i(Vector2i(ART_RESTART), Vector2i(BUTTON)))
+	var face := art.duplicate() as Image
+	for y in range(WORDS.position.y, WORDS.end.y):
+		for x in range(WORDS.position.x, WORDS.end.x):
+			face.set_pixel(x, y, art.get_pixel(BARE_LEFT + x % BARE_WIDTH, y))
+	face.blit_rect(art, FIRST_WORD, FIRST_WORD.position + Vector2i(0, WORD_DROP))
+	var cover := TextureRect.new()
+	cover.texture = ImageTexture.create_from_image(face)
+	cover.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cover.position = SLOTS[2]
+	# Under the button's hotspot, over the copied art.
+	_inside.add_child(cover)
+	_inside.move_child(cover, buttons["restart"].get_index())
+
+
+## Reset Progress: asks twice, then forgets all progress (SaveData.reset_progress).
+func ask_reset() -> void:
+	_ask(RESET_QUESTIONS[0], func() -> void:
+		_ask(RESET_QUESTIONS[1], func() -> void:
+			SaveData.reset_progress()
+			_ask(UIText.t(RESET_DONE), Callable(), false)))
+
+
+## Ultimate Prestige: asks twice, then gives up every unlock for the badge
+## (SaveData.take_prestige). Its button goes with the unlocks.
+func ask_prestige() -> void:
+	_ask(PRESTIGE_QUESTIONS[0], func() -> void:
+		_ask(PRESTIGE_QUESTIONS[1], func() -> void:
+			SaveData.take_prestige()
+			if buttons.has(PRESTIGE):
+				buttons[PRESTIGE].queue_free()
+				buttons.erase(PRESTIGE)
+			_ask(UIText.t(PRESTIGE_DONE) % SaveData.prestige(), Callable(), false)))
+
+
+# A message box over everything, like the Credits; action runs on OK.
+func _ask(message: String, action: Callable, with_cancel := true) -> void:
+	dialog = HommDialog.new("", message, with_cancel)
+	dialog.top_level = true
+	if action.is_valid():
+		dialog.confirmed.connect(action, CONNECT_DEFERRED)
+	add_child(dialog)
+	dialog.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+
+func _show_credits() -> void:
+	# Over everything, since a CenterContainer would shrink them.
+	var credits := CREDITS.new()
+	credits.top_level = true
+	add_child(credits)
+	credits.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+
+# Over everything, like the Credits. Focus goes back to its button afterwards.
+func _show_browser(kind: GDScript) -> void:
+	var from := get_viewport().gui_get_focus_owner()
+	browser = kind.new()
+	browser.top_level = true
+	browser.closed.connect(_close_browser.bind(from))
+	add_child(browser)
+	browser.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+
+# Closes the browser; the keyboard goes back where it was.
+func _close_browser(from: Control) -> void:
+	remove_child(browser)
+	browser.queue_free()
+	browser = null
+	if is_instance_valid(from):
+		from.grab_focus()
+
+
+# Shows every setting as it is now.
+func _refresh() -> void:
+	for setting: String in volume_bars:
+		volume_bars[setting].percent = Settings.get(setting)
+	for switch: String in _marks:
+		var on: bool = Settings.muted if switch == "sound" else Settings.get(switch)
+		if _marks[switch] is TextureRect:
+			(_marks[switch] as TextureRect).texture = AssetDB.get_texture("ui/check_on" if on else "ui/check_off")
+		else:
+			(_marks[switch] as Label).text = "X" if on else ""
+		switch_spots[switch].hint = "%s: %s" % [_title(switch), "on" if on else "off"]
+		if OptionsData.locked(switch):
+			switch_spots[switch].hint = UIText.t("%s (can't be changed)") % switch_spots[switch].hint
+	for setting: String in _cycle_labels:
+		var shown := {"word": "?", "hint": ""}
+		for option: Dictionary in _choices(setting):
+			if _value(setting, option["value"]) == Settings.get(setting):
+				shown = option
+		_cycle_labels[setting].text = "%s: %s" % [_title(setting), shown["word"]]
+		cycle_spots[setting].hint = UIText.t("%s. Click to change") % shown["hint"]
+		if OptionsData.locked(setting):
+			cycle_spots[setting].hint = UIText.t("%s (can't be changed)") % shown["hint"]
+	for setting: String in choice_spots:
+		var options: Array = _choices(setting)
+		for j in choice_spots[setting].size():
+			(choice_spots[setting][j] as ChoiceIcon).set_chosen(Settings.get(setting) == _value(setting, options[j]["value"]))

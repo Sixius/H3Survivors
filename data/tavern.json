@@ -1,0 +1,26 @@
+{
+  "_meta": {
+    "note": "The Tavern's victory goals for the next run. A built Tavern shows `offers` goals drawn from `goals`; one is chosen with a mode, and kept until a run is played. After every run a new draw is made that leaves out the goals just offered and the one just played. `reroll_cost` buys a new draw at once. Modes: `instead` replaces surviving (Victory the moment the goal is met; reaching the last Day without it is Defeat, like a HoMM3 map's time limit), `also` keeps surviving as the way to win and pays the reward only when the goal was met too. On a Victory with the goal met, `reward_mult` multiplies the Gold gathered in the run (the extra is added like the mine bonus) and the run's high score. A goal the map can't offer (no castle, creature bank, Prison or Grail hunt laid) is dropped at the run's start and the run is a plain survival. Goal kinds: defeat_creatures (count; optional min_level 1-7 and flag from creatures_h3.json), defeat_bosses (count, the Month's bosses), find_artifacts (count; optional classes), find_grail, take_castle, clear_bank, free_prison, hero_level (count is the level). text takes the count with %d where it has one. `months`: the game lengths a built Tavern offers, in Months of 28 Days; the one chosen holds for every run until changed, and before any is chosen runs last balance.json's victory_days.",
+    "made_up": "Everything here is made up for this game (2026-11-30): the goals' counts, reward_mult, the reroll cost and the number of offers; the month choices (2026-12-01). HoMM3's victory conditions (Defeat a monster, Acquire an artifact, Build a Grail structure, Capture a town, Flag all mines) are the models."
+  },
+  "offers": 3,
+  "months": [3, 4, 5, 6],
+  "reroll_cost": {"gold": 500},
+  "modes": {
+    "instead": {"name": "Instead of surviving", "text": "Victory the moment the goal is met. Reach the last Day without it and it is Defeat."},
+    "also": {"name": "As well as surviving", "text": "Survive to win, as always. Meet the goal as well for its reward."}
+  },
+  "goals": [
+    {"id": "defeat_creatures", "name": "Slayer", "kind": "defeat_creatures", "count": 2500, "text": "Defeat %d creatures", "icon": "ui/creature_small/black_knight", "reward_mult": 1.05},
+    {"id": "defeat_high_level", "name": "Giant Killer", "kind": "defeat_creatures", "count": 150, "min_level": 5, "text": "Defeat %d creatures of level 5 or higher", "icon": "ui/creature_small/lich", "reward_mult": 1.1},
+    {"id": "defeat_flyers", "name": "Clear the Skies", "kind": "defeat_creatures", "count": 400, "flag": "flying", "text": "Defeat %d flying creatures", "icon": "ui/creature_small/griffin", "reward_mult": 1.05},
+    {"id": "defeat_bosses", "name": "Defeat a Monster", "kind": "defeat_bosses", "count": 2, "text": "Defeat %d of the Months' bosses", "icon": "ui/creature_small/bone_dragon", "reward_mult": 1.15},
+    {"id": "find_artifacts", "name": "Treasure Hunter", "kind": "find_artifacts", "count": 3, "text": "Find %d artifacts", "icon": "artifact/centaurs_axe", "reward_mult": 1.05},
+    {"id": "find_major_artifact", "name": "Acquire an Artifact", "kind": "find_artifacts", "count": 1, "classes": ["minor", "major", "relic"], "text": "Find a Minor, Major or Relic artifact", "icon": "artifact/blackshard_of_the_dead_knight", "reward_mult": 1.1},
+    {"id": "find_grail", "name": "Find the Grail", "kind": "find_grail", "count": 1, "text": "Dig up the Grail", "icon": "ui/dig_normal", "reward_mult": 1.2},
+    {"id": "take_castle", "name": "Capture a Town", "kind": "take_castle", "count": 1, "text": "Raise your flag on the enemy castle's keep", "icon": "ui/siege/flag", "reward_mult": 1.2},
+    {"id": "clear_bank", "name": "Raid a Creature Bank", "kind": "clear_bank", "count": 1, "text": "Defeat a creature bank's guard", "icon": "ui/map_object/griffin_conservatory", "reward_mult": 1.1},
+    {"id": "free_prison", "name": "Prison Break", "kind": "free_prison", "count": 1, "text": "Free a Hero from a Prison", "icon": "ui/map_object/prison", "reward_mult": 1.1},
+    {"id": "hero_level", "name": "Seasoned Hero", "kind": "hero_level", "count": 20, "text": "Reach Hero level %d", "icon": "ui/primary/experience", "reward_mult": 1.05}
+  ]
+}

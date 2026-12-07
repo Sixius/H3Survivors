@@ -1,0 +1,6 @@
+{
+  "_meta": {
+    "note": "The windows' own words, rewritten: each key is a text exactly as the game's code writes it, its value what the game shows instead (scripts/ui_text.gd). Texts not listed stay as the code has them. %s, %d and {keywords} must stay in the new words as in the old. Written by the main editor's Window texts tab (tools/main_editor.py), which lists every text the code has, window by window."
+  },
+  "texts": {}
+}

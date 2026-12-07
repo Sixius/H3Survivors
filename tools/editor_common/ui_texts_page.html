@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Window texts</title>
+<link rel="stylesheet" href="../common/base.css">
+<script src="../common/panels.js"></script>
+<style>
+  main { padding: 10px 16px 60px; max-width: 1800px; }
+  .tools { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin: 8px 0 12px; font-size: calc(13px * var(--text, 1)); }
+  #find { width: 280px; }
+  #count { color: #8a8474; font-size: calc(12px * var(--text, 1)); }
+  .t { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; padding: 6px 0; border-bottom: 1px solid #2e2a22; }
+  .t .old { color: #e8e0c8; font-size: calc(13px * var(--text, 1)); white-space: pre-wrap; }
+  .t .old span { color: #f0c040; }
+  .t textarea { height: auto; min-height: 30px; font-size: calc(13px * var(--text, 1)); }
+  .t textarea::placeholder { color: #5e5848; }
+  .t.changed textarea { border-color: #ffd040; }
+  .t.bad textarea { border-color: #ff7a6a; }
+  .t .where { grid-column: 1 / -1; color: #8a8474; font: calc(11px * var(--text, 1)) monospace; }
+  .t .warn { color: #e0b070; font: calc(11px * var(--text, 1)) sans-serif; margin-left: 8px; }
+  h2 { position: sticky; top: 45px; background: #1d1d1d; padding: 4px 0; z-index: 1; }
+</style>
+<div class="bar"><button id="save">Save</button><button id="revert">Revert</button><span class="state" id="state"></span></div>
+<main>
+  <h1>Window texts</h1>
+  <p>Every sentence the game's code writes for a player, window by window: buttons, hints in the status bar, cards, messages, the options. Type new words beside one and the game shows them instead (kept in <code>data/ui_texts.json</code>); leave it empty to keep the code's words. Keep each <code>%s</code> and <code>%d</code>: the game puts a name or number there. Words in <code>{braces}</code> are written in gold, as in HoMM3's own texts; add, move or take away braces as you like, each <code>{</code> with its <code>}</code> (on buttons the braces are left out). Texts from the data files (spells, buildings, the Mage Guild and so on) are in their own tabs and the Texts tab.</p>
+  <div class="notes" id="notes"></div>
+  <div class="tools">
+    <label>Window <select id="window"></select></label>
+    <input id="find" placeholder="Search the words">
+    <label><input type="checkbox" id="only"> Only rewritten</label>
+    <span id="count"></span>
+  </div>
+  <div id="list"></div>
+</main>
+<script src="../common/page.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => { const n = document.createElement(tag); Object.assign(n, props); n.append(...kids); return n; };
+const HOLES = /%(?:[-+0 ]?\d*(?:\.\d+)?)[sdf%]|\{[^}]*\}/g;
+let D = null, saved = '';
+// What new words must keep: each %s or %d. Gold {braces} may change, in pairs.
+const holes = text => (text.match(/%(?:[-+0 ]?\d*(?:\.\d+)?)[sdf%]/g) || []).sort().join(' ');
+const paired = text => { let depth = 0; for (const c of text) { depth += c === '{' ? 1 : c === '}' ? -1 : 0; if (depth < 0 || depth > 1) return false; } return depth === 0; };
+
+async function load() {
+  D = await (await fetch('data')).json();
+  if (!Page.restoring) saved = JSON.stringify(D.texts.map(t => t.new));
+  const keep = $('window').value;
+  $('window').replaceChildren(el('option', {value: '', textContent: `All windows (${D.texts.length})`}),
+    ...D.windows.map(w => el('option', {value: w, textContent: `${w} (${D.texts.filter(t => t.windows.includes(w)).length})`})));
+  if (D.windows.includes(keep)) $('window').value = keep;
+  draw();
+  Page.clean();
+}
+function touched() { JSON.stringify(D.texts.map(t => t.new)) === saved ? Page.clean() : Page.dirty(); count(); }
+function count() { $('count').textContent = `${D.texts.filter(t => t.new).length} rewritten`; }
+// The code's words, its holes and keywords marked.
+function old(text) {
+  const node = el('div', {className: 'old'});
+  text.split(/(%(?:[-+0 ]?\d*(?:\.\d+)?)[sdf%]|\{[^}]*\})/).forEach(part => node.append(part.match(HOLES) ? el('span', {textContent: part}) : part));
+  return node;
+}
+function draw() {
+  const words = $('find').value.toLowerCase(), win = $('window').value;
+  const list = $('list');
+  list.replaceChildren();
+  const rows = D.texts.filter(t => (!win || t.windows.includes(win)) && (!$('only').checked || t.new)
+    && (!words || (t.text + ' ' + t.new).toLowerCase().includes(words)));
+  for (const t of rows.slice(0, 500)) {
+    const row = el('div', {className: 't' + (t.new ? ' changed' : '')});
+    const box = el('textarea', {value: t.new, placeholder: 'the code\'s words'});
+    const fit = () => { box.style.height = 'auto'; box.style.height = box.scrollHeight + 2 + 'px'; };
+    box.oninput = () => {
+      t.new = box.value.trim() === '' ? '' : box.value;
+      row.classList.toggle('changed', !!t.new);
+      row.classList.toggle('bad', !!t.new && (holes(t.new) !== holes(t.text) || !paired(t.new)));
+      fit(); touched();
+    };
+    requestAnimationFrame(fit);
+    const where = el('div', {className: 'where', textContent: t.where.slice(0, 4).join('  ') + (t.where.length > 4 ? `  (+${t.where.length - 4})` : '')});
+    row.append(old(t.text), box, where);
+    list.append(row);
+  }
+  if (rows.length > 500) list.append(el('p', {textContent: `${rows.length - 500} more: pick a window or search.`}));
+  if (D.gone.length && !win) {
+    list.append(el('h2', {textContent: 'Rewritten, but the code no longer has these words'}),
+      ...D.gone.map(g => el('p', {textContent: `"${g.text}" → "${g.new}"`})));
+  }
+  count();
+}
+$('window').onchange = draw;
+$('find').oninput = draw;
+$('only').onchange = draw;
+Page.init({tool: 'ui_texts', load, body: () => ({stamp: D.stamp, texts: Object.fromEntries(D.texts.filter(t => t.new).map(t => [t.text, t.new]))})});
+</script>

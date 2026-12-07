@@ -1,0 +1,388 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Windows</title>
+<link rel="stylesheet" href="../common/base.css">
+<script src="../common/panels.js"></script>
+<style>
+  body { display: flex; height: 100vh; }
+  #left { flex: 1; overflow: auto; padding: 12px 16px 40px; }
+  #right { width: 400px; overflow: auto; background: #26221c; border-left: 2px solid #8a6a2a; }
+  #right .pane { padding: 8px 12px 40px; }
+  .tools { display: flex; gap: 14px; align-items: center; margin: 8px 0; font-size: calc(13px * var(--text, 1)); flex-wrap: wrap; }
+  #canvas { display: block; image-rendering: pixelated; background: #222; outline: none; }
+  #status { color: #b8b09a; font: calc(12px * var(--text, 1)) monospace; height: 18px; margin: 4px 0; }
+  .row { display: flex; gap: 6px; align-items: center; margin: 4px 0; font-size: calc(13px * var(--text, 1)); color: #b8b09a; flex-wrap: wrap; }
+  .row input[type=number] { width: 58px; }
+  input.changed, textarea.changed { border-color: #ffd040; }
+  h3 { font-weight: normal; margin: 14px 0 2px; font-size: calc(14px * var(--text, 1)); color: #f0d878; }
+  h4 { font-weight: normal; margin: 10px 0 2px; font-size: calc(13px * var(--text, 1)); cursor: pointer; }
+  h4.sel { text-decoration: underline; }
+  .note { font-size: calc(12px * var(--text, 1)); color: #8a8474; }
+  .word { border: 1px solid #3a3328; border-radius: 4px; padding: 5px 7px; margin: 6px 0; }
+  .word.sel { border-color: #60d0ff; }
+  .word .shown { color: #e8e0c8; font: calc(13px * var(--text, 1)) serif; white-space: pre-wrap; }
+  .word label { display: block; font-size: calc(11px * var(--text, 1)); color: #8a8474; margin-top: 4px; }
+  .word textarea { width: 100%; box-sizing: border-box; height: 3.2em; resize: vertical; font: calc(13px * var(--text, 1)) serif; }
+  .bad { color: #ff7a6a; font-size: calc(12px * var(--text, 1)); }
+  #wins { min-width: 240px; }
+</style>
+<div id="left">
+  <h1>Windows</h1>
+  <p>The game's own windows, drawn by the game with the places and words set here, saved or not. Drag a box to move it, its edges or corners to size it, a spot or a line's corners to move them. Arrow keys move what was picked last (Shift: 10), with Ctrl they size it. Click a word on the picture to change it. The outlines move at once; the game's picture follows a few seconds after the last change (the first one takes longer).</p>
+  <div class="tools">
+    <label>Window <select id="wins"></select></label>
+    <label id="showbox">Show <select id="show"></select></label>
+    <label>Zoom <select id="zoom"><option>1</option><option selected>1.5</option><option>2</option></select></label>
+    <label><input type="checkbox" id="marks" checked> Places</label>
+    <label><input type="checkbox" id="wordmarks" checked> Words</label>
+    <span id="shotstate" class="note"></span>
+  </div>
+  <canvas id="canvas" tabindex="0"></canvas>
+  <div id="status"></div>
+</div>
+<div id="right">
+  <div class="bar"><button id="save">Save</button><button id="revert">Revert</button><span class="state" id="state"></span></div>
+  <div class="pane">
+    <div class="notes" id="notes"></div>
+    <h3>Places</h3>
+    <p class="note" id="placenote"></p>
+    <div id="places"></div>
+    <div id="extras"></div>
+    <h3>Words</h3>
+    <p class="note">Each word as the window shows it, with where it is written: the code's words (kept rewritten in data/ui_texts.json) or a text in a data file. Words made of numbers and names have no one place.</p>
+    <div id="words"></div>
+    <h3>Other words it asked for</h3>
+    <p class="note">The code's words the window looked up that aren't on the picture: tooltips, cards, words of other states.</p>
+    <div id="heard"></div>
+  </div>
+</div>
+<script src="../common/page.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => { const n = document.createElement(tag); Object.assign(n, props); n.append(...kids); return n; };
+const COLORS = ['#60e060', '#f0c040', '#ffffff', '#ff9040', '#ff5050', '#c890ff', '#60d0ff', '#ff80c0', '#a0ff80', '#ffd0a0'];
+let D = null, saved = '', drag = null, last = null, pickedWord = -1, said = null;
+const zoom = () => Number($('zoom').value);
+const win = () => D.windows.find(w => w.id === $('wins').value) || D.windows[0];
+const places = () => win().places;
+const snapshot = () => JSON.stringify({windows: D.windows.map(w => w.places), edits: D.edits, extras: D.extras});
+// How a place is set: dragged on the picture (rect, point, points) or as numbers only
+// (size, inner boxes and spots measured inside a part, offsets, single values).
+const kind = v => 'points' in v ? 'points' : 'value' in v ? 'value' : !('x' in v) ? 'size'
+  : v.kind ? v.kind : 'w' in v ? 'rect' : 'point';
+const numbersOnly = k => !['rect', 'point', 'points'].includes(k);
+const color = name => COLORS[Object.keys(places()).indexOf(name) % COLORS.length];
+const dataKey = d => d.file + ':' + JSON.stringify(d.path);
+
+async function load() {
+  D = await (await fetch('data')).json();
+  if (!Page.restoring) {
+    D.edits = D.edits || {texts: {}, data: {}};
+    // A size that follows a box starts linked when it is that box's size now.
+    for (const [wid, rows] of Object.entries(D.extras)) for (const row of rows) {
+      const box = row.follows && D.windows.find(w => w.id === wid).places[row.follows];
+      row.linked = !!box && row.value[0] === box.w && row.value[1] === box.h;
+    }
+    saved = snapshot();
+  }
+  if (!$('wins').options.length) {
+    $('wins').replaceChildren(...D.windows.map(w => el('option', {value: w.id, textContent: w.name + (Object.keys(w.places).length ? '' : ' (words only)')})));
+    const hash = new URLSearchParams(location.hash.slice(1)).get('window');
+    if (hash) $('wins').value = hash;
+  }
+  pick();
+  Page.clean();
+  if (snapshot() !== saved) Page.dirty();
+}
+function pick() {
+  const w = win(), show = w.show || {};
+  $('showbox').style.display = Object.keys(show).length ? '' : 'none';
+  $('show').replaceChildren(...Object.entries(show).map(([v, t]) => el('option', {value: v, textContent: t})));
+  last = Object.keys(places())[0] || null; pickedWord = -1;
+  side(); draw();
+}
+function touched() {
+  for (const row of D.extras[win().id] || []) if (row.follows && row.linked) {
+    const b = places()[row.follows];
+    if (b) row.value = [Math.max(64, b.w), Math.max(64, b.h)];
+  }
+  snapshot() === saved ? Page.clean() : Page.dirty();
+  side(); draw();
+}
+// What the picture is drawn with: every unsaved change.
+function changes() {
+  const old = JSON.parse(saved), w = win(), out = {places: {}, texts: {}, data: []};
+  D.windows.forEach((each, i) => { if (JSON.stringify(each.places) !== JSON.stringify(old.windows[i])) out.places[each.id] = each.places; });
+  for (const [code, words] of Object.entries(D.edits.texts)) out.texts[code] = words || code;
+  for (const d of Object.values(D.edits.data)) out.data.push({file: d.file, path: d.path, value: d.value});
+  for (const row of D.extras[w.id] || []) out.data.push({file: row.file, path: row.path, value: row.value});
+  if ($('show').value) out.show = $('show').value;
+  return out;
+}
+
+// -------------------------------------------------------------------- the picture
+const shots = {}, told = {};
+let shown = null, shotWait = null, failed = {};
+function shotCode() {
+  return btoa(unescape(encodeURIComponent(JSON.stringify(changes())))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function gameShot() {
+  const base = 'shot/' + win().id + '/' + shotCode();
+  const img = shots[base];
+  if (img && img.complete && img.naturalWidth) {
+    shown = img;
+    if (told[base]) { said = told[base]; }
+    $('shotstate').textContent = '';
+    return img;
+  }
+  if (failed[base]) { $('shotstate').textContent = 'The game couldn\'t draw this window (Godot not found, or it failed).'; return shown; }
+  if (!img) { clearTimeout(shotWait); shotWait = setTimeout(() => fetchShot(base), drag ? 1500 : 500); }
+  $('shotstate').textContent = 'The game is drawing the window...';
+  return shown && shown.dataset.window === win().id ? shown : null;
+}
+function fetchShot(base) {
+  if (shots[base] || base !== 'shot/' + win().id + '/' + shotCode()) return;
+  const img = new Image();
+  img.dataset.window = win().id;
+  shots[base] = img;
+  img.onload = async () => {
+    try { told[base] = await (await fetch(base + '.json')).json(); } catch (e) { told[base] = null; }
+    if (base === 'shot/' + win().id + '/' + shotCode()) { said = told[base]; words(); }
+    draw();
+  };
+  img.onerror = () => { delete shots[base]; failed[base] = true; draw(); };
+  img.src = base + '.png';
+}
+function draw() {
+  if (!D) return;
+  const z = zoom(), cv = $('canvas'), g = cv.getContext('2d');
+  const shot = gameShot();
+  const size = shot ? [shot.naturalWidth, shot.naturalHeight] : said && said.size || [800, 600];
+  cv.width = size[0] * z; cv.height = size[1] * z;
+  g.imageSmoothingEnabled = false;
+  g.setTransform(z, 0, 0, z, 0, 0);
+  g.clearRect(0, 0, size[0], size[1]);
+  if (shot) g.drawImage(shot, 0, 0);
+  if ($('wordmarks').checked && said && shot) {
+    said.words.forEach((w, i) => {
+      g.strokeStyle = i === pickedWord ? '#60d0ff' : 'rgba(96,208,255,0.35)'; g.lineWidth = (i === pickedWord ? 2 : 1) / z;
+      g.setLineDash(i === pickedWord ? [] : [2 / z, 2 / z]); g.strokeRect(w.x, w.y, w.w, w.h); g.setLineDash([]);
+    });
+  }
+  if (!$('marks').checked) return;
+  for (const [name, v] of Object.entries(places())) {
+    const c = color(name), sel = name === last, k = kind(v);
+    if (numbersOnly(k)) continue;
+    g.strokeStyle = g.fillStyle = c; g.lineWidth = (sel ? 2 : 1) / z;
+    g.font = `${11 / z * Math.min(z, 1.5)}px sans-serif`;
+    if (k === 'rect') {
+      g.setLineDash(sel ? [] : [4 / z, 3 / z]); g.strokeRect(v.x, v.y, v.w, v.h); g.setLineDash([]);
+      g.fillText(name, v.x + 2, v.y - 3);
+      if (sel) for (const [hx, hy] of [[v.x, v.y], [v.x + v.w, v.y], [v.x, v.y + v.h], [v.x + v.w, v.y + v.h]]) g.fillRect(hx - 2.5 / z, hy - 2.5 / z, 5 / z, 5 / z);
+    } else if (k === 'point') {
+      g.beginPath(); g.moveTo(v.x - 6, v.y); g.lineTo(v.x + 6, v.y); g.moveTo(v.x, v.y - 6); g.lineTo(v.x, v.y + 6); g.stroke();
+      g.fillText(name, v.x + 4, v.y - 4);
+    } else if (k === 'points') {
+      const pts = corners(v);
+      g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke();
+      for (const [x, y] of pts) g.fillRect(x - 2.5 / z, y - 2.5 / z, 5 / z, 5 / z);
+      if (pts.length) g.fillText(name, pts[0][0] + 4, pts[0][1] - 4);
+    }
+  }
+}
+// A line's corners in the window, from its box when it names one.
+function corners(v) {
+  const from = v.from && places()[v.from] ? places()[v.from] : {x: 0, y: 0};
+  return v.points.map(([x, y]) => [from.x + x, from.y + y]);
+}
+
+// ---------------------------------------------------------------- dragging
+function point(e) { const r = $('canvas').getBoundingClientRect(), z = zoom() * uiScale(); return [(e.clientX - r.left) / z, (e.clientY - r.top) / z]; }
+function hit(p) {
+  if (!$('marks').checked) return null;
+  const near = 5 / zoom(), all = Object.entries(places());
+  for (const [name, v] of all) {
+    const k = kind(v);
+    if (k === 'points') { const pts = corners(v); for (let i = 0; i < pts.length; i++) if (Math.abs(p[0] - pts[i][0]) <= near && Math.abs(p[1] - pts[i][1]) <= near) return {what: name, corner: i}; }
+    if (k === 'point' && Math.abs(p[0] - v.x) <= near + 2 && Math.abs(p[1] - v.y) <= near + 2) return {what: name, spot: true};
+  }
+  const rects = all.filter(([, v]) => kind(v) === 'rect').sort((a, b) => a[1].w * a[1].h - b[1].w * b[1].h);
+  for (const [name, b] of rects) {
+    if (p[0] < b.x - near || p[0] > b.x + b.w + near || p[1] < b.y - near || p[1] > b.y + b.h + near) continue;
+    const l = Math.abs(p[0] - b.x) <= near, r = Math.abs(p[0] - b.x - b.w) <= near, t = Math.abs(p[1] - b.y) <= near, bo = Math.abs(p[1] - b.y - b.h) <= near;
+    if (l || r || t || bo) return {what: name, edges: {l, r, t, b: bo}};
+  }
+  for (const [name, b] of rects) if (p[0] >= b.x && p[0] <= b.x + b.w && p[1] >= b.y && p[1] <= b.y + b.h) return {what: name, edges: null};
+  return null;
+}
+function wordAt(p) {
+  if (!said || !$('wordmarks').checked) return -1;
+  let best = -1, area = Infinity;
+  said.words.forEach((w, i) => { if (p[0] >= w.x && p[0] <= w.x + w.w && p[1] >= w.y && p[1] <= w.y + w.h && w.w * w.h < area) { best = i; area = w.w * w.h; } });
+  return best;
+}
+function cursor(h) {
+  if (!h) return 'default';
+  if (h.corner !== undefined || h.spot) return 'crosshair';
+  if (!h.edges) return 'move';
+  const {l, r, t, b} = h.edges;
+  if ((l && t) || (r && b)) return 'nwse-resize';
+  if ((r && t) || (l && b)) return 'nesw-resize';
+  return l || r ? 'ew-resize' : 'ns-resize';
+}
+$('canvas').onpointermove = e => {
+  const p = point(e);
+  if (!drag) {
+    const h = hit(p), w = h ? -1 : wordAt(p);
+    $('canvas').style.cursor = h ? cursor(h) : w >= 0 ? 'pointer' : 'default';
+    $('status').textContent = `${Math.round(p[0])}, ${Math.round(p[1])}` + (h ? ' · ' + h.what : w >= 0 ? ' · "' + said.words[w].text.slice(0, 40) + '"' : '');
+    return;
+  }
+  const dx = Math.round(p[0] - drag.from[0]), dy = Math.round(p[1] - drag.from[1]), v = places()[drag.what], w = drag.was;
+  if (drag.corner !== undefined) v.points[drag.corner] = [w[0] + dx, w[1] + dy];
+  else if (drag.spot || !drag.edges) { v.x = w.x + dx; v.y = w.y + dy; }
+  else {
+    if (drag.edges.l) { v.x = Math.min(w.x + dx, w.x + w.w - 1); v.w = w.w - (v.x - w.x); }
+    if (drag.edges.r) v.w = Math.max(1, w.w + dx);
+    if (drag.edges.t) { v.y = Math.min(w.y + dy, w.y + w.h - 1); v.h = w.h - (v.y - w.y); }
+    if (drag.edges.b) v.h = Math.max(1, w.h + dy);
+  }
+  touched();
+};
+$('canvas').onpointerdown = e => {
+  const p = point(e), h = hit(p);
+  if (!h) {
+    const w = wordAt(p);
+    if (w >= 0) { pickedWord = w; words(); draw(); document.querySelector('.word.sel')?.scrollIntoView({block: 'nearest'}); }
+    return;
+  }
+  last = h.what;
+  const v = places()[h.what];
+  drag = {...h, from: p, was: h.corner !== undefined ? [...v.points[h.corner]] : {...v}};
+  $('canvas').setPointerCapture(e.pointerId);
+  side(); draw();
+};
+$('canvas').onpointerup = () => { if (drag) { drag = null; draw(); } };
+$('canvas').onkeydown = e => {
+  const step = e.shiftKey ? 10 : 1;
+  const move = {ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step]}[e.key];
+  if (!move || !last) return;
+  e.preventDefault();
+  const v = places()[last], k = kind(v);
+  if (k === 'points') v.points = v.points.map(([x, y]) => [x + move[0], y + move[1]]);
+  else if (k === 'rect' && e.ctrlKey) { v.w = Math.max(1, v.w + move[0]); v.h = Math.max(1, v.h + move[1]); }
+  else if ('x' in v) { v.x += move[0]; v.y += move[1]; }
+  touched();
+};
+
+// --------------------------------------------------------------- the side
+function num(get, set, old, min) {
+  const box = el('input', {type: 'number', value: get()});
+  box.classList.toggle('changed', get() !== old);
+  box.onchange = () => {
+    const v = Number(box.value);
+    if (box.value !== '' && Number.isFinite(v)) { set(min !== undefined ? Math.max(min, Math.round(v)) : Math.round(v * 100) / 100); touched(); }
+  };
+  return box;
+}
+function side() {
+  const old = JSON.parse(saved), i = D.windows.indexOf(win()), was = old.windows[i] || {};
+  const names = Object.keys(places());
+  $('placenote').textContent = names.length ? 'data/window_layouts.json, in the window\'s pixels from its top left.'
+    : 'This window\'s places are still in its script; only its words can be changed here.';
+  $('places').replaceChildren(...names.map(name => {
+    const v = places()[name], o = was[name] || {}, k = kind(v);
+    const head = el('h4', {textContent: name, className: name === last ? 'sel' : ''});
+    head.style.color = color(name);
+    head.onclick = () => { last = name; side(); draw(); $('canvas').focus(); };
+    const rows = [];
+    if (k !== 'value' && k !== 'points') {
+      const row = el('div', {className: 'row'});
+      for (const key of ['x', 'y', 'w', 'h'].filter(key => key in v)) row.append(key, num(() => v[key], n => { v[key] = n; }, o[key], key === 'w' || key === 'h' ? 0 : undefined));
+      rows.push(row);
+    } else if (k === 'value') rows.push(el('div', {className: 'row'}, 'value', num(() => v.value, n => { v.value = n; }, o.value)));
+    else v.points.forEach((c, j) => rows.push(el('div', {className: 'row'}, `${j + 1}:`, 'x', num(() => c[0], n => { c[0] = n; }, (o.points || [])[j]?.[0]),
+      'y', num(() => c[1], n => { c[1] = n; }, (o.points || [])[j]?.[1]))));
+    if (k === 'points' && v.from) rows.push(el('div', {className: 'note', textContent: `From ${v.from}'s top left.`}));
+    const how = {inner: ' Inside a part of the window, not from its top left.', offset: ' A step or shift.', size: ' A size.'}[k] || '';
+    return el('div', {}, head, ...rows, el('div', {className: 'note', textContent: (v.about || '') + how}));
+  }));
+  const extras = D.extras[win().id] || [], oldExtras = (old.extras || {})[win().id] || [];
+  $('extras').replaceChildren(...extras.map((row, j) => {
+    const parts = [el('h4', {textContent: row.label, style: 'color:#b8b09a'})];
+    if (row.follows) {
+      const box = el('input', {type: 'checkbox', checked: !!row.linked});
+      box.onchange = () => { row.linked = box.checked; touched(); };
+      parts.push(el('div', {className: 'row'}, el('label', {}, box, ` The same size as ${row.follows}`)));
+    }
+    const vals = el('div', {className: 'row'});
+    row.value.forEach((v, n) => { const b = num(() => row.value[n], x => { row.value = row.value.map((y, m) => m === n ? x : y); }, oldExtras[j]?.value[n], 64); b.disabled = !!row.linked; vals.append(b); });
+    parts.push(vals, el('div', {className: 'note', textContent: `${row.file} ${row.path.join('.')}: ${row.about}`}));
+    return el('div', {}, ...parts);
+  }));
+  if (!document.activeElement?.closest?.('#words, #heard')) words();
+}
+// One field for the code's words, one for each data text a word is made from.
+function field(label, current, original, set, check) {
+  const box = el('textarea', {value: current});
+  box.classList.toggle('changed', current !== original);
+  const bad = el('div', {className: 'bad'});
+  const test = () => { bad.textContent = check ? check(box.value) : ''; };
+  box.oninput = () => { set(box.value); box.classList.toggle('changed', box.value !== original); test(); refresh(); };
+  test();
+  return [el('label', {textContent: label}), box, bad];
+}
+const keep = (old, now) => {
+  const marks = t => (t.match(/%[-+0 ]?\d*(?:\.\d+)?[sdf]/g) || []).sort().join(' ');
+  return marks(old) === marks(now) ? '' : `Keep ${marks(old) || 'no %s or %d'} as the old words have them.`;
+};
+function codeField(code) {
+  const now = D.edits.texts[code] ?? D.texts[code] ?? code;
+  return field(`The code's words (${D.texts[code] ? 'rewritten' : 'as the code has them'})`, now, D.texts[code] ?? code,
+    v => { D.edits.texts[code] = v; }, v => keep(code, v));
+}
+function dataField(d) {
+  const key = dataKey(d), now = D.edits.data[key]?.value ?? d.text;
+  return field(`${d.file} ${d.path.join('.')}`, now, d.text, v => { D.edits.data[key] = {file: d.file, path: d.path, value: v}; }, v => keep(d.text, v));
+}
+function words() {
+  if (!said) { $('words').replaceChildren(el('p', {className: 'note', textContent: 'Waiting for the game\'s picture...'})); $('heard').replaceChildren(); return; }
+  $('words').replaceChildren(...said.words.map((w, i) => {
+    const parts = [el('div', {className: 'shown', textContent: w.text})];
+    if (w.code) parts.push(...codeField(w.code));
+    for (const d of w.data) parts.push(...dataField(d));
+    if (!w.code && !w.data.length) parts.push(el('div', {className: 'note', textContent: 'Made by the game (numbers, names put together).'}));
+    const box = el('div', {className: 'word' + (i === pickedWord ? ' sel' : '')}, ...parts);
+    box.onclick = () => { if (pickedWord !== i) { pickedWord = i; draw(); document.querySelectorAll('.word').forEach((n, j) => n.classList.toggle('sel', j === i)); } };
+    return box;
+  }));
+  const onPicture = new Set(said.words.map(w => w.code).filter(Boolean));
+  $('heard').replaceChildren(...said.heard.filter(h => !onPicture.has(h) && /\s/.test(h)).map(h => el('div', {className: 'word'}, el('div', {className: 'shown', textContent: h}), ...codeField(h))));
+}
+let wordsWait = null;
+function refresh() {
+  snapshot() === saved ? Page.clean() : Page.dirty();
+  clearTimeout(wordsWait);
+  wordsWait = setTimeout(draw, 800);
+}
+function body() {
+  const old = JSON.parse(saved), out = {stamps: D.stamps, places: [], texts: {}, data: []};
+  const walk = (wid, place, now, was, key) => {
+    if (Array.isArray(now)) now.forEach((x, j) => walk(wid, place, x, (was || [])[j], [...key, j]));
+    else if (now && typeof now === 'object') for (const k of Object.keys(now)) walk(wid, place, now[k], (was || {})[k], [...key, k]);
+    else if (now !== was && typeof now === 'number') out.places.push({window: wid, place, key, value: now});
+  };
+  D.windows.forEach((w, i) => { for (const [place, v] of Object.entries(w.places)) walk(w.id, place, v, (old.windows[i] || {})[place], []); });
+  for (const [code, words] of Object.entries(D.edits.texts)) if (words !== (D.texts[code] ?? code)) out.texts[code] = words === code ? '' : words;
+  for (const d of Object.values(D.edits.data)) out.data.push(d);
+  for (const [wid, rows] of Object.entries(D.extras)) rows.forEach((row, j) => row.value.forEach((v, n) => {
+    if (v !== old.extras[wid][j].value[n]) out.data.push({file: row.file, path: [...row.path, n], value: v});
+  }));
+  return out;
+}
+$('wins').onchange = () => { location.hash = 'window=' + $('wins').value; said = null; pick(); };
+$('show').onchange = () => { said = null; words(); draw(); };
+$('zoom').onchange = draw; $('marks').onchange = draw; $('wordmarks').onchange = draw;
+Page.init({tool: 'windows', load, body});
+</script>

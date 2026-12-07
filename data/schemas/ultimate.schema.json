@@ -1,0 +1,206 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ultimate.json",
+  "type": "object",
+  "required": [
+    "unlocks",
+    "scroll_look",
+    "forge",
+    "upgrades",
+    "town_portal"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "_meta": {
+      "type": "object"
+    },
+    "unlocks": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "grails",
+          "status",
+          "scroll"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "grails": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "status": {
+            "enum": [
+              "enabled",
+              "unbuilt"
+            ]
+          },
+          "scroll": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "scroll_look": {
+      "type": "object",
+      "required": [
+        "scale",
+        "bob_height",
+        "bob_seconds",
+        "spots",
+        "read_scale"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "scale": {
+          "type": "number",
+          "minimum": 0.01
+        },
+        "bob_height": {
+          "type": "number",
+          "minimum": 0
+        },
+        "bob_seconds": {
+          "type": "number",
+          "minimum": 0.01
+        },
+        "spots": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "x",
+              "y",
+              "turn"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "x": {
+                "type": "number"
+              },
+              "y": {
+                "type": "number"
+              },
+              "turn": {
+                "type": "number"
+              }
+            }
+          }
+        },
+        "read_scale": {
+          "type": "number",
+          "minimum": 0.01
+        }
+      }
+    },
+    "forge": {
+      "type": "object",
+      "required": [
+        "cost_per_part",
+        "animation"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "cost_per_part": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "animation": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "fly_seconds",
+            "hold_seconds",
+            "fade_seconds",
+            "result_scale",
+            "effect",
+            "effect_scale",
+            "caster_scale",
+            "caster_apart",
+            "caster_down"
+          ],
+          "properties": {
+            "fly_seconds": {
+              "type": "number",
+              "minimum": 0
+            },
+            "hold_seconds": {
+              "type": "number",
+              "minimum": 0
+            },
+            "fade_seconds": {
+              "type": "number",
+              "minimum": 0
+            },
+            "result_scale": {
+              "type": "number",
+              "minimum": 0
+            },
+            "effect_scale": {
+              "type": "number",
+              "minimum": 0
+            },
+            "caster_scale": {
+              "type": "number",
+              "minimum": 0
+            },
+            "caster_apart": {
+              "type": "number",
+              "minimum": 0
+            },
+            "caster_down": {
+              "type": "number",
+              "minimum": 0
+            },
+            "effect": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "upgrades": {
+      "type": "object",
+      "required": [
+        "cost_per_level"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "growth_per_level": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Each point of the Growth upgrade a Town buys adds this share to the weekly growth of every creature of that Town's (0.1 is +10%); 0 when missing."
+        },
+        "cost_per_level": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    },
+    "town_portal": {
+      "type": "object",
+      "required": [
+        "ask_again_seconds"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "ask_again_seconds": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,2197 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "balance.json",
+  "type": "object",
+  "$defs": {
+    "pandora_stack_chance": {
+      "type": "object",
+      "required": ["slow", "fast"],
+      "additionalProperties": false,
+      "properties": {
+        "slow": { "type": "number", "minimum": 0, "maximum": 1, "description": "The chance while the Hero defeats no enemies." },
+        "fast": { "type": "number", "minimum": 0, "maximum": 1, "description": "The chance while the Hero defeats pace_full enemies a second or more." }
+      }
+    },
+    "machine_hop": {
+      "type": "object",
+      "description": "A war machine's small hop as it shoots (looks only, made up): over seconds its picture kicks back pixels away from its aim, rises height pixels and tips tilt_degrees back, then settles.",
+      "required": ["seconds", "back", "height", "tilt_degrees"],
+      "additionalProperties": false,
+      "properties": {
+        "seconds": { "type": "number", "minimum": 0 },
+        "back": { "type": "number", "minimum": 0 },
+        "height": { "type": "number", "minimum": 0 },
+        "tilt_degrees": { "type": "number", "minimum": 0 }
+      }
+    }
+  },
+  "required": [
+    "high_scores_kept",
+    "resource_cap",
+    "recent_runs_kept",
+    "spell_damage",
+    "difficulties",
+    "stats",
+    "spatial_grid",
+    "autoplay",
+    "dummy",
+    "unit_scale",
+    "spell_effect_height",
+    "audio",
+    "spell_impacts_max",
+    "mana",
+    "enemies",
+    "enemy_behavior",
+    "calendar",
+    "spawner",
+    "allies",
+    "growth",
+    "damage_formula",
+    "victory_days",
+    "resources",
+    "chests",
+    "spell_orbit_reach",
+    "map",
+    "skills",
+    "morale_luck",
+    "gold_rewards"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "_meta": {
+      "type": "object"
+    },
+    "map": {
+      "description": "The adventure map: its size and tiles, the clear start, the Grail, the regions and their borders, terrain, roads, rivers and scenery.",
+      "type": "object",
+      "required": ["tile", "size", "start_clear", "regions", "border_bend", "border_frequency", "terrains", "roads", "rivers", "scenery", "edge"],
+      "additionalProperties": false,
+      "properties": {
+        "tile": { "type": "integer", "minimum": 32, "maximum": 32 },
+        "size": { "type": "integer", "minimum": 64, "maximum": 512 },
+        "grail": {"type": "object", "required": ["edge", "tries"], "additionalProperties": false, "description": "Where the Grail is buried: at least edge tiles from the map's edge; tries at a spot. dig_seconds: how long the Hero stands still to dig.", "properties": {"edge": {"type": "integer", "minimum": 0}, "tries": {"type": "integer", "minimum": 1}, "dig_seconds": {"type": "number", "minimum": 0.1}, "gold": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "integer", "minimum": 0}, "description": "Gold hopping out of the hole with the Grail, low and high, before the Hero's gold bonus."}, "gold_piles": {"type": "integer", "minimum": 1}}},
+        "edge": {
+          "type": "object",
+          "required": ["depth", "speed"],
+          "additionalProperties": false,
+          "properties": {
+            "depth": { "type": "integer", "minimum": 0 },
+            "speed": { "type": "number", "minimum": 0.01, "maximum": 1 }
+          }
+        },
+        "start_clear": { "type": "number", "minimum": 0 },
+        "regions": { "type": "integer", "minimum": 2, "maximum": 12 },
+        "border_bend": { "type": "number", "minimum": 0 },
+        "border_frequency": { "type": "number", "minimum": 0 },
+        "terrains": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "enum": ["grass", "dirt", "sand", "rough", "swamp", "snow", "lava", "subterranean"] }
+        },
+        "rivers": {
+          "type": "object",
+          "description": "Rivers are only looked at, never slowing anyone. Each region rolls once to hold one river, of its terrain's own kind, between two tiles under end_covers scenery, through open ground of the region's terrain, never on a road or a tile beside another terrain.",
+          "required": ["chance", "min_length", "max_length", "tries", "wander", "wander_frequency", "beside_road_cost", "end_covers", "kinds"],
+          "additionalProperties": false,
+          "properties": {
+            "chance": { "type": "number", "minimum": 0, "maximum": 1, "description": "Chance a region holds a river." },
+            "min_length": { "type": "integer", "minimum": 2, "description": "Fewest tiles between a river's ends, in a straight line and along it." },
+            "max_length": { "type": "integer", "minimum": 2, "description": "Most tiles along a river." },
+            "tries": { "type": "integer", "minimum": 1, "description": "Pairs of ends tried per region before it goes without." },
+            "wander": { "type": "number", "minimum": 0, "description": "How much uneven ground costs bend the river's course." },
+            "wander_frequency": { "type": "number", "minimum": 0, "description": "How broad those uneven patches are; smaller is broader." },
+            "beside_road_cost": { "type": "number", "minimum": 0, "description": "Extra cost of a tile beside a road, so rivers keep a tile away from roads where they can." },
+            "end_covers": { "type": "array", "minItems": 1, "items": { "enum": ["lake", "mountain", "forest", "crater", "rock", "plant"] }, "description": "Scenery a river may start and end under, hiding its ends." },
+            "kinds": {
+              "type": "object",
+              "description": "Terrain -> its river kind; a terrain not listed has no rivers.",
+              "additionalProperties": false,
+              "properties": {
+                "grass": { "enum": ["clear", "icy", "muddy", "lava"] },
+                "dirt": { "enum": ["clear", "icy", "muddy", "lava"] },
+                "sand": { "enum": ["clear", "icy", "muddy", "lava"] },
+                "rough": { "enum": ["clear", "icy", "muddy", "lava"] },
+                "swamp": { "enum": ["clear", "icy", "muddy", "lava"] },
+                "snow": { "enum": ["clear", "icy", "muddy", "lava"] },
+                "lava": { "enum": ["clear", "icy", "muddy", "lava"] },
+                "subterranean": { "enum": ["clear", "icy", "muddy", "lava"] }
+              }
+            }
+          }
+        },
+        "roads": {
+          "type": "object",
+          "required": ["loops", "wander", "wander_frequency", "speed"],
+          "additionalProperties": false,
+          "properties": {
+            "loops": { "type": "integer", "minimum": 0 },
+            "wander": { "type": "number", "minimum": 0 },
+            "wander_frequency": { "type": "number", "minimum": 0 },
+            "speed": {
+              "type": "object",
+              "required": ["dirt", "gravel", "cobble"],
+              "additionalProperties": false,
+              "properties": { "dirt": { "type": "number", "minimum": 1 }, "gravel": { "type": "number", "minimum": 1 }, "cobble": { "type": "number", "minimum": 1 } }
+            }
+          }
+        },
+        "scenery": {
+          "type": "object",
+          "required": ["spacing", "clearing", "wander", "wander_frequency", "open_width", "edge_bend", "ridge", "road_gap", "noise_frequency", "mountain_above", "lake_above", "sets", "stand_ins", "recent", "speed", "enemy_slowing", "steer_around", "plain_pieces"],
+          "additionalProperties": false,
+          "properties": {
+            "spacing": { "type": "number", "minimum": 2 },
+            "clearing": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "number", "minimum": 0 } },
+            "wander": { "type": "number", "minimum": 0 },
+            "wander_frequency": { "type": "number", "minimum": 0 },
+            "open_width": { "type": "number", "minimum": 0 },
+            "edge_bend": { "type": "number", "minimum": 0 },
+            "ridge": { "type": "integer", "minimum": 0 },
+            "road_gap": { "type": "number", "minimum": 0 },
+            "noise_frequency": { "type": "number", "minimum": 0 },
+            "mountain_above": { "type": "number", "minimum": -1, "maximum": 1 },
+            "lake_above": { "type": "number", "minimum": -1, "maximum": 1 },
+            "sets": { "type": "object", "additionalProperties": { "type": "integer", "minimum": 0 } },
+            "stand_ins": { "type": "object", "additionalProperties": { "type": "array", "items": { "type": "string" } } },
+            "recent": { "type": "integer", "minimum": 0 },
+            "enemy_slowing": { "type": "number", "minimum": 0, "maximum": 1, "description": "The share of scenery's slowing enemy creatures feel: 1 is all of it, 0 none." },
+            "speed": {
+              "type": "object",
+              "required": ["forest", "mountain", "lake", "crater", "rock", "plant"],
+              "additionalProperties": { "type": "number", "minimum": 0.1, "maximum": 1 }
+            },
+            "steer_around": { "type": "array", "items": { "type": "string" } },
+            "plain_pieces": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "array",
+                "minItems": 1,
+                "items": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "integer", "minimum": 1 } }
+              }
+            }
+          }
+        }
+      }
+    },
+    "resource_cap": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "The most of each resource the player can hold between runs; more is lost."
+    },
+    "high_scores_kept": {
+      "description": "How many high scores the game keeps.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "recent_runs_kept": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "How many finished runs the High Scores' Recent Runs keep, with their stats and graphs."
+    },
+    "left_runs_from_day": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "A run left from System Options (main menu or restart) is kept with the Recent Runs once it has reached this Day. Left out: such runs are never kept."
+    },
+    "difficulties": {
+      "description": "Each difficulty's numbers: how much harder or easier creatures, resources and the rest are.",
+      "type": "object",
+      "required": ["easy", "normal", "hard", "expert", "impossible"],
+      "additionalProperties": false,
+      "properties": {
+        "easy": { "type": "object", "required": ["name", "spawn_rate", "gold_mult", "mana_regen"], "additionalProperties": false, "properties": { "name": { "type": "string" }, "locked": { "type": "boolean", "description": "A new save starts with this difficulty shut; a Victory on the difficulty below opens it for that save." }, "spawn_rate": { "type": "number", "minimum": 0 }, "gold_mult": { "type": "number", "minimum": 0 }, "mana_regen": { "type": "number" } } },
+        "normal": { "type": "object", "required": ["name", "spawn_rate", "gold_mult", "mana_regen"], "additionalProperties": false, "properties": { "name": { "type": "string" }, "locked": { "type": "boolean", "description": "A new save starts with this difficulty shut; a Victory on the difficulty below opens it for that save." }, "spawn_rate": { "type": "number", "minimum": 0 }, "gold_mult": { "type": "number", "minimum": 0 }, "mana_regen": { "type": "number" } } },
+        "hard": { "type": "object", "required": ["name", "spawn_rate", "gold_mult", "mana_regen"], "additionalProperties": false, "properties": { "name": { "type": "string" }, "locked": { "type": "boolean", "description": "A new save starts with this difficulty shut; a Victory on the difficulty below opens it for that save." }, "spawn_rate": { "type": "number", "minimum": 0 }, "gold_mult": { "type": "number", "minimum": 0 }, "mana_regen": { "type": "number" } } },
+        "expert": { "type": "object", "required": ["name", "spawn_rate", "gold_mult", "mana_regen"], "additionalProperties": false, "properties": { "name": { "type": "string" }, "locked": { "type": "boolean", "description": "A new save starts with this difficulty shut; a Victory on the difficulty below opens it for that save." }, "spawn_rate": { "type": "number", "minimum": 0 }, "gold_mult": { "type": "number", "minimum": 0 }, "mana_regen": { "type": "number" } } },
+        "impossible": { "type": "object", "required": ["name", "spawn_rate", "gold_mult", "mana_regen"], "additionalProperties": false, "properties": { "name": { "type": "string" }, "locked": { "type": "boolean", "description": "A new save starts with this difficulty shut; a Victory on the difficulty below opens it for that save." }, "spawn_rate": { "type": "number", "minimum": 0 }, "gold_mult": { "type": "number", "minimum": 0 }, "mana_regen": { "type": "number" },
+          "plus": { "type": "object", "description": "Impossible+ tiers: each adds these to Impossible's numbers", "required": ["max", "spawn_rate", "gold_mult", "mana_regen"], "additionalProperties": false, "properties": { "max": { "type": "integer", "minimum": 0 }, "spawn_rate": { "type": "number", "minimum": 0 }, "gold_mult": { "type": "number", "minimum": 0 }, "mana_regen": { "type": "number" } } } } }
+      }
+    },
+    "skills": {
+      "description": "Numbers for Secondary skills that aren't in the skills' own levels: Navigation, Scrolls, Ballista, Catapult, Diplomacy, Necromancy.",
+      "type": "object",
+      "required": ["note", "navigation", "scrolls", "ballista", "diplomacy", "necromancy"],
+      "additionalProperties": false,
+      "properties": {
+        "note": { "type": "string" },
+        "navigation": {
+          "type": "object",
+          "required": ["momentum_seconds", "drain_seconds", "turn_back_degrees"],
+          "additionalProperties": false,
+          "properties": {
+            "momentum_seconds": { "type": "number", "minimum": 0.001 },
+            "drain_seconds": { "type": "number", "minimum": 0.001 },
+            "turn_back_degrees": { "type": "number", "minimum": 0, "maximum": 180 }
+          }
+        },
+        "scrolls": {
+          "type": "object",
+          "required": ["experience", "radius", "size", "linger"],
+          "additionalProperties": false,
+          "properties": {
+            "experience": { "type": "number", "minimum": 0 },
+            "radius": { "type": "number", "minimum": 0 },
+            "size": { "type": "number", "minimum": 0 },
+            "linger": { "type": "number", "minimum": 0 }
+          }
+        },
+        "ballista": {
+          "type": "object",
+          "required": ["interval", "waves", "bolts", "spread_degrees", "bolt_radius", "shot_gap", "range", "attack", "damage_min", "damage_max", "bolt_speed", "offset", "scale", "follow_speed", "still_seconds"],
+          "additionalProperties": false,
+          "properties": {
+            "interval": { "type": "number", "minimum": 0.001 },
+            "waves": { "type": "array", "minItems": 3, "maxItems": 3, "items": { "type": "integer", "minimum": 1 }, "description": "Waves a volley fires, by Artillery level (Basic, Advanced, Expert), shot_gap apart." },
+            "bolts": { "type": "array", "minItems": 3, "maxItems": 3, "items": { "type": "integer", "minimum": 1 }, "description": "Bolts in each wave, by Artillery level, fanned spread_degrees apart round the aim." },
+            "spread_degrees": { "type": "number", "minimum": 0 },
+            "bolt_radius": { "type": "number", "minimum": 0, "description": "A bolt hits the first enemy whose body comes this near its line." },
+            "shot_gap": { "type": "number", "minimum": 0 },
+            "range": { "type": "number", "minimum": 0 },
+            "attack": { "type": "number", "minimum": 0 },
+            "damage_min": { "type": "number", "minimum": 0 },
+            "damage_max": { "type": "number", "minimum": 0 },
+            "bolt_speed": { "type": "number", "minimum": 0.001 },
+            "offset": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+            "scale": { "type": "number", "minimum": 0.001 },
+            "follow_speed": { "type": "number", "minimum": 0 },
+            "keep_apart": { "type": "number", "minimum": 0, "description": "While it rolls, it keeps at least this many pixels from the other war machines riding with the Hero (the second Ballista, the catapult)." },
+            "still_seconds": { "type": "number", "minimum": 0, "description": "The Ballista stands still this long before a wave's shooting starts and after its bolts leave." },
+            "group_radius": { "type": "number", "minimum": 0, "description": "It aims at the enemy in range with the most enemies within this many pixels of it. 0: at the one with the most Hit Points." },
+            "side_delay": { "type": "number", "minimum": 0, "description": "It changes sides only once the Hero has faced the other way this many seconds." },
+            "rolling_speed": { "type": "number", "minimum": 0, "description": "Pixels a second above which it counts as rolling: its aim then tips and turns at aim.rolling_share." },
+            "flip_speed": { "type": "number", "minimum": 0, "description": "It flips to face the way it rolls only when it rolls sideways at this many pixels a second or more." },
+            "aim": {
+              "type": "object",
+              "description": "While it reloads, from `from` of the way to its next volley: it turns to the crowd it would shoot at, looked for every look_seconds, and tips its picture up to tilt_degrees toward it at turn_speed.",
+              "required": ["from", "tilt_degrees", "turn_speed", "look_seconds"],
+              "additionalProperties": false,
+              "properties": {
+                "from": { "type": "number", "minimum": 0, "maximum": 1 },
+                "tilt_degrees": { "type": "number", "minimum": 0, "maximum": 45 },
+                "turn_speed": { "type": "number", "minimum": 0 },
+                "look_seconds": { "type": "number", "minimum": 0.05 },
+                "rolling_share": { "type": "number", "minimum": 0, "maximum": 1, "description": "While it rolls, its tilt and turn speed are this share of theirs." },
+                "turn_margin": { "type": "number", "minimum": 0, "description": "It turns to the crowd only when the crowd lies more than this many pixels to the other side." }
+              }
+            },
+            "catch_up": {
+              "type": "object",
+              "description": "Rolling back to the Hero after a volley: from start of follow_speed up to peak of it over seconds, quickening, until within near pixels of its spot.",
+              "required": ["seconds", "start", "peak", "near"],
+              "additionalProperties": false,
+              "properties": {
+                "seconds": { "type": "number", "minimum": 0.001 },
+                "start": { "type": "number", "minimum": 0 },
+                "peak": { "type": "number", "minimum": 0 },
+                "near": { "type": "number", "minimum": 0 }
+              }
+            },
+            "hop": { "$ref": "#/$defs/machine_hop" },
+            "fuzz": {
+              "type": "object",
+              "description": "So two Ballistas don't drive alike: each one's follow speed swells and ebbs by up to speed (a share) and its spot drifts up to drift pixels round its place, over about seconds, each on its own beat; the second waits side_delay seconds longer before changing sides.",
+              "required": ["speed", "drift", "seconds", "side_delay"],
+              "additionalProperties": false,
+              "properties": {
+                "speed": { "type": "number", "minimum": 0, "maximum": 0.9 },
+                "drift": { "type": "number", "minimum": 0 },
+                "seconds": { "type": "number", "minimum": 0.1 },
+                "side_delay": { "type": "number", "minimum": 0 }
+              }
+            },
+            "without_skill": {
+              "type": "object",
+              "description": "The Blacksmith's Ballista when the Hero has no Artillery: waves a volley and bolts a wave.",
+              "required": ["waves", "bolts"],
+              "additionalProperties": false,
+              "properties": {
+                "waves": { "type": "integer", "minimum": 1 },
+                "bolts": { "type": "integer", "minimum": 1 }
+              }
+            }
+          }
+        },
+        "field_catapult": {
+          "type": "object",
+          "description": "The catapult that rides with a Hero whose Ballistics is from_level or higher (every number made up). Every interval seconds it lobs a stone at the enemy within range with the most Hit Points left, a boss only when there is no other. The stone's damage is a roll from damage_min to damage_max times the Hero's Attack + 1, through the allies' Attack against Defense formula with attack, as the Ballista's; bosses, the Month's and bank guards alike, take boss_mult of it. splash_radius above 0 also hurts the others that near. It stands still_seconds before and after a throw. Looks: offset from the Hero (mirrored by the way they face), scale, follow_speed, release (seconds into the throw the stone leaves), stone_seconds in the air rising stone_height, from release_height over the catapult, the hop, and the art and sounds.",
+          "required": ["from_level", "interval", "range", "attack", "damage_min", "damage_max", "boss_mult", "splash_radius", "offset", "scale", "follow_speed", "still_seconds", "release", "stone_seconds", "stone_height", "release_height", "art", "stone", "hit", "stone_scale", "hit_scale", "sound_throw", "sound_hit"],
+          "additionalProperties": false,
+          "properties": {
+            "from_level": { "type": "integer", "minimum": 1 },
+            "interval": { "type": "number", "minimum": 0.001 },
+            "range": { "type": "number", "minimum": 0 },
+            "attack": { "type": "number", "minimum": 0 },
+            "damage_min": { "type": "number", "minimum": 0 },
+            "damage_max": { "type": "number", "minimum": 0 },
+            "boss_mult": { "type": "number", "minimum": 0 },
+            "splash_radius": { "type": "number", "minimum": 0 },
+            "offset": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+            "scale": { "type": "number", "minimum": 0.001 },
+            "keep_apart": { "type": "number", "minimum": 0, "description": "While the Ballista rides along too, the catapult keeps to its side of the Hero and at least this many pixels from it and from a second Ballista." },
+            "follow_speed": { "type": "number", "minimum": 0 },
+            "still_seconds": { "type": "number", "minimum": 0 },
+            "release": { "type": "number", "minimum": 0 },
+            "stone_seconds": { "type": "number", "minimum": 0.001 },
+            "stone_height": { "type": "number", "minimum": 0 },
+            "release_height": { "type": "number", "minimum": 0 },
+            "hop": { "$ref": "#/$defs/machine_hop" },
+            "art": { "type": "string" },
+            "stone": { "type": "string" },
+            "hit": { "type": "string" },
+            "stone_scale": { "type": "number", "minimum": 0.001 },
+            "hit_scale": { "type": "number", "minimum": 0.001 },
+            "sound_throw": { "type": "string" },
+            "sound_hit": { "type": "string" }
+          }
+        },
+        "diplomacy": {
+          "type": "object",
+          "required": ["own_town_factor", "max_at_once", "reach", "leave_seconds"],
+          "additionalProperties": false,
+          "properties": {
+            "own_town_factor": { "type": "number", "minimum": 0 },
+            "max_at_once": { "type": "integer", "minimum": 0 },
+            "reach": { "type": "number", "minimum": 0 },
+            "leave_seconds": { "type": "number", "minimum": 0 },
+            "days": { "type": "integer", "minimum": 1, "description": "A creature won over stays this many Days, the one it joined on counting as the first." }
+          }
+        },
+        "necromancy": {
+          "type": "object",
+          "required": ["scale", "raises"],
+          "additionalProperties": false,
+          "properties": {
+            "scale": { "type": "number", "minimum": 0 },
+            "raises": { "type": "string" }
+          }
+        }
+      }
+    },
+    "morale_luck": {
+      "description": "How Morale and Luck work: the dice, what good and bad Morale and Luck do, and what counts for Morale.",
+      "type": "object",
+      "required": ["note", "dice", "good_morale", "bad_morale", "good_luck", "bad_luck", "enemy_bad_luck", "lucky_mult", "unlucky_mult", "extra_strike_gap", "one_town", "undead_in_army", "army_morale", "undead_ignore_morale"],
+      "additionalProperties": false,
+      "properties": {
+        "note": { "type": "string" },
+        "dice": { "type": "integer", "minimum": 1 },
+        "good_morale": { "type": "array", "items": { "type": "number", "minimum": 0 }, "maxItems": 4 },
+        "bad_morale": { "type": "array", "items": { "type": "number", "minimum": 0 }, "maxItems": 3 },
+        "good_luck": { "type": "array", "items": { "type": "number", "minimum": 0 }, "maxItems": 4 },
+        "bad_luck": { "type": "array", "items": { "type": "number", "minimum": 0 }, "maxItems": 3 },
+        "enemy_bad_luck": { "type": "array", "items": { "type": "number", "minimum": 0 }, "maxItems": 3, "description": "Sides of dice an enemy's blow lands at unlucky_mult, by the luck points Misfortune took (made up)." },
+        "lucky_mult": { "type": "number", "minimum": 0 },
+        "extra_strike_gap": { "type": "number", "minimum": 0, "description": "Seconds from a strike to good morale's extra strike at the same enemy." },
+        "unlucky_mult": { "type": "number", "minimum": 0 },
+        "one_town": { "type": "number" },
+        "undead_in_army": { "type": "number" },
+        "army_morale": { "type": "boolean" },
+        "undead_ignore_morale": { "type": "boolean" }
+      }
+    },
+    "stats": {
+      "description": "The Hero's starting stats, what each Primary skill point gives, and the stats' limits.",
+      "type": "object",
+      "required": [
+        "base",
+        "primary_skills",
+        "limits"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "base": {
+          "type": "object",
+          "required": [
+            "max_hp",
+            "move_speed",
+            "pickup_radius",
+            "damage_mult",
+            "damage_reduction",
+            "area_mult",
+            "mana_regen",
+            "xp_mult",
+            "luck",
+            "hp_regen",
+            "spell_power",
+            "attack",
+            "defense",
+            "max_spell_level",
+            "mana_cost_mult",
+            "melee_damage_mult",
+            "ranged_damage_mult",
+            "morale",
+            "resist_chance",
+            "momentum_max",
+            "study_spell_level",
+            "spell_level_bonus",
+            "tactics_seconds",
+            "scroll_chance",
+            "scroll_spell_level",
+            "double_damage_chance",
+            "bolt_pierce",
+            "join_chance",
+            "join_max_level",
+            "contact_damage_reduction",
+            "shot_damage_reduction",
+            "contact_reflect_chance",
+            "shot_reflect_chance",
+            "raise_percent",
+            "scenery_cut",
+            "ally_speed",
+            "ally_range_mult",
+            "dragon_bonus",
+            "spell_duration_mult",
+            "gold_per_day",
+            "interact_speed"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "max_hp": {
+              "type": "number"
+            },
+            "move_speed": {
+              "type": "number"
+            },
+            "pickup_radius": {
+              "type": "number"
+            },
+            "damage_mult": {
+              "type": "number"
+            },
+            "damage_reduction": {
+              "type": "number"
+            },
+            "area_mult": {
+              "type": "number"
+            },
+            "mana_regen": {
+              "type": "number"
+            },
+            "xp_mult": {
+              "type": "number"
+            },
+            "luck": {
+              "type": "number"
+            },
+            "hp_regen": {
+              "type": "number"
+            },
+            "spell_power": {
+              "type": "number"
+            },
+            "attack": {
+              "type": "number"
+            },
+            "defense": {
+              "type": "number"
+            },
+            "max_spell_level": {
+              "type": "number"
+            },
+            "mana_cost_mult": {
+              "type": "number"
+            },
+            "melee_damage_mult": {
+              "type": "number"
+            },
+            "ranged_damage_mult": {
+              "type": "number"
+            },
+            "morale": {
+              "type": "number",
+              "description": "Morale of the Hero's creatures, -3 to +3 (Leadership); the army adds its own."
+            },
+            "resist_chance": {
+              "type": "number"
+            },
+            "momentum_max": {
+              "type": "number"
+            },
+            "study_spell_level": {
+              "type": "number"
+            },
+            "spell_level_bonus": {
+              "type": "number",
+              "description": "Levels each known spell, and each learned later, rises once (Expert Wisdom), never past Expert."
+            },
+            "tactics_seconds": {
+              "type": "number"
+            },
+            "scroll_chance": {
+              "type": "number"
+            },
+            "scroll_spell_level": {
+              "type": "number"
+            },
+            "double_damage_chance": {
+              "type": "number"
+            },
+            "bolt_pierce": {
+              "type": "number"
+            },
+            "join_chance": {
+              "type": "number"
+            },
+            "join_max_level": {
+              "type": "number"
+            },
+            "contact_damage_reduction": {
+              "type": "number",
+              "description": "Less damage from creatures touching the Hero (Shield)."
+            },
+            "shot_damage_reduction": {
+              "type": "number",
+              "description": "Less damage from enemy shots (Air Shield)."
+            },
+            "contact_reflect_chance": {
+              "type": "number"
+            },
+            "shot_reflect_chance": {
+              "type": "number"
+            },
+            "raise_percent": {
+              "type": "number",
+              "description": "Necromancy's raising power."
+            },
+            "scenery_cut": {
+              "type": "number",
+              "description": "Pathfinding: the share of scenery's slowing taken off for the Hero."
+            },
+            "ally_speed": {
+              "type": "number",
+              "description": "Artifacts: Speed points added to every ally's own, before its speed curve."
+            },
+            "ally_range_mult": {
+              "type": "number",
+              "description": "Artifacts: what shooting allies' range is multiplied by."
+            },
+            "dragon_bonus": {
+              "type": "number",
+              "description": "Vial of Dragon Blood: Attack and Defense added to allied Dragons."
+            },
+            "spell_duration_mult": {
+              "type": "number",
+              "description": "Artifacts: what every spell's duration is multiplied by."
+            },
+            "gold_per_day": {
+              "type": "number",
+              "description": "Estates: gold added at the start of each Day, beside the Towns' halls."
+            },
+            "interact_speed": {
+              "type": "number",
+              "minimum": 0.01,
+              "description": "Intelligence: how fast the Hero's flags rise, on mines and the castle's keep (1 is plain speed)."
+            }
+          }
+        },
+        "primary_skills": {
+          "type": "object",
+          "required": [
+            "attack",
+            "defense",
+            "spell_power",
+            "knowledge"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "attack": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "stat",
+                  "per_point"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "stat": {
+                    "type": "string",
+                    "enum": [
+                      "max_hp",
+                      "move_speed",
+                      "pickup_radius",
+                      "damage_mult",
+                      "damage_reduction",
+                      "area_mult",
+                      "mana_regen",
+                      "xp_mult",
+                      "gold_mult",
+                      "luck",
+                      "hp_regen",
+                      "spell_power",
+                      "attack",
+                      "defense"
+                    ]
+                  },
+                  "per_point": {
+                    "type": "number"
+                  },
+                  "soft_cap": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "beyond_factor": {
+                    "type": "number",
+                    "minimum": 0
+                  }
+                }
+              }
+            },
+            "defense": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "stat",
+                  "per_point"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "stat": {
+                    "type": "string",
+                    "enum": [
+                      "max_hp",
+                      "move_speed",
+                      "pickup_radius",
+                      "damage_mult",
+                      "damage_reduction",
+                      "area_mult",
+                      "mana_regen",
+                      "xp_mult",
+                      "gold_mult",
+                      "luck",
+                      "hp_regen",
+                      "spell_power",
+                      "attack",
+                      "defense"
+                    ]
+                  },
+                  "per_point": {
+                    "type": "number"
+                  },
+                  "soft_cap": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "beyond_factor": {
+                    "type": "number",
+                    "minimum": 0
+                  }
+                }
+              }
+            },
+            "spell_power": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "stat",
+                  "per_point"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "stat": {
+                    "type": "string",
+                    "enum": [
+                      "max_hp",
+                      "move_speed",
+                      "pickup_radius",
+                      "damage_mult",
+                      "damage_reduction",
+                      "area_mult",
+                      "mana_regen",
+                      "xp_mult",
+                      "gold_mult",
+                      "luck",
+                      "hp_regen",
+                      "spell_power",
+                      "attack",
+                      "defense"
+                    ]
+                  },
+                  "per_point": {
+                    "type": "number"
+                  },
+                  "soft_cap": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "beyond_factor": {
+                    "type": "number",
+                    "minimum": 0
+                  }
+                }
+              }
+            },
+            "knowledge": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "stat",
+                  "per_point"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "stat": {
+                    "type": "string",
+                    "enum": [
+                      "max_hp",
+                      "move_speed",
+                      "pickup_radius",
+                      "damage_mult",
+                      "damage_reduction",
+                      "area_mult",
+                      "mana_regen",
+                      "xp_mult",
+                      "gold_mult",
+                      "luck",
+                      "hp_regen",
+                      "spell_power",
+                      "attack",
+                      "defense"
+                    ]
+                  },
+                  "per_point": {
+                    "type": "number"
+                  },
+                  "soft_cap": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "beyond_factor": {
+                    "type": "number",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          }
+        },
+        "limits": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "min": {
+                "type": "number"
+              },
+              "max": {
+                "type": "number"
+              }
+            }
+          }
+        }
+      }
+    },
+    "autoplay": {
+      "description": "The test bot that plays runs by itself (tools/autoplay-seeds.ps1): how often it thinks, how far it looks and what it avoids.",
+      "type": "object",
+      "required": ["think_interval", "sight", "look_ahead", "far_ahead", "directions", "safe_gap", "danger_weight", "crowd_radius", "crowd_weight", "shot_seconds", "shot_gap", "shot_weight", "slow_weight", "edge_margin", "edge_weight", "goal_weight", "goal_clear", "crowd_cost", "pickup_first", "place_range", "retry_seconds", "visit", "hold_weight", "keep_weight", "picks", "stress_seconds", "warmup_seconds", "target_fps"],
+      "additionalProperties": false,
+      "properties": {
+        "note": { "type": "string" },
+        "think_interval": { "type": "number", "minimum": 0.01 },
+        "sight": { "type": "number", "minimum": 1 },
+        "look_ahead": { "type": "number", "minimum": 1 },
+        "far_ahead": { "type": "number", "minimum": 1 },
+        "directions": { "type": "integer", "minimum": 4 },
+        "safe_gap": { "type": "number", "minimum": 1 },
+        "danger_weight": { "type": "number", "minimum": 0 },
+        "crowd_radius": { "type": "number", "minimum": 1 },
+        "crowd_weight": { "type": "number", "minimum": 0 },
+        "shot_seconds": { "type": "number", "minimum": 0.1 },
+        "shot_gap": { "type": "number", "minimum": 1 },
+        "shot_weight": { "type": "number", "minimum": 0 },
+        "slow_weight": { "type": "number", "minimum": 0 },
+        "edge_margin": { "type": "number", "minimum": 0 },
+        "edge_weight": { "type": "number", "minimum": 0 },
+        "goal_weight": { "type": "number", "minimum": 0 },
+        "goal_clear": { "type": "number", "minimum": 0 },
+        "crowd_cost": { "type": "number", "minimum": 0 },
+        "pickup_first": { "type": "number", "minimum": 0 },
+        "place_range": { "type": "number", "minimum": 1 },
+        "retry_seconds": { "type": "number", "minimum": 0 },
+        "visit": { "type": "array", "items": { "type": "string" } },
+        "hold_weight": { "type": "number", "minimum": 0 },
+        "keep_weight": { "type": "number", "minimum": 0 },
+        "picks": {
+          "type": "object",
+          "required": ["damage_spell", "other_spell", "new_spell", "first_skill", "skill_step", "unlisted_skill", "skills"],
+          "additionalProperties": false,
+          "properties": {
+            "damage_spell": { "type": "number", "minimum": 0 },
+            "other_spell": { "type": "number", "minimum": 0 },
+            "new_spell": { "type": "number", "minimum": 0 },
+            "first_skill": { "type": "number", "minimum": 0 },
+            "skill_step": { "type": "number", "minimum": 0 },
+            "unlisted_skill": { "type": "number", "minimum": 0 },
+            "skills": { "type": "array", "items": { "type": "string" } }
+          }
+        },
+        "stress_seconds": { "type": "number", "minimum": 1 },
+        "warmup_seconds": { "type": "number", "minimum": 0 },
+        "target_fps": { "type": "number", "minimum": 1 }
+      }
+    },
+    "spatial_grid": {
+      "description": "Size in pixels of the grid cells the game uses to find creatures near a point (affects speed, not play).",
+      "type": "object",
+      "required": [
+        "cell_size"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "cell_size": {
+          "type": "number",
+          "minimum": 1
+        }
+      }
+    },
+    "dummy": {
+      "description": "Training dummies for testing (debug console): which creature, its Hit Points and how many.",
+      "type": "object",
+      "required": [
+        "creature",
+        "hit_points",
+        "radius",
+        "spawn_min",
+        "spawn_max"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "creature": {
+          "type": "string"
+        },
+        "hit_points": {
+          "type": "number",
+          "minimum": 1
+        },
+        "radius": {
+          "type": "number",
+          "minimum": 1
+        },
+        "spawn_min": {
+          "type": "number",
+          "minimum": 1
+        },
+        "spawn_max": {
+          "type": "number",
+          "minimum": 1
+        }
+      }
+    },
+    "blink": {
+      "type": "object",
+      "description": "Units that get about by vanishing and appearing (Devils): how long they wait after appearing, and how much further than walking pace their jumps reach, by creature id.",
+      "additionalProperties": false,
+      "properties": {
+        "wait": { "type": "number", "minimum": 0 },
+        "range_mult": { "type": "object", "additionalProperties": { "type": "number", "minimum": 0.1 } },
+        "fuzz": {
+          "type": "object",
+          "description": "So a pack doesn't vanish as one: the first fade-out put off by up to first seconds, each later wait up to wait (a share) shorter or longer, a jump short of its goal up to scatter_degrees to a side.",
+          "required": ["first", "wait", "scatter_degrees"],
+          "additionalProperties": false,
+          "properties": {
+            "first": { "type": "number", "minimum": 0 },
+            "wait": { "type": "number", "minimum": 0, "maximum": 0.9 },
+            "scatter_degrees": { "type": "number", "minimum": 0, "maximum": 90 }
+          }
+        }
+      }
+    },
+    "unit_scale": {
+      "description": "How large creatures and Heroes are drawn on the map.",
+      "type": "object",
+      "required": [
+        "creature",
+        "hero"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "creature": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 4
+        },
+        "hero": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 4
+        }
+      }
+    },
+    "spell_effect_height": {
+      "description": "How high above the ground, in pixels, flying spell effects are drawn and hit creatures.",
+      "type": "number",
+      "minimum": 0
+    },
+    "audio": {
+      "description": "How sounds are mixed: how many play at once, how often one sound may repeat, the groups and the mixes.",
+      "type": "object",
+      "required": [
+        "voices",
+        "max_same_sound",
+        "min_gap",
+        "repeat_quieter_db",
+        "groups"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "voices": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "max_same_sound": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "min_gap": {
+          "type": "number",
+          "minimum": 0
+        },
+        "repeat_quieter_db": {
+          "type": "number",
+          "minimum": 0
+        },
+        "busy": {
+          "type": "array",
+          "description": "Kinds of sound that turn down when they come often (morale and luck; spells cast in quick succession): each sound of an entry (its ids, and ids starting with its prefix) started in the last window seconds takes quieter_db off the next, up to most_db.",
+          "items": {
+            "type": "object",
+            "required": ["window", "quieter_db", "most_db"],
+            "additionalProperties": false,
+            "properties": {
+              "ids": { "type": "array", "items": { "type": "string", "pattern": "^sfx/" } },
+              "prefix": { "type": "string", "pattern": "^sfx/" },
+              "window": { "type": "number", "minimum": 0 },
+              "quieter_db": { "type": "number", "minimum": 0 },
+              "most_db": { "type": "number", "minimum": 0 }
+            }
+          }
+        },
+        "groups": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "rapid_fade": {
+          "type": "object",
+          "description": "Battle sounds (ids, and ids starting with a prefix) started within rapid_gap seconds of the last one each take step off the volume (a share of full), down to lowest; with none for rapid_gap seconds the volume rises by rise_per_second back to start. Back at start each new run. Only while Settings.rapid_sounds_quieter is on.",
+          "required": ["start", "lowest", "step", "rapid_gap", "rise_per_second"],
+          "additionalProperties": false,
+          "properties": {
+            "prefixes": { "type": "array", "items": { "type": "string", "pattern": "^sfx/" } },
+            "ids": { "type": "array", "items": { "type": "string", "pattern": "^sfx/" } },
+            "start": { "type": "number", "minimum": 0, "maximum": 1 },
+            "lowest": { "type": "number", "minimum": 0, "maximum": 1 },
+            "step": { "type": "number", "minimum": 0, "maximum": 1 },
+            "rapid_gap": { "type": "number", "minimum": 0 },
+            "rise_per_second": { "type": "number", "minimum": 0 }
+          }
+        },
+        "mixes": {
+          "type": "object",
+          "description": "Sounds made at load time by laying other sounds over each other (scripts/audio_mix.gd), keyed by the id they are played as. Used where a piece is built from the game's own sound, which can't be committed.",
+          "additionalProperties": {
+            "type": "object",
+            "required": ["length", "layers"],
+            "additionalProperties": false,
+            "properties": {
+              "length": {"type": "number", "minimum": 0.1, "description": "Seconds."},
+              "peak": {"type": "number", "minimum": 0.1, "maximum": 1, "description": "The loudest sample after mixing; the whole mix is scaled to it. 0.95 when left out."},
+              "layers": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "required": ["id"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {"type": "string", "description": "A sound or music id, as AudioDB plays it."},
+                    "at": {"type": "number", "minimum": 0, "description": "Seconds into the mix where it starts."},
+                    "until": {"type": "number", "minimum": 0, "description": "Seconds into the mix where it stops; the mix's end when left out."},
+                    "from": {"type": "number", "minimum": 0, "description": "Seconds into the sound to start from."},
+                    "pitch": {"type": "number", "description": "Semitones up (or down when negative); speeds the sound up or slows it with the pitch."},
+                    "loop": {"type": "boolean", "description": "Starts the sound again when it ends."},
+                    "volume": {"type": "number", "minimum": 0, "description": "Gain, 1 unchanged."},
+                    "fade_in": {"type": "number", "minimum": 0, "description": "Seconds."},
+                    "fade_out": {"type": "number", "minimum": 0, "description": "Seconds, ending where the layer stops."}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "spell_impacts_max": {
+      "description": "Most spell impact effects shown on creatures at once, so a crowd isn't buried in them.",
+      "type": "integer",
+      "minimum": 0
+    },
+    "spell_damage": {
+      "type": "object",
+      "description": "Damage from spells that use Spell Power: (per_power x counted Spell Power + bonus) x scale. Spell Power counts in full up to full_power_up_to, then power_after of a point each.",
+      "required": ["scale", "full_power_up_to", "power_after"],
+      "additionalProperties": false,
+      "properties": {
+        "scale": {"type": "number", "minimum": 0},
+        "full_power_up_to": {"type": "number", "minimum": 0},
+        "power_after": {"type": "number", "minimum": 0, "maximum": 1}
+      }
+    },
+    "mana": {
+      "description": "How mana works: one meter shared by all Spells or one per Spell, the shortest time between casts, and the cost multiplier.",
+      "type": "object",
+      "required": [
+        "mode",
+        "min_gap"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": [
+            "separate",
+            "shared"
+          ]
+        },
+        "min_gap": {
+          "type": "number",
+          "minimum": 0
+        },
+        "cost_mult": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    },
+    "enemies": {
+      "description": "Enemy creatures' strength: Hit Points, damage, Experience and speed by level, size, mini bosses, stacks and the boss.",
+      "type": "object",
+      "required": [
+        "hp_scale",
+        "damage_scale",
+        "xp_scale",
+        "speed_curve",
+        "radius_base",
+        "radius_per_level",
+        "level_scale",
+        "boss",
+        "mini_boss"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "hp_scale": {
+          "type": "number",
+          "minimum": 0
+        },
+        "damage_scale": {
+          "type": "number",
+          "minimum": 0
+        },
+        "xp_scale": {
+          "type": "number",
+          "minimum": 0
+        },
+        "xp_level_mult": {
+          "type": "array",
+          "description": "Share of the Experience each creature level drops, levels 1 to 7; 1 for a level not listed.",
+          "maxItems": 7,
+          "items": { "type": "number", "minimum": 0 }
+        },
+        "speed_curve": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": {
+              "type": "number",
+              "minimum": 0
+            }
+          }
+        },
+        "radius_base": {
+          "type": "number",
+          "minimum": 0
+        },
+        "radius_per_level": {
+          "type": "number",
+          "minimum": 0
+        },
+        "level_scale": {
+          "type": "array",
+          "minItems": 7,
+          "maxItems": 7,
+          "items": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        "boss": {
+          "type": "object",
+          "required": [
+            "hp",
+            "damage",
+            "xp",
+            "scale"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "hp": {
+              "type": "number",
+              "minimum": 0
+            },
+            "damage": {
+              "type": "number",
+              "minimum": 0
+            },
+            "xp": {
+              "type": "number",
+              "minimum": 0
+            },
+            "scale": {
+              "type": "number",
+              "minimum": 0
+            }
+          }
+        },
+        "stacks": {
+          "type": "object",
+          "required": ["sizes", "blue", "red"],
+          "additionalProperties": false,
+          "description": "Stacks (spawner.stacks): several of a creature in one body.",
+          "properties": {
+            "sizes": { "type": "array", "minItems": 1, "description": "HoMM3's stack names as [least count, name], rising.", "items": { "type": "array", "minItems": 2, "maxItems": 2 } },
+            "blue": { "type": "object", "required": ["count", "damage", "scale"], "additionalProperties": false, "properties": { "count": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "integer", "minimum": 1 }, "description": "[smallest, largest] number of creatures in the stack." }, "damage": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "number", "minimum": 0 }, "description": "Its hit, as a share of the Week's creature's: [at the smallest count, at the largest]." }, "scale": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "number", "minimum": 0.1 }, "description": "How much larger it is drawn: [at the smallest count, at the largest]." } } },
+            "red": { "type": "object", "required": ["count", "damage", "scale"], "additionalProperties": false, "properties": { "count": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "integer", "minimum": 1 }, "description": "[smallest, largest] number of creatures in the stack." }, "damage": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "number", "minimum": 0 }, "description": "Its hit, as a share of the Week's creature's: [at the smallest count, at the largest]." }, "scale": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "number", "minimum": 0.1 }, "description": "How much larger it is drawn: [at the smallest count, at the largest]." } } }
+          }
+        },
+        "mini_boss": {
+          "type": "object",
+          "required": [
+            "hp",
+            "damage",
+            "xp",
+            "scale"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "hp": {
+              "type": "number",
+              "minimum": 0
+            },
+            "damage": {
+              "type": "number",
+              "minimum": 0
+            },
+            "xp": {
+              "type": "number",
+              "minimum": 0
+            },
+            "scale": {
+              "type": "number",
+              "minimum": 0
+            }
+          }
+        }
+      }
+    },
+    "enemy_behavior": {
+      "description": "How enemy creatures move: round mountains, round the Hero and each other, how they are slowed and how often they strike.",
+      "type": "object",
+      "required": [
+        "mountain_look_ahead",
+        "mountain_side_seconds",
+        "mountain_hop",
+        "hero_radius",
+        "contact_interval",
+        "separation_every_frames",
+        "separation_spacing",
+        "separation_strength",
+        "separation_max_speed",
+        "far_every_frames",
+        "far_margin",
+        "queue_strength",
+        "fly_height",
+        "fly_climb_speed",
+        "landing_distance",
+        "takeoff_distance",
+        "landing_push",
+        "shoot_distance",
+        "shoot_interval",
+        "shot_speed",
+        "shot_lifetime",
+        "shot_height",
+        "radius_per_width",
+        "hero_clearance",
+        "max_slow",
+        "slow_resist",
+        "queue_cone"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "mountain_look_ahead": { "type": "number", "minimum": 0 },
+        "mountain_side_seconds": { "type": "number", "minimum": 0 },
+        "mountain_hop": {
+          "type": "object",
+          "description": "With Settings.mountain_hop on, an enemy on foot further than from_distance px from the Hero, with a mountain or lake ahead, leaps to the first open ground past it along its way, at most most_tiles tiles away, at pace times its own walking speed but taking at least least_seconds, height px up at the top. With no such ground it tries again after retry_seconds.",
+          "required": ["from_distance", "most_tiles", "pace", "least_seconds", "height", "retry_seconds"],
+          "additionalProperties": false,
+          "properties": {
+            "from_distance": { "type": "number", "minimum": 0 },
+            "most_tiles": { "type": "number", "minimum": 0.5 },
+            "pace": { "type": "number", "minimum": 0.1 },
+            "least_seconds": { "type": "number", "minimum": 0.05 },
+            "height": { "type": "number", "minimum": 0 },
+            "retry_seconds": { "type": "number", "minimum": 0 }
+          }
+        },
+        "hero_radius": {
+          "type": "number",
+          "minimum": 0
+        },
+        "contact_interval": {
+          "type": "number",
+          "minimum": 0
+        },
+        "separation_every_frames": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "separation_spacing": {
+          "type": "number",
+          "minimum": 0
+        },
+        "separation_strength": {
+          "type": "number",
+          "minimum": 0
+        },
+        "separation_max_speed": {
+          "type": "number",
+          "minimum": 0
+        },
+        "far_every_frames": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Enemies farther off screen than far_margin are updated only once every this many frames, with the time in between added up; 1 updates every enemy each frame."
+        },
+        "far_margin": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Pixels past the screen's edge within which enemies are still updated every frame."
+        },
+        "queue_strength": {
+          "type": "number",
+          "minimum": 0
+        },
+        "fly_height": {
+          "type": "number",
+          "minimum": 0
+        },
+        "fly_climb_speed": {
+          "type": "number",
+          "minimum": 0
+        },
+        "landing_distance": {
+          "type": "number",
+          "minimum": 0
+        },
+        "takeoff_distance": {
+          "type": "number",
+          "minimum": 0
+        },
+        "landing_push": {
+          "type": "number",
+          "minimum": 1
+        },
+        "shoot_distance": { "type": "array", "minItems": 7, "maxItems": 7, "items": { "type": "number", "minimum": 0 } },
+        "cheaty_oneshot_protection": {
+          "type": "object",
+          "description": "An enemy of from_level or above, and every boss, mini-boss, bank guard and stack whatever its level, takes share of its Hit Points from one blow in full, and over of what the blow has above that. It shows its defending when this cuts a blow.",
+          "additionalProperties": false,
+          "required": ["from_level", "share", "over"],
+          "properties": {
+            "from_level": { "type": "integer", "minimum": 1, "maximum": 8 },
+            "share": { "type": "number", "minimum": 0.01, "maximum": 1 },
+            "over": { "type": "number", "minimum": 0, "maximum": 1 }
+          }
+        },
+        "shoot_fuzz": {
+          "type": "object",
+          "description": "So enemy shooters don't fire as one: first is the most seconds a creature's first shot is put off, interval the share by which each later wait is shorter or longer.",
+          "additionalProperties": false,
+          "required": ["first", "interval"],
+          "properties": {
+            "first": { "type": "number", "minimum": 0 },
+            "interval": { "type": "number", "minimum": 0, "maximum": 1 }
+          }
+        },
+        "shoot_interval": {
+          "type": "number",
+          "minimum": 0
+        },
+        "shot_speed": { "type": "array", "minItems": 7, "maxItems": 7, "items": { "type": "number", "minimum": 0 } },
+        "shot_lifetime": {
+          "type": "number",
+          "minimum": 0
+        },
+        "shot_height": {
+          "type": "number",
+          "minimum": 0
+        },
+        "radius_per_width": {
+          "type": "number",
+          "minimum": 0
+        },
+        "hero_clearance": {
+          "type": "number",
+          "minimum": 0
+        },
+        "shove": {
+          "type": "object",
+          "description": "The Hero rides slower while pressing into enemies at the edge of hero_clearance: slow_per_creature for each one within margin pixels of that edge and ahead of the Hero (cone: the least dot product of the riding direction and the way to it), up to max_slow.",
+          "required": ["slow_per_creature", "max_slow", "margin", "cone"],
+          "additionalProperties": false,
+          "properties": {
+            "slow_per_creature": { "type": "number", "minimum": 0, "maximum": 1 },
+            "max_slow": { "type": "number", "minimum": 0, "maximum": 1 },
+            "margin": { "type": "number", "minimum": 0 },
+            "cone": { "type": "number", "minimum": -1, "maximum": 1 },
+            "straight": { "type": "number", "minimum": 0, "maximum": 1, "description": "How much of the way an enemy ahead of a riding Hero is shoved straight on, the way the Hero rides, in place of straight out from the Hero (which lets it slip round to the side): 0 is straight out, 1 straight on. The number is made up." }
+          }
+        },
+        "collision": {
+          "type": "object",
+          "description": "Collision damage (every number made up): every tick seconds each enemy within margin pixels of the edge of hero_clearance (the nearest most of them) does share of one of its blows to the Hero, times by_difficulty's number for the difficulty (none where it has no number) plus per_plus for each Impossible+ tier. Apart from the enemies' blows; Settings.collision_damage switches it off.",
+          "required": ["tick", "share", "margin", "most", "by_difficulty", "per_plus"],
+          "additionalProperties": false,
+          "properties": {
+            "tick": { "type": "number", "minimum": 0.05 },
+            "share": { "type": "number", "minimum": 0 },
+            "margin": { "type": "number", "minimum": 0 },
+            "most": { "type": "integer", "minimum": 1 },
+            "by_difficulty": { "type": "object", "additionalProperties": { "type": "number", "minimum": 0 } },
+            "per_plus": { "type": "number", "minimum": 0 }
+          }
+        },
+        "slow_resist": { "type": "array", "minItems": 7, "maxItems": 7, "items": { "type": "number", "minimum": 0, "maximum": 1 } },
+        "max_slow": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "queue_cone": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    },
+    "calendar": {
+      "description": "How long a Month lasts in seconds; Days and Weeks follow from it.",
+      "type": "object",
+      "required": [
+        "month_seconds"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "month_seconds": {
+          "type": "number",
+          "minimum": 1
+        }
+      }
+    },
+    "spawner": {
+      "description": "Enemy waves: when they start, how often, how strong each wave is (its budget), how many creatures at most, and how Weeks raise it.",
+      "type": "object",
+      "required": [
+        "first_delay",
+        "interval",
+        "wave_budget",
+        "max_alive",
+        "margin",
+        "week_values",
+        "week_band",
+        "week_share",
+        "upgraded_day",
+        "bosses_by_week_of_month",
+        "relocate_margin",
+        "relocate_interval",
+        "ahead_chance",
+        "ahead_spread",
+        "pandora"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "rare_creatures": {
+          "type": "object",
+          "required": ["ids", "weight", "from_month"],
+          "additionalProperties": false,
+          "description": "Creatures drawn less often as the Week's creature or a boss, and not before a Month.",
+          "properties": {
+            "ids": { "type": "array", "items": { "type": "string" } },
+            "weight": { "type": "number", "minimum": 0, "description": "Each one's chance against 1 for any other creature of its level." },
+            "from_month": { "type": "integer", "minimum": 1, "description": "The first Month they may come in." }
+          }
+        },
+        "upgraded_bosses_from_month": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "From this Month on the Months' bosses come as their upgrade, where they have one; 0 never."
+        },
+        "pandora": {
+          "type": "object",
+          "required": ["max_alive", "interval", "per_wave"],
+          "additionalProperties": false,
+          "description": "The horde once Pandora's Box is opened, for the rest of the run, in place of the usual cap and gap between waves.",
+          "properties": {
+            "max_alive": { "type": "integer", "minimum": 1, "description": "The most enemies out at once: as many as the game can hold." },
+            "interval": { "type": "number", "minimum": 0.01, "description": "Seconds between waves." },
+            "per_wave": { "type": "integer", "minimum": 0, "description": "Creatures each wave brings whatever their AI value, on top of its usual budget." },
+            "stacks": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "The chance that one of the horde's per_wave creatures comes as a stack of this tier instead (spawner.stacks, enemies.stacks), by how fast the Hero defeats enemies: from slow at none to fast at pace_full a second, in proportion. The faster the Hero cuts the horde down, the more of it comes stronger, on every difficulty.",
+              "properties": {
+                "pace_seconds": { "type": "number", "minimum": 0.1, "description": "The Hero's pace is the enemies defeated over this many seconds of game time, a second's share." },
+                "pace_full": { "type": "number", "minimum": 0.1, "description": "Enemies defeated a second at which the chances reach fast." },
+                "blue": { "$ref": "#/$defs/pandora_stack_chance" },
+                "red": { "$ref": "#/$defs/pandora_stack_chance" }
+              }
+            }
+          }
+        },
+        "overtime": {
+          "type": "object",
+          "required": ["after_month", "interval_mult_per_week", "min_interval", "count_per_week", "max_alive_per_week", "max_alive_cap"],
+          "additionalProperties": false,
+          "description": "More enemies each Week past the end of Month after_month, in games set to last that long.",
+          "properties": {
+            "after_month": { "type": "integer", "minimum": 1 },
+            "interval_mult_per_week": { "type": "number", "minimum": 0.01, "maximum": 1, "description": "The gap between waves is multiplied by this each Week of overtime." },
+            "min_interval": { "type": "number", "minimum": 0.01, "description": "The shortest gap between waves, in seconds." },
+            "count_per_week": { "type": "number", "minimum": 0, "description": "Each wave's budget is 1 + this x the Weeks of overtime times as big." },
+            "max_alive_per_week": { "type": "integer", "minimum": 0, "description": "How many more enemies may be out at once each Week of overtime." },
+            "max_alive_cap": { "type": "integer", "minimum": 1, "description": "The most enemies out at once in overtime." }
+          }
+        },
+        "relocate_margin": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Pixels past the edge of the view at which a wave enemy left behind is moved to a new spot just off screen."
+        },
+        "relocate_interval": {
+          "type": "number",
+          "minimum": 0.01,
+          "description": "Seconds between checks for enemies left behind."
+        },
+        "ahead_chance": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "While the Hero moves, the chance an enemy comes in ahead of them instead of anywhere round the view, so fewer gather behind (made up)."
+        },
+        "ahead_spread": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 180,
+          "description": "Degrees either side of the Hero's way that an enemy coming in ahead may be (made up)."
+        },
+        "first_delay": {
+          "type": "number",
+          "minimum": 0
+        },
+        "interval": {
+          "type": "number",
+          "minimum": 0.05
+        },
+        "wave_budget": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "number", "minimum": 0 },
+          "description": "The AI value a wave may spend, one entry for each step of the run (as week_values); each creature costs its ai_value."
+        },
+        "wave_budget_after": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Past the end of wave_budget, this share of its last entry is added each Week; 0 when missing."
+        },
+        "max_alive": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "margin": {
+          "type": "number",
+          "minimum": 0
+        },
+        "week_pace": {
+          "type": "object",
+          "description": "Per difficulty id: how many steps of week_values each Week after the first moves; 1 when missing.",
+          "additionalProperties": { "type": "number", "minimum": 0 }
+        },
+        "upgraded_week_chance": {
+          "type": "object",
+          "description": "Per difficulty id: the chance the Week's creature comes upgraded; 0 when missing.",
+          "additionalProperties": { "type": "number", "minimum": 0, "maximum": 1 }
+        },
+        "week_values": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "number", "minimum": 1 },
+          "description": "The AI value the Week's creature aims at, one entry for each step of the run; the last one lasts."
+        },
+        "week_band": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": { "type": "number", "minimum": 0 },
+          "description": "[low, high]: the Week's creature is worth between these shares of the Week's aim. The first step has no lowest, the last none highest."
+        },
+        "week_band_widen": {
+          "type": "number",
+          "minimum": 0.01,
+          "maximum": 1,
+          "description": "Past the end of week_values the lowest AI value is multiplied by this each step; 1 when missing."
+        },
+        "stacks": {
+          "type": "object",
+          "required": ["max_worth", "chance"],
+          "additionalProperties": false,
+          "description": "Stacks that waves may buy in place of single creatures.",
+          "properties": {
+            "from_week": { "type": "object", "description": "Per tier (blue, red): the first Week it may come; 1 when missing.", "additionalProperties": { "type": "integer", "minimum": 1 } },
+            "max_worth": { "type": "object", "description": "Per tier: the most AI value a stack may be worth, as a share of the Week's creature's.", "additionalProperties": { "type": "number", "minimum": 0 } },
+            "red_count": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "How many creatures a red stack holds.",
+              "properties": {
+                "start": { "type": "object", "description": "Per difficulty id: the count in red stacks' first Week.", "additionalProperties": { "type": "number", "minimum": 1 } },
+                "per_week": { "type": "number", "minimum": 1, "description": "Multiplied in each Week after." },
+                "per_plus": { "type": "number", "minimum": 0, "description": "This share more for each level of Impossible+." }
+              }
+            },
+            "chance": {
+              "type": "object",
+              "description": "Per difficulty id, per tier: the chance that a creature a wave buys is such a stack; none for a difficulty not listed.",
+              "additionalProperties": { "type": "object", "additionalProperties": { "type": "number", "minimum": 0, "maximum": 1 } }
+            }
+          }
+        },
+        "upgraded_from_value": {
+          "type": "object",
+          "description": "Per difficulty id: upgraded creatures may be the Week's creature once the aim is this high; 0 from the first Week, never for a difficulty not listed.",
+          "additionalProperties": { "type": "number", "minimum": 0 }
+        },
+        "week_share": { "type": "number", "minimum": 0, "maximum": 1 },
+        "terrain_creatures": {
+          "description": "Creatures of no Town that come along with the Week's creature on a terrain, by terrain id, as a Town's creatures do on its native terrain (same AI value cap and growth weight).",
+          "type": "object",
+          "additionalProperties": { "type": "array", "items": { "type": "string" } }
+        },
+        "upgraded_day": { "type": "integer", "minimum": 2, "maximum": 7 },
+        "bosses_by_week_of_month": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "1": {
+              "type": "string",
+              "enum": [
+                "mini_boss",
+                "boss"
+              ]
+            },
+            "2": {
+              "type": "string",
+              "enum": [
+                "mini_boss",
+                "boss"
+              ]
+            },
+            "3": {
+              "type": "string",
+              "enum": [
+                "mini_boss",
+                "boss"
+              ]
+            },
+            "4": {
+              "type": "string",
+              "enum": [
+                "mini_boss",
+                "boss"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "allies": {
+      "description": "The Hero's own creatures: their size, speed, how they follow and attack, and how far they may stray.",
+      "type": "object",
+      "required": [
+        "radius",
+        "radius_per_width",
+        "min_speed",
+        "speed_curve",
+        "follow_distance",
+        "attacker_follow_distance",
+        "motion_hold_seconds",
+        "specialty",
+        "hero_clearance",
+        "leash",
+        "leash_pull_from",
+        "defender_ties_up_to_level",
+        "hunt_radius",
+        "guard_radius",
+        "guard_distance",
+        "shoot_range",
+        "attack_interval",
+        "shoot_interval",
+        "melee_reach",
+        "shot_speed",
+        "shot_height",
+        "slow_per_defense",
+        "defender_slow_bonus",
+        "slow_reach",
+        "slow_linger",
+        "fly_height",
+        "fly_climb_speed",
+        "takeoff_distance",
+        "ground_seconds",
+        "chase_slack",
+        "defender_spread",
+        "support_spread",
+        "rejoin_leashes",
+        "hurry",
+        "spacing",
+        "spacing_push",
+        "arrive_distance",
+        "land_distance",
+        "land_after_still",
+        "takeoff_after_moving",
+        "min_air_seconds",
+        "min_ground_seconds",
+        "still_speed"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "radius": {
+          "type": "number",
+          "minimum": 0
+        },
+        "radius_per_width": {
+          "type": "number",
+          "minimum": 0
+        },
+        "min_speed": {
+          "type": "number",
+          "minimum": 0
+        },
+        "speed_curve": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "minimum": 0
+            }
+          }
+        },
+        "attacker_follow_distance": {"type": "number", "minimum": 0, "description": "How far from the Hero attackers stand guard with nothing to do; defenders and shooters keep follow_distance."},
+        "follow_distance": {
+          "type": "number",
+          "minimum": 0
+        },
+        "hero_clearance": {
+          "type": "number",
+          "minimum": 0
+        },
+        "hero_push_speed": {
+          "type": "number",
+          "minimum": 0
+        },
+        "leash": {
+          "type": "number",
+          "minimum": 0
+        },
+        "leash_pull_from": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Distance from the Hero at which the leash starts to pull an ally back, more the further out, until leash."
+        },
+        "defender_ties_up_to_level": {
+          "type": "number",
+          "minimum": 0
+        },
+        "hunt_radius": {
+          "type": "number",
+          "minimum": 0
+        },
+        "guard_radius": {
+          "type": "number",
+          "minimum": 0
+        },
+        "guard_distance": {
+          "type": "number",
+          "minimum": 0
+        },
+        "shoot_range": { "type": "array", "minItems": 7, "maxItems": 7, "items": { "type": "number", "minimum": 0 } },
+        "attack_interval": {
+          "type": "number",
+          "minimum": 0
+        },
+        "shoot_interval": {
+          "type": "number",
+          "minimum": 0
+        },
+        "melee_reach": {
+          "type": "number",
+          "minimum": 0
+        },
+        "shot_speed": { "type": "array", "minItems": 7, "maxItems": 7, "items": { "type": "number", "minimum": 0 } },
+        "shot_height": {
+          "type": "number",
+          "minimum": 0
+        },
+        "slow_per_defense": {
+          "type": "number",
+          "minimum": 0
+        },
+        "defender_slow_bonus": {
+          "type": "number",
+          "minimum": 0
+        },
+        "slow_reach": {
+          "type": "number",
+          "minimum": 0
+        },
+        "slow_linger": {
+          "type": "number",
+          "minimum": 0
+        },
+        "fly_height": {
+          "type": "number",
+          "minimum": 0
+        },
+        "fly_climb_speed": {
+          "type": "number",
+          "minimum": 0
+        },
+        "takeoff_distance": {
+          "type": "number",
+          "minimum": 0
+        },
+        "ground_seconds": {
+          "type": "number",
+          "minimum": 0
+        },
+        "chase_slack": {
+          "type": "number",
+          "minimum": 0
+        },
+        "defender_spread": {
+          "type": "number",
+          "minimum": 0
+        },
+        "support_trail_distance": {
+          "type": "number",
+          "minimum": 0,
+          "description": "A shooter further than this many pixels from the Hero hurries to catch up (the number is made up)."
+        },
+        "defender_trail_distance": {
+          "type": "number",
+          "minimum": 0,
+          "description": "A defender further than this many pixels from a riding Hero stops fighting and hurries back to its guard (the number is made up)."
+        },
+        "attacker_roam": {
+          "type": "object",
+          "description": "Attackers guard the Hero less the more stacks fight beside them (numbers made up): their hunt_radius, leash and leash_pull_from are multiplied by 1 + per_ally for each other stack, up to max.",
+          "required": ["per_ally", "max"],
+          "additionalProperties": false,
+          "properties": {
+            "per_ally": { "type": "number", "minimum": 0 },
+            "max": { "type": "number", "minimum": 1 }
+          }
+        },
+        "shot_at_penalty": {
+          "type": "number",
+          "minimum": 0,
+          "description": "A shooter picking an enemy counts it this many pixels farther for each shot of another ally's already flying at it."
+        },
+        "bank_pull": {
+          "type": "object",
+          "description": "While the Hero is within `within` pixels of a creature bank, its guards count up to `pull` pixels nearer when an ally picks an enemy, the more the closer the Hero is to the bank.",
+          "additionalProperties": false,
+          "required": ["within", "pull"],
+          "properties": {
+            "within": { "type": "number", "minimum": 0 },
+            "pull": { "type": "number", "minimum": 0 }
+          }
+        },
+        "defender_front": {
+          "type": "number",
+          "minimum": 0,
+          "description": "A defender picking an enemy counts one behind the Hero (against the way the Hero faces) up to this many pixels farther, nothing for one straight ahead, so defenders lean toward fighting in front of the Hero."
+        },
+        "taken_mult": {
+          "type": "number",
+          "minimum": 0,
+          "description": "An enemy other allies are after counts the picking ally's reach times this farther for each of them (1 when left out)."
+        },
+        "overkill": {
+          "type": "object",
+          "description": "An enemy another ally's next blow, or the shots flying at it, will fell counts `penalty` pixels farther when an ally picks its own, so strong stacks go for different enemies.",
+          "additionalProperties": false,
+          "required": ["penalty"],
+          "properties": { "penalty": { "type": "number", "minimum": 0 } }
+        },
+        "hunt_apart": {
+          "type": "object",
+          "description": "An enemy within `within` pixels of one another ally is after counts up to `penalty` pixels farther when an ally picks its own, so allies hunt apart.",
+          "additionalProperties": false,
+          "required": ["within", "penalty"],
+          "properties": {
+            "within": { "type": "number", "minimum": 0 },
+            "penalty": { "type": "number", "minimum": 0 }
+          }
+        },
+        "arrow_gap": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Pixels between arrows let go in one shot (the Grand Elf's two), so both are seen."
+        },
+        "support_spread": {
+          "type": "number",
+          "minimum": 0
+        },
+        "rejoin_leashes": {
+          "type": "number",
+          "minimum": 0
+        },
+        "hurry": {
+          "type": "number",
+          "minimum": 0
+        },
+        "spacing": {
+          "type": "number",
+          "minimum": 0
+        },
+        "spacing_push": {
+          "type": "number",
+          "minimum": 0
+        },
+        "arrive_distance": {
+          "type": "number",
+          "minimum": 0
+        },
+        "land_distance": {
+          "type": "number",
+          "minimum": 0
+        },
+        "land_after_still": {
+          "type": "number",
+          "minimum": 0
+        },
+        "takeoff_after_moving": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Flying allies take off once the Hero has ridden this many seconds without stopping (or their goal is over takeoff_distance away)."
+        },
+        "min_air_seconds": {
+          "type": "number",
+          "minimum": 0,
+          "description": "A flying ally that took off stays up at least this many seconds."
+        },
+        "min_ground_seconds": {
+          "type": "number",
+          "minimum": 0,
+          "description": "A flying ally that landed stays down at least this many seconds."
+        },
+        "motion_hold_seconds": {"type": "number", "minimum": 0, "description": "An ally keeps its walking frames this long after it stops; a flyer in the air keeps flying frames throughout."},
+        "still_speed": {
+          "type": "number",
+          "minimum": 0
+        },
+        "specialty": {
+          "type": "object",
+          "description": "A Hero's creature specialty: what it adds to the creature and its upgrade.",
+          "required": ["percent_per_step", "stat_mult", "speed"],
+          "additionalProperties": false,
+          "properties": {
+            "note": {"type": "string"},
+            "percent_per_step": {"type": "number", "minimum": 0, "description": "Percent of the creature's own Attack and Defense for each whole time its level goes into the Hero's (HoMM3: 5), rounded up."},
+            "stat_mult": {"type": "number", "minimum": 0, "description": "Scales percent_per_step; 1 is HoMM3's."},
+            "speed": {"type": "number", "minimum": 0, "description": "Speed added (HoMM3: 1)."}
+          }
+        }
+      }
+    },
+    "growth": {
+      "description": "How many creatures a friendly stack gains each Week from the Town's keep and horde buildings.",
+      "type": "object",
+      "required": ["per_keep_level", "horde_levels", "start_min"],
+      "additionalProperties": false,
+      "properties": {
+        "note": { "type": "string" },
+        "per_keep_level": { "type": "array", "minItems": 7, "maxItems": 7, "items": { "type": ["number", "string"], "minimum": 0, "pattern": "^[0-9]+/[1-9][0-9]*$" } },
+        "horde_levels": { "type": "number", "minimum": 0 },
+        "start_min": { "type": "number", "minimum": 0 }
+      }
+    },
+    "damage_formula": {
+      "description": "How Attack raises and Defense lowers damage: the share per point and the most it can change.",
+      "type": "object",
+      "required": [
+        "per_attack",
+        "max_bonus",
+        "per_defense",
+        "max_reduction"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "per_attack": {
+          "type": "number",
+          "minimum": 0
+        },
+        "max_bonus": {
+          "type": "number",
+          "minimum": 0
+        },
+        "per_defense": {
+          "type": "number",
+          "minimum": 0
+        },
+        "max_reduction": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    },
+    "gold_rewards": {
+      "type": "object",
+      "description": "Gold rewards are written as HoMM3 numbers and scaled once as JsonFile loads a file (GoldRewards). scales: by name, default for any field without one. fields: where a reward is (file name and dot path, * for any index or key) and its scale. not_rewards: the other gold numbers in data/, with why; the validator fails on a gold number in neither list.",
+      "required": ["scales", "fields", "not_rewards"],
+      "additionalProperties": false,
+      "properties": {
+        "scales": {"type": "object", "required": ["default"], "additionalProperties": {"type": "number", "minimum": 0.0001}},
+        "fields": {"type": "array", "items": {"type": "object", "required": ["file", "path"], "additionalProperties": false, "properties": {"file": {"type": "string", "pattern": "^[a-z_0-9]+\\.json$"}, "path": {"type": "string", "pattern": "^[^.]+(\\.[^.]+)*$"}, "scale": {"type": "string"}, "reason": {"type": "string"}}}},
+        "not_rewards": {"type": "array", "items": {"type": "object", "required": ["file", "path"], "additionalProperties": false, "properties": {"file": {"type": "string", "pattern": "^[a-z_0-9]+\\.json$"}, "path": {"type": "string", "pattern": "^[^.]+(\\.[^.]+)*$"}, "scale": {"type": "string"}, "reason": {"type": "string"}}}}
+      }
+    },
+    "chests": {
+      "description": "Treasure chests on the map: when and how often they appear, how many at most, and what they give.",
+      "type": "object",
+      "required": ["first_delay", "interval", "margin", "max_chests", "artifact_weight", "experience_per_level", "experience_growth", "outcomes"],
+      "additionalProperties": false,
+      "properties": {
+        "first_delay": { "type": "number", "minimum": 0 },
+        "interval": { "type": "number", "minimum": 1 },
+        "margin": { "type": "number", "minimum": 0 },
+        "max_chests": { "type": "integer", "minimum": 1 },
+        "artifact_weight": { "type": "number", "minimum": 0 },
+        "experience_per_level": { "type": "number", "minimum": 1 },
+        "experience_growth": { "type": "number", "minimum": 0, "maximum": 1, "description": "A chest's Experience grows with the Hero's level as (this level's span / the first level's span) to this power: 1 grows as fast as the levels, 0 not at all." },
+        "outcomes": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["weight", "gold", "experience"],
+            "additionalProperties": false,
+            "properties": {
+              "weight": { "type": "number", "minimum": 0 },
+              "gold": { "type": "integer", "minimum": 0 },
+              "experience": { "type": "integer", "minimum": 0 }
+            }
+          }
+        }
+      }
+    },
+    "resources": {
+      "description": "Resource piles on the map: when they start appearing, how often, how many at most, which kinds and how much.",
+      "type": "object",
+      "required": [
+        "first_delay",
+        "interval",
+        "margin",
+        "max_piles",
+        "weights",
+        "amounts",
+        "gold_step",
+        "reach"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "specialty_weeks": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "A Hero with a resource specialty (Rissa's Mercury) gets its amount once every this many Weeks of a run."
+        },
+        "reach": {
+          "type": "number",
+          "minimum": 1
+        },
+        "first_delay": {
+          "type": "number",
+          "minimum": 0
+        },
+        "interval": {
+          "type": "number",
+          "minimum": 1
+        },
+        "margin": {
+          "type": "number",
+          "minimum": 0
+        },
+        "max_piles": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "weights": {
+          "type": "object",
+          "required": [
+            "wood",
+            "mercury",
+            "ore",
+            "sulfur",
+            "crystal",
+            "gems",
+            "gold"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "wood": {
+              "type": "number",
+              "minimum": 0
+            },
+            "mercury": {
+              "type": "number",
+              "minimum": 0
+            },
+            "ore": {
+              "type": "number",
+              "minimum": 0
+            },
+            "sulfur": {
+              "type": "number",
+              "minimum": 0
+            },
+            "crystal": {
+              "type": "number",
+              "minimum": 0
+            },
+            "gems": {
+              "type": "number",
+              "minimum": 0
+            },
+            "gold": {
+              "type": "number",
+              "minimum": 0
+            }
+          }
+        },
+        "amounts": {
+          "type": "object",
+          "required": [
+            "wood",
+            "mercury",
+            "ore",
+            "sulfur",
+            "crystal",
+            "gems",
+            "gold"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "wood": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "mercury": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "ore": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "sulfur": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "crystal": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "gems": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "gold": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          }
+        },
+        "gold_step": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "victory_days": {
+      "description": "How many Days a run lasts by default before Victory.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "spell_orbit_reach": {
+      "description": "An orbiting Spell is cast when creatures come within this many times its radius.",
+      "type": "number",
+      "minimum": 1
+    }
+  }
+}

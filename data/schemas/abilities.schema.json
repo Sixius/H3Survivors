@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "abilities.json",
+  "type": "object",
+  "required": ["_meta", "round_seconds", "abilities", "creatures"],
+  "additionalProperties": false,
+  "properties": {
+    "_meta": { "type": "object" },
+    "round_seconds": { "type": "number", "minimum": 0.1 },
+    "abilities": {
+      "type": "object",
+      "required": ["disease", "curse", "death_blow", "aging", "life_drain", "mana_drain", "death_cloud"],
+      "additionalProperties": {
+        "type": "object",
+        "required": ["name"],
+        "additionalProperties": false,
+        "properties": {
+          "name": { "type": "string" },
+          "chance": { "type": "number", "minimum": 0, "maximum": 1 },
+          "rounds": { "type": "number", "minimum": 0 },
+          "attack": { "type": "number", "minimum": 0 },
+          "defense": { "type": "number", "minimum": 0 },
+          "damage_mult": { "type": "number", "minimum": 1 },
+          "hit_points_mult": { "type": "number", "minimum": 0.01, "maximum": 1 },
+          "fraction": { "type": "number", "minimum": 0 },
+          "mana": { "type": "number", "minimum": 0 },
+          "radius": { "type": "number", "minimum": 0 },
+          "gap": { "type": "number", "minimum": 0, "description": "double_shot, double_strike: seconds between the two attacks." },
+          "arrows": { "type": "integer", "minimum": 1, "description": "two_arrows: arrows let go in one shot, each at another enemy in range while there are enough." },
+          "per_hex": { "type": "number", "minimum": 0 },
+          "hex_pixels": { "type": "number", "minimum": 1 },
+          "immune": { "type": "array", "items": { "type": "string" } },
+          "ids": { "type": "array", "items": { "type": "string" }, "description": "Hatred: the creatures struck for damage_mult more." },
+          "morale": { "type": "integer" },
+          "reach": { "type": "number", "minimum": 0, "description": "breath: pixels behind the creature struck; three_headed, attack_all_around: pixels round the striker." },
+          "most": { "type": "number", "minimum": 0 },
+          "per_hit": { "type": "object", "additionalProperties": { "type": "number", "minimum": 0 }, "description": "life_drain: creature id -> Hit Points each hit heals the Hero." },
+          "defense_left": { "type": "number", "minimum": 0, "maximum": 1, "description": "The share of the struck creature's Defense that counts." }
+        }
+      }
+    },
+    "spell_immunity": {
+      "type": "object",
+      "description": "Creature id -> the highest spell level it is immune to (5: every spell). Enemy creatures only; the Hero's spells of that level or lower pass them by.",
+      "additionalProperties": { "type": "integer", "minimum": 1, "maximum": 5 }
+    },
+    "creatures": {
+      "type": "object",
+      "additionalProperties": { "type": "array", "items": { "type": "string" } }
+    }
+  }
+}

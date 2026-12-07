@@ -1,0 +1,2135 @@
+{
+  "_meta": {
+    "source": "Class primary skills: the game's HCTRAITS.TXT. Starting spell and secondary skills: the hero table in Heroes3.exe",
+    "note": "specialty is from HEROSPEC.TXT: For a skill, per_level is how much of the skill's own bonus is added for each Hero level. For a spell, its damage gains per_level for each Hero level, divided by the target's creature level (the 3% is HoMM3's figure from memory, not in the text files). Ids are the HoMM3 names and double as AssetDB ids (hero/<id>). level is 1 Basic, 2 Advanced, 3 Expert.",
+    "locked": "Since the first New Game's choice of starting Town and Hero (2026-11-30), every Hero is locked until chosen as the starting Hero or freed from a Prison on the map. locked now only marks the Heroes a save from before that choice could not pick.",
+    "owner_choices": "Orrin starts with no spell, as in HoMM3 (Knights have no spellbook); the owner chose this on 2026-11-29.",
+    "approximation": "Clavius's specialty is HoMM3's +350 Gold each day. Here it is a stat specialty instead: +5 gold each Day of a run, at every Hero level (before that gold found +5% per Hero level, from 2026-11-29). Like Estates and the gold artifacts, the 5 is a game value, not scaled. Aine (Tower, same HoMM3 specialty) got the same on 2026-11-30, and Caitlin (Castle) on 2026-12-01. Jenova (Rampart, same HoMM3 specialty) got the same on 2026-12-01.",
+    "tower_heroes": "Neela, Halon, Cyra and Aine were enabled on 2026-11-30: the four Tower Heroes whose starting spell is built and whose specialty is a skill, a spell or (Aine) Clavius's gold. A spell specialty on a spell that buffs the Hero's stacks (Cyra's Haste) raises its values by the same per_level x Hero level / creature level as damage.",
+    "more_heroes": "Lord Haart, Adela, Cuthbert, Loynis and Caitlin (Castle) and Isra, Nimbus, Xsi and Vidomina (Necropolis) were enabled on 2026-12-01: those whose starting spell and skills are built and whose specialty is a skill, a spell or (Caitlin) Clavius's gold. A specialty in a spell that weakens enemies (Cuthbert's Weakness) or helps only the Hero (Xsi's Stone Skin) scales its effect the same way; the Hero counts as level 1. Nimbus's Eagle Eye raises the scroll chance only, not the spell level a scroll reaches. No more Tower Hero qualifies: the rest have creature, war machine or resource specialties, or unbuilt spells.",
+    "war_machine_and_resource": "Christian (Castle), Torosar and Rissa (Tower) were enabled on 2026-12-01 with the design rules: a war_machine specialty starts every run with that war machine and its skill (buildings.json war_machines skill; Ballista: Artillery); a resource specialty gives its amount once every resources.specialty_weeks Weeks of a run (balance.json). The other such Heroes wait for their Town, or (Nagash, Sephinroth, Gelare) for their starting spell. A gold resource specialty stays Clavius's gold stand-in.",
+    "other_towns": "On 2026-12-01 every Hero of the other Towns (Rampart, Inferno, Dungeon, Stronghold, Fortress, Conflux) whose starting spell and skills are built and whose specialty works was enabled, 43 in all, ready for when their Town comes: they can't be picked until it is unlockable in town_unlocks.json. Jenova, Octavia, Damacon and Grindan (+350 Gold each Day) got Clavius's gold stand-in. Left out: creature specialties, unbuilt starting spells or specialty spells, and Sylvia (Navigation).",
+    "rampart_heroes": "Mephala, Thorgrim, Kyrre, Elleshar, Malcom and Jenova were enabled on 2026-12-01: the Rampart Heroes whose starting spell (or none, for Rangers) is built and whose specialty is a skill or (Jenova) Clavius's gold. Coronius (Slayer) and Uland (Cure) wait: a spell specialty changes nothing in those two spells yet. Gem waits for a starting spell with a use (Summon Boat), Melodia and Alagar for Fortune and Ice Bolt, the rest for creature specialties.",
+    "creature_specialty": "On 2026-12-01 every Hero with a creature specialty whose starting spell and skills are built was enabled (53; Aeris waits for Protection from Air), with HoMM3's rule: the creature and its upgrade gain 5% of their own Attack and Defense for each whole time the creature's level goes into the Hero's, rounded up, and +1 Speed (balance.json allies.specialty, with stat_mult to scale it). Those of Towns without a castle wait for their Town.",
+    "status": "enabled, or unused: imported but not in the game. Unused Heroes never show in New Game, Towns or Prisons, and may start with a spell that is not enabled.",
+    "unused_heroes": "The other 138 regular Heroes, in HOTRAITS order, from the same game files as the six; the campaign Heroes are left out. Specialty from HEROSPEC.TXT: creature (the base creature of the pair) works as in creature_specialty; war_machine and resource work as in war_machine_and_resource (resource amount is HoMM3's each Day, used here as each specialty_weeks). Skill and spell specialties carry the same per_level as above, also for spells that deal no damage."
+  },
+  "heroes": [
+    {
+      "id": "sandro",
+      "name": "Sandro",
+      "class": "necromancer",
+      "town": "necropolis",
+      "status": "enabled",
+      "primary_skills": { "attack": 1, "defense": 0, "spell_power": 2, "knowledge": 2 },
+      "specialty": { "skill": "sorcery", "per_level": 0.05 },
+      "starting_spell": "slow",
+      "starting_skills": [
+        { "id": "necromancy", "level": 1 },
+        { "id": "sorcery", "level": 1 }
+      ]
+    },
+    {
+      "id": "adelaide",
+      "name": "Adelaide",
+      "class": "cleric",
+      "town": "castle",
+      "status": "enabled",
+      "primary_skills": { "attack": 1, "defense": 0, "spell_power": 2, "knowledge": 2 },
+      "specialty": { "spell": "frost_ring", "per_level": 0.03 },
+      "starting_spell": "frost_ring",
+      "starting_skills": [
+        { "id": "wisdom", "level": 2 }
+      ]
+    },
+    {
+      "id": "orrin",
+      "name": "Orrin",
+      "class": "knight",
+      "town": "castle",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 2, "defense": 2, "spell_power": 1, "knowledge": 1 },
+      "specialty": { "skill": "archery", "per_level": 0.05 },
+      "starting_spell": null,
+      "starting_skills": [
+        { "id": "leadership", "level": 1 },
+        { "id": "archery", "level": 1 }
+      ]
+    },
+    {
+      "id": "rion",
+      "name": "Rion",
+      "class": "cleric",
+      "town": "castle",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 1, "defense": 0, "spell_power": 2, "knowledge": 2 },
+      "specialty": { "skill": "first_aid", "per_level": 0.05 },
+      "starting_spell": "stone_skin",
+      "starting_skills": [
+        { "id": "wisdom", "level": 1 },
+        { "id": "first_aid", "level": 1 }
+      ]
+    },
+    {
+      "id": "septienna",
+      "name": "Septienna",
+      "class": "necromancer",
+      "town": "necropolis",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 1, "defense": 0, "spell_power": 2, "knowledge": 2 },
+      "specialty": { "spell": "death_ripple", "per_level": 0.03 },
+      "starting_spell": "death_ripple",
+      "starting_skills": [
+        { "id": "necromancy", "level": 1 },
+        { "id": "scholar", "level": 1 }
+      ]
+    },
+    {
+      "id": "clavius",
+      "name": "Clavius",
+      "class": "death_knight",
+      "town": "necropolis",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 1, "defense": 2, "spell_power": 2, "knowledge": 1 },
+      "specialty": { "stat": "gold_per_day", "value": 5, "name": "Gold", "icon": "ui/resource/gold" },
+      "starting_spell": "magic_arrow",
+      "starting_skills": [
+        { "id": "necromancy", "level": 1 },
+        { "id": "offense", "level": 1 }
+      ]
+    },
+    {
+      "id": "valeska",
+      "name": "Valeska",
+      "class": "knight",
+      "town": "castle",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 2, "defense": 2, "spell_power": 1, "knowledge": 1 },
+      "specialty": { "creature": "archer" },
+      "starting_spell": null,
+      "starting_skills": [
+        { "id": "leadership", "level": 1 },
+        { "id": "archery", "level": 1 }
+      ]
+    },
+    {
+      "id": "edric",
+      "name": "Edric",
+      "class": "knight",
+      "town": "castle",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 2, "defense": 2, "spell_power": 1, "knowledge": 1 },
+      "specialty": { "creature": "griffin" },
+      "starting_spell": null,
+      "starting_skills": [
+        { "id": "leadership", "level": 1 },
+        { "id": "armorer", "level": 1 }
+      ]
+    },
+    {
+      "id": "sylvia",
+      "name": "Sylvia",
+      "class": "knight",
+      "town": "castle",
+      "status": "unused",
+      "primary_skills": { "attack": 2, "defense": 2, "spell_power": 1, "knowledge": 1 },
+      "specialty": { "skill": "navigation", "per_level": 0.05 },
+      "starting_spell": null,
+      "starting_skills": [
+        { "id": "leadership", "level": 1 },
+        { "id": "navigation", "level": 1 }
+      ]
+    },
+    {
+      "id": "lord_haart",
+      "name": "Lord Haart",
+      "class": "knight",
+      "town": "castle",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 2, "defense": 2, "spell_power": 1, "knowledge": 1 },
+      "specialty": { "skill": "estates", "per_level": 0.05 },
+      "starting_spell": null,
+      "starting_skills": [
+        { "id": "leadership", "level": 1 },
+        { "id": "estates", "level": 1 }
+      ]
+    },
+    {
+      "id": "sorsha",
+      "name": "Sorsha",
+      "class": "knight",
+      "town": "castle",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 2, "defense": 2, "spell_power": 1, "knowledge": 1 },
+      "specialty": { "creature": "swordsman" },
+      "starting_spell": null,
+      "starting_skills": [
+        { "id": "leadership", "level": 1 },
+        { "id": "offense", "level": 1 }
+      ]
+    },
+    {
+      "id": "christian",
+      "name": "Christian",
+      "class": "knight",
+      "town": "castle",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 2, "defense": 2, "spell_power": 1, "knowledge": 1 },
+      "specialty": { "war_machine": "ballista" },
+      "starting_spell": null,
+      "starting_skills": [
+        { "id": "leadership", "level": 1 },
+        { "id": "artillery", "level": 1 }
+      ]
+    },
+    {
+      "id": "tyris",
+      "name": "Tyris",
+      "class": "knight",
+      "town": "castle",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 2, "defense": 2, "spell_power": 1, "knowledge": 1 },
+      "specialty": { "creature": "cavalier" },
+      "starting_spell": null,
+      "starting_skills": [
+        { "id": "leadership", "level": 1 },
+        { "id": "tactics", "level": 1 }
+      ]
+    },
+    {
+      "id": "adela",
+      "name": "Adela",
+      "class": "cleric",
+      "town": "castle",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 1, "defense": 0, "spell_power": 2, "knowledge": 2 },
+      "specialty": { "spell": "bless", "per_level": 0.03 },
+      "starting_spell": "bless",
+      "starting_skills": [
+        { "id": "wisdom", "level": 1 },
+        { "id": "diplomacy", "level": 1 }
+      ]
+    },
+    {
+      "id": "cuthbert",
+      "name": "Cuthbert",
+      "class": "cleric",
+      "town": "castle",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 1, "defense": 0, "spell_power": 2, "knowledge": 2 },
+      "specialty": { "spell": "weakness", "per_level": 0.03 },
+      "starting_spell": "weakness",
+      "starting_skills": [
+        { "id": "wisdom", "level": 1 },
+        { "id": "estates", "level": 1 }
+      ]
+    },
+    {
+      "id": "ingham",
+      "name": "Ingham",
+      "class": "cleric",
+      "town": "castle",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 1, "defense": 0, "spell_power": 2, "knowledge": 2 },
+      "specialty": { "creature": "monk" },
+      "starting_spell": "curse",
+      "starting_skills": [
+        { "id": "wisdom", "level": 1 },
+        { "id": "mysticism", "level": 1 }
+      ]
+    },
+    {
+      "id": "sanya",
+      "name": "Sanya",
+      "class": "cleric",
+      "town": "castle",
+      "status": "unused",
+      "primary_skills": { "attack": 1, "defense": 0, "spell_power": 2, "knowledge": 2 },
+      "specialty": { "skill": "eagle_eye", "per_level": 0.05 },
+      "starting_spell": "dispel",
+      "starting_skills": [
+        { "id": "wisdom", "level": 1 },
+        { "id": "eagle_eye", "level": 1 }
+      ]
+    },
+    {
+      "id": "loynis",
+      "name": "Loynis",
+      "class": "cleric",
+      "town": "castle",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 1, "defense": 0, "spell_power": 2, "knowledge": 2 },
+      "specialty": { "spell": "prayer", "per_level": 0.03 },
+      "starting_spell": "prayer",
+      "starting_skills": [
+        { "id": "wisdom", "level": 1 },
+        { "id": "learning", "level": 1 }
+      ]
+    },
+    {
+      "id": "caitlin",
+      "name": "Caitlin",
+      "class": "cleric",
+      "town": "castle",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 1, "defense": 0, "spell_power": 2, "knowledge": 2 },
+      "specialty": { "stat": "gold_per_day", "value": 5, "name": "Gold", "icon": "ui/resource/gold" },
+      "starting_spell": "cure",
+      "starting_skills": [
+        { "id": "wisdom", "level": 1 },
+        { "id": "intelligence", "level": 1 }
+      ]
+    },
+    {
+      "id": "mephala",
+      "name": "Mephala",
+      "class": "ranger",
+      "town": "rampart",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 1, "defense": 3, "spell_power": 1, "knowledge": 1 },
+      "specialty": { "skill": "armorer", "per_level": 0.05 },
+      "starting_spell": null,
+      "starting_skills": [
+        { "id": "leadership", "level": 1 },
+        { "id": "armorer", "level": 1 }
+      ]
+    },
+    {
+      "id": "ufretin",
+      "name": "Ufretin",
+      "class": "ranger",
+      "town": "rampart",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 1, "defense": 3, "spell_power": 1, "knowledge": 1 },
+      "specialty": { "creature": "dwarf" },
+      "starting_spell": null,
+      "starting_skills": [
+        { "id": "resistance", "level": 1 },
+        { "id": "luck", "level": 1 }
+      ]
+    },
+    {
+      "id": "jenova",
+      "name": "Jenova",
+      "class": "ranger",
+      "town": "rampart",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 1, "defense": 3, "spell_power": 1, "knowledge": 1 },
+      "specialty": { "stat": "gold_per_day", "value": 5, "name": "Gold", "icon": "ui/resource/gold" },
+      "starting_spell": null,
+      "starting_skills": [
+        { "id": "archery", "level": 2 }
+      ]
+    },
+    {
+      "id": "ryland",
+      "name": "Ryland",
+      "class": "ranger",
+      "town": "rampart",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 1, "defense": 3, "spell_power": 1, "knowledge": 1 },
+      "specialty": { "creature": "dendroid_guard" },
+      "starting_spell": null,
+      "starting_skills": [
+        { "id": "leadership", "level": 1 },
+        { "id": "diplomacy", "level": 1 }
+      ]
+    },
+    {
+      "id": "thorgrim",
+      "name": "Thorgrim",
+      "class": "ranger",
+      "town": "rampart",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 1, "defense": 3, "spell_power": 1, "knowledge": 1 },
+      "specialty": { "skill": "resistance", "per_level": 0.05 },
+      "starting_spell": null,
+      "starting_skills": [
+        { "id": "resistance", "level": 2 }
+      ]
+    },
+    {
+      "id": "ivor",
+      "name": "Ivor",
+      "class": "ranger",
+      "town": "rampart",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 1, "defense": 3, "spell_power": 1, "knowledge": 1 },
+      "specialty": { "creature": "wood_elf" },
+      "starting_spell": null,
+      "starting_skills": [
+        { "id": "archery", "level": 1 },
+        { "id": "offense", "level": 1 }
+      ]
+    },
+    {
+      "id": "clancy",
+      "name": "Clancy",
+      "class": "ranger",
+      "town": "rampart",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 1, "defense": 3, "spell_power": 1, "knowledge": 1 },
+      "specialty": { "creature": "unicorn" },
+      "starting_spell": null,
+      "starting_skills": [
+        { "id": "resistance", "level": 1 },
+        { "id": "pathfinding", "level": 1 }
+      ]
+    },
+    {
+      "id": "kyrre",
+      "name": "Kyrre",
+      "class": "ranger",
+      "town": "rampart",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 1, "defense": 3, "spell_power": 1, "knowledge": 1 },
+      "specialty": { "skill": "logistics", "per_level": 0.05 },
+      "starting_spell": null,
+      "starting_skills": [
+        { "id": "archery", "level": 1 },
+        { "id": "logistics", "level": 1 }
+      ]
+    },
+    {
+      "id": "coronius",
+      "name": "Coronius",
+      "class": "druid",
+      "town": "rampart",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 0, "defense": 2, "spell_power": 1, "knowledge": 2 },
+      "specialty": { "spell": "slayer", "per_level": 0.03 },
+      "starting_spell": "slayer",
+      "starting_skills": [
+        { "id": "wisdom", "level": 1 },
+        { "id": "scholar", "level": 1 }
+      ]
+    },
+    {
+      "id": "uland",
+      "name": "Uland",
+      "class": "druid",
+      "town": "rampart",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 0, "defense": 2, "spell_power": 1, "knowledge": 2 },
+      "specialty": { "spell": "cure", "per_level": 0.03 },
+      "starting_spell": "cure",
+      "starting_skills": [
+        { "id": "wisdom", "level": 2 },
+        { "id": "ballistics", "level": 1 }
+      ]
+    },
+    {
+      "id": "elleshar",
+      "name": "Elleshar",
+      "class": "druid",
+      "town": "rampart",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 0, "defense": 2, "spell_power": 1, "knowledge": 2 },
+      "specialty": { "skill": "intelligence", "per_level": 0.05 },
+      "starting_spell": "curse",
+      "starting_skills": [
+        { "id": "wisdom", "level": 1 },
+        { "id": "intelligence", "level": 1 }
+      ]
+    },
+    {
+      "id": "gem",
+      "name": "Gem",
+      "class": "druid",
+      "town": "rampart",
+      "status": "unused",
+      "primary_skills": { "attack": 0, "defense": 2, "spell_power": 1, "knowledge": 2 },
+      "specialty": { "skill": "first_aid", "per_level": 0.05 },
+      "starting_spell": "summon_boat",
+      "starting_skills": [
+        { "id": "wisdom", "level": 1 },
+        { "id": "first_aid", "level": 1 }
+      ]
+    },
+    {
+      "id": "malcom",
+      "name": "Malcom",
+      "class": "druid",
+      "town": "rampart",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 0, "defense": 2, "spell_power": 1, "knowledge": 2 },
+      "specialty": { "skill": "eagle_eye", "per_level": 0.05 },
+      "starting_spell": "magic_arrow",
+      "starting_skills": [
+        { "id": "wisdom", "level": 1 },
+        { "id": "eagle_eye", "level": 1 }
+      ]
+    },
+    {
+      "id": "melodia",
+      "name": "Melodia",
+      "class": "druid",
+      "town": "rampart",
+      "status": "unused",
+      "primary_skills": { "attack": 0, "defense": 2, "spell_power": 1, "knowledge": 2 },
+      "specialty": { "spell": "fortune", "per_level": 0.03 },
+      "starting_spell": "fortune",
+      "starting_skills": [
+        { "id": "wisdom", "level": 1 },
+        { "id": "luck", "level": 1 }
+      ]
+    },
+    {
+      "id": "alagar",
+      "name": "Alagar",
+      "class": "druid",
+      "town": "rampart",
+      "status": "unused",
+      "primary_skills": { "attack": 0, "defense": 2, "spell_power": 1, "knowledge": 2 },
+      "specialty": { "spell": "ice_bolt", "per_level": 0.03 },
+      "starting_spell": "ice_bolt",
+      "starting_skills": [
+        { "id": "wisdom", "level": 1 },
+        { "id": "sorcery", "level": 1 }
+      ]
+    },
+    {
+      "id": "aeris",
+      "name": "Aeris",
+      "class": "druid",
+      "town": "rampart",
+      "status": "unused",
+      "primary_skills": { "attack": 0, "defense": 2, "spell_power": 1, "knowledge": 2 },
+      "specialty": { "creature": "pegasus" },
+      "starting_spell": "protection_from_air",
+      "starting_skills": [
+        { "id": "wisdom", "level": 1 },
+        { "id": "scouting", "level": 1 }
+      ]
+    },
+    {
+      "id": "piquedram",
+      "name": "Piquedram",
+      "class": "alchemist",
+      "town": "tower",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 1, "defense": 1, "spell_power": 2, "knowledge": 2 },
+      "specialty": { "creature": "stone_gargoyle" },
+      "starting_spell": "shield",
+      "starting_skills": [
+        { "id": "mysticism", "level": 1 },
+        { "id": "scouting", "level": 1 }
+      ]
+    },
+    {
+      "id": "thane",
+      "name": "Thane",
+      "class": "alchemist",
+      "town": "tower",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 1, "defense": 1, "spell_power": 2, "knowledge": 2 },
+      "specialty": { "creature": "genie" },
+      "starting_spell": "magic_arrow",
+      "starting_skills": [
+        { "id": "scholar", "level": 2 }
+      ]
+    },
+    {
+      "id": "josephine",
+      "name": "Josephine",
+      "class": "alchemist",
+      "town": "tower",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 1, "defense": 1, "spell_power": 2, "knowledge": 2 },
+      "specialty": { "creature": "stone_golem" },
+      "starting_spell": "haste",
+      "starting_skills": [
+        { "id": "mysticism", "level": 1 },
+        { "id": "sorcery", "level": 1 }
+      ]
+    },
+    {
+      "id": "neela",
+      "name": "Neela",
+      "class": "alchemist",
+      "town": "tower",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 1, "defense": 1, "spell_power": 2, "knowledge": 2 },
+      "specialty": { "skill": "armorer", "per_level": 0.05 },
+      "starting_spell": "shield",
+      "starting_skills": [
+        { "id": "scholar", "level": 1 },
+        { "id": "armorer", "level": 1 }
+      ]
+    },
+    {
+      "id": "torosar",
+      "name": "Torosar",
+      "class": "alchemist",
+      "town": "tower",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 1, "defense": 1, "spell_power": 2, "knowledge": 2 },
+      "specialty": { "war_machine": "ballista" },
+      "starting_spell": "magic_arrow",
+      "starting_skills": [
+        { "id": "mysticism", "level": 1 },
+        { "id": "tactics", "level": 1 }
+      ]
+    },
+    {
+      "id": "fafner",
+      "name": "Fafner",
+      "class": "alchemist",
+      "town": "tower",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 1, "defense": 1, "spell_power": 2, "knowledge": 2 },
+      "specialty": { "creature": "naga" },
+      "starting_spell": "haste",
+      "starting_skills": [
+        { "id": "scholar", "level": 1 },
+        { "id": "resistance", "level": 1 }
+      ]
+    },
+    {
+      "id": "rissa",
+      "name": "Rissa",
+      "class": "alchemist",
+      "town": "tower",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 1, "defense": 1, "spell_power": 2, "knowledge": 2 },
+      "specialty": { "resource": "mercury", "amount": 1 },
+      "starting_spell": "magic_arrow",
+      "starting_skills": [
+        { "id": "mysticism", "level": 1 },
+        { "id": "offense", "level": 1 }
+      ]
+    },
+    {
+      "id": "iona",
+      "name": "Iona",
+      "class": "alchemist",
+      "town": "tower",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 1, "defense": 1, "spell_power": 2, "knowledge": 2 },
+      "specialty": { "creature": "genie" },
+      "starting_spell": "magic_arrow",
+      "starting_skills": [
+        { "id": "scholar", "level": 1 },
+        { "id": "intelligence", "level": 1 }
+      ]
+    },
+    {
+      "id": "astral",
+      "name": "Astral",
+      "class": "wizard",
+      "town": "tower",
+      "status": "unused",
+      "primary_skills": { "attack": 0, "defense": 0, "spell_power": 2, "knowledge": 3 },
+      "specialty": { "spell": "hypnotize", "per_level": 0.03 },
+      "starting_spell": "hypnotize",
+      "starting_skills": [
+        { "id": "wisdom", "level": 2 }
+      ]
+    },
+    {
+      "id": "halon",
+      "name": "Halon",
+      "class": "wizard",
+      "town": "tower",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 0, "defense": 0, "spell_power": 2, "knowledge": 3 },
+      "specialty": { "skill": "mysticism", "per_level": 0.05 },
+      "starting_spell": "stone_skin",
+      "starting_skills": [
+        { "id": "wisdom", "level": 1 },
+        { "id": "mysticism", "level": 1 }
+      ]
+    },
+    {
+      "id": "serena",
+      "name": "Serena",
+      "class": "wizard",
+      "town": "tower",
+      "status": "unused",
+      "primary_skills": { "attack": 0, "defense": 0, "spell_power": 2, "knowledge": 3 },
+      "specialty": { "skill": "eagle_eye", "per_level": 0.05 },
+      "starting_spell": "dispel",
+      "starting_skills": [
+        { "id": "wisdom", "level": 1 },
+        { "id": "eagle_eye", "level": 1 }
+      ]
+    },
+    {
+      "id": "daremyth",
+      "name": "Daremyth",
+      "class": "wizard",
+      "town": "tower",
+      "status": "unused",
+      "primary_skills": { "attack": 0, "defense": 0, "spell_power": 2, "knowledge": 3 },
+      "specialty": { "spell": "fortune", "per_level": 0.03 },
+      "starting_spell": "fortune",
+      "starting_skills": [
+        { "id": "wisdom", "level": 1 },
+        { "id": "intelligence", "level": 1 }
+      ]
+    },
+    {
+      "id": "theodorus",
+      "name": "Theodorus",
+      "class": "wizard",
+      "town": "tower",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 0, "defense": 0, "spell_power": 2, "knowledge": 3 },
+      "specialty": { "creature": "mage" },
+      "starting_spell": "shield",
+      "starting_skills": [
+        { "id": "wisdom", "level": 1 },
+        { "id": "ballistics", "level": 1 }
+      ]
+    },
+    {
+      "id": "solmyr",
+      "name": "Solmyr",
+      "class": "wizard",
+      "town": "tower",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 0, "defense": 0, "spell_power": 2, "knowledge": 3 },
+      "specialty": { "spell": "chain_lightning", "per_level": 0.03 },
+      "starting_spell": "chain_lightning",
+      "starting_skills": [
+        { "id": "wisdom", "level": 1 },
+        { "id": "sorcery", "level": 1 }
+      ]
+    },
+    {
+      "id": "cyra",
+      "name": "Cyra",
+      "class": "wizard",
+      "town": "tower",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 0, "defense": 0, "spell_power": 2, "knowledge": 3 },
+      "specialty": { "spell": "haste", "per_level": 0.03 },
+      "starting_spell": "haste",
+      "starting_skills": [
+        { "id": "wisdom", "level": 1 },
+        { "id": "diplomacy", "level": 1 }
+      ]
+    },
+    {
+      "id": "aine",
+      "name": "Aine",
+      "class": "wizard",
+      "town": "tower",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 0, "defense": 0, "spell_power": 2, "knowledge": 3 },
+      "specialty": { "stat": "gold_per_day", "value": 5, "name": "Gold", "icon": "ui/resource/gold" },
+      "starting_spell": "curse",
+      "starting_skills": [
+        { "id": "wisdom", "level": 1 },
+        { "id": "scholar", "level": 1 }
+      ]
+    },
+    {
+      "id": "fiona",
+      "name": "Fiona",
+      "class": "demoniac",
+      "town": "inferno",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 2, "defense": 2, "spell_power": 1, "knowledge": 1 },
+      "specialty": { "creature": "hell_hound" },
+      "starting_spell": null,
+      "starting_skills": [
+        { "id": "scouting", "level": 2 }
+      ]
+    },
+    {
+      "id": "rashka",
+      "name": "Rashka",
+      "class": "demoniac",
+      "town": "inferno",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 2, "defense": 2, "spell_power": 1, "knowledge": 1 },
+      "specialty": { "creature": "efreeti" },
+      "starting_spell": null,
+      "starting_skills": [
+        { "id": "scholar", "level": 1 },
+        { "id": "wisdom", "level": 1 }
+      ]
+    },
+    {
+      "id": "marius",
+      "name": "Marius",
+      "class": "demoniac",
+      "town": "inferno",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 2, "defense": 2, "spell_power": 1, "knowledge": 1 },
+      "specialty": { "creature": "demon" },
+      "starting_spell": null,
+      "starting_skills": [
+        { "id": "armorer", "level": 2 }
+      ]
+    },
+    {
+      "id": "ignatius",
+      "name": "Ignatius",
+      "class": "demoniac",
+      "town": "inferno",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 2, "defense": 2, "spell_power": 1, "knowledge": 1 },
+      "specialty": { "creature": "imp" },
+      "starting_spell": null,
+      "starting_skills": [
+        { "id": "tactics", "level": 1 },
+        { "id": "resistance", "level": 1 }
+      ]
+    },
+    {
+      "id": "octavia",
+      "name": "Octavia",
+      "class": "demoniac",
+      "town": "inferno",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 2, "defense": 2, "spell_power": 1, "knowledge": 1 },
+      "specialty": { "stat": "gold_per_day", "value": 5, "name": "Gold", "icon": "ui/resource/gold" },
+      "starting_spell": null,
+      "starting_skills": [
+        { "id": "scholar", "level": 1 },
+        { "id": "offense", "level": 1 }
+      ]
+    },
+    {
+      "id": "calh",
+      "name": "Calh",
+      "class": "demoniac",
+      "town": "inferno",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 2, "defense": 2, "spell_power": 1, "knowledge": 1 },
+      "specialty": { "creature": "gog" },
+      "starting_spell": null,
+      "starting_skills": [
+        { "id": "archery", "level": 1 },
+        { "id": "scouting", "level": 1 }
+      ]
+    },
+    {
+      "id": "pyre",
+      "name": "Pyre",
+      "class": "demoniac",
+      "town": "inferno",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 2, "defense": 2, "spell_power": 1, "knowledge": 1 },
+      "specialty": { "war_machine": "ballista" },
+      "starting_spell": null,
+      "starting_skills": [
+        { "id": "logistics", "level": 1 },
+        { "id": "artillery", "level": 1 }
+      ]
+    },
+    {
+      "id": "nymus",
+      "name": "Nymus",
+      "class": "demoniac",
+      "town": "inferno",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 2, "defense": 2, "spell_power": 1, "knowledge": 1 },
+      "specialty": { "creature": "pit_fiend" },
+      "starting_spell": null,
+      "starting_skills": [
+        { "id": "offense", "level": 2 }
+      ]
+    },
+    {
+      "id": "ayden",
+      "name": "Ayden",
+      "class": "heretic",
+      "town": "inferno",
+      "status": "unused",
+      "primary_skills": { "attack": 1, "defense": 1, "spell_power": 2, "knowledge": 1 },
+      "specialty": { "skill": "intelligence", "per_level": 0.05 },
+      "starting_spell": "view_earth",
+      "starting_skills": [
+        { "id": "wisdom", "level": 1 },
+        { "id": "intelligence", "level": 1 }
+      ]
+    },
+    {
+      "id": "xyron",
+      "name": "Xyron",
+      "class": "heretic",
+      "town": "inferno",
+      "status": "unused",
+      "primary_skills": { "attack": 1, "defense": 1, "spell_power": 2, "knowledge": 1 },
+      "specialty": { "spell": "inferno", "per_level": 0.03 },
+      "starting_spell": "inferno",
+      "starting_skills": [
+        { "id": "wisdom", "level": 1 },
+        { "id": "scholar", "level": 1 }
+      ]
+    },
+    {
+      "id": "axsis",
+      "name": "Axsis",
+      "class": "heretic",
+      "town": "inferno",
+      "status": "unused",
+      "primary_skills": { "attack": 1, "defense": 1, "spell_power": 2, "knowledge": 1 },
+      "specialty": { "skill": "mysticism", "per_level": 0.05 },
+      "starting_spell": "protection_from_air",
+      "starting_skills": [
+        { "id": "wisdom", "level": 1 },
+        { "id": "mysticism", "level": 1 }
+      ]
+    },
+    {
+      "id": "olema",
+      "name": "Olema",
+      "class": "heretic",
+      "town": "inferno",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 1, "defense": 1, "spell_power": 2, "knowledge": 1 },
+      "specialty": { "spell": "weakness", "per_level": 0.03 },
+      "starting_spell": "weakness",
+      "starting_skills": [
+        { "id": "wisdom", "level": 1 },
+        { "id": "ballistics", "level": 1 }
+      ]
+    },
+    {
+      "id": "calid",
+      "name": "Calid",
+      "class": "heretic",
+      "town": "inferno",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 1, "defense": 1, "spell_power": 2, "knowledge": 1 },
+      "specialty": { "resource": "sulfur", "amount": 1 },
+      "starting_spell": "haste",
+      "starting_skills": [
+        { "id": "wisdom", "level": 1 },
+        { "id": "learning", "level": 1 }
+      ]
+    },
+    {
+      "id": "ash",
+      "name": "Ash",
+      "class": "heretic",
+      "town": "inferno",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 1, "defense": 1, "spell_power": 2, "knowledge": 1 },
+      "specialty": { "spell": "bloodlust", "per_level": 0.03 },
+      "starting_spell": "bloodlust",
+      "starting_skills": [
+        { "id": "wisdom", "level": 1 },
+        { "id": "eagle_eye", "level": 1 }
+      ]
+    },
+    {
+      "id": "zydar",
+      "name": "Zydar",
+      "class": "heretic",
+      "town": "inferno",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 1, "defense": 1, "spell_power": 2, "knowledge": 1 },
+      "specialty": { "skill": "sorcery", "per_level": 0.05 },
+      "starting_spell": "stone_skin",
+      "starting_skills": [
+        { "id": "wisdom", "level": 1 },
+        { "id": "sorcery", "level": 1 }
+      ]
+    },
+    {
+      "id": "xarfax",
+      "name": "Xarfax",
+      "class": "heretic",
+      "town": "inferno",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 1, "defense": 1, "spell_power": 2, "knowledge": 1 },
+      "specialty": { "spell": "fireball", "per_level": 0.03 },
+      "starting_spell": "fireball",
+      "starting_skills": [
+        { "id": "wisdom", "level": 1 },
+        { "id": "leadership", "level": 1 }
+      ]
+    },
+    {
+      "id": "straker",
+      "name": "Straker",
+      "class": "death_knight",
+      "town": "necropolis",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 1, "defense": 2, "spell_power": 2, "knowledge": 1 },
+      "specialty": { "creature": "walking_dead" },
+      "starting_spell": "haste",
+      "starting_skills": [
+        { "id": "necromancy", "level": 1 },
+        { "id": "resistance", "level": 1 }
+      ]
+    },
+    {
+      "id": "vokial",
+      "name": "Vokial",
+      "class": "death_knight",
+      "town": "necropolis",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 1, "defense": 2, "spell_power": 2, "knowledge": 1 },
+      "specialty": { "creature": "vampire" },
+      "starting_spell": "stone_skin",
+      "starting_skills": [
+        { "id": "necromancy", "level": 1 },
+        { "id": "artillery", "level": 1 }
+      ]
+    },
+    {
+      "id": "moandor",
+      "name": "Moandor",
+      "class": "death_knight",
+      "town": "necropolis",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 1, "defense": 2, "spell_power": 2, "knowledge": 1 },
+      "specialty": { "creature": "lich" },
+      "starting_spell": "slow",
+      "starting_skills": [
+        { "id": "necromancy", "level": 1 },
+        { "id": "learning", "level": 1 }
+      ]
+    },
+    {
+      "id": "charna",
+      "name": "Charna",
+      "class": "death_knight",
+      "town": "necropolis",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 1, "defense": 2, "spell_power": 2, "knowledge": 1 },
+      "specialty": { "creature": "wight" },
+      "starting_spell": "magic_arrow",
+      "starting_skills": [
+        { "id": "necromancy", "level": 1 },
+        { "id": "tactics", "level": 1 }
+      ]
+    },
+    {
+      "id": "tamika",
+      "name": "Tamika",
+      "class": "death_knight",
+      "town": "necropolis",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 1, "defense": 2, "spell_power": 2, "knowledge": 1 },
+      "specialty": { "creature": "black_knight" },
+      "starting_spell": "magic_arrow",
+      "starting_skills": [
+        { "id": "necromancy", "level": 1 },
+        { "id": "offense", "level": 1 }
+      ]
+    },
+    {
+      "id": "isra",
+      "name": "Isra",
+      "class": "death_knight",
+      "town": "necropolis",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 1, "defense": 2, "spell_power": 2, "knowledge": 1 },
+      "specialty": { "skill": "necromancy", "per_level": 0.05 },
+      "starting_spell": "magic_arrow",
+      "starting_skills": [
+        { "id": "necromancy", "level": 2 }
+      ]
+    },
+    {
+      "id": "galthran",
+      "name": "Galthran",
+      "class": "death_knight",
+      "town": "necropolis",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 1, "defense": 2, "spell_power": 2, "knowledge": 1 },
+      "specialty": { "creature": "skeleton" },
+      "starting_spell": "shield",
+      "starting_skills": [
+        { "id": "necromancy", "level": 1 },
+        { "id": "armorer", "level": 1 }
+      ]
+    },
+    {
+      "id": "aislinn",
+      "name": "Aislinn",
+      "class": "necromancer",
+      "town": "necropolis",
+      "status": "unused",
+      "primary_skills": { "attack": 1, "defense": 0, "spell_power": 2, "knowledge": 2 },
+      "specialty": { "spell": "meteor_shower", "per_level": 0.03 },
+      "starting_spell": "meteor_shower",
+      "starting_skills": [
+        { "id": "necromancy", "level": 1 },
+        { "id": "wisdom", "level": 1 }
+      ]
+    },
+    {
+      "id": "nimbus",
+      "name": "Nimbus",
+      "class": "necromancer",
+      "town": "necropolis",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 1, "defense": 0, "spell_power": 2, "knowledge": 2 },
+      "specialty": { "skill": "eagle_eye", "per_level": 0.05 },
+      "starting_spell": "shield",
+      "starting_skills": [
+        { "id": "necromancy", "level": 1 },
+        { "id": "eagle_eye", "level": 1 }
+      ]
+    },
+    {
+      "id": "thant",
+      "name": "Thant",
+      "class": "necromancer",
+      "town": "necropolis",
+      "status": "unused",
+      "primary_skills": { "attack": 1, "defense": 0, "spell_power": 2, "knowledge": 2 },
+      "specialty": { "spell": "animate_dead", "per_level": 0.03 },
+      "starting_spell": "animate_dead",
+      "starting_skills": [
+        { "id": "necromancy", "level": 1 },
+        { "id": "mysticism", "level": 1 }
+      ]
+    },
+    {
+      "id": "xsi",
+      "name": "Xsi",
+      "class": "necromancer",
+      "town": "necropolis",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 1, "defense": 0, "spell_power": 2, "knowledge": 2 },
+      "specialty": { "spell": "stone_skin", "per_level": 0.03 },
+      "starting_spell": "stone_skin",
+      "starting_skills": [
+        { "id": "necromancy", "level": 1 },
+        { "id": "learning", "level": 1 }
+      ]
+    },
+    {
+      "id": "vidomina",
+      "name": "Vidomina",
+      "class": "necromancer",
+      "town": "necropolis",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 1, "defense": 0, "spell_power": 2, "knowledge": 2 },
+      "specialty": { "skill": "necromancy", "per_level": 0.05 },
+      "starting_spell": "curse",
+      "starting_skills": [
+        { "id": "necromancy", "level": 2 }
+      ]
+    },
+    {
+      "id": "nagash",
+      "name": "Nagash",
+      "class": "necromancer",
+      "town": "necropolis",
+      "status": "unused",
+      "primary_skills": { "attack": 1, "defense": 0, "spell_power": 2, "knowledge": 2 },
+      "specialty": { "resource": "gold", "amount": 350 },
+      "starting_spell": "protection_from_air",
+      "starting_skills": [
+        { "id": "necromancy", "level": 1 },
+        { "id": "intelligence", "level": 1 }
+      ]
+    },
+    {
+      "id": "lorelei",
+      "name": "Lorelei",
+      "class": "overlord",
+      "town": "dungeon",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 2, "defense": 2, "spell_power": 1, "knowledge": 1 },
+      "specialty": { "creature": "harpy" },
+      "starting_spell": null,
+      "starting_skills": [
+        { "id": "leadership", "level": 1 },
+        { "id": "scouting", "level": 1 }
+      ]
+    },
+    {
+      "id": "arlach",
+      "name": "Arlach",
+      "class": "overlord",
+      "town": "dungeon",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 2, "defense": 2, "spell_power": 1, "knowledge": 1 },
+      "specialty": { "war_machine": "ballista" },
+      "starting_spell": null,
+      "starting_skills": [
+        { "id": "offense", "level": 1 },
+        { "id": "artillery", "level": 1 }
+      ]
+    },
+    {
+      "id": "dace",
+      "name": "Dace",
+      "class": "overlord",
+      "town": "dungeon",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 2, "defense": 2, "spell_power": 1, "knowledge": 1 },
+      "specialty": { "creature": "minotaur" },
+      "starting_spell": null,
+      "starting_skills": [
+        { "id": "tactics", "level": 1 },
+        { "id": "offense", "level": 1 }
+      ]
+    },
+    {
+      "id": "ajit",
+      "name": "Ajit",
+      "class": "overlord",
+      "town": "dungeon",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 2, "defense": 2, "spell_power": 1, "knowledge": 1 },
+      "specialty": { "creature": "beholder" },
+      "starting_spell": null,
+      "starting_skills": [
+        { "id": "leadership", "level": 1 },
+        { "id": "resistance", "level": 1 }
+      ]
+    },
+    {
+      "id": "damacon",
+      "name": "Damacon",
+      "class": "overlord",
+      "town": "dungeon",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 2, "defense": 2, "spell_power": 1, "knowledge": 1 },
+      "specialty": { "stat": "gold_per_day", "value": 5, "name": "Gold", "icon": "ui/resource/gold" },
+      "starting_spell": null,
+      "starting_skills": [
+        { "id": "offense", "level": 2 }
+      ]
+    },
+    {
+      "id": "gunnar",
+      "name": "Gunnar",
+      "class": "overlord",
+      "town": "dungeon",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 2, "defense": 2, "spell_power": 1, "knowledge": 1 },
+      "specialty": { "skill": "logistics", "per_level": 0.05 },
+      "starting_spell": null,
+      "starting_skills": [
+        { "id": "tactics", "level": 1 },
+        { "id": "logistics", "level": 1 }
+      ]
+    },
+    {
+      "id": "synca",
+      "name": "Synca",
+      "class": "overlord",
+      "town": "dungeon",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 2, "defense": 2, "spell_power": 1, "knowledge": 1 },
+      "specialty": { "creature": "manticore" },
+      "starting_spell": null,
+      "starting_skills": [
+        { "id": "leadership", "level": 1 },
+        { "id": "scholar", "level": 1 }
+      ]
+    },
+    {
+      "id": "shakti",
+      "name": "Shakti",
+      "class": "overlord",
+      "town": "dungeon",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 2, "defense": 2, "spell_power": 1, "knowledge": 1 },
+      "specialty": { "creature": "troglodyte" },
+      "starting_spell": null,
+      "starting_skills": [
+        { "id": "offense", "level": 1 },
+        { "id": "tactics", "level": 1 }
+      ]
+    },
+    {
+      "id": "alamar",
+      "name": "Alamar",
+      "class": "warlock",
+      "town": "dungeon",
+      "status": "unused",
+      "primary_skills": { "attack": 0, "defense": 0, "spell_power": 3, "knowledge": 2 },
+      "specialty": { "spell": "resurrection", "per_level": 0.03 },
+      "starting_spell": "resurrection",
+      "starting_skills": [
+        { "id": "wisdom", "level": 1 },
+        { "id": "scholar", "level": 1 }
+      ]
+    },
+    {
+      "id": "jaegar",
+      "name": "Jaegar",
+      "class": "warlock",
+      "town": "dungeon",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 0, "defense": 0, "spell_power": 3, "knowledge": 2 },
+      "specialty": { "skill": "mysticism", "per_level": 0.05 },
+      "starting_spell": "shield",
+      "starting_skills": [
+        { "id": "wisdom", "level": 1 },
+        { "id": "mysticism", "level": 1 }
+      ]
+    },
+    {
+      "id": "malekith",
+      "name": "Malekith",
+      "class": "warlock",
+      "town": "dungeon",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 0, "defense": 0, "spell_power": 3, "knowledge": 2 },
+      "specialty": { "skill": "sorcery", "per_level": 0.05 },
+      "starting_spell": "bloodlust",
+      "starting_skills": [
+        { "id": "wisdom", "level": 1 },
+        { "id": "sorcery", "level": 1 }
+      ]
+    },
+    {
+      "id": "jeddite",
+      "name": "Jeddite",
+      "class": "warlock",
+      "town": "dungeon",
+      "status": "unused",
+      "primary_skills": { "attack": 0, "defense": 0, "spell_power": 3, "knowledge": 2 },
+      "specialty": { "spell": "resurrection", "per_level": 0.03 },
+      "starting_spell": "resurrection",
+      "starting_skills": [
+        { "id": "wisdom", "level": 2 }
+      ]
+    },
+    {
+      "id": "geon",
+      "name": "Geon",
+      "class": "warlock",
+      "town": "dungeon",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 0, "defense": 0, "spell_power": 3, "knowledge": 2 },
+      "specialty": { "skill": "eagle_eye", "per_level": 0.05 },
+      "starting_spell": "slow",
+      "starting_skills": [
+        { "id": "wisdom", "level": 1 },
+        { "id": "eagle_eye", "level": 1 }
+      ]
+    },
+    {
+      "id": "deemer",
+      "name": "Deemer",
+      "class": "warlock",
+      "town": "dungeon",
+      "status": "unused",
+      "primary_skills": { "attack": 0, "defense": 0, "spell_power": 3, "knowledge": 2 },
+      "specialty": { "spell": "meteor_shower", "per_level": 0.03 },
+      "starting_spell": "meteor_shower",
+      "starting_skills": [
+        { "id": "wisdom", "level": 1 },
+        { "id": "scouting", "level": 2 }
+      ]
+    },
+    {
+      "id": "sephinroth",
+      "name": "Sephinroth",
+      "class": "warlock",
+      "town": "dungeon",
+      "status": "unused",
+      "primary_skills": { "attack": 0, "defense": 0, "spell_power": 3, "knowledge": 2 },
+      "specialty": { "resource": "crystal", "amount": 1 },
+      "starting_spell": "protection_from_air",
+      "starting_skills": [
+        { "id": "wisdom", "level": 1 },
+        { "id": "intelligence", "level": 1 }
+      ]
+    },
+    {
+      "id": "darkstorn",
+      "name": "Darkstorn",
+      "class": "warlock",
+      "town": "dungeon",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 0, "defense": 0, "spell_power": 3, "knowledge": 2 },
+      "specialty": { "spell": "stone_skin", "per_level": 0.03 },
+      "starting_spell": "stone_skin",
+      "starting_skills": [
+        { "id": "wisdom", "level": 1 },
+        { "id": "learning", "level": 1 }
+      ]
+    },
+    {
+      "id": "yog",
+      "name": "Yog",
+      "class": "barbarian",
+      "town": "stronghold",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 4, "defense": 0, "spell_power": 1, "knowledge": 1 },
+      "specialty": { "creature": "cyclops" },
+      "starting_spell": null,
+      "starting_skills": [
+        { "id": "offense", "level": 1 },
+        { "id": "ballistics", "level": 1 }
+      ]
+    },
+    {
+      "id": "gurnisson",
+      "name": "Gurnisson",
+      "class": "barbarian",
+      "town": "stronghold",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 4, "defense": 0, "spell_power": 1, "knowledge": 1 },
+      "specialty": { "war_machine": "ballista" },
+      "starting_spell": null,
+      "starting_skills": [
+        { "id": "offense", "level": 1 },
+        { "id": "artillery", "level": 1 }
+      ]
+    },
+    {
+      "id": "jabarkas",
+      "name": "Jabarkas",
+      "class": "barbarian",
+      "town": "stronghold",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 4, "defense": 0, "spell_power": 1, "knowledge": 1 },
+      "specialty": { "creature": "orc" },
+      "starting_spell": null,
+      "starting_skills": [
+        { "id": "offense", "level": 1 },
+        { "id": "archery", "level": 1 }
+      ]
+    },
+    {
+      "id": "shiva",
+      "name": "Shiva",
+      "class": "barbarian",
+      "town": "stronghold",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 4, "defense": 0, "spell_power": 1, "knowledge": 1 },
+      "specialty": { "creature": "roc" },
+      "starting_spell": null,
+      "starting_skills": [
+        { "id": "offense", "level": 1 },
+        { "id": "scouting", "level": 1 }
+      ]
+    },
+    {
+      "id": "gretchin",
+      "name": "Gretchin",
+      "class": "barbarian",
+      "town": "stronghold",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 4, "defense": 0, "spell_power": 1, "knowledge": 1 },
+      "specialty": { "creature": "goblin" },
+      "starting_spell": null,
+      "starting_skills": [
+        { "id": "offense", "level": 1 },
+        { "id": "pathfinding", "level": 1 }
+      ]
+    },
+    {
+      "id": "krellion",
+      "name": "Krellion",
+      "class": "barbarian",
+      "town": "stronghold",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 4, "defense": 0, "spell_power": 1, "knowledge": 1 },
+      "specialty": { "creature": "ogre" },
+      "starting_spell": null,
+      "starting_skills": [
+        { "id": "offense", "level": 1 },
+        { "id": "resistance", "level": 1 }
+      ]
+    },
+    {
+      "id": "crag_hack",
+      "name": "Crag Hack",
+      "class": "barbarian",
+      "town": "stronghold",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 4, "defense": 0, "spell_power": 1, "knowledge": 1 },
+      "specialty": { "skill": "offense", "per_level": 0.05 },
+      "starting_spell": null,
+      "starting_skills": [
+        { "id": "offense", "level": 2 }
+      ]
+    },
+    {
+      "id": "tyraxor",
+      "name": "Tyraxor",
+      "class": "barbarian",
+      "town": "stronghold",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 4, "defense": 0, "spell_power": 1, "knowledge": 1 },
+      "specialty": { "creature": "wolf_rider" },
+      "starting_spell": null,
+      "starting_skills": [
+        { "id": "offense", "level": 1 },
+        { "id": "tactics", "level": 1 }
+      ]
+    },
+    {
+      "id": "gird",
+      "name": "Gird",
+      "class": "battle_mage",
+      "town": "stronghold",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 2, "defense": 1, "spell_power": 1, "knowledge": 1 },
+      "specialty": { "skill": "sorcery", "per_level": 0.05 },
+      "starting_spell": "bloodlust",
+      "starting_skills": [
+        { "id": "wisdom", "level": 1 },
+        { "id": "sorcery", "level": 1 }
+      ]
+    },
+    {
+      "id": "vey",
+      "name": "Vey",
+      "class": "battle_mage",
+      "town": "stronghold",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 2, "defense": 1, "spell_power": 1, "knowledge": 1 },
+      "specialty": { "creature": "ogre" },
+      "starting_spell": "magic_arrow",
+      "starting_skills": [
+        { "id": "wisdom", "level": 1 },
+        { "id": "leadership", "level": 1 }
+      ]
+    },
+    {
+      "id": "dessa",
+      "name": "Dessa",
+      "class": "battle_mage",
+      "town": "stronghold",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 2, "defense": 1, "spell_power": 1, "knowledge": 1 },
+      "specialty": { "skill": "logistics", "per_level": 0.05 },
+      "starting_spell": "stone_skin",
+      "starting_skills": [
+        { "id": "wisdom", "level": 1 },
+        { "id": "logistics", "level": 1 }
+      ]
+    },
+    {
+      "id": "terek",
+      "name": "Terek",
+      "class": "battle_mage",
+      "town": "stronghold",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 2, "defense": 1, "spell_power": 1, "knowledge": 1 },
+      "specialty": { "spell": "haste", "per_level": 0.03 },
+      "starting_spell": "haste",
+      "starting_skills": [
+        { "id": "wisdom", "level": 1 },
+        { "id": "tactics", "level": 1 }
+      ]
+    },
+    {
+      "id": "zubin",
+      "name": "Zubin",
+      "class": "battle_mage",
+      "town": "stronghold",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 2, "defense": 1, "spell_power": 1, "knowledge": 1 },
+      "specialty": { "spell": "precision", "per_level": 0.03 },
+      "starting_spell": "precision",
+      "starting_skills": [
+        { "id": "wisdom", "level": 1 },
+        { "id": "artillery", "level": 1 }
+      ]
+    },
+    {
+      "id": "gundula",
+      "name": "Gundula",
+      "class": "battle_mage",
+      "town": "stronghold",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 2, "defense": 1, "spell_power": 1, "knowledge": 1 },
+      "specialty": { "skill": "offense", "per_level": 0.05 },
+      "starting_spell": "slow",
+      "starting_skills": [
+        { "id": "wisdom", "level": 1 },
+        { "id": "offense", "level": 1 }
+      ]
+    },
+    {
+      "id": "oris",
+      "name": "Oris",
+      "class": "battle_mage",
+      "town": "stronghold",
+      "status": "unused",
+      "primary_skills": { "attack": 2, "defense": 1, "spell_power": 1, "knowledge": 1 },
+      "specialty": { "skill": "eagle_eye", "per_level": 0.05 },
+      "starting_spell": "protection_from_air",
+      "starting_skills": [
+        { "id": "wisdom", "level": 1 },
+        { "id": "eagle_eye", "level": 1 }
+      ]
+    },
+    {
+      "id": "saurug",
+      "name": "Saurug",
+      "class": "battle_mage",
+      "town": "stronghold",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 2, "defense": 1, "spell_power": 1, "knowledge": 1 },
+      "specialty": { "resource": "gems", "amount": 1 },
+      "starting_spell": "bloodlust",
+      "starting_skills": [
+        { "id": "wisdom", "level": 1 },
+        { "id": "resistance", "level": 1 }
+      ]
+    },
+    {
+      "id": "bron",
+      "name": "Bron",
+      "class": "beastmaster",
+      "town": "fortress",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 0, "defense": 4, "spell_power": 1, "knowledge": 1 },
+      "specialty": { "creature": "basilisk" },
+      "starting_spell": null,
+      "starting_skills": [
+        { "id": "armorer", "level": 1 },
+        { "id": "resistance", "level": 1 }
+      ]
+    },
+    {
+      "id": "drakon",
+      "name": "Drakon",
+      "class": "beastmaster",
+      "town": "fortress",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 0, "defense": 4, "spell_power": 1, "knowledge": 1 },
+      "specialty": { "creature": "gnoll" },
+      "starting_spell": null,
+      "starting_skills": [
+        { "id": "armorer", "level": 1 },
+        { "id": "leadership", "level": 1 }
+      ]
+    },
+    {
+      "id": "wystan",
+      "name": "Wystan",
+      "class": "beastmaster",
+      "town": "fortress",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 0, "defense": 4, "spell_power": 1, "knowledge": 1 },
+      "specialty": { "creature": "lizardman" },
+      "starting_spell": null,
+      "starting_skills": [
+        { "id": "armorer", "level": 1 },
+        { "id": "archery", "level": 1 }
+      ]
+    },
+    {
+      "id": "tazar",
+      "name": "Tazar",
+      "class": "beastmaster",
+      "town": "fortress",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 0, "defense": 4, "spell_power": 1, "knowledge": 1 },
+      "specialty": { "skill": "armorer", "per_level": 0.05 },
+      "starting_spell": null,
+      "starting_skills": [
+        { "id": "armorer", "level": 2 }
+      ]
+    },
+    {
+      "id": "alkin",
+      "name": "Alkin",
+      "class": "beastmaster",
+      "town": "fortress",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 0, "defense": 4, "spell_power": 1, "knowledge": 1 },
+      "specialty": { "creature": "gorgon" },
+      "starting_spell": null,
+      "starting_skills": [
+        { "id": "armorer", "level": 1 },
+        { "id": "offense", "level": 1 }
+      ]
+    },
+    {
+      "id": "korbac",
+      "name": "Korbac",
+      "class": "beastmaster",
+      "town": "fortress",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 0, "defense": 4, "spell_power": 1, "knowledge": 1 },
+      "specialty": { "creature": "serpent_fly" },
+      "starting_spell": null,
+      "starting_skills": [
+        { "id": "armorer", "level": 1 },
+        { "id": "pathfinding", "level": 1 }
+      ]
+    },
+    {
+      "id": "gerwulf",
+      "name": "Gerwulf",
+      "class": "beastmaster",
+      "town": "fortress",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 0, "defense": 4, "spell_power": 1, "knowledge": 1 },
+      "specialty": { "war_machine": "ballista" },
+      "starting_spell": null,
+      "starting_skills": [
+        { "id": "armorer", "level": 1 },
+        { "id": "artillery", "level": 1 }
+      ]
+    },
+    {
+      "id": "broghild",
+      "name": "Broghild",
+      "class": "beastmaster",
+      "town": "fortress",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 0, "defense": 4, "spell_power": 1, "knowledge": 1 },
+      "specialty": { "creature": "wyvern" },
+      "starting_spell": null,
+      "starting_skills": [
+        { "id": "armorer", "level": 1 },
+        { "id": "scouting", "level": 1 }
+      ]
+    },
+    {
+      "id": "mirlanda",
+      "name": "Mirlanda",
+      "class": "witch",
+      "town": "fortress",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 0, "defense": 1, "spell_power": 2, "knowledge": 2 },
+      "specialty": { "spell": "weakness", "per_level": 0.03 },
+      "starting_spell": "weakness",
+      "starting_skills": [
+        { "id": "wisdom", "level": 2 }
+      ]
+    },
+    {
+      "id": "rosic",
+      "name": "Rosic",
+      "class": "witch",
+      "town": "fortress",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 0, "defense": 1, "spell_power": 2, "knowledge": 2 },
+      "specialty": { "skill": "mysticism", "per_level": 0.05 },
+      "starting_spell": "magic_arrow",
+      "starting_skills": [
+        { "id": "wisdom", "level": 1 },
+        { "id": "mysticism", "level": 1 }
+      ]
+    },
+    {
+      "id": "voy",
+      "name": "Voy",
+      "class": "witch",
+      "town": "fortress",
+      "status": "unused",
+      "primary_skills": { "attack": 0, "defense": 1, "spell_power": 2, "knowledge": 2 },
+      "specialty": { "skill": "navigation", "per_level": 0.05 },
+      "starting_spell": "slow",
+      "starting_skills": [
+        { "id": "wisdom", "level": 1 },
+        { "id": "navigation", "level": 1 }
+      ]
+    },
+    {
+      "id": "verdish",
+      "name": "Verdish",
+      "class": "witch",
+      "town": "fortress",
+      "status": "unused",
+      "primary_skills": { "attack": 0, "defense": 1, "spell_power": 2, "knowledge": 2 },
+      "specialty": { "skill": "first_aid", "per_level": 0.05 },
+      "starting_spell": "protection_from_fire",
+      "starting_skills": [
+        { "id": "wisdom", "level": 1 },
+        { "id": "first_aid", "level": 1 }
+      ]
+    },
+    {
+      "id": "merist",
+      "name": "Merist",
+      "class": "witch",
+      "town": "fortress",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 0, "defense": 1, "spell_power": 2, "knowledge": 2 },
+      "specialty": { "spell": "stone_skin", "per_level": 0.03 },
+      "starting_spell": "stone_skin",
+      "starting_skills": [
+        { "id": "wisdom", "level": 1 },
+        { "id": "learning", "level": 1 }
+      ]
+    },
+    {
+      "id": "styg",
+      "name": "Styg",
+      "class": "witch",
+      "town": "fortress",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 0, "defense": 1, "spell_power": 2, "knowledge": 2 },
+      "specialty": { "skill": "sorcery", "per_level": 0.05 },
+      "starting_spell": "shield",
+      "starting_skills": [
+        { "id": "wisdom", "level": 1 },
+        { "id": "sorcery", "level": 1 }
+      ]
+    },
+    {
+      "id": "andra",
+      "name": "Andra",
+      "class": "witch",
+      "town": "fortress",
+      "status": "unused",
+      "primary_skills": { "attack": 0, "defense": 1, "spell_power": 2, "knowledge": 2 },
+      "specialty": { "skill": "intelligence", "per_level": 0.05 },
+      "starting_spell": "dispel",
+      "starting_skills": [
+        { "id": "wisdom", "level": 1 },
+        { "id": "intelligence", "level": 1 }
+      ]
+    },
+    {
+      "id": "tiva",
+      "name": "Tiva",
+      "class": "witch",
+      "town": "fortress",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 0, "defense": 1, "spell_power": 2, "knowledge": 2 },
+      "specialty": { "skill": "eagle_eye", "per_level": 0.05 },
+      "starting_spell": "stone_skin",
+      "starting_skills": [
+        { "id": "wisdom", "level": 1 },
+        { "id": "eagle_eye", "level": 1 }
+      ]
+    },
+    {
+      "id": "pasis",
+      "name": "Pasis",
+      "class": "planeswalker",
+      "town": "conflux",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 3, "defense": 1, "spell_power": 1, "knowledge": 1 },
+      "specialty": { "creature": "psychic_elemental" },
+      "starting_spell": null,
+      "starting_skills": [
+        { "id": "offense", "level": 1 },
+        { "id": "artillery", "level": 1 }
+      ]
+    },
+    {
+      "id": "thunar",
+      "name": "Thunar",
+      "class": "planeswalker",
+      "town": "conflux",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 3, "defense": 1, "spell_power": 1, "knowledge": 1 },
+      "specialty": { "creature": "earth_elemental" },
+      "starting_spell": null,
+      "starting_skills": [
+        { "id": "tactics", "level": 1 },
+        { "id": "estates", "level": 1 }
+      ]
+    },
+    {
+      "id": "ignissa",
+      "name": "Ignissa",
+      "class": "planeswalker",
+      "town": "conflux",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 3, "defense": 1, "spell_power": 1, "knowledge": 1 },
+      "specialty": { "creature": "fire_elemental" },
+      "starting_spell": null,
+      "starting_skills": [
+        { "id": "offense", "level": 1 },
+        { "id": "artillery", "level": 1 }
+      ]
+    },
+    {
+      "id": "lacus",
+      "name": "Lacus",
+      "class": "planeswalker",
+      "town": "conflux",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 3, "defense": 1, "spell_power": 1, "knowledge": 1 },
+      "specialty": { "creature": "water_elemental" },
+      "starting_spell": null,
+      "starting_skills": [
+        { "id": "tactics", "level": 2 }
+      ]
+    },
+    {
+      "id": "monere",
+      "name": "Monere",
+      "class": "planeswalker",
+      "town": "conflux",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 3, "defense": 1, "spell_power": 1, "knowledge": 1 },
+      "specialty": { "creature": "psychic_elemental" },
+      "starting_spell": null,
+      "starting_skills": [
+        { "id": "offense", "level": 1 },
+        { "id": "logistics", "level": 1 }
+      ]
+    },
+    {
+      "id": "erdamon",
+      "name": "Erdamon",
+      "class": "planeswalker",
+      "town": "conflux",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 3, "defense": 1, "spell_power": 1, "knowledge": 1 },
+      "specialty": { "creature": "earth_elemental" },
+      "starting_spell": null,
+      "starting_skills": [
+        { "id": "tactics", "level": 1 },
+        { "id": "estates", "level": 1 }
+      ]
+    },
+    {
+      "id": "fiur",
+      "name": "Fiur",
+      "class": "planeswalker",
+      "town": "conflux",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 3, "defense": 1, "spell_power": 1, "knowledge": 1 },
+      "specialty": { "creature": "fire_elemental" },
+      "starting_spell": null,
+      "starting_skills": [
+        { "id": "offense", "level": 2 }
+      ]
+    },
+    {
+      "id": "kalt",
+      "name": "Kalt",
+      "class": "planeswalker",
+      "town": "conflux",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 3, "defense": 1, "spell_power": 1, "knowledge": 1 },
+      "specialty": { "creature": "water_elemental" },
+      "starting_spell": null,
+      "starting_skills": [
+        { "id": "tactics", "level": 1 },
+        { "id": "learning", "level": 1 }
+      ]
+    },
+    {
+      "id": "luna",
+      "name": "Luna",
+      "class": "elementalist",
+      "town": "conflux",
+      "status": "unused",
+      "primary_skills": { "attack": 0, "defense": 0, "spell_power": 3, "knowledge": 3 },
+      "specialty": { "spell": "fire_wall", "per_level": 0.03 },
+      "starting_spell": "fire_wall",
+      "starting_skills": [
+        { "id": "wisdom", "level": 1 },
+        { "id": "fire_magic", "level": 1 }
+      ]
+    },
+    {
+      "id": "brissa",
+      "name": "Brissa",
+      "class": "elementalist",
+      "town": "conflux",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 0, "defense": 0, "spell_power": 3, "knowledge": 3 },
+      "specialty": { "spell": "haste", "per_level": 0.03 },
+      "starting_spell": "haste",
+      "starting_skills": [
+        { "id": "wisdom", "level": 1 },
+        { "id": "air_magic", "level": 1 }
+      ]
+    },
+    {
+      "id": "ciele",
+      "name": "Ciele",
+      "class": "elementalist",
+      "town": "conflux",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 0, "defense": 0, "spell_power": 3, "knowledge": 3 },
+      "specialty": { "spell": "magic_arrow", "per_level": 0.03 },
+      "starting_spell": "magic_arrow",
+      "starting_skills": [
+        { "id": "wisdom", "level": 1 },
+        { "id": "water_magic", "level": 1 }
+      ]
+    },
+    {
+      "id": "labetha",
+      "name": "Labetha",
+      "class": "elementalist",
+      "town": "conflux",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 0, "defense": 0, "spell_power": 3, "knowledge": 3 },
+      "specialty": { "spell": "stone_skin", "per_level": 0.03 },
+      "starting_spell": "stone_skin",
+      "starting_skills": [
+        { "id": "wisdom", "level": 1 },
+        { "id": "earth_magic", "level": 1 }
+      ]
+    },
+    {
+      "id": "inteus",
+      "name": "Inteus",
+      "class": "elementalist",
+      "town": "conflux",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 0, "defense": 0, "spell_power": 3, "knowledge": 3 },
+      "specialty": { "spell": "bloodlust", "per_level": 0.03 },
+      "starting_spell": "bloodlust",
+      "starting_skills": [
+        { "id": "wisdom", "level": 1 },
+        { "id": "fire_magic", "level": 1 }
+      ]
+    },
+    {
+      "id": "aenain",
+      "name": "Aenain",
+      "class": "elementalist",
+      "town": "conflux",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 0, "defense": 0, "spell_power": 3, "knowledge": 3 },
+      "specialty": { "spell": "disrupting_ray", "per_level": 0.03 },
+      "starting_spell": "disrupting_ray",
+      "starting_skills": [
+        { "id": "wisdom", "level": 1 },
+        { "id": "air_magic", "level": 1 }
+      ]
+    },
+    {
+      "id": "gelare",
+      "name": "Gelare",
+      "class": "elementalist",
+      "town": "conflux",
+      "status": "unused",
+      "primary_skills": { "attack": 0, "defense": 0, "spell_power": 3, "knowledge": 3 },
+      "specialty": { "resource": "gold", "amount": 350 },
+      "starting_spell": "dispel",
+      "starting_skills": [
+        { "id": "wisdom", "level": 1 },
+        { "id": "water_magic", "level": 1 }
+      ]
+    },
+    {
+      "id": "grindan",
+      "name": "Grindan",
+      "class": "elementalist",
+      "town": "conflux",
+      "status": "enabled",
+      "locked": true,
+      "primary_skills": { "attack": 0, "defense": 0, "spell_power": 3, "knowledge": 3 },
+      "specialty": { "stat": "gold_per_day", "value": 5, "name": "Gold", "icon": "ui/resource/gold" },
+      "starting_spell": "slow",
+      "starting_skills": [
+        { "id": "wisdom", "level": 1 },
+        { "id": "earth_magic", "level": 1 }
+      ]
+    }
+  ]
+}

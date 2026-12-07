@@ -1,0 +1,305 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "buildings.json",
+  "type": "object",
+  "required": [
+    "towns"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "_meta": {
+      "type": "object"
+    },
+    "war_machines": {
+      "type": "array",
+      "description": "What a Blacksmith sells, for the next run only: one of each.",
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "cost", "description", "effects"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "enum": ["ballista", "first_aid_tent", "ammo_cart", "catapult"] },
+          "name": { "type": "string" },
+          "skill": { "type": "string", "description": "What a Hero with this war machine as specialty starts with, along with the war machine every run." },
+          "cost": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "wood": { "type": "integer", "minimum": 0 },
+              "mercury": { "type": "integer", "minimum": 0 },
+              "ore": { "type": "integer", "minimum": 0 },
+              "sulfur": { "type": "integer", "minimum": 0 },
+              "crystal": { "type": "integer", "minimum": 0 },
+              "gems": { "type": "integer", "minimum": 0 },
+              "gold": { "type": "integer", "minimum": 0 }
+            }
+          },
+          "description": { "type": "string" },
+          "effects": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["stat", "kind", "value"],
+              "additionalProperties": false,
+              "properties": {
+                "stat": { "type": "string" },
+                "kind": { "enum": ["flat", "percent"] },
+                "value": { "type": "number" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "market": {
+      "type": "object",
+      "required": ["values", "effectiveness"],
+      "additionalProperties": false,
+      "properties": {
+        "values": {
+          "type": "object",
+          "additionalProperties": { "type": "number", "minimum": 1 }
+        },
+        "effectiveness": { "type": "number", "minimum": 0.01, "maximum": 1 }
+      }
+    },
+    "towns": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "decorations",
+          "buildings",
+          "hall",
+          "unused"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "decorations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "x",
+                "y",
+                "z"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]*$"
+                },
+                "x": {
+                  "type": "integer"
+                },
+                "y": {
+                  "type": "integer"
+                },
+                "z": {
+                  "type": "integer"
+                },
+                "with": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]*$"
+                }
+              }
+            }
+          },
+          "buildings": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "name",
+                "cost",
+                "requires",
+                "x",
+                "y",
+                "z"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]*$"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "cost": {
+                  "type": "object",
+                  "required": [],
+                  "additionalProperties": false,
+                  "properties": {
+                    "wood": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "mercury": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "ore": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "sulfur": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "crystal": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "gems": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "gold": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  }
+                },
+                "requires": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_]*$"
+                  }
+                },
+                "x": {
+                  "type": "integer"
+                },
+                "y": {
+                  "type": "integer"
+                },
+                "z": {
+                  "type": "integer"
+                },
+                "creature": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]*$"
+                },
+                "upgrades": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]*$"
+                },
+                "from_start": {
+                  "type": "boolean"
+                },
+                "keep": {
+                  "type": "boolean"
+                },
+                "horde": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 7
+                },
+                "upgraded_picture": {
+                  "type": "object",
+                  "required": ["x", "y"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "x": { "type": "integer" },
+                    "y": { "type": "integer" }
+                  }
+                },
+                "description": {"type": "string", "description": "What the building's card and build window say, in place of HoMM3's text and this game's fixed sentence. Braces mark keywords in gold. The lines the game works out (growth, Mana, Gold) still follow on the card."},
+                "gold_per_day": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "income_per_week": {
+                  "type": "object",
+                  "description": "Resources the built building adds each Week of a run with this Town's Hero, as they are, with no skill's bonus (the Resource Silo).",
+                  "additionalProperties": false,
+                  "properties": {
+                    "wood": {"type": "integer", "minimum": 1},
+                    "mercury": {"type": "integer", "minimum": 1},
+                    "ore": {"type": "integer", "minimum": 1},
+                    "sulfur": {"type": "integer", "minimum": 1},
+                    "crystal": {"type": "integer", "minimum": 1},
+                    "gems": {"type": "integer", "minimum": 1}
+                  }
+                },
+                "hall_after": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]*$",
+                  "description": "The Town Hall box of this building moves on to this one once it is built, as an upgrade's does, while both stand in the Town picture (the Resource Silo after the Marketplace)."
+                },
+                "mana_regen": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "market": {
+                  "type": "boolean"
+                },
+                "war_machines": {
+                  "type": "boolean",
+                  "description": "A built one opens the Blacksmith's shop for the war machines under war_machines."
+                },
+                "growth_percent": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "Adds this percent of the Town's other weekly growth to every tier, counted after everything else (the Grail building)."
+                }
+              }
+            }
+          },
+          "hall": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]*$"
+              }
+            }
+          },
+          "unused": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "name"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]*$"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "x": {
+                  "type": "integer",
+                  "description": "Where the building's picture would stand on the Town picture, as the built ones' x; ready for when it is built (the town_unused debug command shows it)."
+                },
+                "y": {
+                  "type": "integer",
+                  "description": "As x, from the top."
+                },
+                "z": {
+                  "type": "integer",
+                  "description": "Drawing order, as the built ones' z."
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

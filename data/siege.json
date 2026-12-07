@@ -1,0 +1,525 @@
+{
+  "_meta": {
+    "sources": "Piece spots, gates and tower shooters: VCMI's config/factions/<town>.json, read as facts (HoMM3's 800x556 battlefield). Catapult accuracy and stones per throw: BALLIST.TXT; wall toughness: WALLS.TXT (2 points); the middle catapult site: HoMM3's catapult hex 52. The flag: cmflagl.def. Music: HoMM3's Defend Castle and Win Battle.",
+    "homm3": "The sources above; HoMM3 lays 10 land mines of 150 damage (here more, shown, only the Hero sets them off).",
+    "design": "Castle's garrison roster; the garrison of 16 + 6 a Week, at most 90; 3 catapult sites a side, catapults per Ballistics level, 4 s reload and 4 s aim; release 0.2 s; drawn size 0.7; no catapults before Week 2; catapult.bought; 10 s at the keep raise the flag, sinking at half speed away, reach about 60 px, only the Hero counts, no ring or bar; fireworks when taken; moat_cost (a little averse); the south margin 5; dwellings inside the castle (the flipped list, Rampart's on its lawns, blue flags) sending out their own level's defenders; own_side; tower shooters fitted to the battlements (Castle's keep 14 px lower, Lich and Mage 12, Rampart's keep shooter at 800, Stronghold's at 775); each castle on its Town's native terrain; Tower's mines; one treasury artifact at the keep's door; the siege music's linger and again_after.",
+    "made_up": "Every other number: reaches, timings and heights of the stone's flight, the miss spread, trickle_unbreached, unbreached_xp, gate boxes, road ends, covers' rows, the zone's fade.",
+    "history": "Why a number is what it is: git log of this file."
+  },
+  "town": "castle",
+  "scale": 1,
+  "strip": 8,
+  "mirror_x": 800,
+  "frame": [399, 24, 802, 570],
+  "gates": [[440, 312], [1160, 312]],
+  "inside": [640, 330],
+  "distance": [0.5, 0.8],
+  "tries": 60,
+  "margin": [12, 4, 12, 5],
+  "round": 4,
+  "ragged": 0.35,
+  "ragged_frequency": 0.15,
+  "site_clear": 3,
+  "patch_terrain": "grass",
+  "road": "cobble",
+  "courtyard": {"art": "ui/siege/castle/background", "grow": 3},
+  "dwellings": {"art": "ui/map_object/dwelling/%s", "door_below": 4, "flipped": [4, 6], "spots": [[542, 134], [910, 134], [561, 344], [930, 344], [648, 416], [848, 416], [736, 92]]},
+  "ground": {
+    "cell": 8,
+    "margin": 96,
+    "gates": [{"section": "gate", "box": [470, 270, 75, 60]}],
+    "static_give": 3,
+    "base_only": {"groups": ["keep"], "depth": 40},
+    "route_every": 0.25,
+    "route_cells_a_frame": 1500,
+    "slide_min": 0.2,
+    "straight_slack": 2,
+    "look_ahead": 3,
+    "hop_wait": 5,
+    "wall_foot_cells": 1.5,
+    "jam_seconds": 2,
+    "jam_pace": 0.5,
+    "hop_reach": 160,
+    "hop_seconds": 0.7,
+    "hop_height": 70,
+    "moat_speed": 0.4,
+    "moat_damage": 3,
+    "moat_tick": 0.5,
+    "moat_cost": 1.5,
+    "ally_rejoin_seconds": 3
+  },
+  "catapult": {
+    "sites": [[90, 110], [90, 280], [90, 480]],
+    "clear": 3,
+    "art": "ui/siege/catapult",
+    "scale": 0.7,
+    "stone": "ui/siege/stone",
+    "hit": "ui/siege/wall_hit",
+    "per_level": [0, 1, 2, 3],
+    "bought": 1,
+    "toughness": 2,
+    "place_reach": 28,
+    "fire_reach": 70,
+    "reload": 4,
+    "aim": 4,
+    "reload_fade": 0.35,
+    "reload_tint": 0.55,
+    "release": 0.2,
+    "stone_gap": 0.3,
+    "stone_seconds": 1.1,
+    "stone_height": 150,
+    "release_height": 60,
+    "miss_spread": 50,
+    "miss_scale": 0.5,
+    "accuracy": [
+      {"gate": 0.25, "wall": 0.5, "stones": 1, "damage": [0.1, 0.6, 0.3]},
+      {"gate": 0.3, "wall": 0.6, "stones": 1, "damage": [0.0, 0.5, 0.5]},
+      {"gate": 0.3, "wall": 0.6, "stones": 2, "damage": [0.0, 0.5, 0.5]},
+      {"gate": 0.4, "wall": 0.75, "stones": 2, "damage": [0.0, 0.0, 1.0]}
+    ],
+    "marker_radius": 14,
+    "marker_color": [0.95, 0.85, 0.5, 0.35],
+    "sparkle": {"count": 3, "size": 3.5, "seconds": 1.4, "color": [1.0, 0.95, 0.7, 0.85]},
+    "ring_color": [1.0, 0.85, 0.35, 0.8],
+    "sound_place": "sfx/build",
+    "sound_throw": "sfx/siege/catapult/shoot",
+    "sound_hit": "sfx/siege/wall_hit",
+    "sound_miss": "sfx/siege/wall_miss",
+    "none_text": "No catapults available",
+    "first_week": 2,
+    "week_text": "Catapults can't be set up until Week 2"
+  },
+  "keep": {
+    "reach": 60,
+    "zone": {"color": [0.8, 0.72, 0.45, 0.4], "width": 1.5, "fade_seconds": 0.5},
+    "seconds": 10,
+    "sink": 0.5,
+    "pole": [800, 186],
+    "pole_height": 40,
+    "pole_width": 2,
+    "pole_color": [0.24, 0.16, 0.08, 1.0],
+    "flag": "ui/siege/flag",
+    "flag_scale": 1,
+    "rising": {"text": "Your flag rises over the keep. Hold your ground!", "text_gap": 8, "glow_radius": 16, "glow_color": [1.0, 0.85, 0.4, 0.55], "pulse_seconds": 0.7, "sinking_glow": 0.35},
+    "fireworks": {"bursts": 6, "seconds": 1.8, "life": 0.9, "sparks": 16, "radius": 30, "fall": 14, "spread": [80, 60],
+      "colors": ["ffd95a", "ff5a4a", "6fd0ff", "8aff7a", "ffffff", "ff8adf"]},
+    "won_text": "You captured a %s!",
+    "unlocked_text": "%s is unlocked for New Game."
+  },
+  "music": {
+    "siege": "music/siege/defend_castle",
+    "fade": 2.5,
+    "near": 280,
+    "linger": 8,
+    "again_after": 45,
+    "again_growth": 2,
+    "won": "music/prison/win_battle",
+    "won_dip_db": -15,
+    "won_dip_fade": 0.6
+  },
+  "reward": {
+    "artifact_by_week": [
+      {"from": 2, "class": "treasure"},
+      {"from": 5, "class": "minor"},
+      {"from": 9, "class": "major"},
+      {"from": 12, "class": "relic"}
+    ],
+    "by_difficulty": {
+      "easy": {"artifacts": 1, "weeks_ahead": 0},
+      "normal": {"artifacts": 1, "weeks_ahead": 0},
+      "hard": {"artifacts": 2, "weeks_ahead": 1},
+      "expert": {"artifacts": 2, "weeks_ahead": 2},
+      "impossible": {"artifacts": 3, "weeks_ahead": 3}
+    }
+  },
+  "garrison": {
+    "near": 800,
+    "leash": 640,
+    "wave_share": 0.5,
+    "size": [16, 6, 90],
+    "level_by_week": [2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7],
+    "upgraded_per_week": 0.06,
+    "upgraded_most": 0.6,
+    "by_towns": {
+      "note": "Made up (sieges a little harder the more Towns are unlocked, no harder once all are; the garrison's count, level and upgrades grow most, the towers' damage least). In full with every Town unlocked.",
+      "size": 0.4,
+      "level": 1,
+      "upgraded": 0.2,
+      "tower_damage": 0.1
+    },
+    "trickle": 3,
+    "trickle_unbreached": 0.75,
+    "unbreached_xp": 0.25,
+    "shooter_reach": 120,
+    "shooter_wall_cells": 2,
+    "home_slack": 6,
+    "door": [800, 470],
+    "towers": {
+      "shooter": "archer",
+      "posts": [
+        {"stand": [595, 80], "cut": 46, "covers": [{"art": "ui/siege/castle/top_tower_roof", "at": [557, 24]}]},
+        {"stand": [647, 566], "cut": 532, "covers": [
+          {"art": "ui/siege/castle/bottom_tower_roof", "at": [602, 500], "rows": [28, 52]},
+          {"art": "ui/siege/castle/corner_tower", "at": [628, 519], "rows": [33, 54]}
+        ]},
+        {"stand": [800, 252], "cut": 212, "middle": true, "covers": [{"art": "ui/siege/castle/keep_roof", "at": [720, 158], "both": true}]}
+      ],
+      "shoot_height": 45,
+      "interval": 2,
+      "reach": 600,
+      "speed": 320,
+      "like": "monk"
+    }
+  },
+  "towns": {
+    "necropolis": {
+      "gates": [[440, 325], [1160, 325]],
+      "patch_terrain": "dirt",
+      "courtyard": {"art": "ui/siege/necropolis/background"},
+      "dwellings": {"flipped": [4, 6, 7], "spots": [[738, 88], [912, 166], [534, 312], [927, 376], [648, 416], [848, 384], [574, 102]]},
+      "ground": {"gates": [{"section": "gate", "box": [468, 272, 70, 60]}]},
+      "garrison": {
+        "door": [800, 456],
+        "towers": {
+          "shooter": "lich",
+          "posts": [
+            {"stand": [593, 102], "cut": 43, "covers": [{"art": "ui/siege/necropolis/top_tower_roof", "at": [561, 26]}]},
+            {"stand": [625, 582], "cut": 531, "covers": [
+              {"art": "ui/siege/necropolis/bottom_tower_roof", "at": [592, 512], "rows": [18, 44]},
+              {"art": "ui/siege/necropolis/corner_tower", "at": [592, 512], "rows": [44, 64]}
+            ]},
+            {"stand": [755, 377], "cut": 318, "own_side": true, "covers": [{"art": "ui/siege/necropolis/keep_roof", "at": [730, 164]}]}
+          ]
+        }
+      },
+      "pieces": [
+        {"art": "ui/siege/necropolis/moat", "at": [406, 77], "flat": true, "moat": true},
+        {"art": "ui/siege/necropolis/bank", "at": [406, 77], "flat": true},
+        {"art": "ui/siege/necropolis/bridge", "at": [401, 262], "flat": true, "bridge": "gate", "destroyed": "ui/siege/necropolis/gate_destroyed"},
+        {"art": "ui/siege/necropolis/top_wall", "at": [604, 58]},
+        {"art": "ui/siege/necropolis/top_tower", "at": [561, 26], "group": "top_tower"},
+        {"art": "ui/siege/necropolis/top_tower_roof", "at": [561, 26], "group": "top_tower"},
+        {"art": "ui/siege/necropolis/upper_wall", "at": [543, 66], "section": "upper", "damaged": "ui/siege/necropolis/upper_wall_damaged", "destroyed": "ui/siege/necropolis/upper_wall_destroyed"},
+        {"art": "ui/siege/necropolis/upper_static_wall", "at": [504, 97], "static": true},
+        {"art": "ui/siege/necropolis/upper_gate_wall", "at": [487, 164], "section": "upper_gate", "damaged": "ui/siege/necropolis/upper_gate_wall_damaged", "destroyed": "ui/siege/necropolis/upper_gate_wall_destroyed"},
+        {"art": "ui/siege/necropolis/arch", "at": [474, 240], "static": true},
+        {"art": "ui/siege/necropolis/lower_gate_wall", "at": [478, 323], "section": "lower_gate", "damaged": "ui/siege/necropolis/lower_gate_wall_damaged", "destroyed": "ui/siege/necropolis/lower_gate_wall_destroyed"},
+        {"art": "ui/siege/necropolis/keep", "at": [730, 164], "group": "keep"},
+        {"art": "ui/siege/necropolis/keep_roof", "at": [730, 164], "group": "keep"},
+        {"art": "ui/siege/necropolis/lower_static_wall", "at": [509, 372], "static": true},
+        {"art": "ui/siege/necropolis/bottom_wall", "at": [536, 445], "section": "bottom", "damaged": "ui/siege/necropolis/bottom_wall_damaged", "destroyed": "ui/siege/necropolis/bottom_wall_destroyed"},
+        {"art": "ui/siege/necropolis/south_wall", "at": [622, 532], "group": "corner"},
+        {"art": "ui/siege/necropolis/corner_tower", "at": [592, 512], "group": "corner"}
+      ]
+    },
+    "tower": {
+      "gates": [[440, 330], [1160, 330]],
+      "patch_terrain": "snow",
+      "courtyard": {"art": "ui/siege/tower/background"},
+      "dwellings": {"flipped": [2, 4, 6, 7], "spots": [[542, 134], [942, 102], [562, 312], [928, 280], [636, 356], [869, 392], [768, 52]]},
+      "ground": {"gates": [{"section": "gate", "box": [470, 300, 75, 55]}]},
+      "garrison": {
+        "door": [800, 450],
+        "towers": {
+          "shooter": "mage",
+          "posts": [
+            {"stand": [607, 103], "cut": 48, "covers": [{"art": "ui/siege/tower/top_tower_roof", "at": [580, 36]}]},
+            {"stand": [616, 589], "cut": 526, "covers": [
+              {"art": "ui/siege/tower/bottom_tower_roof", "at": [592, 516]},
+              {"art": "ui/siege/tower/corner_tower", "at": [592, 516], "rows": [40, 60]}
+            ]},
+            {"stand": [760, 262], "cut": 204, "own_side": true, "covers": [{"art": "ui/siege/tower/keep_roof", "at": [726, 148]}]}
+          ]
+        }
+      },
+      "mines": {
+        "art": "ui/siege/tower/mine",
+        "blast": "ui/siege/tower/mine_blast",
+        "sound": "sfx/siege/land_mine",
+        "scale": 0.5,
+        "count": 18,
+        "near": 12,
+        "far": 90,
+        "spacing": 30,
+        "gate_clear": 48,
+        "reach": 14,
+        "damage": 15
+      },
+      "pieces": [
+        {"art": "ui/siege/tower/bridge", "at": [400, 253], "flat": true, "bridge": "gate", "destroyed": "ui/siege/tower/gate_destroyed"},
+        {"art": "ui/siege/tower/top_wall", "at": [615, 57]},
+        {"art": "ui/siege/tower/top_tower", "at": [580, 36], "group": "top_tower"},
+        {"art": "ui/siege/tower/top_tower_roof", "at": [580, 36], "group": "top_tower"},
+        {"art": "ui/siege/tower/upper_wall", "at": [547, 66], "section": "upper", "damaged": "ui/siege/tower/upper_wall_damaged", "destroyed": "ui/siege/tower/upper_wall_destroyed"},
+        {"art": "ui/siege/tower/upper_static_wall", "at": [514, 79], "static": true},
+        {"art": "ui/siege/tower/upper_gate_wall", "at": [488, 190], "section": "upper_gate", "damaged": "ui/siege/tower/upper_gate_wall_damaged", "destroyed": "ui/siege/tower/upper_gate_wall_destroyed"},
+        {"art": "ui/siege/tower/arch", "at": [471, 187], "static": true},
+        {"art": "ui/siege/tower/lower_gate_wall", "at": [475, 298], "section": "lower_gate", "damaged": "ui/siege/tower/lower_gate_wall_damaged", "destroyed": "ui/siege/tower/lower_gate_wall_destroyed"},
+        {"art": "ui/siege/tower/keep", "at": [726, 148], "group": "keep"},
+        {"art": "ui/siege/tower/keep_roof", "at": [726, 148], "group": "keep"},
+        {"art": "ui/siege/tower/lower_static_wall", "at": [517, 365], "static": true},
+        {"art": "ui/siege/tower/bottom_wall", "at": [547, 452], "section": "bottom", "damaged": "ui/siege/tower/bottom_wall_damaged", "destroyed": "ui/siege/tower/bottom_wall_destroyed"},
+        {"art": "ui/siege/tower/south_wall", "at": [615, 537], "group": "corner"},
+        {"art": "ui/siege/tower/corner_tower", "at": [592, 516], "group": "corner"}
+      ]
+    },
+    "rampart": {
+      "gates": [[440, 320], [1160, 320]],
+      "courtyard": {"art": "ui/siege/rampart/background"},
+      "dwellings": {"flipped": [6], "spots": [[644, 166], [814, 130], [886, 386], [523, 194], [590, 386], [898, 242], [608, 212]]},
+      "ground": {"gates": [{"section": "gate", "box": [465, 280, 75, 60]}]},
+      "garrison": {
+        "door": [800, 470],
+        "towers": {
+          "shooter": "wood_elf",
+          "posts": [
+            {"stand": [594, 81], "cut": 46, "covers": [{"art": "ui/siege/rampart/top_tower_roof", "at": [566, 31]}]},
+            {"stand": [624, 563], "cut": 529, "covers": [
+              {"art": "ui/siege/rampart/bottom_tower_roof", "at": [594, 511]},
+              {"art": "ui/siege/rampart/corner_tower", "at": [594, 511], "rows": [42, 62]}
+            ]},
+            {"stand": [800, 240], "cut": 212, "middle": true, "covers": [{"art": "ui/siege/rampart/keep_roof", "at": [724, 189], "both": true}]}
+          ]
+        }
+      },
+      "pieces": [
+        {"art": "ui/siege/rampart/moat", "at": [410, 77], "flat": true, "moat": true},
+        {"art": "ui/siege/rampart/bank", "at": [410, 77], "flat": true},
+        {"art": "ui/siege/rampart/bridge", "at": [403, 271], "flat": true, "bridge": "gate", "destroyed": "ui/siege/rampart/gate_destroyed"},
+        {"art": "ui/siege/rampart/top_wall", "at": [608, 46]},
+        {"art": "ui/siege/rampart/top_tower", "at": [565, 31], "group": "top_tower"},
+        {"art": "ui/siege/rampart/top_tower_roof", "at": [566, 31], "group": "top_tower"},
+        {"art": "ui/siege/rampart/upper_wall", "at": [530, 57], "section": "upper", "damaged": "ui/siege/rampart/upper_wall_damaged", "destroyed": "ui/siege/rampart/upper_wall_destroyed"},
+        {"art": "ui/siege/rampart/upper_static_wall", "at": [492, 103], "static": true},
+        {"art": "ui/siege/rampart/upper_gate_wall", "at": [469, 186], "section": "upper_gate", "damaged": "ui/siege/rampart/upper_gate_wall_damaged", "destroyed": "ui/siege/rampart/upper_gate_wall_destroyed"},
+        {"art": "ui/siege/rampart/arch", "at": [460, 220], "static": true},
+        {"art": "ui/siege/rampart/lower_gate_wall", "at": [469, 309], "section": "lower_gate", "damaged": "ui/siege/rampart/lower_gate_wall_damaged", "destroyed": "ui/siege/rampart/lower_gate_wall_destroyed"},
+        {"art": "ui/siege/rampart/keep", "at": [724, 189], "group": "keep"},
+        {"art": "ui/siege/rampart/keep_roof", "at": [724, 189], "group": "keep"},
+        {"art": "ui/siege/rampart/lower_static_wall", "at": [510, 364], "static": true},
+        {"art": "ui/siege/rampart/bottom_wall", "at": [549, 451], "section": "bottom", "damaged": "ui/siege/rampart/bottom_wall_damaged", "destroyed": "ui/siege/rampart/bottom_wall_destroyed"},
+        {"art": "ui/siege/rampart/south_wall", "at": [608, 532], "group": "corner"},
+        {"art": "ui/siege/rampart/corner_tower", "at": [594, 511], "group": "corner"}
+      ]
+    },
+    "inferno": {
+      "gates": [[440, 325], [1160, 325]],
+      "patch_terrain": "lava",
+      "courtyard": {"art": "ui/siege/inferno/background"},
+      "dwellings": {"flipped": [4], "spots": [[540, 134], [911, 166], [592, 376], [928, 344], [650, 448], [848, 416], [737, 60]]},
+      "ground": {"gates": [{"section": "gate", "box": [470, 295, 75, 60]}]},
+      "keep": {"pole": [800, 207]},
+      "garrison": {
+        "door": [800, 465],
+        "towers": {
+          "shooter": "gog",
+          "posts": [
+            {"stand": [594, 80], "cut": 46, "covers": [{"art": "ui/siege/inferno/top_tower_roof", "at": [569, 27]}]},
+            {"stand": [622, 565], "cut": 531, "covers": [
+              {"art": "ui/siege/inferno/bottom_tower_roof", "at": [595, 514]}
+            ]},
+            {"stand": [764, 230], "cut": 196, "own_side": true, "covers": [{"art": "ui/siege/inferno/keep_roof", "at": [730, 179]}]}
+          ]
+        }
+      },
+      "pieces": [
+        {"art": "ui/siege/inferno/moat", "at": [403, 68], "flat": true, "moat": true},
+        {"art": "ui/siege/inferno/bank", "at": [403, 68], "flat": true},
+        {"art": "ui/siege/inferno/bridge", "at": [408, 254], "flat": true, "bridge": "gate", "destroyed": "ui/siege/inferno/gate_destroyed"},
+        {"art": "ui/siege/inferno/top_wall", "at": [606, 52]},
+        {"art": "ui/siege/inferno/top_tower", "at": [569, 27], "group": "top_tower"},
+        {"art": "ui/siege/inferno/top_tower_roof", "at": [569, 27], "group": "top_tower"},
+        {"art": "ui/siege/inferno/upper_wall", "at": [532, 71], "section": "upper", "damaged": "ui/siege/inferno/upper_wall_damaged", "destroyed": "ui/siege/inferno/upper_wall_destroyed"},
+        {"art": "ui/siege/inferno/upper_static_wall", "at": [502, 92], "static": true},
+        {"art": "ui/siege/inferno/upper_gate_wall", "at": [480, 151], "section": "upper_gate", "damaged": "ui/siege/inferno/upper_gate_wall_damaged", "destroyed": "ui/siege/inferno/upper_gate_wall_destroyed"},
+        {"art": "ui/siege/inferno/arch", "at": [477, 221], "static": true},
+        {"art": "ui/siege/inferno/lower_gate_wall", "at": [485, 316], "section": "lower_gate", "damaged": "ui/siege/inferno/lower_gate_wall_damaged", "destroyed": "ui/siege/inferno/lower_gate_wall_destroyed"},
+        {"art": "ui/siege/inferno/keep", "at": [730, 179], "group": "keep"},
+        {"art": "ui/siege/inferno/keep_roof", "at": [730, 179], "group": "keep"},
+        {"art": "ui/siege/inferno/lower_static_wall", "at": [522, 376], "static": true},
+        {"art": "ui/siege/inferno/bottom_wall", "at": [561, 451], "section": "bottom", "damaged": "ui/siege/inferno/bottom_wall_damaged", "destroyed": "ui/siege/inferno/bottom_wall_destroyed"},
+        {"art": "ui/siege/inferno/south_wall", "at": [632, 539], "group": "corner"},
+        {"art": "ui/siege/inferno/corner_tower", "at": [595, 514], "group": "corner"}
+      ]
+    },
+    "dungeon": {
+      "gates": [[440, 325], [1160, 325]],
+      "patch_terrain": "subterranean",
+      "inside": [700, 330],
+      "courtyard": {"art": "ui/siege/dungeon/background"},
+      "dwellings": {"flipped": [2, 3, 4, 5], "spots": [[542, 134], [943, 134], [597, 344], [931, 344], [680, 448], [848, 448], [648, 104]]},
+      "ground": {"gates": [{"section": "gate", "box": [465, 295, 75, 60]}]},
+      "keep": {"pole": [800, 190]},
+      "garrison": {
+        "door": [800, 457],
+        "towers": {
+          "shooter": "medusa",
+          "posts": [
+            {"stand": [610, 80], "cut": 46, "covers": [{"art": "ui/siege/dungeon/top_tower_roof", "at": [562, 15]}]},
+            {"stand": [637, 560], "cut": 526, "covers": [
+              {"art": "ui/siege/dungeon/bottom_tower_roof", "at": [595, 496]}
+            ]},
+            {"stand": [815, 217], "cut": 183, "middle": true, "covers": [{"art": "ui/siege/dungeon/keep_roof", "at": [732, 162], "both": true}]}
+          ]
+        }
+      },
+      "pieces": [
+        {"art": "ui/siege/dungeon/moat", "at": [284, 94], "flat": true, "moat": true},
+        {"art": "ui/siege/dungeon/bank", "at": [284, 94], "flat": true},
+        {"art": "ui/siege/dungeon/bridge", "at": [395, 260], "flat": true, "bridge": "gate", "destroyed": "ui/siege/dungeon/gate_destroyed"},
+        {"art": "ui/siege/dungeon/top_wall", "at": [608, 50]},
+        {"art": "ui/siege/dungeon/top_tower", "at": [562, 15], "group": "top_tower"},
+        {"art": "ui/siege/dungeon/top_tower_roof", "at": [562, 15], "group": "top_tower"},
+        {"art": "ui/siege/dungeon/upper_wall", "at": [523, 56], "section": "upper", "damaged": "ui/siege/dungeon/upper_wall_damaged", "destroyed": "ui/siege/dungeon/upper_wall_destroyed"},
+        {"art": "ui/siege/dungeon/upper_static_wall", "at": [494, 53], "static": true},
+        {"art": "ui/siege/dungeon/upper_gate_wall", "at": [478, 181], "section": "upper_gate", "damaged": "ui/siege/dungeon/upper_gate_wall_damaged", "destroyed": "ui/siege/dungeon/upper_gate_wall_destroyed"},
+        {"art": "ui/siege/dungeon/arch", "at": [471, 165], "static": true},
+        {"art": "ui/siege/dungeon/lower_gate_wall", "at": [471, 296], "section": "lower_gate", "damaged": "ui/siege/dungeon/lower_gate_wall_damaged", "destroyed": "ui/siege/dungeon/lower_gate_wall_destroyed"},
+        {"art": "ui/siege/dungeon/keep", "at": [732, 162], "group": "keep"},
+        {"art": "ui/siege/dungeon/keep_roof", "at": [732, 162], "group": "keep"},
+        {"art": "ui/siege/dungeon/lower_static_wall", "at": [522, 306], "static": true},
+        {"art": "ui/siege/dungeon/bottom_wall", "at": [559, 448], "section": "bottom", "damaged": "ui/siege/dungeon/bottom_wall_damaged", "destroyed": "ui/siege/dungeon/bottom_wall_destroyed"},
+        {"art": "ui/siege/dungeon/south_wall", "at": [641, 531], "group": "corner"},
+        {"art": "ui/siege/dungeon/corner_tower", "at": [595, 496], "group": "corner"}
+      ]
+    },
+    "stronghold": {
+      "gates": [[440, 323], [1160, 323]],
+      "patch_terrain": "rough",
+      "courtyard": {"art": "ui/siege/stronghold/background"},
+      "dwellings": {"flipped": [2, 4, 6], "spots": [[540, 134], [943, 134], [560, 312], [928, 312], [648, 384], [848, 416], [648, 72]]},
+      "ground": {"gates": [{"section": "gate", "box": [465, 293, 75, 60]}]},
+      "keep": {"pole": [800, 196]},
+      "garrison": {
+        "door": [800, 457],
+        "towers": {
+          "shooter": "orc",
+          "posts": [
+            {"stand": [595, 80], "cut": 46, "covers": [{"art": "ui/siege/stronghold/top_tower_roof", "at": [568, 30]}]},
+            {"stand": [614, 557], "cut": 523, "covers": [
+              {"art": "ui/siege/stronghold/bottom_tower_roof", "at": [586, 508]}
+            ]},
+            {"stand": [775, 222], "cut": 188, "own_side": true, "covers": [{"art": "ui/siege/stronghold/keep_roof", "at": [731, 168]}]}
+          ]
+        }
+      },
+      "pieces": [
+        {"art": "ui/siege/stronghold/moat", "at": [410, 90], "flat": true, "moat": true},
+        {"art": "ui/siege/stronghold/bank", "at": [410, 91], "flat": true},
+        {"art": "ui/siege/stronghold/bridge", "at": [407, 266], "flat": true, "bridge": "gate", "destroyed": "ui/siege/stronghold/gate_destroyed"},
+        {"art": "ui/siege/stronghold/top_wall", "at": [617, 62]},
+        {"art": "ui/siege/stronghold/top_tower", "at": [568, 30], "group": "top_tower"},
+        {"art": "ui/siege/stronghold/top_tower_roof", "at": [568, 30], "group": "top_tower"},
+        {"art": "ui/siege/stronghold/upper_wall", "at": [534, 69], "section": "upper", "damaged": "ui/siege/stronghold/upper_wall_damaged", "destroyed": "ui/siege/stronghold/upper_wall_destroyed"},
+        {"art": "ui/siege/stronghold/upper_static_wall", "at": [499, 107], "static": true},
+        {"art": "ui/siege/stronghold/upper_gate_wall", "at": [476, 189], "section": "upper_gate", "damaged": "ui/siege/stronghold/upper_gate_wall_damaged", "destroyed": "ui/siege/stronghold/upper_gate_wall_destroyed"},
+        {"art": "ui/siege/stronghold/arch", "at": [478, 235], "static": true},
+        {"art": "ui/siege/stronghold/lower_gate_wall", "at": [483, 304], "section": "lower_gate", "damaged": "ui/siege/stronghold/lower_gate_wall_damaged", "destroyed": "ui/siege/stronghold/lower_gate_wall_destroyed"},
+        {"art": "ui/siege/stronghold/keep", "at": [731, 168], "group": "keep"},
+        {"art": "ui/siege/stronghold/keep_roof", "at": [731, 168], "group": "keep"},
+        {"art": "ui/siege/stronghold/lower_static_wall", "at": [511, 380], "static": true},
+        {"art": "ui/siege/stronghold/bottom_wall", "at": [553, 440], "section": "bottom", "damaged": "ui/siege/stronghold/bottom_wall_damaged", "destroyed": "ui/siege/stronghold/bottom_wall_destroyed"},
+        {"art": "ui/siege/stronghold/south_wall", "at": [635, 540], "group": "corner"},
+        {"art": "ui/siege/stronghold/corner_tower", "at": [586, 508], "group": "corner"}
+      ]
+    },
+    "fortress": {
+      "gates": [[440, 322], [1160, 322]],
+      "patch_terrain": "swamp",
+      "courtyard": {"art": "ui/siege/fortress/background"},
+      "dwellings": {"flipped": [2, 4], "spots": [[543, 166], [944, 134], [561, 344], [930, 376], [648, 416], [816, 416], [649, 104]]},
+      "ground": {"gates": [{"section": "gate", "box": [472, 292, 75, 60]}]},
+      "keep": {"pole": [800, 206]},
+      "garrison": {
+        "door": [800, 453],
+        "towers": {
+          "shooter": "lizardman",
+          "posts": [
+            {"stand": [579, 85], "cut": 51, "covers": [{"art": "ui/siege/fortress/top_tower_roof", "at": [548, 27]}]},
+            {"stand": [625, 575], "cut": 541, "covers": [
+              {"art": "ui/siege/fortress/bottom_tower_roof", "at": [599, 505]}
+            ]},
+            {"stand": [800, 230], "cut": 196, "middle": true, "covers": [{"art": "ui/siege/fortress/keep_roof", "at": [721, 178], "both": true}]}
+          ]
+        }
+      },
+      "pieces": [
+        {"art": "ui/siege/fortress/moat", "at": [383, 95], "flat": true, "moat": true},
+        {"art": "ui/siege/fortress/bank", "at": [376, 70], "flat": true},
+        {"art": "ui/siege/fortress/bridge", "at": [392, 253], "flat": true, "bridge": "gate", "destroyed": "ui/siege/fortress/gate_destroyed"},
+        {"art": "ui/siege/fortress/top_wall", "at": [599, 62]},
+        {"art": "ui/siege/fortress/top_tower", "at": [548, 27], "group": "top_tower"},
+        {"art": "ui/siege/fortress/top_tower_roof", "at": [548, 27], "group": "top_tower"},
+        {"art": "ui/siege/fortress/upper_wall", "at": [526, 80], "section": "upper", "damaged": "ui/siege/fortress/upper_wall_damaged", "destroyed": "ui/siege/fortress/upper_wall_destroyed"},
+        {"art": "ui/siege/fortress/upper_static_wall", "at": [508, 130], "static": true},
+        {"art": "ui/siege/fortress/upper_gate_wall", "at": [498, 184], "section": "upper_gate", "damaged": "ui/siege/fortress/upper_gate_wall_damaged", "destroyed": "ui/siege/fortress/upper_gate_wall_destroyed"},
+        {"art": "ui/siege/fortress/arch", "at": [483, 236], "static": true},
+        {"art": "ui/siege/fortress/lower_gate_wall", "at": [486, 306], "section": "lower_gate", "damaged": "ui/siege/fortress/lower_gate_wall_damaged", "destroyed": "ui/siege/fortress/lower_gate_wall_destroyed"},
+        {"art": "ui/siege/fortress/keep", "at": [721, 178], "group": "keep"},
+        {"art": "ui/siege/fortress/keep_roof", "at": [721, 178], "group": "keep"},
+        {"art": "ui/siege/fortress/lower_static_wall", "at": [522, 382], "static": true},
+        {"art": "ui/siege/fortress/bottom_wall", "at": [546, 441], "section": "bottom", "damaged": "ui/siege/fortress/bottom_wall_damaged", "destroyed": "ui/siege/fortress/bottom_wall_destroyed"},
+        {"art": "ui/siege/fortress/south_wall", "at": [650, 540], "group": "corner"},
+        {"art": "ui/siege/fortress/corner_tower", "at": [599, 505], "group": "corner"}
+      ]
+    },
+    "conflux": {
+      "gates": [[440, 321], [1160, 321]],
+      "courtyard": {"art": "ui/siege/conflux/background"},
+      "dwellings": {"flipped": [1, 2, 4], "spots": [[575, 134], [942, 134], [562, 344], [928, 344], [648, 416], [817, 416], [648, 72]]},
+      "ground": {"gates": [{"section": "gate", "box": [475, 291, 75, 60]}]},
+      "keep": {"pole": [800, 187]},
+      "garrison": {
+        "door": [800, 471],
+        "towers": {
+          "shooter": "storm_elemental",
+          "posts": [
+            {"stand": [594, 105], "cut": 71, "covers": [{"art": "ui/siege/conflux/top_tower_roof", "at": [576, 28]}]},
+            {"stand": [635, 575], "cut": 541, "covers": [
+              {"art": "ui/siege/conflux/bottom_tower_roof", "at": [608, 505]}
+            ]},
+            {"stand": [800, 225], "cut": 191, "middle": true, "covers": [{"art": "ui/siege/conflux/keep_roof", "at": [736, 159], "both": true}]}
+          ]
+        }
+      },
+      "pieces": [
+        {"art": "ui/siege/conflux/moat", "at": [407, 80], "flat": true, "moat": true},
+        {"art": "ui/siege/conflux/bank", "at": [407, 80], "flat": true},
+        {"art": "ui/siege/conflux/bridge", "at": [408, 254], "flat": true, "bridge": "gate", "destroyed": "ui/siege/conflux/gate_destroyed"},
+        {"art": "ui/siege/conflux/top_wall", "at": [600, 50]},
+        {"art": "ui/siege/conflux/top_tower", "at": [576, 28], "group": "top_tower"},
+        {"art": "ui/siege/conflux/top_tower_roof", "at": [576, 28], "group": "top_tower"},
+        {"art": "ui/siege/conflux/upper_wall", "at": [521, 41], "section": "upper", "damaged": "ui/siege/conflux/upper_wall_damaged", "destroyed": "ui/siege/conflux/upper_wall_destroyed"},
+        {"art": "ui/siege/conflux/upper_static_wall", "at": [490, 97], "static": true},
+        {"art": "ui/siege/conflux/upper_gate_wall", "at": [471, 147], "section": "upper_gate", "damaged": "ui/siege/conflux/upper_gate_wall_damaged", "destroyed": "ui/siege/conflux/upper_gate_wall_destroyed"},
+        {"art": "ui/siege/conflux/arch", "at": [486, 232], "static": true},
+        {"art": "ui/siege/conflux/lower_gate_wall", "at": [468, 299], "section": "lower_gate", "damaged": "ui/siege/conflux/lower_gate_wall_damaged", "destroyed": "ui/siege/conflux/lower_gate_wall_destroyed"},
+        {"art": "ui/siege/conflux/keep", "at": [736, 159], "group": "keep"},
+        {"art": "ui/siege/conflux/keep_roof", "at": [736, 159], "group": "keep"},
+        {"art": "ui/siege/conflux/lower_static_wall", "at": [509, 346], "static": true},
+        {"art": "ui/siege/conflux/bottom_wall", "at": [509, 346], "section": "bottom", "damaged": "ui/siege/conflux/bottom_wall_damaged", "destroyed": "ui/siege/conflux/bottom_wall_destroyed"},
+        {"art": "ui/siege/conflux/south_wall", "at": [632, 527], "group": "corner"},
+        {"art": "ui/siege/conflux/corner_tower", "at": [608, 505], "group": "corner"}
+      ]
+    }
+  },
+  "pieces": [
+    {"art": "ui/siege/castle/moat", "at": [410, 90], "flat": true, "moat": true},
+    {"art": "ui/siege/castle/bank", "at": [403, 80], "flat": true},
+    {"art": "ui/siege/castle/bridge", "at": [399, 274], "flat": true, "bridge": "gate", "destroyed": "ui/siege/castle/gate_destroyed"},
+    {"art": "ui/siege/castle/top_wall", "at": [600, 49]},
+    {"art": "ui/siege/castle/top_tower", "at": [569, 35], "group": "top_tower"},
+    {"art": "ui/siege/castle/top_tower_roof", "at": [557, 24], "group": "top_tower"},
+    {"art": "ui/siege/castle/upper_wall", "at": [524, 32], "section": "upper", "damaged": "ui/siege/castle/upper_wall_damaged", "destroyed": "ui/siege/castle/upper_wall_destroyed"},
+    {"art": "ui/siege/castle/upper_static_wall", "at": [489, 79], "static": true},
+    {"art": "ui/siege/castle/upper_gate_wall", "at": [470, 127], "section": "upper_gate", "damaged": "ui/siege/castle/upper_gate_wall_damaged", "destroyed": "ui/siege/castle/upper_gate_wall_destroyed"},
+    {"art": "ui/siege/castle/arch", "at": [477, 238], "static": true},
+    {"art": "ui/siege/castle/lower_gate_wall", "at": [469, 291], "section": "lower_gate", "damaged": "ui/siege/castle/lower_gate_wall_damaged", "destroyed": "ui/siege/castle/lower_gate_wall_destroyed"},
+    {"art": "ui/siege/castle/keep", "at": [720, 158], "group": "keep"},
+    {"art": "ui/siege/castle/keep_roof", "at": [720, 158], "group": "keep"},
+    {"art": "ui/siege/castle/lower_static_wall", "at": [512, 347], "static": true},
+    {"art": "ui/siege/castle/bottom_wall", "at": [528, 350], "section": "bottom", "damaged": "ui/siege/castle/bottom_wall_damaged", "destroyed": "ui/siege/castle/bottom_wall_destroyed"},
+    {"art": "ui/siege/castle/south_wall", "at": [650, 514], "group": "corner"},
+    {"art": "ui/siege/castle/corner_tower", "at": [628, 519], "group": "corner"}
+  ]
+}

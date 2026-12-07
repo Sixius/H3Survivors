@@ -1,0 +1,59 @@
+extends MapObjectBehavior
+## A choice of spells of one level, or Decline: the shrines. The offers follow
+## the level-up's rules (LevelUpPool.spell_offers). Declining, or finding nothing
+## to learn, leaves the shrine for later; taking a spell uses it up. A full
+## spell book is said in the note over the Hero's head, with no window.
+
+
+static func problems(effect: Dictionary) -> PackedStringArray:
+	var result := PackedStringArray()
+	for field: String in ["spell_level", "choices", "text", "nothing_text"]:
+		if not effect.has(field):
+			result.append("needs '%s'" % field)
+	return result
+
+
+# Offers the shrine's spells, or says why there are none.
+func visit(site: MapSite) -> Dictionary:
+	var effect: Dictionary = site.entry["effect"]
+	# The same shrine offers the same spells while what can be learned is unchanged.
+	var offers := LevelUpPool.spell_offers(manager.hero, int(effect["spell_level"]), int(effect["choices"]),
+			"site%d" % site.number)
+	site.state["offers"] = offers
+	if offers.is_empty():
+		var why := _nothing_text(effect)
+		# A full spell book is said over the Hero's head, without a window.
+		if effect.has("full_text") and why == effect["full_text"]:
+			manager.note.call(why)
+			return {}
+		var nothing := message(site, why)
+		nothing["decline"] = "Leave"
+		return nothing
+	var request := message(site, effect["text"])
+	request["choices"] = offers.map(func(offer: Dictionary) -> Dictionary:
+		return {"id": offer["id"], "icon": offer["icon"], "name": offer["name"], "detail": offer["change"],
+				"description": offer["description"]})
+	request["decline"] = "Decline"
+	return request
+
+
+# Why nothing is offered, in one plain line: too little Wisdom, a full spell
+# book, or else the shrine's own line.
+func _nothing_text(effect: Dictionary) -> String:
+	var hero := manager.hero
+	if effect.has("wisdom_text") and int(effect["spell_level"]) > hero.stats.get_stat("max_spell_level"):
+		return effect["wisdom_text"]
+	var cap := int(JsonFile.load_dict(LevelUpPool.PATH)["spell_cap"])
+	if effect.has("full_text") and hero.spellbook.ids().size() >= cap:
+		return effect["full_text"]
+	return effect["nothing_text"]
+
+
+# A spell taken: learned (or raised), and the shrine is used up.
+func answered(site: MapSite, choice: String) -> void:
+	for offer: Dictionary in site.state.get("offers", []):
+		if offer["id"] == choice:
+			LevelUpPool.apply(offer, manager.hero, manager.experience)
+			Events.upgrade_chosen.emit(offer["kind"], offer["id"])
+			site.use_up()
+			return

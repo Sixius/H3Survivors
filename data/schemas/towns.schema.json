@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "towns.json",
+  "type": "object",
+  "required": ["towns"],
+  "additionalProperties": false,
+  "properties": {
+    "_meta": { "type": "object" },
+    "towns": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "alignment", "native_terrain", "hero_classes", "mage_guild_max_level", "creatures", "banned_spells"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+          "name": { "type": ["string", "null"] },
+          "alignment": { "enum": ["good", "evil", "neutral", null] },
+          "native_terrain": { "enum": ["dirt", "grass", "snow", "swamp", "rough", "subterranean", "lava", null] },
+          "hero_classes": {
+            "type": ["object", "null"],
+            "required": ["might", "magic"],
+            "additionalProperties": false,
+            "properties": {
+              "might": { "type": ["string", "null"] },
+              "magic": { "type": ["string", "null"] }
+            }
+          },
+          "mage_guild_max_level": { "type": ["integer", "null"], "minimum": 1, "maximum": 5 },
+          "creatures": {
+            "type": ["array", "null"],
+            "minItems": 7,
+            "maxItems": 7,
+            "items": {
+              "type": "object",
+              "required": ["tier", "base", "upgraded"],
+              "additionalProperties": false,
+              "properties": {
+                "tier": { "type": "integer", "minimum": 1, "maximum": 7 },
+                "base": { "type": ["string", "null"], "pattern": "^[a-z][a-z0-9_]*$" },
+                "upgraded": { "type": ["string", "null"], "pattern": "^[a-z][a-z0-9_]*$" }
+              }
+            }
+          },
+          "banned_spells": { "type": ["array", "null"], "items": { "type": "string" } }
+        }
+      }
+    }
+  }
+}

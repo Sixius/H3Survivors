@@ -1,0 +1,387 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Town</title>
+<link rel="stylesheet" href="../common/base.css">
+<script src="../common/panels.js"></script>
+<style>
+  body { display: flex; height: 100vh; }
+  #left { flex: 1; overflow: auto; padding: 12px 16px 40px; }
+  #right { width: 440px; overflow: auto; background: #26221c; border-left: 2px solid #8a6a2a; }
+  #right > .pane { padding: 8px 12px 40px; }
+  .tools { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin: 8px 0; }
+  #canvas { display: block; image-rendering: pixelated; background: #333; cursor: default; }
+  #canvas.over { cursor: grab; } #canvas.drag { cursor: grabbing; }
+  #status { color: #b8b09a; font-size: calc(12px * var(--text, 1)); height: 18px; margin: 4px 0; font-family: monospace; }
+  .row { display: flex; align-items: center; gap: 6px; padding: 1px 6px; cursor: pointer; border-radius: 3px; }
+  .row:hover { background: #332d24; } .row.sel { background: #4a3d24; }
+  .row .name { flex: 1; } .row .id { color: #8a8474; font: calc(12px * var(--text, 1)) monospace; }
+  .row .tag { color: #8a8474; font-size: calc(11px * var(--text, 1)); } .row.hidden .name { color: #8a8474; }
+  #sel h2 { margin-top: 6px; display: flex; gap: 8px; align-items: center; }
+  #sel h2 span { flex: 1; }
+  #why { color: #e0b070; font-size: calc(12px * var(--text, 1)); margin: 0 0 6px; }
+  /* The Town Hall window's rows. */
+  .hall-row { display: flex; gap: 4px; align-items: center; min-height: 34px; padding: 3px; margin: 3px 0; border: 1px dashed #4a4234; border-radius: 4px; }
+  .hall-row .n { color: #8a8474; width: 22px; font-size: calc(12px * var(--text, 1)); }
+  .chip { padding: 4px 8px; background: #3a3226; border: 1px solid #6a5a3a; border-radius: 3px; cursor: grab; font-size: calc(12px * var(--text, 1)); }
+  .chip.unused { border-style: dashed; color: #b8b09a; }
+  .chip.drop-before { box-shadow: -3px 0 0 #ffd040; }
+  .hall-row.drop-end { border-color: #ffd040; }
+  #tray { min-height: 34px; }
+</style>
+<div id="left">
+  <h1>Town</h1>
+  <p>Drag a building to move it (arrow keys move the picked one a pixel, Shift for 10). Tick what is built on the right to see the Town at any stage: as in the game, an upgrade stands in place of what it upgrades and a horde in place of its tier's dwelling. The picked building's outline is yellow.</p>
+  <div class="tools">
+    <label>Town <select id="town"></select></label>
+    <label>Zoom <select id="zoom"><option>1</option><option selected>1.5</option><option>2</option></select></label>
+    <button id="all">Build everything</button><button id="start">Only what stands at the start</button>
+    <label><input type="checkbox" id="boxes"> Boxes round everything</label>
+  </div>
+  <canvas id="canvas" width="800" height="374" tabindex="0"></canvas>
+  <div id="status"></div>
+  <h2>Town Hall window</h2>
+  <p>The buildings in the Town Hall window, row by row. Drag a name to move it; drop it on the list at the bottom to take it out. Dashed names are unused: shown, never built. An upgrade takes the place of what it upgrades, so it isn't listed.</p>
+  <div id="hall"></div>
+  <button class="small" id="addrow">+ row</button>
+  <h2>Not in the Town Hall window</h2>
+  <div id="tray" class="hall-row"></div>
+</div>
+<div id="right">
+  <div class="bar"><button id="save">Save</button><button id="revert">Revert</button><span class="state" id="state"></span></div>
+  <div class="pane">
+    <div class="notes" id="notes"></div>
+    <div id="sel"></div>
+    <h2>Buildings <button class="small" id="add">+ add</button></h2>
+    <div id="list"></div>
+    <h2>Decorations <button class="small" id="adddec">+ add</button></h2>
+    <div id="decs"></div>
+    <h2>Unused</h2>
+    <p>Listed in the Town Hall window, never built.</p>
+    <div id="unused"></div>
+  </div>
+</div>
+<script src="../common/form.js"></script>
+<script src="../common/page.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => { const n = document.createElement(tag); Object.assign(n, props); n.append(...kids); return n; };
+const art = id => 'art/' + id + '.png';
+let D = null, town = null, sel = null, layers = [], hover = null, drag = null;
+const built = {};          // town id -> Set of built building ids
+const pictures = {};       // url -> {img, data} once loaded
+const schemaOf = name => Form.resolve(D.schema.properties.towns.items.properties[name].items);
+
+async function load() {
+  const keep = town ? town.id : null;
+  D = await (await fetch('data')).json();
+  $('town').replaceChildren(...D.towns.map(t => el('option', {value: t.id, textContent: t.id})));
+  for (const t of D.towns) if (!built[t.id]) built[t.id] = new Set(t.buildings.map(b => b.id));
+  pick(keep && D.towns.some(t => t.id === keep) ? keep : D.towns[0].id);
+  Page.clean();
+}
+// gold_per_day as the game uses it: scaled as it loads (balance.json, gold_rewards; Godot's roundf).
+const gold = v => { const x = Number(v) * D.gold_scale; return Math.sign(x) * Math.round(Math.abs(x)); };
+Form.hint = (key, value) => key === 'gold_per_day' ? `= ${gold(value)} Gold a Day in the game` : '';
+function changed() { Page.dirty(); }
+let formId = null;
+Form.changed = () => {
+  // A renamed building stays built.
+  if (sel && formId && sel.id !== formId && built[town.id].delete(formId)) built[town.id].add(sel.id);
+  if (sel) formId = sel.id;
+  changed(); redraw(); lists(); title();
+};
+
+function pick(id) {
+  town = D.towns.find(t => t.id === id);
+  $('town').value = id;
+  sel = null;
+  const b = built[id];
+  for (const name of [...b]) if (!town.buildings.some(x => x.id === name)) b.delete(name);
+  everything();
+}
+function everything() { redraw(); lists(); hall(); form(); }
+
+// ------------------------------------------------------------------ what stands
+const byId = id => town.buildings.find(b => b.id === id);
+const isBuilt = id => built[town.id].has(id) || !!(byId(id) || {}).from_start;
+function dwellings() {
+  const result = [];
+  for (const entry of town.buildings) {
+    if (!entry.creature || entry.upgrades) continue;
+    let shown = entry;
+    for (const other of town.buildings) if (other.upgrades === entry.id && isBuilt(other.id)) shown = other;
+    result.push(shown);
+  }
+  return result;
+}
+// As TownRules.standing: {entry, place (what x, y are read from), art, z, kind}.
+function standing() {
+  const result = town.decorations.filter(d => !d.with || isBuilt(d.with))
+    .map(d => ({entry: d, place: d, art: d.id, z: d.z, kind: 'decoration'}));
+  const replaced = new Set(town.buildings.filter(b => b.upgrades && isBuilt(b.id)).map(b => b.upgrades));
+  for (const b of town.buildings)
+    if (isBuilt(b.id) && !replaced.has(b.id) && !('horde' in b)) result.push({entry: b, place: b, art: b.id, z: b.z, kind: 'building'});
+  const shown = dwellings();
+  for (const horde of town.buildings) {
+    if (!('horde' in horde) || !isBuilt(horde.id) || horde.horde > shown.length) continue;
+    const i = result.findIndex(r => r.entry.id === shown[horde.horde - 1].id);
+    if (i < 0) continue;
+    const upgraded = !!result[i].entry.upgrades && !!horde.upgraded_picture;
+    result[i] = {entry: horde, place: upgraded ? horde.upgraded_picture : horde, art: horde.id + (upgraded ? '_upgraded' : ''),
+                 z: horde.z, kind: 'building', standsFor: result[i].entry.id, upgraded};
+  }
+  return result.map((r, i) => [r, i]).sort((a, b) => a[0].z - b[0].z || a[1] - b[1]).map(p => p[0]);
+}
+// Why a building isn't drawn now, or ''.
+function hidden(entry) {
+  if (town.decorations.includes(entry)) return entry.with && !isBuilt(entry.with) ? 'Shows with ' + entry.with + ', not built.' : '';
+  if (!isBuilt(entry.id)) return 'Not built.';
+  const over = town.buildings.find(b => b.upgrades === entry.id && isBuilt(b.id));
+  if (over) return 'Hidden: ' + over.name + ' stands in its place.';
+  const shown = layers.find(l => l.standsFor === entry.id);
+  if (shown) return 'Hidden: the horde ' + shown.entry.name + ' is drawn in its place.';
+  if ('horde' in entry && !layers.some(l => l.entry === entry)) return 'Hidden: its tier\'s dwelling isn\'t built.';
+  return '';
+}
+function setBuilt(id, on) {
+  const b = built[town.id];
+  if (on) { for (let e = byId(id); e; e = e.upgrades ? byId(e.upgrades) : null) b.add(e.id); }
+  else {
+    b.delete(id);
+    for (const other of town.buildings) if (other.upgrades === id && b.has(other.id)) setBuilt(other.id, false);
+  }
+}
+// Builds just enough for entry to be drawn.
+function showIt(entry) {
+  if (town.decorations.includes(entry)) { if (entry.with) setBuilt(entry.with, true); }
+  else {
+    setBuilt(entry.id, true);
+    for (const other of town.buildings) if (other.upgrades === entry.id) setBuilt(other.id, false);
+    if ('horde' in entry) {
+      const base = town.buildings.filter(b => b.creature && !b.upgrades)[entry.horde - 1];
+      if (base) setBuilt(base.id, true);
+    } else {
+      for (const horde of town.buildings.filter(b => 'horde' in b)) {
+        const base = town.buildings.filter(b => b.creature && !b.upgrades)[horde.horde - 1];
+        if (base && (base.id === entry.id || entry.upgrades === base.id)) setBuilt(horde.id, false);
+      }
+    }
+  }
+  everything();
+}
+
+// ------------------------------------------------------------------ the picture
+function picture(url) {
+  if (pictures[url]) return pictures[url];
+  const p = pictures[url] = {img: new Image(), data: null, failed: false};
+  p.img.onload = () => {
+    const c = document.createElement('canvas');
+    c.width = p.img.width; c.height = p.img.height;
+    const g = c.getContext('2d'); g.drawImage(p.img, 0, 0);
+    p.data = g.getImageData(0, 0, c.width, c.height);
+    redraw();
+  };
+  p.img.onerror = () => { p.failed = true; redraw(); };
+  p.img.src = url;
+  return p;
+}
+const has = (kind, name) => (D.pictures[town.id][kind] || []).includes(name);
+const zoom = () => Number($('zoom').value);
+function box(layer) {
+  const p = has('art', layer.art) ? picture(art('town/' + town.id + '/' + layer.art)) : null;
+  if (p && p.data) return {x: layer.place.x, y: layer.place.y, w: p.img.width, h: p.img.height, p};
+  return {x: layer.place.x, y: layer.place.y, w: Math.max(60, 7 * (layer.entry.name || layer.entry.id).length), h: 20, p: null};
+}
+function redraw() {
+  if (!town) return;
+  layers = standing();
+  const canvas = $('canvas'), g = canvas.getContext('2d');
+  const bg = picture(art('town/' + town.id + '/background'));
+  const w = bg.data ? bg.img.width : 800, h = bg.data ? bg.img.height : 374;
+  canvas.width = w; canvas.height = h;
+  canvas.style.width = w * zoom() + 'px'; canvas.style.height = h * zoom() + 'px';
+  g.imageSmoothingEnabled = false;
+  g.clearRect(0, 0, w, h);
+  if (bg.data) g.drawImage(bg.img, 0, 0);
+  for (const layer of layers) {
+    const b = box(layer);
+    if (b.p) g.drawImage(b.p.img, b.x, b.y);
+    else {
+      g.fillStyle = 'rgba(40,30,20,.85)'; g.fillRect(b.x, b.y, b.w, b.h);
+      g.fillStyle = '#f0d878'; g.font = '12px sans-serif'; g.fillText(layer.entry.name || layer.entry.id, b.x + 4, b.y + 14);
+    }
+  }
+  for (const layer of layers) {
+    const b = box(layer), on = layer.entry === sel, over = hover && layer.entry === hover.entry;
+    if (!on && !over && !$('boxes').checked) continue;
+    const line = has('outline', layer.art) ? picture(art('town/' + town.id + '/outline/' + layer.art)) : null;
+    if ((on || over) && line && line.data) {
+      // The game's own outline, tinted.
+      const tint = document.createElement('canvas'); tint.width = line.img.width; tint.height = line.img.height;
+      const t = tint.getContext('2d'); t.drawImage(line.img, 0, 0);
+      t.globalCompositeOperation = 'source-in'; t.fillStyle = on ? '#ffd040' : '#ffffff'; t.fillRect(0, 0, tint.width, tint.height);
+      g.drawImage(tint, b.x, b.y);
+    } else {
+      g.strokeStyle = on ? '#ffd040' : over ? '#ffffff' : 'rgba(255,255,255,.35)';
+      g.setLineDash(on || over ? [] : [3, 3]);
+      g.strokeRect(b.x + .5, b.y + .5, b.w - 1, b.h - 1);
+      g.setLineDash([]);
+    }
+  }
+  status();
+}
+function status() {
+  const show = l => l ? `${l.entry.name || l.entry.id} (${l.entry.id}${l.standsFor ? ', for ' + l.standsFor : ''}${l.upgraded ? ', upgraded picture' : ''})  x ${l.place.x}  y ${l.place.y}  z ${l.entry.z}` : '';
+  const picked = layers.find(l => l.entry === sel);
+  $('status').textContent = hover ? show(hover) : picked ? 'picked: ' + show(picked) : '';
+}
+function at(event) {
+  const r = $('canvas').getBoundingClientRect();
+  const z = zoom() * uiScale(), x = (event.clientX - r.left) / z, y = (event.clientY - r.top) / z;
+  for (let i = layers.length - 1; i >= 0; i--) {
+    const b = box(layers[i]);
+    const px = Math.floor(x - b.x), py = Math.floor(y - b.y);
+    if (px < 0 || py < 0 || px >= b.w || py >= b.h) continue;
+    if (!b.p || b.p.data.data[(py * b.w + px) * 4 + 3] > 40) return {layer: layers[i], x, y};
+  }
+  return {layer: null, x, y};
+}
+$('canvas').onpointerdown = event => {
+  const hit = at(event);
+  $('canvas').focus();
+  if (!hit.layer) return;
+  select(hit.layer.entry);
+  drag = {layer: hit.layer, x: hit.x, y: hit.y, from: [hit.layer.place.x, hit.layer.place.y], moved: false};
+  $('canvas').setPointerCapture(event.pointerId);
+  $('canvas').classList.add('drag');
+};
+$('canvas').onpointermove = event => {
+  const hit = at(event);
+  if (drag) {
+    const dx = Math.round(hit.x - drag.x), dy = Math.round(hit.y - drag.y);
+    if (dx || dy || drag.moved) {
+      drag.layer.place.x = drag.from[0] + dx; drag.layer.place.y = drag.from[1] + dy;
+      if (!drag.moved) { drag.moved = true; }
+      changed(); redraw();
+    }
+    return;
+  }
+  const next = hit.layer;
+  if ((next && next.entry) !== (hover && hover.entry)) { hover = next; redraw(); }
+  $('canvas').classList.toggle('over', !!next);
+};
+$('canvas').onpointerup = () => { if (drag && drag.moved) form(); drag = null; $('canvas').classList.remove('drag'); };
+$('canvas').onpointerleave = () => { if (!drag && hover) { hover = null; redraw(); } };
+$('canvas').onkeydown = event => {
+  const step = event.shiftKey ? 10 : 1;
+  const move = {ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step]}[event.key];
+  const layer = layers.find(l => l.entry === sel);
+  if (!move || !layer) return;
+  event.preventDefault();
+  layer.place.x += move[0]; layer.place.y += move[1];
+  changed(); redraw(); form();
+};
+
+// ------------------------------------------------------------------ the lists and the form
+function select(entry) { sel = entry; redraw(); lists(); form(); }
+function title() { const h = document.querySelector('#sel h2 span'); if (h && sel) h.textContent = sel.name || sel.id; }
+function lists() {
+  const row = (entry, extra) => {
+    const r = el('div', {className: 'row' + (entry === sel ? ' sel' : '') + (hidden(entry) ? ' hidden' : ''), title: hidden(entry)});
+    r.append(...extra, el('span', {className: 'name', textContent: entry.name || entry.id}), el('span', {className: 'id', textContent: entry.id}));
+    r.onclick = () => select(entry);
+    return r;
+  };
+  $('list').replaceChildren(...town.buildings.map(b => {
+    const tick = el('input', {type: 'checkbox', checked: isBuilt(b.id), disabled: !!b.from_start, title: b.from_start ? 'Stands from the start' : 'Built'});
+    tick.onclick = e => e.stopPropagation();
+    tick.onchange = () => { setBuilt(b.id, tick.checked); everything(); };
+    const tags = [b.upgrades ? 'upgrade' : '', 'horde' in b ? 'horde ' + b.horde : '', b.creature ? 'dwelling' : ''].filter(Boolean).join(', ');
+    return row(b, [tick, el('span', {className: 'tag', textContent: tags})]);
+  }));
+  $('decs').replaceChildren(...town.decorations.map(d => row(d, [el('span', {className: 'tag', textContent: d.with ? 'with ' + d.with : 'always'})])));
+}
+function form() {
+  const box = $('sel');
+  box.replaceChildren();
+  formId = sel ? sel.id : null;
+  if (!sel) { box.append(el('p', {textContent: 'Pick a building on the picture or in the list.'})); return; }
+  const deco = town.decorations.includes(sel);
+  const list = deco ? town.decorations : town.buildings;
+  const del = el('button', {className: 'small', textContent: 'Delete'});
+  del.onclick = () => {
+    if (!confirm('Delete ' + (sel.name || sel.id) + '?')) return;
+    list.splice(list.indexOf(sel), 1);
+    sel = null; changed(); everything();
+  };
+  box.append(el('h2', {}, el('span', {textContent: sel.name || sel.id}), del));
+  const why = hidden(sel);
+  if (why) {
+    const go = el('button', {className: 'small', textContent: 'Show it'});
+    go.onclick = () => showIt(sel);
+    box.append(el('p', {id: 'why'}, why + ' ', go));
+  }
+  box.append(Form.build(D.schema, schemaOf(deco ? 'decorations' : 'buildings'), sel));
+}
+$('add').onclick = () => {
+  const name = prompt('The new building\'s id (small letters, digits and _):');
+  if (!name) return;
+  const entry = Object.assign(Form.blank(schemaOf('buildings')), {id: name, name: name.replace(/_/g, ' '), x: 20, y: 20, z: 0});
+  town.buildings.push(entry); setBuilt(name, true); sel = entry; changed(); everything();
+};
+$('adddec').onclick = () => {
+  const name = prompt('The new decoration\'s id (its picture is town/<town>/<id>):');
+  if (!name) return;
+  const entry = {id: name, x: 20, y: 20, z: 0};
+  town.decorations.push(entry); sel = entry; changed(); everything();
+};
+
+// ------------------------------------------------------------------ the Town Hall window
+let carried = null;
+function nameOf(id) { const b = byId(id) || town.unused.find(u => u.id === id); return b ? b.name : id + ' (unknown)'; }
+function chip(id, row) {
+  const c = el('span', {className: 'chip' + (byId(id) ? '' : ' unused'), textContent: nameOf(id), draggable: true, title: id});
+  c.ondragstart = e => { carried = {id, row}; e.dataTransfer.setData('text/plain', id); };
+  c.ondragover = e => { if (row !== 'tray') { e.preventDefault(); e.stopPropagation(); c.classList.add('drop-before'); } };
+  c.ondragleave = () => c.classList.remove('drop-before');
+  c.ondrop = e => { e.preventDefault(); e.stopPropagation(); place(row, town.hall[row].indexOf(id)); };
+  c.onclick = () => { const b = byId(id); if (b) select(b); };
+  return c;
+}
+function place(row, index) {
+  if (!carried) return;
+  if (carried.row !== 'tray') {
+    const from = town.hall[carried.row], i = from.indexOf(carried.id);
+    from.splice(i, 1);
+    if (carried.row === row && i < index) index--;
+  }
+  if (row !== 'tray') town.hall[row].splice(index < 0 ? town.hall[row].length : index, 0, carried.id);
+  carried = null; changed(); hall();
+}
+function zone(node, row) {
+  node.ondragover = e => { e.preventDefault(); node.classList.add('drop-end'); };
+  node.ondragleave = () => node.classList.remove('drop-end');
+  node.ondrop = e => { e.preventDefault(); node.classList.remove('drop-end'); place(row, -1); };
+}
+function hall() {
+  $('hall').replaceChildren(...town.hall.map((ids, row) => {
+    const r = el('div', {className: 'hall-row'}, el('span', {className: 'n', textContent: row + 1}), ...ids.map(id => chip(id, row)));
+    zone(r, row);
+    return r;
+  }));
+  const listed = new Set(town.hall.flat());
+  const tray = $('tray');
+  tray.replaceChildren(...[...town.buildings.filter(b => !b.upgrades), ...town.unused].map(b => b.id).filter(id => !listed.has(id)).map(id => chip(id, 'tray')));
+  zone(tray, 'tray');
+  $('unused').replaceChildren(Form.build(D.schema, D.schema.properties.towns.items.properties.unused, town.unused));
+}
+$('addrow').onclick = () => { town.hall.push([]); changed(); hall(); };
+
+$('town').onchange = () => pick($('town').value);
+$('zoom').onchange = redraw;
+$('boxes').onchange = redraw;
+$('all').onclick = () => { town.buildings.forEach(b => built[town.id].add(b.id)); everything(); };
+$('start').onclick = () => { built[town.id].clear(); everything(); };
+Page.init({tool: 'town', load, body: () => ({towns: D.towns, stamp: D.stamp})});
+</script>

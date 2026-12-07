@@ -1,0 +1,284 @@
+class_name LevelUpPool
+extends RefCounted
+## What a level-up gives, as in HoMM3: a primary skill by the class's odds, then a
+## choice of secondary skills (weighted by the class) and, while
+## Settings.level_up_spells is on, an extra: a rise of a spell already known,
+## left out when no spell can rise. New spells come from elsewhere, such as
+## shrines. Settings are in progression.json.
+##
+## Rolls come from the run's seed and the level, not from Rng's sequence, so when
+## a level is reached can't change what the spawner sends.
+
+const PATH := "res://data/progression.json"
+const CLASSES_PATH := "res://data/classes.json"
+const LEVEL_NAMES: Array[String] = ["Basic", "Advanced", "Expert", "Ultimate"]
+## The Ultimate one has no art of its own: AssetDB marks the Expert picture with a U.
+const SKILL_ICON_SUFFIXES: Array[String] = ["", "_advanced", "_expert", "_ultimate"]
+
+
+## The Hero class's entry in classes.json, or {} after an error.
+static func class_of(hero: Hero) -> Dictionary:
+	var classes: Variant = JsonFile.load_field(CLASSES_PATH, "classes")
+	if classes is Array:
+		for entry: Dictionary in classes:
+			if entry["id"] == hero.hero_class:
+				return entry
+	push_error("%s: no class with id '%s'" % [CLASSES_PATH, hero.hero_class])
+	return {}
+
+
+## Raises one primary skill by 1 and returns its id, or "".
+static func gain_primary(hero: Hero, level: int) -> String:
+	var entry := class_of(hero)
+	if entry.is_empty():
+		return ""
+	var odds: Dictionary = entry["primary_gain"]["to_level_9" if level <= 9 else "from_level_10"]
+	var names := odds.keys()
+	var chosen := _pick(names.map(func(n: String) -> float: return odds[n]), _roll(level, "primary"))
+	if chosen < 0:
+		return ""
+	var primary := hero.stats.base_primary_skills()
+	primary[names[chosen]] += 1
+	hero.stats.set_primary_skills(primary)
+	return names[chosen]
+
+
+## The choices for one level: skills, then the extras. Never the same thing
+## twice, nothing maxed or out of reach. A slot with nothing left for it is
+## left out, so it is [] once everything is learned. Skills banished in this
+## run (their ids) are never among them.
+static func offers(hero: Hero, level: int, banished: Array = []) -> Array:
+	var rules := JsonFile.load_dict(PATH)
+	var pool := candidates(hero, rules)
+	var skills := pool.filter(func(offer: Dictionary) -> bool:
+		return offer["kind"] == "skill" and not offer["id"] in banished)
+	var extras := pool.filter(func(offer: Dictionary) -> bool:
+		return offer["kind"] == "spell" and int(offer["from"]) > 0)
+	var result := _draw_skills(hero, skills, int(rules["skill_choices"]), rules,
+			func(index: int) -> float: return _roll(level, "offer%d" % index),
+			MageGuild.has(hero.town, "sure_upgrade"))
+	var drawn_extras := _draw(hero, extras, extra_choices(rules), rules,
+			func(index: int) -> float: return _roll(level, "extra%d" % index))
+	result.append_array(drawn_extras)
+	return result
+
+
+## A level-up's cards (shown) with the skill cards at the indexes in which drawn
+## again, as a reroll or banish does (MageGuild); the others stay where they
+## are. A new card is never one still shown or banished, and one of rejected
+## (ids turned down at this level-up) only when nothing else is left. A card
+## with nothing to take its place is left out. attempt keeps one redraw's rolls
+## from another's.
+static func redraw(hero: Hero, level: int, shown: Array, which: Array, attempt: int,
+		banished: Array = [], rejected: Array = []) -> Array:
+	var rules := JsonFile.load_dict(PATH)
+	var kept := shown.filter(func(offer: Dictionary) -> bool:
+		return offer["kind"] == "skill" and not shown.find(offer) in which)
+	var kept_ids := kept.map(func(offer: Dictionary) -> String: return offer["id"])
+	var pool := candidates(hero, rules).filter(func(offer: Dictionary) -> bool:
+		return offer["kind"] == "skill" and not offer["id"] in banished and not offer["id"] in kept_ids)
+	var fresh := pool.filter(func(offer: Dictionary) -> bool: return not offer["id"] in rejected)
+	var stale := pool.filter(func(offer: Dictionary) -> bool: return offer["id"] in rejected)
+	var roll := func(index: int) -> float: return _roll(level, "redraw%d_%d" % [attempt, index])
+	var rise_kept := kept.any(func(offer: Dictionary) -> bool: return int(offer["from"]) > 0)
+	var drawn := _draw_skills(hero, fresh, which.size(), rules, roll,
+			MageGuild.has(hero.town, "sure_upgrade") and not rise_kept)
+	var so_far := drawn.size()
+	drawn.append_array(_draw(hero, stale, which.size() - so_far, rules,
+			func(index: int) -> float: return roll.call(index + so_far)))
+	var result: Array = []
+	for i in shown.size():
+		if not i in which:
+			result.append(shown[i])
+		elif not drawn.is_empty():
+			result.append(drawn.pop_front())
+	return result
+
+
+## How many secondary skills the Hero can have: progression.json's skill_cap and
+## the slots researched in the Hero's Town's Mage Guild.
+static func skill_cap(hero: Hero) -> int:
+	return int(JsonFile.load_dict(PATH).get("skill_cap", 0)) + int(MageGuild.total(hero.town, "skill_slots"))
+
+
+## How many cards a level-up shows at most: fewer when no spell can rise.
+static func choice_count() -> int:
+	var rules := JsonFile.load_dict(PATH)
+	return int(rules["skill_choices"]) + extra_choices(rules)
+
+
+## Spell cards a level-up may show: none while Settings.level_up_spells is off.
+static func extra_choices(rules: Dictionary) -> int:
+	return int(rules["extra_choices"]) if Settings.level_up_spells else 0
+
+
+## Spells of one level the Hero could take now, by the level-up's rules (new
+## ones within Wisdom and the spell cap, known ones that can still rise), up to
+## count of them, drawn by the Town's chances. A new spell that is always
+## offered (Town Portal) comes first, once, and the rest are drawn. key keeps
+## one draw from another's. [] when there is nothing.
+static func spell_offers(hero: Hero, spell_level: int, count: int, key: String) -> Array:
+	var rules := JsonFile.load_dict(PATH)
+	var pool := candidates(hero, rules).filter(func(offer: Dictionary) -> bool:
+		return offer["kind"] == "spell" and int(SpellData.find(offer["id"])["spell_level"]) == spell_level)
+	var sure := pool.filter(func(offer: Dictionary) -> bool:
+		return int(offer["from"]) == 0 and SpellData.is_always_offered(SpellData.find(offer["id"])))
+	sure = sure.slice(0, mini(sure.size(), count))
+	for offer: Dictionary in sure:
+		pool.erase(offer)
+	return sure + _draw(hero, pool, count - sure.size(), rules, func(index: int) -> float:
+		return posmod(hash([Rng.current_seed, "spell_offers", key, index]), 1000000) / 1000000.0)
+
+
+## Secondary skills the Hero doesn't have and could learn now, by the level-up's
+## rules (the class's chances, room for one more), up to count of them (below
+## 0: all), each as its Basic level. key keeps one draw from another's. [] when
+## there is nothing.
+static func skill_offers(hero: Hero, count: int, key: String) -> Array:
+	var rules := JsonFile.load_dict(PATH)
+	var pool := candidates(hero, rules).filter(func(offer: Dictionary) -> bool:
+		return offer["kind"] == "skill" and int(offer["from"]) == 0)
+	return _draw(hero, pool, count if count >= 0 else pool.size(), rules, func(index: int) -> float:
+		return posmod(hash([Rng.current_seed, "skill_offers", key, index]), 1000000) / 1000000.0)
+
+
+# Up to count from the pool, each chosen by weight with roll(how many so far).
+static func _draw(hero: Hero, pool: Array, count: int, rules: Dictionary, roll: Callable) -> Array:
+	var luck := hero.stats.get_stat("luck")
+	var result: Array = []
+	while result.size() < count and not pool.is_empty():
+		# Luck evens out the weights, so rare things turn up more often.
+		var weights := pool.map(func(offer: Dictionary) -> float:
+			return pow(offer["weight"], 1.0 / (1.0 + luck * rules["luck_flatten"])))
+		var index := _pick(weights, roll.call(result.size()))
+		if index < 0:
+			break
+		result.append(pool[index])
+		pool.remove_at(index)
+	return result
+
+
+# Skill cards: as _draw, but with sure_upgrade the first is a rise of a skill the
+# Hero has, while one can rise (the Mage Guild's research, HoMM3's own rule).
+static func _draw_skills(hero: Hero, pool: Array, count: int, rules: Dictionary, roll: Callable,
+		sure_upgrade: bool) -> Array:
+	var result: Array = []
+	if sure_upgrade and count > 0:
+		var rises := pool.filter(func(offer: Dictionary) -> bool: return int(offer["from"]) > 0)
+		result = _draw(hero, rises, 1, rules, roll)
+		for offer: Dictionary in result:
+			pool.erase(offer)
+	var first := result.size()
+	result.append_array(_draw(hero, pool, count - first, rules,
+			func(index: int) -> float: return roll.call(index + first)))
+	return result
+
+
+## Everything that could be offered now, each with its weight.
+static func candidates(hero: Hero, rules: Dictionary) -> Array:
+	var result: Array = []
+	var known := hero.spellbook.ids()
+	var banned := ContentFilter.banned_spells(hero.town)
+	for spell: Dictionary in SpellData.all():
+		if spell["status"] != "enabled":
+			continue
+		var id: String = spell["id"]
+		var chance: float = spell["chance"].get(hero.town, 0)
+		# A spell the Town bans (its chance there is 0): with Settings.town_spell_bans
+		# off it can be offered too, as seldom as the rarest.
+		if id in banned and chance <= 0.0 and not Settings.town_spell_bans:
+			chance = 1.0
+		if id in known:
+			var level: int = hero.spellbook.get_spell(id).level
+			# A spell known only by its name (Town Portal) does the same at every
+			# level, so it is learned once and never offered again.
+			if level < SpellBase.top_level(spell) and not SpellData.is_name_only(spell):
+				result.append(_offer("spell", spell, level, maxf(chance, 1.0) * rules["owned_weight"]))
+		elif (chance > 0 or SpellData.is_always_offered(spell)) and known.size() < int(rules["spell_cap"]) \
+				and int(spell["spell_level"]) <= hero.stats.get_stat("max_spell_level"):
+			result.append(_offer("spell", spell, 0, maxf(chance, 1.0)))
+
+	var entry := class_of(hero)
+	var weights: Dictionary = entry.get("skill_weights", {})
+	# From the Hero's Town's Mage Guild: more room, and a skill offered more often.
+	var cap := int(rules["skill_cap"]) + int(MageGuild.total(hero.town, "skill_slots"))
+	var favored := MageGuild.favored(hero.town)
+	var favored_weight := MageGuild.total(hero.town, "favored_weight")
+	for skill: Dictionary in SkillManager.all():
+		if skill["status"] != "enabled":
+			continue
+		var id: String = skill["id"]
+		var weight: float = weights.get(id, 0)
+		var more := favored_weight if id == favored else 1.0
+		var level := hero.skills.level(id)
+		if level > 0:
+			if level < SkillManager.top_level(skill):
+				result.append(_offer("skill", skill, level, maxf(weight, 1.0) * rules["owned_weight"] * more))
+		elif weight > 0 and hero.skills.ids().size() < cap:
+			result.append(_offer("skill", skill, 0, weight * more))
+	return result
+
+
+## Gives the Hero what was chosen. The spell and skill managers do the work.
+static func apply(offer: Dictionary, hero: Hero, _experience: ExperienceManager) -> void:
+	match offer["kind"]:
+		"spell":
+			if offer["from"] == 0:
+				hero.spellbook.acquire(offer["id"])
+			else:
+				hero.spellbook.level_up(offer["id"])
+		"skill":
+			if offer["from"] == 0:
+				hero.skills.acquire(offer["id"])
+			else:
+				hero.skills.level_up(offer["id"])
+
+
+# One card: a skill or spell going from level (0 for a new one) to the next,
+# with its picture, the words for the change and what it does at that level.
+static func _offer(kind: String, data: Dictionary, level: int, weight: float) -> Dictionary:
+	var next := level + 1
+	var icon: String = "%s/%s" % [kind, data["id"]]
+	if kind == "skill":
+		icon += SKILL_ICON_SUFFIXES[next - 1]
+	var change: String = "New: " + LEVEL_NAMES[0] if level == 0 \
+			else "%s to %s" % [LEVEL_NAMES[level - 1], LEVEL_NAMES[next - 1]]
+	# What it does at the level offered, as the right-click card says.
+	var description: String = data.get("description", "")
+	if kind == "skill":
+		description = SkillManager.level_text(data, next)
+	elif SpellData.is_name_only(data):
+		description = ""
+	elif SpellData.level_texts(data).size() >= next:
+		description = SpellData.level_texts(data)[next - 1]
+	var offer := {"kind": kind, "id": data["id"], "name": SpellData.shown_name(data) if kind == "spell" else data["name"], "from": level, "to": next,
+			"change": change, "icon": icon, "weight": weight, "description": description}
+	if kind == "spell" and SpellData.is_name_only(data):
+		# Only its name is shown, with no level.
+		offer["name_only"] = true
+		offer["change"] = "New"
+	return offer
+
+
+# 0 up to 1, the same for the same seed, level and key.
+static func _roll(level: int, key: String) -> float:
+	return posmod(hash([Rng.current_seed, "level_up", level, key]), 1000000) / 1000000.0
+
+
+# Index chosen in proportion to the weights, or -1 if they are all zero.
+static func _pick(weights: Array, roll: float) -> int:
+	var total := 0.0
+	for weight: float in weights:
+		total += maxf(weight, 0.0)
+	if total <= 0.0:
+		return -1
+	var left := roll * total
+	var last := -1
+	for i in weights.size():
+		if weights[i] <= 0.0:
+			continue
+		last = i
+		if left < weights[i]:
+			break
+		left -= weights[i]
+	return last

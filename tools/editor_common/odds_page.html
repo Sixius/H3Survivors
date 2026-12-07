@@ -1,0 +1,517 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Odds and roles</title>
+<link rel="stylesheet" href="../common/base.css">
+<script src="../common/panels.js"></script>
+<link rel="stylesheet" href="../common/entries.css">
+<style>
+  #left { width: 300px; }
+  .mode { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
+  .mode button { text-align: left; }
+  .mode button.on { background: #8a6a2a; color: #fff; }
+  .opts { font-size: calc(12px * var(--text, 1)); color: #b8b09a; margin: 6px 0; }
+  .opts label { display: block; padding: 1px 0; }
+  .town { color: #f0d878; font-size: calc(12px * var(--text, 1)); margin: 10px 0 2px; border-bottom: 1px solid #554a36; }
+  .row img { width: 32px; height: 32px; }
+  #main > .pane { display: block; }
+  table.odds { border-collapse: collapse; font-size: calc(12px * var(--text, 1)); margin-bottom: 16px; }
+  .odds th, .odds td { border: 1px solid #3a342a; padding: 2px 5px; text-align: right; white-space: nowrap; }
+  .odds th { background: #26221c; color: #d8cfb4; font-weight: normal; position: sticky; top: 41px; z-index: 2; }
+  .odds thead tr:nth-child(2) th { top: calc(41px + var(--h1, 52px)); }
+  .odds th.sortable { cursor: pointer; } .odds th.sortable:hover { color: #fff; }
+  .odds th.sorted { color: #ffd040; }
+  .odds th.townhead img { height: 36px; image-rendering: pixelated; display: block; margin: 0 auto; }
+  .odds td.name, .odds th.name { text-align: left; position: sticky; left: 0; background: #1d1d1d; z-index: 1; }
+  .odds th.name { z-index: 3; background: #26221c; }
+  .odds td.name img { width: 22px; height: 22px; vertical-align: middle; margin-right: 4px; object-fit: contain; }
+  .odds td.cell { cursor: text; min-width: 46px; }
+  .odds td.cell.zero { color: #4a4438; }
+  .odds td.cell.changed { outline: 1px solid #ffd040; outline-offset: -2px; }
+  .odds td.cell input { width: 46px; padding: 0 2px; text-align: right; }
+  .odds tr.off td { opacity: .45; }
+  .odds tr.level td { background: #2c271f; color: #f0d878; text-align: left; font-weight: bold; position: static; }
+  .odds tr.total td { color: #8a8474; border-top: 2px solid #554a36; }
+  .odds td.mine { box-shadow: inset 0 0 0 2px #8fd08f; }
+  .odds col.hl, .odds td.hl { background-color: rgba(143, 208, 143, .08); }
+  .hero { display: flex; gap: 14px; align-items: flex-start; margin-bottom: 12px; }
+  .hero .facts div { margin: 2px 0; }
+  .side { display: flex; gap: 28px; flex-wrap: wrap; align-items: flex-start; }
+  .meter { display: inline-block; height: 9px; background: #c09a4a; vertical-align: middle; border-radius: 2px; }
+  .legend { color: #8a8474; font-size: calc(12px * var(--text, 1)); max-width: 110ch; margin: 0 0 10px; }
+  .tag-start { color: #8fd08f; font-size: calc(11px * var(--text, 1)); margin-left: 4px; }
+  .tag-always { color: #80c0ff; }
+  .odds tr.picked td { background: #4a3d24; }
+  .roles td.tier { text-align: left; vertical-align: top; padding: 3px 4px; }
+  .roles td.name img.townimg { height: 40px; display: block; image-rendering: pixelated; }
+  .cr { display: grid; grid-template-columns: 26px 1fr auto; grid-template-rows: auto auto; column-gap: 4px; padding: 2px 3px; margin: 1px 0; border-radius: 3px; border-left: 3px solid; min-width: 150px; }
+  .cr img { grid-row: span 2; width: 26px; height: 26px; object-fit: contain; }
+  .cr .cn { color: #e8e0c8; } .cr .ad { color: #8a8474; text-align: right; } .cr .rl { grid-column: 2 / 4; font-size: calc(11px * var(--text, 1)); }
+  .cr.attacker { border-color: #d06a4a; background: rgba(208, 106, 74, .12); } .cr.attacker .rl, th.attacker, td.count.attacker { color: #ff9a7a; }
+  .cr.defender { border-color: #5a90d0; background: rgba(90, 144, 208, .12); } .cr.defender .rl, th.defender, td.count.defender { color: #8ab8ff; }
+  .cr.support { border-color: #6ab06a; background: rgba(106, 176, 106, .12); } .cr.support .rl, th.support, td.count.support { color: #9ad89a; }
+  .roles td.count { font-size: calc(14px * var(--text, 1)); vertical-align: middle; }
+  .hero img.portrait { width: auto; height: 64px; }
+  .odds td.cell.banned { color: #d07a5a; background: rgba(160, 60, 40, .18); }
+  .odds tr.bans td { color: #d07a5a; text-align: left; white-space: normal; vertical-align: top; font-size: calc(11px * var(--text, 1)); }
+  .banlist { color: #d07a5a; margin: 4px 0; }
+</style>
+<div id="left">
+  <div class="mode">
+    <button id="m-skills" class="on">Skills by Hero class</button>
+    <button id="m-spells">Spells by Town</button>
+    <button id="m-hero">Town: Might or Magic</button>
+    <button id="m-roles">Creature roles by Town</button>
+  </div>
+  <div class="opts" id="opts"></div>
+  <input id="find" placeholder="Search Towns, classes, Heroes" style="width:100%">
+  <div id="list"></div>
+</div>
+<div id="main">
+  <div class="bar"><button id="save">Save</button><button id="revert">Revert</button><span class="state" id="state"></span></div>
+  <div class="pane">
+    <div class="notes" id="notes"></div>
+    <div id="body"></div>
+  </div>
+</div>
+<script src="../common/form.js"></script>
+<script src="../common/page.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => { const n = document.createElement(tag); Object.assign(n, props); n.append(...kids); return n; };
+const img = (src, props = {}) => { const i = el('img', {src, ...props}); i.onerror = () => { i.style.visibility = 'hidden'; }; return i; };
+// The highest level a skill rises to on level-up (Expert).
+const TOP = 3;
+const LEVELS = ['', 'Basic', 'Advanced', 'Expert'];
+// cls: the class picked on the left (a Town's Might or Magic Heroes);
+// heroPick: one of its Heroes, whose starting skills and spell count, or ''.
+let D = null, orig = null, mode = 'skills', show = 'share', sort = '', cls = '', heroPick = '';
+
+const pct = v => (v >= 9.95 ? v.toFixed(0) : v >= 0.05 ? v.toFixed(1) : v > 0 ? '<0.1' : '0') + '%';
+const town = id => D.towns.find(t => t.id === id) || {id, name: id};
+const inGame = s => s.status === 'enabled';
+const skillById = id => D.skills.find(s => s.id === id);
+const spellById = id => D.spells.find(s => s.id === id);
+// Each class's Town: towns.json's hero_classes, else the Town of most of its Heroes.
+function classTown(cls) {
+  const c = D.classes.find(x => x.id === cls);
+  const named = D.towns.find(t => Object.values(t.hero_classes || {}).includes(c && c.name));
+  if (named) return named.id;
+  const count = {};
+  for (const h of D.heroes) if (h.class === cls) count[h.town] = (count[h.town] || 0) + 1;
+  return Object.keys(count).sort((a, b) => count[b] - count[a])[0] || '';
+}
+function classesInOrder() {
+  const order = D.towns.map(t => t.id);
+  return D.classes.map(c => ({...c, town: classTown(c.id)}))
+    .sort((a, b) => (order.indexOf(a.town) + 99 * (a.town === '')) - (order.indexOf(b.town) + 99 * (b.town === ''))
+      || (side(a.id) === 'Magic') - (side(b.id) === 'Magic'));
+}
+// 'Might' or 'Magic': which of its Town's two classes it is (towns.json's hero_classes).
+function side(clsId) {
+  const c = D.classes.find(x => x.id === clsId);
+  for (const t of D.towns) for (const [key, name] of Object.entries(t.hero_classes || {}))
+    if (c && name === c.name) return key[0].toUpperCase() + key.slice(1);
+  return '';
+}
+const sideName = clsId => `${town(classTown(clsId)).name}: ${side(clsId) || '?'}`;
+
+async function load() {
+  D = await (await fetch('data')).json();
+  if (!Page.restoring) orig = JSON.parse(JSON.stringify(D));
+  if (!cls && mode === 'hero') cls = classesInOrder()[0].id;
+  opts(); list(); draw();
+  touched(true);
+}
+function touched(quiet) {
+  const b = body();
+  Object.keys(b.weights).length || Object.keys(b.chances).length ? Page.dirty() : Page.clean();
+  if (!quiet) { list(); draw(); }
+}
+function body() {
+  const weights = {}, chances = {};
+  for (const c of D.classes) {
+    const was = orig.classes.find(o => o.id === c.id).skill_weights;
+    for (const [k, v] of Object.entries(c.skill_weights)) if (was[k] !== v) (weights[c.id] ||= {})[k] = v;
+  }
+  for (const s of D.spells) {
+    const was = orig.spells.find(o => o.id === s.id).chance;
+    for (const [k, v] of Object.entries(s.chance)) if (was[k] !== v) (chances[s.id] ||= {})[k] = v;
+  }
+  return {weights, chances, stamps: D.stamps};
+}
+
+// ------------------------------------------------------------ the odds
+// Chance that each item is among the first k drawn, drawing by weight without
+// putting back, as LevelUpPool._draw does (no Luck).
+function amongFirst(weights, k) {
+  const ids = Object.keys(weights).filter(id => weights[id] > 0);
+  const result = Object.fromEntries(Object.keys(weights).map(id => [id, 0]));
+  const walk = (left, p, depth) => {
+    if (depth === k || !left.length) return;
+    const total = left.reduce((sum, id) => sum + weights[id], 0);
+    for (const id of left) {
+      const q = p * weights[id] / total;
+      result[id] += q;
+      walk(left.filter(x => x !== id), q, depth + 1);
+    }
+  };
+  walk(ids, 1, 0);
+  for (const id in result) result[id] *= 100;
+  return result;
+}
+// Percent of the weight, or of the first cards, per id.
+function odds(weights, k) {
+  if (show === 'first') return amongFirst(weights, Math.min(k, 4));
+  const total = Object.values(weights).reduce((a, b) => a + Math.max(b, 0), 0);
+  return Object.fromEntries(Object.entries(weights).map(([id, w]) => [id, total > 0 ? 100 * Math.max(w, 0) / total : 0]));
+}
+// Skills in the game a class is never offered: a weight of 0 (HoMM3's bans).
+const banned = c => D.skills.filter(s => inGame(s) && !(c.skill_weights[s.id] > 0));
+// A class's weights for skills in the game.
+const classWeights = c => Object.fromEntries(D.skills.filter(inGame).map(s => [s.id, c.skill_weights[s.id] || 0]));
+// The chances of a Town's new spells of one level in the game (Town Portal
+// comes first and is not drawn).
+const levelChances = (townId, level) => Object.fromEntries(D.spells.filter(s => inGame(s) && s.spell_level === level && !s.always_offered)
+  .map(s => [s.id, s.chance[townId] || 0]));
+
+function heat(td, value, max) {
+  const a = max > 0 ? Math.min(1, value / max) : 0;
+  td.style.background = value > 0 ? `rgba(192, 154, 74, ${(0.08 + a * 0.6).toFixed(3)})` : '';
+}
+// A cell showing the number (or its odds) that edits the number when clicked.
+function cell(get, put, shown, max, changed, banned = false) {
+  const value = get();
+  const td = el('td', {className: 'cell' + (value > 0 ? '' : banned ? ' banned' : ' zero') + (changed ? ' changed' : '')});
+  td.textContent = banned && value <= 0 ? (show === 'raw' ? '0 banned' : 'banned') : show === 'raw' ? String(value) : pct(shown);
+  td.title = `number in the data: ${value}` + (show === 'raw' ? '' : `\n${pct(shown)}`);
+  heat(td, show === 'raw' ? value : shown, max);
+  td.onclick = () => {
+    if (td.querySelector('input')) return;
+    const input = el('input', {type: 'number', min: 0, step: 1, value});
+    td.replaceChildren(input);
+    input.focus(); input.select();
+    const done = keep => {
+      const v = Number(input.value);
+      if (keep && input.value !== '' && v >= 0 && v !== value) { put(Math.round(v)); touched(); } else draw();
+    };
+    input.onblur = () => done(true);
+    input.onkeydown = e => { if (e.key === 'Enter') input.blur(); if (e.key === 'Escape') { input.onblur = null; done(false); } };
+  };
+  return td;
+}
+
+// ------------------------------------------------------------ pages
+function opts() {
+  const box = $('opts');
+  box.replaceChildren();
+  const k = D.rules.skill_choices;
+  const choices = mode === 'spells'
+    ? [['share', 'Share of its spell level, by Town'], ['raw', 'The chance numbers (spells.json)']]
+    : [['share', 'Share of the class\'s weight'], ['first', `Among a level-up's ${k} skill cards`], ['raw', 'The weights (classes.json)']];
+  if (!choices.some(([v]) => v === show)) show = 'share';
+  for (const [value, text] of choices) {
+    const r = el('input', {type: 'radio', name: 'show', checked: show === value});
+    r.onchange = () => { show = value; draw(); };
+    box.append(el('label', {}, r, ' ' + text));
+  }
+  $('find').style.display = mode === 'spells' || mode === 'roles' ? 'none' : '';
+  box.style.display = mode === 'hero' || mode === 'roles' ? 'none' : '';
+}
+function list() {
+  const box = $('list');
+  box.replaceChildren();
+  if (mode === 'spells' || mode === 'roles') return;
+  const find = $('find').value.toLowerCase();
+  let shownTown = null;
+  for (const c of classesInOrder()) {
+    const heroes = D.heroes.filter(h => h.class === c.id);
+    const words = [sideName(c.id), c.name, ...heroes.map(h => h.name)].join(' ').toLowerCase();
+    if (find && !words.includes(find)) continue;
+    if (c.town !== shownTown) { shownTown = c.town; box.append(el('div', {className: 'town', textContent: town(c.town).name})); }
+    const r = el('div', {className: 'row' + (cls === c.id ? ' sel' : '')},
+      img('art/town/' + c.town + '/portrait.png'), el('span', {className: 'name', textContent: `${side(c.id) || '?'}: ${c.name}`}),
+      el('span', {className: 'tag', textContent: heroes.length + ' Heroes'}));
+    r.onclick = () => {
+      cls = mode === 'hero' || cls !== c.id ? c.id : '';
+      heroPick = '';
+      list(); draw();
+    };
+    box.append(r);
+  }
+}
+function draw() {
+  const box = $('body');
+  box.replaceChildren();
+  if (mode === 'skills') skillsTable(box);
+  else if (mode === 'spells') spellsTable(box);
+  else if (mode === 'roles') rolesTable(box);
+  else heroPage(box);
+  const head = box.querySelector('thead tr');
+  if (head) box.style.setProperty('--h1', head.getBoundingClientRect().height + 'px');
+}
+
+function skillsTable(box) {
+  const k = D.rules.skill_choices;
+  box.append(el('h1', {textContent: 'Secondary skills by Hero class'}),
+    el('p', {className: 'legend', textContent: (show === 'first'
+      ? `The chance a skill is among the ${k} skill cards of a level-up for a Hero who has no skills yet (progression.json, skill_choices), drawn by weight as the game draws them.`
+      : 'Each skill\'s share of the class\'s weight: the chance it is the first skill card of a level-up for a Hero who has no skills yet.')
+      + ' A skill the Hero has comes back as a rise (its weight, at least 1, times owned_weight). A weight of 0 bans the skill for the class (as HoMM3 bans Necromancy outside Necropolis): it is marked banned and never offered, though a Hero who starts with it can still raise it. Banish in the Mage Guild takes a skill out for one run only. Skills not in the game are greyed and left out. Click a number to change the weight; a column\'s name sorts by it. Pick the Might or Magic Heroes of a Town on the left to mark their column.'}));
+  const classes = classesInOrder();
+  const shares = Object.fromEntries(classes.map(c => [c.id, odds(classWeights(c), k)]));
+  const max = Math.max(...Object.values(shares).flatMap(s => Object.values(s)), 1);
+  const maxRaw = Math.max(...classes.flatMap(c => Object.values(c.skill_weights)), 1);
+  const table = el('table', {className: 'odds'});
+  const head1 = el('tr', {}, el('th', {className: 'name', rowSpan: 2, textContent: 'Skill'}));
+  const head2 = el('tr');
+  let i = 0;
+  while (i < classes.length) {
+    const t = classes[i].town;
+    let span = 0;
+    while (i + span < classes.length && classes[i + span].town === t) span++;
+    head1.append(el('th', {className: 'townhead', colSpan: span, title: town(t).name}, img('art/town/' + t + '/portrait.png'), town(t).name || '?'));
+    for (const c of classes.slice(i, i + span)) {
+      const th = el('th', {className: 'sortable' + (sort === c.id ? ' sorted' : '') + (cls === c.id ? ' hl' : ''), textContent: `${c.name} · ${side(c.id) || '?'}`,
+        title: 'Heroes: ' + D.heroes.filter(h => h.class === c.id).map(h => h.name).join(', ')});
+      th.onclick = () => { sort = sort === c.id ? '' : c.id; draw(); };
+      head2.append(th);
+    }
+    i += span;
+  }
+  table.append(el('thead', {}, head1, head2));
+  const tbody = el('tbody');
+  const skills = [...D.skills].sort((a, b) => (inGame(b) - inGame(a))
+    || (sort ? (shares[sort][b.id] || 0) - (shares[sort][a.id] || 0) || (D.classes.find(c => c.id === sort).skill_weights[b.id] || 0) - (D.classes.find(c => c.id === sort).skill_weights[a.id] || 0) : 0)
+    || a.name.localeCompare(b.name));
+  for (const s of skills) {
+    const tr = el('tr', {className: inGame(s) ? '' : 'off'});
+    const name = el('td', {className: 'name'}, img('art/skill/' + s.id + '.png'), s.name);
+    tr.append(name);
+    for (const c of classes) {
+      const td = cell(() => c.skill_weights[s.id] || 0, v => { c.skill_weights[s.id] = v; },
+        shares[c.id][s.id] || 0, show === 'raw' ? maxRaw : max,
+        (orig.classes.find(o => o.id === c.id).skill_weights[s.id] || 0) !== (c.skill_weights[s.id] || 0), inGame(s));
+      if (cls === c.id) td.classList.add('hl');
+      tr.append(td);
+    }
+    tbody.append(tr);
+  }
+  const total = el('tr', {className: 'total'}, el('td', {className: 'name', textContent: 'Total weight (in the game)'}));
+  for (const c of classes) total.append(el('td', {textContent: Object.values(classWeights(c)).reduce((a, b) => a + b, 0)}));
+  tbody.append(total);
+  const bans = el('tr', {className: 'bans'}, el('td', {className: 'name', textContent: 'Banned (never offered)'}));
+  for (const c of classes) bans.append(el('td', {textContent: banned(c).map(s => s.name).join(', ') || 'none'}));
+  tbody.append(bans);
+  table.append(tbody);
+  box.append(table);
+}
+
+function spellsTable(box) {
+  box.append(el('h1', {textContent: 'Spells by Town'}),
+    el('p', {className: 'legend', textContent: 'The game draws a new spell one spell level at a time (shrines, the Mage Guild), each by its Town\'s chance (spells.json, chance), within Wisdom\'s highest level and the spell cap (' + D.rules.spell_cap + '). The share is a spell\'s part of its level\'s chances for that Town; 0 means never offered there. Town Portal is always offered first, and not drawn. A known spell that can rise comes back by its chance (at least 1) times owned_weight. Spells not in the game are greyed and left out. Click a number to change it; a Town sorts by it.'}));
+  const table = el('table', {className: 'odds'});
+  const head = el('tr', {}, el('th', {className: 'name', textContent: 'Spell'}), el('th', {textContent: 'School'}));
+  for (const t of D.towns) {
+    const th = el('th', {className: 'townhead sortable' + (sort === t.id ? ' sorted' : ''), title: t.name}, img('art/town/' + t.id + '/portrait.png'), t.name);
+    th.onclick = () => { sort = sort === t.id ? '' : t.id; draw(); };
+    head.append(th);
+  }
+  table.append(el('thead', {}, head));
+  const tbody = el('tbody');
+  const levels = [...new Set(D.spells.map(s => s.spell_level))].sort((a, b) => a - b);
+  const maxRaw = Math.max(...D.spells.flatMap(s => Object.values(s.chance || {})), 1);
+  for (const level of levels) {
+    const shares = Object.fromEntries(D.towns.map(t => [t.id, odds(levelChances(t.id, level), 1)]));
+    const max = Math.max(...Object.values(shares).flatMap(s => Object.values(s)), 1);
+    tbody.append(el('tr', {className: 'level'}, el('td', {colSpan: 2 + D.towns.length, textContent: 'Level ' + level})));
+    const spells = D.spells.filter(s => s.spell_level === level).sort((a, b) => (inGame(b) - inGame(a))
+      || (sort ? (b.chance[sort] || 0) - (a.chance[sort] || 0) : 0) || a.name.localeCompare(b.name));
+    for (const s of spells) {
+      const tr = el('tr', {className: inGame(s) ? '' : 'off'},
+        el('td', {className: 'name'}, img('art/spell/' + s.id + '.png'), s.name, s.always_offered ? el('span', {className: 'tag-start tag-always', textContent: 'always offered'}) : ''),
+        el('td', {textContent: s.school || ''}));
+      for (const t of D.towns) {
+        tr.append(cell(() => s.chance[t.id] || 0, v => { s.chance[t.id] = v; }, shares[t.id][s.id] || 0, show === 'raw' ? maxRaw : max,
+          (orig.spells.find(o => o.id === s.id).chance[t.id] || 0) !== (s.chance[t.id] || 0)));
+      }
+      tbody.append(tr);
+    }
+  }
+  table.append(tbody);
+  box.append(table);
+}
+
+// A Town's Might or Magic Heroes (one class): the skills they are offered on a
+// level-up and their Town's new spells, alike for all of them. One of its
+// Heroes picked adds what that Hero starts with: the starting skills come back
+// as rises, the starting spell is never offered new.
+function heroPage(box) {
+  const c = D.classes.find(x => x.id === cls);
+  if (!c) return;
+  const townId = classTown(c.id);
+  const heroes = D.heroes.filter(x => x.class === c.id);
+  const h = heroes.find(x => x.id === heroPick);
+  const k = D.rules.skill_choices;
+  const starts = h ? Object.fromEntries((h.starting_skills || []).map(s => [s.id, s.level])) : {};
+  const weights = {};
+  for (const s of D.skills.filter(inGame)) {
+    const w = c.skill_weights[s.id] || 0;
+    if (starts[s.id]) { if (starts[s.id] < TOP) weights[s.id] = Math.max(w, 1) * D.rules.owned_weight; }
+    else weights[s.id] = w;
+  }
+  const share = odds(weights, k);
+  const first = amongFirst(weights, Math.min(k, 4));
+  const startText = x => [...(x.starting_skills || []).map(s => `${LEVELS[s.level] || ''} ${(skillById(s.id) || {name: s.id}).name}`),
+    x.starting_spell ? (spellById(x.starting_spell) || {name: x.starting_spell}).name : ''].filter(Boolean).join(', ') || 'nothing';
+  box.append(el('div', {className: 'hero'}, img('art/town/' + townId + '/portrait.png', {className: 'portrait'}),
+    el('div', {className: 'facts'}, el('h1', {textContent: `${town(townId).name}: ${side(c.id) || '?'} Heroes`}),
+      el('div', {textContent: `${c.name}s: ${heroes.length} Heroes. They are offered the same skills (the ${c.name}'s weights) and spells (${town(townId).name}'s chances).`}),
+      el('div', {textContent: h ? `Shown for ${h.name}, who starts with ${startText(h)}.` : 'Shown for a Hero who starts with nothing; pick a Hero below to count what they start with.'}))));
+  const bannedHere = banned(c).filter(s => !starts[s.id]);
+  box.append(el('div', {className: 'banlist', textContent: `Banned for the ${c.name}: ` + (bannedHere.map(s => s.name).join(', ') || 'none')
+    + (banned(c).some(s => starts[s.id]) ? ` (${h.name} starts with ${banned(c).filter(s => starts[s.id]).map(s => s.name).join(', ')}, which can still rise)` : '')}));
+  // The Heroes of the class, with what sets them apart: what they start with.
+  const ht = el('table', {className: 'odds'});
+  ht.append(el('thead', {}, el('tr', {}, el('th', {className: 'name', textContent: 'Hero'}), el('th', {textContent: 'Starting skills'}),
+    el('th', {textContent: 'Starting spell'}))));
+  const hb = el('tbody');
+  for (const x of heroes) {
+    const tr = el('tr', {className: (x.status === 'enabled' ? '' : 'off') + (x.id === heroPick ? ' picked' : ''), style: 'cursor:pointer',
+      title: x.id === heroPick ? 'Click again for a Hero who starts with nothing' : 'Click to count what this Hero starts with'},
+      el('td', {className: 'name'}, img('art/hero/' + x.id + '/portrait_small.png'), x.name),
+      el('td', {style: 'text-align:left', textContent: (x.starting_skills || []).map(s => `${LEVELS[s.level] || ''} ${(skillById(s.id) || {name: s.id}).name}`).join(', ') || 'none'}),
+      el('td', {style: 'text-align:left', textContent: x.starting_spell ? (spellById(x.starting_spell) || {name: x.starting_spell}).name : 'none'}));
+    tr.onclick = () => { heroPick = heroPick === x.id ? '' : x.id; draw(); };
+    hb.append(tr);
+  }
+  ht.append(hb);
+  box.append(el('p', {className: 'legend', textContent: `The first level-up as the game draws it: a skill the Hero has comes back as a rise (weight at least 1, times owned_weight), the rest by the ${c.name}'s weights. Odds change as the Hero learns skills and spells, and with the Mage Guild's favored skill and Luck. Spells: ${town(townId).name}'s chances, one spell level at a time.`}));
+  const sk = el('table', {className: 'odds'});
+  sk.append(el('thead', {}, el('tr', {}, el('th', {className: 'name', textContent: 'Skill'}), el('th', {textContent: 'Weight'}),
+    el('th', {textContent: 'Share'}), el('th', {textContent: `In ${k} cards`}), el('th', {textContent: ''}))));
+  const skBody = el('tbody');
+  const ids = Object.keys(weights).sort((a, b) => weights[b] - weights[a] || skillById(a).name.localeCompare(skillById(b).name));
+  for (const id of ids) {
+    const s = skillById(id);
+    const name = el('td', {className: 'name'}, img('art/skill/' + id + '.png'), s.name);
+    if (starts[id]) name.append(el('span', {className: 'tag-start', textContent: `rise from ${LEVELS[starts[id]]}`}));
+    if (!(weights[id] > 0)) {
+      skBody.append(el('tr', {className: 'bans'}, name, el('td', {colSpan: 4, textContent: 'banned: never offered'})));
+      continue;
+    }
+    skBody.append(el('tr', {}, name, el('td', {textContent: +weights[id].toFixed(2)}),
+      el('td', {textContent: pct(share[id])}), el('td', {textContent: pct(first[id])}),
+      el('td', {}, el('span', {className: 'meter', style: `width:${Math.round(first[id] * 1.2)}px`}))));
+  }
+  sk.append(skBody);
+  const sp = el('table', {className: 'odds'});
+  sp.append(el('thead', {}, el('tr', {}, el('th', {className: 'name', textContent: 'Spell'}), el('th', {textContent: 'Chance'}),
+    el('th', {textContent: 'Share of level'}), el('th', {textContent: ''}))));
+  const spBody = el('tbody');
+  for (const level of [...new Set(D.spells.map(s => s.spell_level))].sort((a, b) => a - b)) {
+    const chances = levelChances(townId, level);
+    const known = h && h.starting_spell in chances ? h.starting_spell : '';
+    if (known) delete chances[known];
+    const shares = odds(chances, 1);
+    const rows = Object.keys(chances).filter(id => chances[id] > 0).sort((a, b) => chances[b] - chances[a]);
+    const always = D.spells.filter(s => inGame(s) && s.spell_level === level && s.always_offered);
+    spBody.append(el('tr', {className: 'level'}, el('td', {colSpan: 4, textContent: `Level ${level}` + (rows.length ? '' : ': none')})));
+    for (const s of always) spBody.append(el('tr', {}, el('td', {className: 'name'}, img('art/spell/' + s.id + '.png'), s.name),
+      el('td', {colSpan: 3, className: 'tag-always', style: 'text-align:left', textContent: 'always offered first'})));
+    if (known) spBody.append(el('tr', {}, el('td', {className: 'name'}, img('art/spell/' + known + '.png'), spellById(known).name),
+      el('td', {colSpan: 3, className: 'tag-start', style: 'text-align:left', textContent: `${h.name} starts with it`})));
+    for (const id of rows) {
+      const s = spellById(id);
+      spBody.append(el('tr', {}, el('td', {className: 'name'}, img('art/spell/' + id + '.png'), s.name),
+        el('td', {textContent: chances[id]}), el('td', {textContent: pct(shares[id])}),
+        el('td', {}, el('span', {className: 'meter', style: `width:${Math.round(shares[id] * 1.2)}px`}))));
+    }
+  }
+  sp.append(spBody);
+  box.append(el('div', {className: 'side'},
+    el('div', {}, el('h2', {textContent: 'Secondary skills'}), sk),
+    el('div', {}, el('h2', {textContent: `Spells (${town(townId).name})`}), sp),
+    el('div', {}, el('h2', {textContent: `The ${c.name}s`}), ht)));
+}
+
+// As AllyManager.role_for: shooters support; otherwise Attack against Defense,
+// a tie by level. [role, why].
+function roleOf(c) {
+  if ((c.flags || []).includes('ranged')) return ['support', 'shoots'];
+  if (c.att !== c.def) return c.att > c.def ? ['attacker', 'Attack above Defense'] : ['defender', 'Defense above Attack'];
+  return c.level <= D.ties_up_to_level ? ['defender', `a tie at level ${c.level} (up to ${D.ties_up_to_level}: defender)`]
+    : ['attacker', `a tie at level ${c.level} (above ${D.ties_up_to_level}: attacker)`];
+}
+const ROLE_NAMES = {attacker: 'Attacker', defender: 'Defender', support: 'Support'};
+function creatureLine(id) {
+  const c = D.creatures.find(x => x.id === id);
+  if (!c) return el('div', {className: 'cr', textContent: id || ''});
+  const [role, why] = roleOf(c);
+  return el('div', {className: 'cr ' + role, title: `${c.name}: ${ROLE_NAMES[role]}, ${why}. Attack ${c.att}, Defense ${c.def}.`},
+    img('art/ui/creature_small/' + c.id + '.png'),
+    el('span', {className: 'cn', textContent: c.name}),
+    el('span', {className: 'ad', textContent: `${c.att}/${c.def}`}),
+    el('span', {className: 'rl', textContent: ROLE_NAMES[role]}));
+}
+function rolesTable(box) {
+  box.append(el('h1', {textContent: 'Creature roles by Town'}),
+    el('p', {className: 'legend', textContent: `How the Hero's allies play each creature (AllyManager.role_for): a shooter is Support; otherwise Attack above Defense makes an Attacker and Defense above Attack a Defender; a tie makes a Defender up to level ${D.ties_up_to_level} and an Attacker above it (balance.json, allies.defender_ties_up_to_level). Numbers are Attack/Defense (creatures_h3.json, changed in the Creatures tab). Hover a creature for why.`}));
+  const table = el('table', {className: 'odds roles'});
+  const head = el('tr', {}, el('th', {className: 'name', textContent: 'Town'}));
+  for (let tier = 1; tier <= 7; tier++) head.append(el('th', {textContent: 'Level ' + tier}));
+  for (const r of ['attacker', 'defender', 'support']) head.append(el('th', {className: 'count ' + r, textContent: ROLE_NAMES[r] + 's'}));
+  table.append(el('thead', {}, head));
+  const tbody = el('tbody');
+  const all = {attacker: 0, defender: 0, support: 0};
+  for (const t of D.towns) {
+    const tr = el('tr', {}, el('td', {className: 'name'}, img('art/town/' + t.id + '/portrait.png', {className: 'townimg'}), el('div', {textContent: t.name})));
+    const count = {attacker: 0, defender: 0, support: 0};
+    for (let tier = 1; tier <= 7; tier++) {
+      const entry = (t.creatures || []).find(x => x.tier === tier) || {};
+      const td = el('td', {className: 'tier'});
+      for (const id of [entry.base, entry.upgraded]) {
+        td.append(creatureLine(id));
+        const c = D.creatures.find(x => x.id === id);
+        if (c) { count[roleOf(c)[0]]++; all[roleOf(c)[0]]++; }
+      }
+      tr.append(td);
+    }
+    for (const r of ['attacker', 'defender', 'support']) tr.append(el('td', {className: 'count ' + r, textContent: count[r]}));
+    tbody.append(tr);
+  }
+  const neutral = D.creatures.filter(c => c.town === 'neutral').sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
+  if (neutral.length) {
+    const count = {attacker: 0, defender: 0, support: 0};
+    const tr = el('tr', {}, el('td', {className: 'name', textContent: 'Neutral'}));
+    for (let tier = 1; tier <= 7; tier++) {
+      const td = el('td', {className: 'tier'});
+      for (const c of neutral.filter(x => x.level === tier)) { td.append(creatureLine(c.id)); count[roleOf(c)[0]]++; }
+      tr.append(td);
+    }
+    for (const r of ['attacker', 'defender', 'support']) tr.append(el('td', {className: 'count ' + r, textContent: count[r]}));
+    tbody.append(tr);
+  }
+  const total = el('tr', {className: 'total'}, el('td', {className: 'name', textContent: 'All Towns'}), el('td', {colSpan: 7}));
+  for (const r of ['attacker', 'defender', 'support']) total.append(el('td', {className: 'count ' + r, textContent: all[r]}));
+  tbody.append(total);
+  table.append(tbody);
+  box.append(table);
+}
+
+for (const [id, m] of [['m-skills', 'skills'], ['m-spells', 'spells'], ['m-hero', 'hero'], ['m-roles', 'roles']]) {
+  $(id).onclick = () => {
+    mode = m; sort = '';
+    if (mode === 'hero' && !cls) cls = classesInOrder()[0].id;
+    document.querySelectorAll('.mode button').forEach(b => b.classList.toggle('on', b.id === id));
+    opts(); list(); draw();
+  };
+}
+$('find').oninput = list;
+// A link can open a page: #mode=spells, #mode=hero&class=necromancer&hero=sandro.
+const wanted = new URLSearchParams(location.hash.slice(1));
+if (wanted.get('class')) cls = wanted.get('class');
+if (wanted.get('hero')) heroPick = wanted.get('hero');
+if (wanted.get('mode')) { const b = $('m-' + (wanted.get('mode') === 'spells' ? 'spells' : wanted.get('mode') === 'hero' ? 'hero' : wanted.get('mode') === 'roles' ? 'roles' : 'skills')); mode = wanted.get('mode'); document.querySelectorAll('.mode button').forEach(x => x.classList.toggle('on', x === b)); }
+Page.init({tool: 'odds', load, body});
+</script>

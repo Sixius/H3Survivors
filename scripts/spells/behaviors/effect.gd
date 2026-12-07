@@ -1,0 +1,468 @@
+extends SpellBase
+## No damage: a spell that lasts for duration. Its target (in rules()) says who:
+## - "hero": hero_stat ({stat, kind}; move_speed by percent without it) changes
+##   by effect. With heal in base it heals instead: per_power x Spell Power +
+##   heal Hit Points, cast only while the Hero is hurt.
+## - "allies": the Hero's stacks get the ally values (Ally.buff). With all at 0
+##   one stack, chosen by Settings.one_stack_target; with all at 1 every one.
+##   roles, if given, limits which stacks can take it. slayer_attack is Attack
+##   against the creatures in the first slayer_kinds lists of the spell's
+##   slayer_kinds.
+## - "creatures": enemies within range of the Hero get creature_effect. With all
+##   at 0 the nearest (or with pick "toughest" the one with the most Hit
+##   Points); with all at 1 every one in a circle of radius area, laid where the
+##   most of them stand within range.
+
+## What a stack can be given; a value left out is 0.
+const ALLY_VALUES: Array[String] = ["attack", "defense", "speed", "max_damage", "damage_bonus",
+		"slow_bonus", "flyer_slow", "luck", "morale"]
+## How many enemies are tried as the circle's middle, nearest first. Caps the
+## cost in a crowd.
+const CROWD_CANDIDATES := 24
+## Long enough to outlast any run.
+const PERMANENT_SECONDS := 1000000.0
+## Ultimate Disrupting Ray: how wide the ray is that goes on through its target.
+const RAY_WIDTH := 16.0
+## What each creature_effect does to an enemy, with effect as its strength.
+## slow: speed change (-0.25 is 25% slower). curse: only the bottom of its damage
+## range, less effect. weakness: effect less damage. blind: stands still until
+## hurt. disrupt: effect less Defense for good, adding up. forget: shooters
+## only, whose shots do effect less (at 1 they come to fight hand to hand).
+## misfortune: luck lowered by effect, so blows may land weak. sorrow: morale
+## lowered by effect, so blows may be let go by. berserk: attacks the nearest
+## other creature within seek instead of the Hero; bosses and those already
+## berserk can't be given it.
+const CREATURE_EFFECTS: Array[String] = ["slow", "curse", "weakness", "blind", "disrupt", "forget",
+		"misfortune", "sorrow", "berserk"]
+
+var _hero_until := 0.0
+## The effect last cast is still on until this time.
+var _lasts_until := 0.0
+## The game's animation on the Hero, which has to follow as they ride.
+var _on_hero: SpellEffect
+## Stacks given the spell, so removing it can take it back.
+var _stacks: Array[Ally] = []
+## Ultimate Cure: Hit Points still to come each second, until that time.
+var _linger_rate := 0.0
+var _linger_until := 0.0
+
+
+## block is a spell entry or its on_creatures block.
+static func needs(block: Dictionary) -> Array[String]:
+	var result: Array[String] = []
+	match block.get("target"):
+		"hero":
+			result.assign(["heal", "per_power"] if block.get("base", {}).has("heal") else ["duration", "effect"])
+		"allies":
+			result.assign(["duration", "all"])
+		_:
+			result.assign(["range", "all"])
+			var kind: String = block.get("creature_effect", "slow")
+			if kind != "disrupt":
+				result.append_array(["area", "duration"])
+			if kind == "berserk":
+				result.append("seek")
+			elif kind != "blind":
+				result.append("effect")
+	return result
+
+
+# The Hero hurt (for a heal), a stack that can take it, or an enemy in range.
+func has_target() -> bool:
+	match rules().get("target"):
+		"hero":
+			return not _heals() or hero.hp < hero.max_hp()
+		"allies":
+			return not _eligible().is_empty()
+	return not _enemies().is_empty()
+
+
+# Busy while the last cast's effect lasts.
+func is_busy() -> bool:
+	return GameClock.now() < _lasts_until
+
+
+# Haste, Bless and the rest wait for their last cast to wear off: casting again
+# would only start it over. Heals and spells on enemies don't wait.
+func holds_back() -> bool:
+	var target: String = rules().get("target", "")
+	return (target == "allies" or (target == "hero" and not _heals())) and is_busy()
+
+
+# Casts it on the Hero, the stacks or the enemies, as its target says.
+func fire() -> bool:
+	var done := false
+	match rules().get("target"):
+		"hero":
+			done = _on_the_hero()
+		"allies":
+			done = _on_stacks()
+		_:
+			done = _on_enemies()
+	if not done:
+		return false
+	if _kind() != "disrupt" and not _heals():
+		var permanent: bool = rules().get("target") == "allies" and stat("permanent") > 0.0
+		_lasts_until = GameClock.now() + (PERMANENT_SECONDS if permanent else stat("duration"))
+	play_cast_sound()
+	return true
+
+
+# Each frame: Ultimate Cure's slow healing, the animation following the Hero,
+# the Hero's effect running out, and a permanent spell reaching new stacks.
+func update(delta: float) -> void:
+	if _linger_rate > 0.0:
+		if GameClock.now() >= _linger_until or not hero.is_alive():
+			_linger_rate = 0.0
+		else:
+			hero.heal(_linger_rate * delta, "spell/" + id)
+	if _on_hero != null:
+		# The pool takes the node back when the animation ends.
+		if _on_hero.is_inside_tree():
+			_on_hero.position = hero.position
+		else:
+			_on_hero = null
+	if _hero_until > 0.0 and GameClock.now() >= _hero_until:
+		_end_on_hero()
+	_keep_on_stacks()
+
+
+# Takes the spell off the Hero and every stack it was given to.
+func clear() -> void:
+	_end_on_hero()
+	for ally in _stacks:
+		if is_instance_valid(ally):
+			ally.remove_buff(_source())
+	_stacks.clear()
+
+
+# Heals the Hero, or puts the spell's stat change on them for its duration,
+# with its animation (or ring).
+func _on_the_hero() -> bool:
+	var feel := JsonFile.feel("spells")
+	if _heals():
+		if hero.hp >= hero.max_hp():
+			return false
+		hero.heal(_heal_amount(), "spell/" + id)
+		# Ultimate: as much again, spread over linger seconds.
+		if stat("linger") > 0.0:
+			_linger_rate = _heal_amount() / stat("linger")
+			_linger_until = GameClock.now() + stat("linger")
+		var healing := manager.animate(art("effect"), hero.position, Vector2.ZERO, 0.0, hero)
+		if healing == null:
+			_ring_on_hero(feel)
+		else:
+			# At full size it dwarfed the rider.
+			healing.scale_by(float(feel.get("hero_heal_scale", 1.0)))
+			# Higher, on the rider and not at the horse's feet, and in front of
+			# them.
+			healing.lift(float(feel.get("hero_heal_lift", 0.0)))
+			healing.z_index = 1
+		return true
+	# The option may have moved it here from the stacks since the last cast.
+	clear()
+	var changes: Dictionary = rules().get("hero_stat", {"stat": "move_speed", "kind": "percent"})
+	# A specialty in this spell (Xsi's Stone Skin) counts the Hero as level 1.
+	hero.stats.add_modifier(_source(), changes["stat"], changes["kind"], stat("effect") * hero.skills.spell_mult(id, 1))
+	# Ultimate Shield and Air Shield: a chance that what it guards against is
+	# thrown back at whoever dealt it.
+	if stat("reflect") > 0.0 and rules().has("reflect_stat"):
+		hero.stats.add_modifier(_source(), rules()["reflect_stat"], "flat", stat("reflect"))
+	_hero_until = GameClock.now() + stat("duration")
+	_on_hero = manager.animate(art("effect"), hero.position, Vector2.ZERO, 0.0, hero)
+	if _on_hero == null:
+		_ring_on_hero(feel)
+	else:
+		# At full size and strength the game's animation would hide the rider.
+		_on_hero.scale_by(feel["hero_animation_scale"])
+		_on_hero.modulate.a = feel["hero_animation_alpha"]
+		# Some sit on the rider, as Cure does, in front of them.
+		var lift := float(feel.get("hero_animation_lifts", {}).get(id, 0.0))
+		if lift > 0.0:
+			_on_hero.lift(lift)
+			_on_hero.z_index = 1
+	return true
+
+
+# The spell's ring under the Hero, when it has no animation. Without ring art
+# the stand-in would be a flat coloured square, so nothing is shown then.
+func _ring_on_hero(feel: Dictionary) -> void:
+	if Settings.spell_circles and AssetDB.has_texture(art("area")):
+		manager.flash(art("area"), hero.position, Vector2(feel["hero_ring_width"], feel["hero_ring_height"]),
+				feel["effect_ring_seconds"], true)
+
+
+# Gives the spell's values to one stack or all that can take it.
+func _on_stacks() -> bool:
+	var stacks := _eligible()
+	if stacks.is_empty():
+		return false
+	_end_on_hero()
+	if stat("all") <= 0.0:
+		stacks = [_one_stack(stacks)]
+	var values := _stack_values()
+	# Some, as Prayer's, would hide the stack at full strength.
+	var alpha := float(JsonFile.feel("spells").get("stack_hit_alphas", {}).get(id, 1.0))
+	for ally in stacks:
+		ally.add_buff(_source(), _for_stack(values, ally), _stack_seconds())
+		var hit := manager.impact(art("hit"), ally.position, ally)
+		if hit != null:
+			hit.modulate.a = alpha
+		if not ally in _stacks:
+			_stacks.append(ally)
+	# Untyped: a stack that has gone can't be passed as an Ally, and the filter would stop there.
+	_stacks.assign(_stacks.filter(func(ally: Variant) -> bool: return is_instance_valid(ally)))
+	return true
+
+
+# What a stack is given at the spell's level. At Ultimate, hero_attack and
+# hero_defense add the Hero's own primary skill in full to what the spell gives
+# to its Attack, or to Slayer's Attack against those it names.
+func _stack_values() -> Dictionary:
+	var values := {}
+	for value in ALLY_VALUES:
+		var amount := stat(value)
+		if amount != 0.0:
+			values[value] = amount
+	var primary := hero.stats.primary_skills()
+	var own_attack := float(primary.get("attack", 0)) if stat("hero_attack") > 0.0 else 0.0
+	if stat("hero_defense") > 0.0:
+		values["defense"] = float(values.get("defense", 0.0)) + float(primary.get("defense", 0))
+	var kinds := int(stat("slayer_kinds"))
+	if kinds > 0:
+		var ids: Array = []
+		for listed: Array in (data["slayer_kinds"] as Array).slice(0, kinds):
+			ids.append_array(listed)
+		values["attack_vs"] = {"ids": ids, "attack": stat("slayer_attack") + own_attack}
+	elif own_attack > 0.0:
+		values["attack"] = float(values.get("attack", 0.0)) + own_attack
+	return values
+
+
+# How long a stack keeps it: for good once permanent (Ultimate Haste).
+func _stack_seconds() -> float:
+	return PERMANENT_SECONDS if stat("permanent") > 0.0 else stat("duration")
+
+
+# A permanent spell, once cast, also goes on every stack that comes later.
+func _keep_on_stacks() -> void:
+	if _stacks.is_empty() or stat("permanent") <= 0.0 or rules().get("target") != "allies":
+		return
+	for ally in _eligible():
+		if not ally.has_buff(_source()):
+			ally.add_buff(_source(), _for_stack(_stack_values(), ally), PERMANENT_SECONDS)
+			if not ally in _stacks:
+				_stacks.append(ally)
+
+
+## A Hero with this spell as specialty (Cyra's Haste) makes its values larger,
+## most on low-level creatures, as spell_mult does for damage.
+func _for_stack(values: Dictionary, ally: Ally) -> Dictionary:
+	var mult := hero.skills.spell_mult(id, int(ally.raw.get("level", 1)))
+	if mult == 1.0:
+		return values
+	var scaled := values.duplicate()
+	for value in ALLY_VALUES:
+		if scaled.has(value):
+			scaled[value] *= mult
+	# Coronius's Slayer: more Attack against the creatures it names.
+	if scaled.has("attack_vs"):
+		scaled["attack_vs"] = scaled["attack_vs"].duplicate()
+		scaled["attack_vs"]["attack"] *= mult
+	return scaled
+
+
+# Puts the effect on one enemy (or along Ultimate Disrupting Ray's line), or on
+# every one in the circle laid where most stand.
+func _on_enemies() -> bool:
+	var targets := _enemies()
+	var everyone := stat("all") > 0.0
+	if not everyone and not targets.is_empty():
+		targets = [_one_enemy(targets)]
+	if targets.is_empty():
+		return false
+	if not everyone:
+		# Ultimate Disrupting Ray: on through every enemy in its line.
+		if stat("pierce") > 0.0:
+			var end := hero.position + hero.position.direction_to(targets[0].body_center()) * stat("range")
+			var along := _takers(SpatialGrid.along_line(hero.position, end, RAY_WIDTH, true))
+			if not along.is_empty():
+				targets = along
+		for creature in targets:
+			_affect(creature)
+			manager.impact(art("hit"), creature.position, creature)
+		return true
+	# The biggest group; at Ultimate (groups) the next biggest of those left too.
+	var left := targets
+	for group in 1 + maxi(int(stat("groups")), 0):
+		if left.is_empty():
+			break
+		var middle := _crowd_middle(left)
+		var caught := _in_circle(middle)
+		for creature in SpatialGrid.overlap_circle(middle, stat("area")):
+			if ignores(creature):
+				creature.show_immune()
+		for creature in caught:
+			_affect(creature)
+			manager.impact(art("hit"), creature.position, creature)
+		# Without ring art the stand-in would be a flat coloured square.
+		if Settings.spell_circles and AssetDB.has_texture(art("area")):
+			manager.flash(art("area"), middle, Vector2.ONE * stat("area") * 2.0,
+					JsonFile.feel("spells")["effect_ring_seconds"], true)
+		left = left.filter(func(creature: Creature) -> bool:
+			return not creature in caught and creature.position.distance_to(middle) > stat("area"))
+	return true
+
+
+# Where the circle catches the most enemies: on one of the nearest within range,
+# the nearer one on a tie.
+func _crowd_middle(targets: Array[Creature]) -> Vector2:
+	var tried := targets.duplicate()
+	tried.sort_custom(func(a: Creature, b: Creature) -> bool:
+		return hero.position.distance_squared_to(a.position) < hero.position.distance_squared_to(b.position))
+	var best: Vector2 = tried[0].position
+	var most := 0
+	for creature: Creature in tried.slice(0, CROWD_CANDIDATES):
+		var caught := _in_circle(creature.position).size()
+		if caught > most:
+			most = caught
+			best = creature.position
+	return best
+
+
+# The enemies the spell can work on within its area of a point.
+func _in_circle(middle: Vector2) -> Array[Creature]:
+	return _takers(SpatialGrid.overlap_circle(middle, stat("area")))
+
+
+# Puts the spell's effect on one enemy.
+func _affect(creature: Creature) -> void:
+	# A specialty in this spell (Cuthbert's Weakness) makes it stronger, most on
+	# low-level creatures, as spell_mult does for damage.
+	var effect := stat("effect") * hero.skills.spell_mult(id, creature.level)
+	match _kind():
+		"slow":
+			creature.apply_speed_effect(_source(), effect, stat("duration"))
+		"curse":
+			creature.curse(stat("duration"), effect)
+		"weakness":
+			creature.weaken(effect, stat("duration"))
+		"blind":
+			creature.blind(stat("duration"))
+		"disrupt":
+			creature.disrupt(effect)
+		"forget":
+			creature.forget(minf(effect, 1.0), stat("duration"))
+		"misfortune":
+			creature.change_luck(-roundi(effect), stat("duration"))
+		"sorrow":
+			creature.change_morale(-roundi(effect), stat("duration"))
+		"berserk":
+			creature.go_berserk(stat("duration"), stat("seek"), stat("spreads") > 0.0)
+
+
+# The Hero's stacks that can take the spell, lowest tier first.
+func _eligible() -> Array[Ally]:
+	var result: Array[Ally] = []
+	if manager.allies == null:
+		return result
+	var roles: Array = rules().get("roles", [])
+	# Flying stacks hold up flyers already, so Air Shield passes them by.
+	var walkers_only := stat("flyer_slow") > 0.0
+	# Mirth passes by stacks whose morale can't change (the undead, when they ignore it).
+	var morale := stat("morale") != 0.0
+	for ally in manager.allies.all():
+		if morale and ally.ignores_morale():
+			continue
+		if (roles.is_empty() or ally.role in roles) and not (walkers_only and ally.is_flying()):
+			result.append(ally)
+	return result
+
+
+# The highest tier, or with the "fighting" option the stack closest to the enemy
+# it is after (the highest tier when none is after one).
+func _one_stack(stacks: Array[Ally]) -> Ally:
+	var chosen: Ally = stacks.back()
+	if Settings.one_stack_target != "fighting":
+		return chosen
+	var closest := INF
+	for ally in stacks:
+		var enemy := ally.target
+		if enemy == null or not enemy.is_inside_tree() or not enemy.is_alive():
+			continue
+		var distance := ally.position.distance_squared_to(enemy.position)
+		if distance < closest:
+			closest = distance
+			chosen = ally
+	return chosen
+
+
+# The enemies within range the spell can work on.
+func _enemies() -> Array[Creature]:
+	return _takers(SpatialGrid.overlap_circle(hero.position, stat("range")))
+
+
+# Those the spell can work on: not ignored, and shooters for Forgetfulness.
+# Berserk passes by bosses and those already berserk, so a new cast finds new
+# ones.
+func _takers(creatures: Array[Creature]) -> Array[Creature]:
+	var result: Array[Creature] = []
+	var shooters_only := _kind() == "forget"
+	var berserk := _kind() == "berserk"
+	for creature in creatures:
+		if berserk and (creature.is_boss or creature.is_berserk()):
+			continue
+		if not ignores(creature) and (not shooters_only or "ranged" in creature.flags):
+			result.append(creature)
+	return result
+
+
+# The nearest of them, or the toughest when the spell picks that way.
+func _one_enemy(targets: Array[Creature]) -> Creature:
+	var chosen: Creature = targets[0]
+	var toughest: bool = rules().get("pick") == "toughest"
+	for creature in targets:
+		if toughest:
+			if creature.hp > chosen.hp:
+				chosen = creature
+		elif hero.position.distance_squared_to(creature.position) \
+				< hero.position.distance_squared_to(chosen.position):
+			chosen = creature
+	return chosen
+
+
+# Whether the spell heals (Cure) instead of changing a stat.
+func _heals() -> bool:
+	return rules()["base"].has("heal")
+
+
+## HoMM3's: per_power x Spell Power + the level's heal, Spell Power with
+## diminishing returns where power_half is given.
+# A specialty in this spell (Uland's Cure) heals more, the Hero counting as level 1.
+func _heal_amount() -> float:
+	return (stat("per_power") * heal_power(hero.stats.get_stat("spell_power", filter()), stat("power_half")) \
+			+ stat("heal")) * hero.skills.spell_mult(id, 1)
+
+
+## Spell Power as a heal counts it: SP / (1 + SP / half), half of it at half;
+## all of it without half (0).
+static func heal_power(power: float, half: float) -> float:
+	if half <= 0.0 or power <= 0.0:
+		return power
+	return power / (1.0 + power / half)
+
+
+# Its creature_effect: slow when not given.
+func _kind() -> String:
+	return rules().get("creature_effect", "slow")
+
+
+# Takes the spell's stat change off the Hero.
+func _end_on_hero() -> void:
+	hero.stats.remove_modifiers(_source())
+	_hero_until = 0.0
+
+
+# Its modifiers' and buffs' source id.
+func _source() -> String:
+	return "spell_" + id

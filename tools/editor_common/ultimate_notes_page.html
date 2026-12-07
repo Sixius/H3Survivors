@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Ultimate notes</title>
+<link rel="stylesheet" href="../common/base.css">
+<script src="../common/panels.js"></script>
+<link rel="stylesheet" href="../common/entries.css">
+<style>
+  .kinds { display: flex; gap: 4px; margin: 6px 0; }
+  .kinds button.on { background: #8a6a2a; border-color: #c09a4a; color: #fff; }
+  .row .noted { color: #8fd08f; font-size: calc(11px * var(--text, 1)); }
+  .row.general { border-bottom: 1px solid #554a36; margin-bottom: 4px; }
+  #pane { padding: 10px 16px 60px; display: flex; gap: 28px; flex-wrap: wrap; align-items: flex-start; }
+  #about { flex: 3 1 560px; min-width: 0; }
+  #write { flex: 2 1 420px; min-width: 0; position: sticky; top: 50px; }
+  #note { height: calc(100vh - 230px); min-height: 220px; font: calc(14px * var(--text, 1))/1.45 sans-serif; }
+  .ladder { border-collapse: collapse; width: 100%; margin: 6px 0 12px; }
+  .ladder td { padding: 5px 8px; border-top: 1px solid #3e372b; vertical-align: top; }
+  .ladder td:first-child { color: #b8b09a; white-space: nowrap; width: 1%; }
+  .ladder tr.ult td { background: #3a2f18; color: #f0d878; }
+  .nums { border-collapse: collapse; font-size: calc(13px * var(--text, 1)); margin: 6px 0 12px; }
+  .nums th, .nums td { padding: 3px 10px; border-top: 1px solid #3e372b; text-align: left; }
+  .nums th { color: #b8b09a; font-weight: normal; }
+  .nums .ult { background: #3a2f18; color: #f0d878; }
+  .nums td.same { color: #6a6252; }
+  .help { color: #8a8474; font-size: calc(12px * var(--text, 1)); }
+  .gold-look { font-size: calc(12px * var(--text, 1)); color: #d8d0b8; margin: 1px 0 4px 2px; }
+  .gold-look b { color: #e8c85a; font-weight: normal; }
+  .help .small { margin-right: 6px; }
+  #about textarea { min-height: 30px; resize: vertical; }
+  label.f small { color: #8a8474; }
+  .shot { display: block; max-width: 100%; margin: 6px 0 14px; border: 1px solid #554a36; }
+  .facts td:first-child { color: #b8b09a; }
+  .facts td { word-break: break-word; }
+  .link { color: #f0d878; cursor: pointer; text-decoration: underline dotted; }
+  .scroll { white-space: pre; font: calc(18px * var(--text, 1)) Georgia, serif; color: #f0d878; background: #2a2116; border: 2px solid #b08a3a; display: inline-block; padding: 8px 18px; text-align: center; }
+</style>
+<div id="left">
+  <input id="find" placeholder="Search" style="width:100%">
+  <div class="kinds" id="kinds"></div>
+  <div class="listtools">
+    <label><input type="checkbox" id="ultonly" checked> Only Spells and Skills with an Ultimate level</label>
+    <label><input type="checkbox" id="ingame" checked> Only those in the game</label>
+    <label><input type="checkbox" id="notedonly"> Only those with notes</label>
+    <span id="count"></span>
+  </div>
+  <div id="list"></div>
+</div>
+<div id="main">
+  <div class="bar"><button id="save">Save</button><button id="revert">Revert</button><span class="state" id="state"></span>
+    <span class="help" id="where"></span></div>
+  <div class="notes" id="notes" style="padding: 0 16px"></div>
+  <div id="pane">
+    <div id="about"></div>
+    <div id="write">
+      <h2 id="writetitle" style="margin-top:4px"></h2>
+      <p class="help" id="writehelp"></p>
+      <textarea id="note" placeholder="How should this change? Write it as a request: what it should do, numbers if you have them, what to keep."></textarea>
+    </div>
+  </div>
+</div>
+<script src="../common/page.js"></script>
+<script>
+const LEVELS = ['Basic', 'Advanced', 'Expert', 'Ultimate'];
+const KINDS = {all: 'All', spell: 'Spells', skill: 'Skills', unlock: 'Unlocks', wish: 'Wishes', artifact: 'Artifacts'};
+// As the notes file's headings name each kind (tools/ultimate_notes_page.py KINDS), by the key's start.
+const HEADS = {spell: 'Spell', skill: 'Skill', unlock: 'Unlock', wish: 'Wish', artifact: 'Artifact', screen: 'Screen'};
+const GENERAL = {key: 'general', kind: 'general', name: 'General notes', tag: 'all of Ultimate'};
+let D = null, saved = '{}', savedWords = null, sel = 'general', kind = 'all';
+// What this tab writes: the notes, the Market of Wishes' words (by their path in
+// data/map_objects.json) and the Forge window's new words (by the code's words).
+const pathText = path => path.join('/');
+const words = () => ({notes: clean(D.notes), market: Object.fromEntries(D.market.map(m => [pathText(m.path), m.value])),
+  forge: Object.fromEntries(D.forge.map(f => [f.text, f.new]))});
+const $ = id => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => { const n = document.createElement(tag); Object.assign(n, props); n.append(...kids); return n; };
+// Only notes with words in them count, so an emptied box is the same as none.
+const clean = notes => Object.fromEntries(Object.entries(notes).filter(([, v]) => v.trim()).sort());
+const entry = key => key === 'general' ? GENERAL : D.entries.find(e => e.key === key) || GENERAL;
+const noted = key => !!(D.notes[key] || '').trim();
+const icon = e => e.kind === 'spell' ? 'art/spell/' + e.id + '.png' : e.kind === 'skill' ? 'art/skill/' + e.id + '.png'
+  : e.key.startsWith('artifact:') ? 'art/artifact/' + e.id + '.png' : e.icon ? 'art/' + e.icon + '.png' : '';
+
+async function load() {
+  D = await (await fetch('data')).json();
+  if (!Page.restoring) { saved = JSON.stringify(words()); savedWords = words(); }
+  // A link such as #entry=spell:fireball opens on that entry.
+  const asked = decodeURIComponent((location.hash.match(/entry=([^&]+)/) || [])[1] || '');
+  if (asked && D.entries.some(e => e.key === asked) && sel === 'general') sel = asked;
+  $('where').textContent = 'Notes are saved to ' + D.file + '.';
+  list(); show();
+  touched(false);
+}
+function touched(redraw = true) {
+  JSON.stringify(words()) === saved ? Page.clean() : Page.dirty();
+  if (redraw) list();
+}
+function list() {
+  $('kinds').replaceChildren(...Object.entries(KINDS).map(([k, label]) => {
+    const b = el('button', {className: 'small' + (k === kind ? ' on' : ''), textContent: label});
+    b.onclick = () => { kind = k; list(); };
+    return b;
+  }));
+  const find = $('find').value.toLowerCase();
+  const shown = D.entries.filter(e => (kind === 'all' || e.kind === kind)
+      && (!$('ultonly').checked || e.has_ultimate)
+      && (!$('ingame').checked || e.status === 'enabled')
+      && (!$('notedonly').checked || noted(e.key))
+      && (!find || (e.name + ' ' + e.id + ' ' + e.tag + ' ' + (e.lines || []).join(' ') + ' ' + (D.notes[e.key] || '')).toLowerCase().includes(find)));
+  const rows = [GENERAL, ...shown].map(e => {
+    const img = el('img', {src: icon(e)});
+    if (!icon(e)) img.style.visibility = 'hidden';
+    img.onerror = () => { img.style.visibility = 'hidden'; };
+    const r = el('div', {className: 'row' + (e.key === sel ? ' sel' : '') + (e.kind === 'general' ? ' general' : '') + (e.status && e.status !== 'enabled' ? ' off' : '')},
+      img, el('span', {className: 'name', textContent: e.name}),
+      noted(e.key) ? el('span', {className: 'noted', textContent: 'note'}) : '',
+      el('span', {className: 'tag', textContent: e.tag}));
+    r.onclick = () => { sel = e.key; list(); show(); };
+    return r;
+  });
+  $('list').replaceChildren(...rows);
+  $('count').textContent = shown.length + ' of ' + D.entries.length;
+}
+
+// A value as a short text for the numbers table.
+const shortly = v => v === undefined ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v);
+// A spell's numbers: its base and what each level changes (data/spells.json); a level's number adds to the base unless the code says otherwise.
+function spellNumbers(e) {
+  const levels = e.levels || {};
+  const names = ['basic', 'advanced', 'expert', 'ultimate'].filter(n => n in levels);
+  const keys = [...new Set([...Object.keys(e.base || {}), ...names.flatMap(n => Object.keys(levels[n] || {}))])];
+  const head = el('tr', {}, el('th', {textContent: 'number'}), el('th', {textContent: 'base'}),
+    ...names.map(n => el('th', {className: n === 'ultimate' ? 'ult' : '', textContent: n})));
+  const rows = keys.map(k => el('tr', {}, el('td', {textContent: k}), el('td', {textContent: shortly((e.base || {})[k])}),
+    ...names.map(n => {
+      const has = levels[n] && k in levels[n];
+      return el('td', {className: (n === 'ultimate' ? 'ult ' : '') + (has ? '' : 'same'), textContent: has ? shortly(levels[n][k]) : '·'});
+    })));
+  return el('table', {className: 'nums'}, head, ...rows);
+}
+// A skill's effects at each level (data/skills.json).
+function skillNumbers(e) {
+  const rows = (e.levels || []).map((effects, i) => el('tr', {className: i === 3 ? 'ult' : ''},
+    el('td', {textContent: LEVELS[i] || 'level ' + (i + 1)}),
+    el('td', {textContent: (effects || []).map(f => Object.entries(f).map(([k, v]) => k + ' ' + shortly(v)).join(', ')).join(' | ')})));
+  return el('table', {className: 'nums'}, ...rows);
+}
+// Key and value lines for a block of the data.
+function facts(block) {
+  return el('table', {className: 'nums facts'}, ...Object.entries(block).map(([k, v]) => el('tr', {}, el('td', {textContent: k}), el('td', {textContent: shortly(v)}))));
+}
+// A row that opens another entry.
+function linkRow(x) {
+  const img = el('img', {src: icon(x)});
+  if (!icon(x)) img.style.visibility = 'hidden';
+  img.onerror = () => { img.style.visibility = 'hidden'; };
+  const r = el('div', {className: 'row'}, img, el('span', {className: 'name', textContent: x.name}),
+    noted(x.key) ? el('span', {className: 'noted', textContent: 'note'}) : '', el('span', {className: 'tag', textContent: x.tag}));
+  r.onclick = () => { sel = x.key; list(); show(); };
+  return r;
+}
+// The game's own pictures of the screen (tools/ultimate_notes_shot.gd): a few seconds the first time.
+function shots(box, e) {
+  if (!(e.shots || []).length) return;
+  const pictures = e.shots.map(name => el('img', {className: 'shot', src: 'shot/' + name + '.png', alt: 'Godot is drawing the picture…', title: 'Click to open it full size'}));
+  pictures.forEach(img => { img.style.cursor = 'zoom-in'; img.onclick = () => open(img.src, '_blank'); });
+  const again = el('button', {className: 'small', textContent: 'Draw again'});
+  again.onclick = () => { pictures.forEach((img, i) => { img.src = (i ? 'shot/' : 'shot/again/') + e.shots[i] + '.png?' + Date.now(); }); };
+  box.append(el('h2', {}, 'As the game draws it (an example Town) ', again), ...pictures);
+}
+// A text box that grows with its words; changed() marks it against the saved words.
+// Words in {braces} show in gold in the game: the line under the box shows them so.
+let lastBox = null;
+function wordBox(value, placeholder, onInput, changed) {
+  const input = el('textarea', {value, placeholder, rows: 1});
+  const look = el('div', {className: 'gold-look'});
+  const fit = () => { input.style.height = 'auto'; input.style.height = input.scrollHeight + 2 + 'px'; };
+  const paint = () => {
+    const words = input.value || placeholder;
+    look.replaceChildren(...words.split(/(\{[^{}]*\})/).map(part => /^\{[^{}]*\}$/.test(part) ? el('b', {textContent: part.slice(1, -1)}) : part));
+    look.hidden = !/\{[^{}]*\}/.test(words);
+  };
+  input.classList.toggle('changed-field', changed(value));
+  input.onfocus = () => { lastBox = input; };
+  input.oninput = () => { onInput(input.value); input.classList.toggle('changed-field', changed(input.value)); fit(); paint(); touched(); };
+  requestAnimationFrame(fit);
+  paint();
+  const wrap = el('div', {className: 'word'}, input, look);
+  return wrap;
+}
+// How to write gold words, with a button that puts braces round the words picked
+// in the last box typed in (or round the code's words, when the box is empty).
+function goldHelp() {
+  const button = el('button', {className: 'small', textContent: 'Gold', title: 'Put { } round the words picked in the last box you typed in'});
+  button.onmousedown = ev => ev.preventDefault();
+  button.onclick = () => {
+    const box = lastBox;
+    if (!box || !document.body.contains(box)) return;
+    if (!box.value) box.value = box.placeholder;
+    let [from, to] = [box.selectionStart, box.selectionEnd];
+    if (from === to) { from = 0; to = box.value.length; }
+    box.value = box.value.slice(0, from) + '{' + box.value.slice(from, to) + '}' + box.value.slice(to);
+    box.focus();
+    box.setSelectionRange(from + 1, to + 1);
+    box.dispatchEvent(new Event('input'));
+  };
+  return el('p', {className: 'help'}, button,
+    ' Gold words: put { } round them, as HoMM3’s own texts do: "Forge the {Angelic Alliance}?" shows "Angelic Alliance" in gold. Pick words in a box and press Gold, or type the braces. Each { needs its }, and gold can’t go inside gold. On buttons the braces are left out (a button can’t be part gold).');
+}
+// The Market of Wishes' words that belong to one entry.
+function marketInputs(key) {
+  return D.market.filter(m => m.entry === key).flatMap(m => {
+    const was = (savedWords.market || {})[pathText(m.path)];
+    return [el('label', {className: 'f', textContent: m.label}), wordBox(m.value, '', v => { m.value = v; }, v => v !== was)];
+  });
+}
+// The Forge window's sentences, each with its new words (empty keeps the code's).
+function forgeInputs(box) {
+  box.append(el('h2', {textContent: 'The Forge window\'s words (data/ui_texts.json)'}),
+    el('p', {className: 'help', textContent: 'Empty keeps the code\'s words, shown greyed in the box. Keep each %s and %d. A sentence the Artifacts screen also shows changes there too; the same rewrites are in the Window texts tab. Save, then "Draw again" above to see them in the window.'}), goldHelp());
+  for (const f of D.forge) {
+    const was = (savedWords.forge || {})[f.text] ?? '';
+    const where = f.where.map(w => w.replace(/:\d+$/, '')).filter((w, i, all) => all.indexOf(w) === i).join(', ');
+    box.append(el('label', {className: 'f'}, f.text, el('small', {textContent: '  ' + where})),
+      wordBox(f.new, f.text, v => { f.new = v; }, v => v !== was));
+  }
+}
+function ladder(lines) {
+  return el('table', {className: 'ladder'}, ...lines.map((t, i) =>
+    el('tr', {className: i === 3 ? 'ult' : ''}, el('td', {textContent: LEVELS[i] || 'level ' + (i + 1)}), el('td', {textContent: t}))));
+}
+function show() {
+  const e = entry(sel);
+  const box = $('about');
+  box.replaceChildren();
+  const title = el('h1', {id: 'title'});
+  if (icon(e)) { const img = el('img', {src: icon(e)}); img.onerror = () => img.remove(); title.append(img); }
+  title.append(e.name);
+  box.append(title);
+  if (e.kind === 'general') {
+    box.append(el('p', {textContent: 'Notes that belong to no single entry: rules for all Ultimate Spells or Skills, ideas across several, the order to do things in.'}));
+    const withNotes = D.entries.filter(x => noted(x.key));
+    box.append(el('h2', {textContent: 'Entries with notes (' + withNotes.length + ')'}));
+    box.append(...withNotes.map(linkRow));
+  } else if (e.kind === 'unlock') {
+    box.append(el('p', {textContent: `Unlock "${e.id}" · at ${e.grails} Grail buildings · ${e.status} (data/ultimate.json)`}));
+    box.append(el('div', {className: 'scroll', textContent: e.scroll}));
+    // The market's words are edited below; its other settings are listed.
+    const settings = e.settings && Object.fromEntries(Object.entries(e.settings).filter(([k]) => e.id !== 'market' || !['text', 'empty_text'].includes(k)));
+    if (settings) box.append(el('h2', {textContent: e.id === 'market' ? 'The Market of Wishes (data/map_objects.json)' : 'Its numbers (data/ultimate.json)'}), facts(settings));
+    // The pictures first: the Forge's list of words is long.
+    shots(box, e);
+    if (e.id === 'market') {
+      box.append(el('h2', {textContent: 'Its words (data/map_objects.json)'}), goldHelp(), ...marketInputs('unlock:market'));
+      box.append(el('h2', {textContent: 'Its wishes'}));
+      for (const w of D.entries.filter(x => x.kind === 'wish')) box.append(linkRow(w), ...marketInputs(w.key));
+    }
+    if (e.id === 'forge') forgeInputs(box);
+    if (e.id === 'quarterfacts') { const f = D.entries.find(x => x.key === 'unlock:forge'); if (f) box.append(el('p', {className: 'help', textContent: 'The Forge window\'s words are edited on the Artifact Forge entry:'}), linkRow(f)); }
+  } else if (e.kind === 'wish') {
+    box.append(el('p', {textContent: `Wish "${e.id}" of the Market of Wishes (data/map_objects.json)`}));
+    box.append(el('h2', {textContent: 'Its words (data/map_objects.json)'}), goldHelp(), ...marketInputs(e.key));
+    box.append(el('h2', {textContent: 'The place it becomes'}), el('p', {textContent: [].concat(e.becomes).join(', ')}));
+    const market = D.entries.find(x => x.key === 'unlock:market');
+    if (market) box.append(linkRow(market));
+  } else if (e.kind === 'artifact') {
+    if (e.facts) {
+      box.append(el('p', {textContent: `${e.id} · ${e.status} · ${e.facts.class || ''} · ${e.facts.slot || ''} (data/artifacts.json)`}));
+      box.append(el('h2', {textContent: 'What it gives'}), facts(e.facts));
+      if (e.parts.length) box.append(el('h2', {textContent: 'Combination of'}), el('p', {textContent: e.parts.join(', ')}));
+      if (e.part_of.length) box.append(el('h2', {textContent: 'Part of'}), el('p', {textContent: e.part_of.join(', ')}));
+    } else {
+      box.append(el('p', {textContent: e.description}));
+      box.append(el('p', {className: 'help', textContent: 'The Forge window\'s words are edited on the Artifact Forge entry:'}));
+      const forge = D.entries.find(x => x.key === 'unlock:forge');
+      if (forge) box.append(linkRow(forge));
+    }
+    shots(box, e);
+  } else {
+    const sub = e.kind === 'spell'
+      ? `${e.id} · ${e.status} · level ${e.level} · ${e.school} · ${e.behavior} (data/spells.json)`
+      : `${e.id} · ${e.status} (data/skills.json)`;
+    box.append(el('p', {textContent: sub}));
+    if (e.description) box.append(el('p', {textContent: e.description}));
+    if (!e.has_ultimate) box.append(el('p', {className: 'help', textContent: 'No Ultimate level yet.'}));
+    box.append(el('h2', {textContent: 'What each level says'}), ladder(e.lines || []));
+    if ((e.creatures_lines || []).length) box.append(el('h2', {textContent: 'With the option "protection on creatures"'}), ladder(e.creatures_lines));
+    box.append(el('h2', {textContent: 'The numbers'}),
+      el('p', {className: 'help', textContent: e.kind === 'spell' ? 'base, then what each level adds or sets. The Ultimate column is highlighted.' : 'Each level\'s effects. The Ultimate row is highlighted.'}),
+      e.kind === 'spell' ? spellNumbers(e) : skillNumbers(e));
+  }
+  $('writetitle').textContent = 'Your notes: ' + e.name;
+  $('writehelp').textContent = e.kind === 'general' ? 'For all of Ultimate.' : `Saved under "${HEADS[e.key.split(':')[0]]}: ${e.name} [${e.id}]".`;
+  $('note').value = D.notes[e.key] || '';
+}
+$('note').oninput = () => { D.notes[sel] = $('note').value; touched(); };
+for (const id of ['find']) $(id).oninput = list;
+for (const id of ['ultonly', 'ingame', 'notedonly']) $(id).onchange = list;
+// Undo keeps the notes and the words (the rest is the game's data, not edited here).
+const stamps = () => ({stamp: D.stamp, market_stamp: D.market_stamp, forge_stamp: D.forge_stamp});
+Page.init({tool: 'ultimate', load, body: () => ({...words(), ...stamps()}),
+  snap: () => D && {...words(), ...stamps()},
+  put: value => {
+    D.notes = {...value.notes};
+    for (const m of D.market) if (pathText(m.path) in value.market) m.value = value.market[pathText(m.path)];
+    for (const f of D.forge) if (f.text in value.forge) f.new = value.forge[f.text];
+    list(); show();
+  },
+  describe: (a, b) => {
+    const key = [...new Set([...Object.keys(a.notes || {}), ...Object.keys(b.notes || {})])].find(k => (a.notes || {})[k] !== (b.notes || {})[k]);
+    if (key) return 'Notes, ' + entry(key).name + ': edited';
+    const m = D.market.find(x => (a.market || {})[pathText(x.path)] !== (b.market || {})[pathText(x.path)]);
+    if (m) return 'Words, ' + entry(m.entry).name + ' ' + m.label.toLowerCase() + ': edited';
+    const f = D.forge.find(x => (a.forge || {})[x.text] !== (b.forge || {})[x.text]);
+    return f ? 'Forge words, "' + f.text.slice(0, 30) + '": edited' : '';
+  }});
+</script>

@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "options.json",
+  "type": "object",
+  "required": ["tabs", "settings"],
+  "additionalProperties": false,
+  "properties": {
+    "_meta": { "type": "object" },
+    "tabs": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 4,
+      "description": "The Options window's tabs along the top, in order (four fit).",
+      "items": {
+        "type": "object",
+        "required": ["id", "title", "hint", "rows"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9_]+$", "description": "The tab's id; the window opens on the one shown last." },
+          "title": { "type": "string", "description": "The tab button's word." },
+          "hint": { "type": "string", "description": "The status bar's line over the tab button." },
+          "rows": {
+            "type": "array",
+            "description": "The tab's rows from the top: a yellow group title, or one of settings.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "group": { "type": "string", "description": "A yellow title over the settings below it." },
+                "setting": { "type": "string", "pattern": "^[a-z0-9_]+$", "description": "One of settings, by its id (a Settings property)." }
+              }
+            }
+          }
+        }
+      }
+    },
+    "settings": {
+      "type": "object",
+      "description": "Every setting the window can show, by its Settings property. sound is Mute under the volumes.",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["kind", "title", "state"],
+        "additionalProperties": false,
+        "properties": {
+          "kind": { "enum": ["switch", "cycle", "choice"], "description": "switch: a tick box, on or off; cycle: a box naming one of several values, a click steps to the next; choice: a title over two boxes." },
+          "title": { "type": "string", "description": "The words beside the box, or over a choice's two boxes." },
+          "state": { "enum": ["shown", "hidden", "disabled", "deleted"], "description": "shown; hidden: not in the window, the player's choice still holds; disabled: shown greyed and can't be changed, holding value; deleted: not in the window, holding value." },
+          "value": { "type": ["boolean", "string", "integer"], "description": "What a disabled or deleted setting holds; left out, the game's default." },
+          "info": { "type": "array", "items": { "type": "string" }, "description": "A switch's right-click card, a paragraph each." },
+          "choices": {
+            "type": "array",
+            "minItems": 2,
+            "description": "A cycle's values in click order, or a choice's two boxes from the left.",
+            "items": {
+              "type": "object",
+              "required": ["value", "word", "hint"],
+              "additionalProperties": false,
+              "properties": {
+                "value": { "type": ["boolean", "string", "integer"], "description": "The setting's value for it." },
+                "word": { "type": "string", "description": "The word in the box, or after a cycle's title." },
+                "hint": { "type": "string", "description": "The status bar's line for it." }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

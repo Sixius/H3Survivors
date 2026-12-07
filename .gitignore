@@ -1,0 +1,25 @@
+# Godot 4+ specific ignores
+.godot/
+/android/
+
+# Imported HoMM3 art/sound (generated locally by tools/importer, never committed)
+assets/imported/
+
+__pycache__/
+
+# Reference screenshots of HoMM3 (game content: never committed)
+reference/
+
+# Exported game builds
+builds/
+
+# Long test runs: scripts and raw output
+test/runs/
+
+# Players' exported run data (RunExport), read with tools/run_report.py
+.runs/
+# Runs exported from the game when run from Godot (RunExport.folder_path)
+exports/
+
+# The save and settings of the game run from the editor, one per checkout (GameFolder.DEV_FOLDER)
+/user_data/

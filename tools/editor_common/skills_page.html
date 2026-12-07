@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Skills</title>
+<link rel="stylesheet" href="../common/base.css">
+<script src="../common/panels.js"></script>
+<link rel="stylesheet" href="../common/entries.css">
+<div id="left">
+  <input id="find" placeholder="Search" style="width:100%">
+  <div class="listtools"><label><input type="checkbox" id="ingame" checked> Only skills in the game</label></div>
+  <div class="listtools"><button class="small" id="add">+ new</button><button class="small" id="copy">Copy</button><button class="small" id="del">Delete</button><span id="count"></span></div>
+  <div id="list"></div>
+</div>
+<div id="main">
+  <div class="bar"><button id="save">Save</button><button id="revert">Revert</button><span class="state" id="state"></span></div>
+  <div class="pane">
+    <div id="edit">
+     <div id="wordscol">
+      <div class="notes" id="notes"></div>
+      <h1 id="title"></h1><p id="sub"></p>
+      <div id="words"></div>
+     </div>
+     <div id="allcol">
+      <h2>Every field <button class="small" id="toggle">Show every field</button></h2>
+      <p>What each level gives (stat, kind, value), the highest level and the rest, as data/skills.json has them. Saving writes only what changed.</p>
+      <div id="all"></div>
+     </div>
+    </div>
+    <div><div id="cards"></div></div>
+  </div>
+</div>
+<script src="../common/form.js"></script>
+<script src="../common/page.js"></script>
+<script src="../common/notes.js"></script>
+<script src="../common/entries.js"></script>
+<script>
+// As LevelUpPool: LEVEL_NAMES and SKILL_ICON_SUFFIXES.
+const LEVELS = ['Basic', 'Advanced', 'Expert', 'Ultimate'];
+const SUFFIXES = ['', '_advanced', '_expert', '_ultimate'];
+// As SkillManager.level_text: {gold} takes the level's gold_ stat value.
+function levelText(s, level) {
+  const texts = s.level_descriptions || [];
+  if (level < 1 || level > texts.length) return '';
+  let text = texts[level - 1];
+  const mods = (s.levels || [])[level - 1] || [];
+  if (text.includes('{gold}')) for (const m of mods) if (String(m.stat || '').startsWith('gold_')) text = text.replace('{gold}', String(Math.round(Number(m.value))));
+  return text;
+}
+Entries.init({
+  tool: 'skills',
+  notes: {kind: 'skill', label: 'Change notes'},
+  icon: s => 'art/skill/' + s.id + '.png',
+  tag: s => s.status === 'enabled' ? 'max ' + LEVELS[(s.max_level || 3) - 1] : s.status,
+  inGame: s => s.status === 'enabled',
+  sub: s => `${s.id} · ${s.status} · up to ${LEVELS[(s.max_level || 3) - 1]}`,
+  blank: id => ({name: id.replace(/_/g, ' '), status: 'unbuilt', max_level: 3, level_descriptions: ['', '', ''], levels: [[], [], []]}),
+  texts: s => [{label: 'name', help: 'the Heroes III name', path: ['name']},
+    {label: 'description', help: 'the flavour line', path: ['description']},
+    ...(s.level_descriptions || []).map((t, i) => ({label: LEVELS[i], help: i === 3 ? 'shown once Ultimate Skills are unlocked' : '', path: ['level_descriptions', i]}))],
+  // As InfoCards.skill: one card a level.
+  cards: s => (s.level_descriptions || []).map((t, i) => ({title: LEVELS[i] + ' card',
+    node: Entries.card(`${LEVELS[i]} ${s.name}`, 'art/skill/' + s.id + SUFFIXES[i] + '.png',
+      [levelText(s, i + 1), s.status === 'enabled' ? '' : T('Not in the game yet: it does nothing for now.')])})),
+});
+</script>

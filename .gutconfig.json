@@ -1,0 +1,8 @@
+{
+	"dirs": ["res://test/unit"],
+	"include_subdirs": true,
+	"pre_run_script": "res://test/support/pre_run.gd",
+	"post_run_script": "res://test/support/post_run.gd",
+	"should_exit": true,
+	"log_level": 1
+}

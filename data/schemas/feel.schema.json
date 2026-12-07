@@ -1,0 +1,1150 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "feel.json",
+  "type": "object",
+  "$defs": {
+    "frame_run": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "integer", "minimum": 0}},
+    "show_effects": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["art", "x", "y", "scale", "delay", "repeat", "behind"],
+        "additionalProperties": false,
+        "properties": {
+          "art": {"type": "string", "description": "AssetDB id."},
+          "x": {"type": "number", "description": "Pixels right of the middle (reveal_effects: the cells' middle; cell_effects: the new cell's)."},
+          "y": {"type": "number", "description": "Pixels below the cell's middle."},
+          "scale": {"type": "number", "minimum": 0},
+          "delay": {"type": "number", "minimum": 0, "description": "Seconds after the reveal, or after the cell pops in."},
+          "repeat": {"type": "integer", "minimum": 1, "description": "Times the animation plays."},
+          "behind": {"type": "boolean", "description": "Drawn behind the cell and the freed Hero."}
+        }
+      }
+    }
+  },
+  "required": [
+    "_meta",
+    "skill_effects",
+    "damage_numbers",
+    "immune_text",
+    "turning",
+    "resource_gain",
+    "spell_upgrade",
+    "stat_change",
+    "creature_flash",
+    "death_effect",
+    "hero_hit",
+    "experience_pop",
+    "camera_shake",
+    "loading",
+    "combat_music",
+    "announcement",
+    "hero_note",
+    "hero_death",
+    "hero_victory",
+    "popup_input_guard",
+    "grail_dig",
+    "grail_puzzle",
+    "level_up",
+    "prison_show",
+    "slowed",
+    "ally_marker",
+    "outlines",
+    "stack_count",
+    "world_bars",
+    "secondary_hero",
+    "new_game",
+    "shots",
+    "experience_pickup",
+    "spells",
+    "ground",
+    "minimap"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "_meta": {
+      "type": "object"
+    },
+    "ground": {
+      "description": "How the ground is drawn: edges, animated tiles, decorations and the colours of roads, rivers and scenery.",
+      "type": "object",
+      "required": ["fringe", "outside_tiles", "cycle_seconds", "road_color", "scenery_colors"],
+      "additionalProperties": false,
+      "properties": {
+        "fringe": { "type": "number", "minimum": 0 },
+        "outside_tiles": { "type": "integer", "minimum": 0 },
+        "cycle_seconds": { "type": "number", "minimum": 0.01 },
+        "tile_frames": {
+          "type": "object",
+          "description": "Terrain -> [plain frames, decorated frames] in its art, plain first.",
+          "additionalProperties": { "type": "array", "items": { "type": "integer", "minimum": 0 }, "minItems": 2, "maxItems": 2 }
+        },
+        "decorated_chance": { "type": "number", "minimum": 0, "maximum": 1 },
+        "edge_frames": {
+          "type": "object",
+          "description": "Edge shape -> [first frame, how many] in ui/ground/edges/<terrain>, for a terrain fraying into dirt (or into dirt and sand together).",
+          "required": ["outer", "left", "top", "inner", "opposite"],
+          "additionalProperties": false,
+          "properties": {
+            "outer": { "$ref": "#/$defs/frame_run" },
+            "left": { "$ref": "#/$defs/frame_run" },
+            "top": { "$ref": "#/$defs/frame_run" },
+            "inner": { "$ref": "#/$defs/frame_run" },
+            "opposite": { "$ref": "#/$defs/frame_run" }
+          }
+        },
+        "sand_edge_frames": {
+          "type": "object",
+          "description": "Edge shape -> [first frame, how many] in ui/ground/edges/<terrain>, for a terrain whose only foreign neighbours are sand. edge_frames when left out.",
+          "required": ["outer", "left", "top", "inner", "opposite"],
+          "additionalProperties": false,
+          "properties": {
+            "outer": { "$ref": "#/$defs/frame_run" },
+            "left": { "$ref": "#/$defs/frame_run" },
+            "top": { "$ref": "#/$defs/frame_run" },
+            "inner": { "$ref": "#/$defs/frame_run" },
+            "opposite": { "$ref": "#/$defs/frame_run" }
+          }
+        },
+        "dirt_edge_frames": {
+          "type": "object",
+          "description": "Edge shape -> [first frame, how many] in ui/ground/edges/dirt, for dirt fraying into sand. edge_frames when left out.",
+          "required": ["outer", "left", "top", "inner", "opposite"],
+          "additionalProperties": false,
+          "properties": {
+            "outer": { "$ref": "#/$defs/frame_run" },
+            "left": { "$ref": "#/$defs/frame_run" },
+            "top": { "$ref": "#/$defs/frame_run" },
+            "inner": { "$ref": "#/$defs/frame_run" },
+            "opposite": { "$ref": "#/$defs/frame_run" }
+          }
+        },
+        "road_color": { "type": "string" },
+        "river_color": { "type": "string", "description": "A river's colour where its art is missing." },
+        "scenery_colors": { "type": "object", "additionalProperties": { "type": "string" } }
+      }
+    },
+    "minimap": {
+      "description": "The minimap: the area it shows, how often it redraws, its colours and the size of its marks.",
+      "type": "object",
+      "required": ["area", "refresh_seconds", "terrain", "colors", "hero_size", "place_size", "chest_size", "view_dash"],
+      "additionalProperties": false,
+      "properties": {
+        "area": { "type": "array", "minItems": 4, "maxItems": 4, "items": { "type": "number", "minimum": 0 } },
+        "refresh_seconds": { "type": "number", "minimum": 0.01 },
+        "terrain": {
+          "type": "object",
+          "required": ["grass"],
+          "additionalProperties": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "string", "pattern": "^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$" } }
+        },
+        "colors": {
+          "type": "object",
+          "required": ["unexplored", "water", "castle", "hero", "place", "flagged", "used", "chest", "view", "seer_area"],
+          "additionalProperties": false,
+          "properties": {
+            "unexplored": { "type": "string", "pattern": "^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$" },
+            "water": { "type": "string", "pattern": "^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$" },
+            "castle": { "type": "string", "pattern": "^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$" },
+            "hero": { "type": "string", "pattern": "^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$" },
+            "place": { "type": "string", "pattern": "^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$" },
+            "flagged": { "type": "string", "pattern": "^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$" },
+            "used": { "type": "string", "pattern": "^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$" },
+            "chest": { "type": "string", "pattern": "^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$" },
+            "view": { "type": "string", "pattern": "^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$" },
+            "seer_area": { "type": "string", "pattern": "^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$" }
+          }
+        },
+        "rivers": {
+          "type": "object",
+          "description": "Each river kind's colour on seen land, while Settings.rivers is on.",
+          "additionalProperties": false,
+          "properties": {
+            "clear": { "type": "string", "pattern": "^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$" },
+            "icy": { "type": "string", "pattern": "^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$" },
+            "muddy": { "type": "string", "pattern": "^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$" },
+            "lava": { "type": "string", "pattern": "^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$" }
+          }
+        },
+        "hero_size": { "type": "number", "minimum": 1 },
+        "place_size": { "type": "number", "minimum": 1 },
+        "chest_size": { "type": "number", "minimum": 1 },
+        "view_dash": { "type": "number", "minimum": 1 }
+      }
+    },
+    "combat_music": {
+      "description": "The music during a run: the tracks, how they fade, and the Victory music.",
+      "type": "object",
+      "required": ["tracks", "fade_seconds"],
+      "additionalProperties": false,
+      "properties": {
+        "tracks": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+        "fade_seconds": { "type": "number", "minimum": 0 },
+        "victory": { "type": "string", "pattern": "^music/", "description": "Played once over silence when the Victory screen opens; the combat music stops." },
+        "boss": { "type": "string", "pattern": "^music/", "description": "Played once over the combat music, which plays on under it, when the end of a Month's boss comes on screen; the siege music goes first." },
+        "boss_fade": { "type": "number", "minimum": 0, "description": "Seconds the boss tune fades in over." },
+        "boss_linger": { "type": "number", "minimum": 0, "description": "Seconds with no boss on screen before the boss tune may play again." },
+        "terrain": { "type": "object", "additionalProperties": { "type": "string", "pattern": "^music/" }, "description": "With Options' Run music on Terrain: the track for each terrain id under the Hero, looping, in place of the combat tracks." },
+        "terrain_linger": { "type": "number", "minimum": 0, "description": "Seconds the Hero must stay on another terrain before its track takes over, so riding along a border doesn't keep switching." },
+        "terrain_fade": { "type": "number", "minimum": 0, "description": "Seconds one terrain's track crossfades into the next over." }
+      }
+    },
+    "hero_note": {
+      "description": "The small box of text over the Hero's head for a place's short word, such as the Hill Fort's when no creature can be upgraded.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "seconds": { "type": "number", "minimum": 0, "description": "How long the box shows, fading out included." },
+        "fade": { "type": "number", "minimum": 0, "description": "Seconds it fades out over at the end." },
+        "above": { "type": "number", "description": "Pixels on the screen from the Hero's feet up to the box's bottom." }
+      }
+    },
+    "attack_spin": {
+      "type": "object",
+      "description": "Creatures whose sprite spins quickly round its middle as one of these groups starts (the Master Gremlin's throw), on a share of them (chance): turns whole turns over seconds, easing out, the way it faces.",
+      "required": ["creatures", "groups", "seconds", "turns"],
+      "additionalProperties": false,
+      "properties": {
+        "creatures": { "type": "array", "items": { "type": "string" } },
+        "groups": { "type": "array", "items": { "type": "string" } },
+        "seconds": { "type": "number", "minimum": 0.05 },
+        "turns": { "type": "number", "minimum": 0 },
+        "chance": { "type": "number", "minimum": 0, "maximum": 1, "description": "The share of these attacks that spin; 1 when left out." }
+      }
+    },
+    "resource_gain": {
+      "type": "object",
+      "description": "The amount and icon that rise over the Hero's head when a resource pile is picked up.",
+      "required": ["enabled", "seconds", "rise", "height", "color", "max"],
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "seconds": { "type": "number", "minimum": 0.01 },
+        "rise": { "type": "number", "minimum": 0 },
+        "height": { "type": "number", "minimum": 0 },
+        "color": { "type": "string" },
+        "max": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "stat_change": {
+      "type": "object",
+      "description": "The small Luck or Morale picture and its points that rise over the Hero's head when a place on the map changes them.",
+      "required": ["seconds", "rise", "height", "color_up", "color_down", "icon_scale"],
+      "additionalProperties": false,
+      "properties": {
+        "seconds": { "type": "number", "minimum": 0.01 },
+        "rise": { "type": "number", "minimum": 0 },
+        "height": { "type": "number", "minimum": 0 },
+        "color_up": { "type": "string" },
+        "color_down": { "type": "string" },
+        "icon_scale": { "type": "number", "minimum": 0.05 }
+      }
+    },
+    "spell_upgrade": {
+      "type": "object",
+      "description": "A spell's icon and a word that rise over the Hero's head when a place on the map raises a spell (the Scholar).",
+      "required": ["text", "seconds", "rise", "height", "color", "icon_scale"],
+      "additionalProperties": false,
+      "properties": {
+        "text": { "type": "string" },
+        "seconds": { "type": "number", "minimum": 0.01 },
+        "rise": { "type": "number", "minimum": 0 },
+        "height": { "type": "number", "minimum": 0 },
+        "color": { "type": "string" },
+        "icon_scale": { "type": "number", "minimum": 0.05 }
+      }
+    },
+    "immune_text": {
+      "description": "The words shown over a creature immune to a Spell: what they say, how often, and how they rise and fade.",
+      "type": "object",
+      "required": ["text", "every", "seconds", "rise", "height", "color", "scale"],
+      "additionalProperties": false,
+      "properties": {
+        "text": { "type": "string" },
+        "scale": { "type": "integer", "minimum": 1 },
+        "every": { "type": "number", "minimum": 0 },
+        "seconds": { "type": "number", "minimum": 0.01 },
+        "rise": { "type": "number", "minimum": 0 },
+        "height": { "type": "number", "minimum": 0 },
+        "color": { "type": "string" }
+      }
+    },
+    "damage_numbers": {
+      "description": "Damage numbers over creatures: on or off, how long they show, how they rise, their colours and size.",
+      "type": "object",
+      "required": [
+        "enabled",
+        "seconds",
+        "rise",
+        "height",
+        "spread",
+        "color",
+        "hero_color",
+        "max"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "scale": {"type": "number", "minimum": 0.1, "description": "Damage numbers are drawn this many times the font's size (the font itself is unchanged)."},
+        "pop": {"type": "number", "minimum": 1, "description": "A number starts this many times bigger still, and settles over pop_seconds."},
+        "pop_seconds": {"type": "number", "minimum": 0},
+        "enabled": {
+          "type": "boolean"
+        },
+        "seconds": {
+          "type": "number",
+          "minimum": 0.01
+        },
+        "rise": {
+          "type": "number",
+          "minimum": 0
+        },
+        "height": {
+          "type": "number",
+          "minimum": 0
+        },
+        "spread": {
+          "type": "number",
+          "minimum": 0
+        },
+        "color": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$"
+        },
+        "hero_color": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$"
+        },
+        "max": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "turning": {
+      "description": "How long a unit waits before turning to face where it moves, so it doesn't flicker back and forth.",
+      "type": "object",
+      "required": [
+        "hold_seconds",
+        "hero_hold_seconds",
+        "min_sideways",
+        "settle_seconds",
+        "dead_zone"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "hold_seconds": {
+          "type": "number",
+          "minimum": 0
+        },
+        "hero_hold_seconds": {
+          "type": "number",
+          "minimum": 0
+        },
+        "settle_seconds": {
+          "type": "number",
+          "minimum": 0
+        },
+        "dead_zone": {
+          "type": "number",
+          "minimum": 0
+        },
+        "min_sideways": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
+    },
+    "creature_flash": {
+      "description": "The flash on a creature that is hit: how long and what colour.",
+      "type": "object",
+      "required": [
+        "seconds",
+        "color"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "seconds": {
+          "type": "number",
+          "minimum": 0
+        },
+        "color": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$"
+        }
+      }
+    },
+    "death_effect": {
+      "description": "The burst when a creature dies: how long, colour, how many dots and how far they fly.",
+      "type": "object",
+      "required": [
+        "seconds",
+        "color",
+        "count",
+        "radius",
+        "dot",
+        "height",
+        "max"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "seconds": {
+          "type": "number",
+          "minimum": 0.01
+        },
+        "color": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$"
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "radius": {
+          "type": "number",
+          "minimum": 0
+        },
+        "dot": {
+          "type": "number",
+          "minimum": 0.01
+        },
+        "height": {
+          "type": "number",
+          "minimum": 0
+        },
+        "max": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "hero_hit": {
+      "description": "The Hero being hit: the flash's length and colour, and how long the Hero can't be hit again.",
+      "type": "object",
+      "required": [
+        "flash_seconds",
+        "color",
+        "invulnerable_seconds"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "flash_seconds": {
+          "type": "number",
+          "minimum": 0
+        },
+        "color": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$"
+        },
+        "invulnerable_seconds": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    },
+    "experience_pop": {
+      "description": "The burst when Experience is collected: how long, colour, how many dots and how far they fly.",
+      "type": "object",
+      "required": [
+        "seconds",
+        "color",
+        "count",
+        "radius",
+        "dot",
+        "height",
+        "max"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "seconds": {
+          "type": "number",
+          "minimum": 0.01
+        },
+        "color": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$"
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "radius": {
+          "type": "number",
+          "minimum": 0
+        },
+        "dot": {
+          "type": "number",
+          "minimum": 0.01
+        },
+        "height": {
+          "type": "number",
+          "minimum": 0
+        },
+        "max": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "loading": {
+      "description": "The shortest time the loading screen shows.",
+      "type": "object",
+      "required": [
+        "min_seconds"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "min_seconds": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    },
+    "camera_shake": {
+      "description": "How the view shakes: how long, how strongly and how fast.",
+      "type": "object",
+      "required": [
+        "seconds",
+        "intensity",
+        "speed"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "seconds": {
+          "type": "number",
+          "minimum": 0.01
+        },
+        "intensity": {
+          "type": "number",
+          "minimum": 0
+        },
+        "speed": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    },
+    "grail_puzzle": {
+      "type": "object",
+      "description": "Where the puzzle's X lies: off the picture's middle by a share of its width and height between cross_min and cross_max on each axis, either way. seer_size: the Seer's map (the land round a Seer's Hut's dig spot, X in the middle), wide and high in pixels.",
+      "required": ["cross_min", "cross_max", "seer_size"],
+      "additionalProperties": false,
+      "properties": {
+        "cross_min": {"type": "number", "minimum": 0, "maximum": 0.5},
+        "cross_max": {"type": "number", "minimum": 0, "maximum": 0.5},
+        "seer_size": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "integer", "minimum": 64}}
+      }
+    },
+    "grail_dig": {
+      "type": "object",
+      "description": "The dig for the Grail: the ring round the Hero (radius, lifted from the feet), the hole drawn when there is no art, and how far the Hero may drift before the dig stops. hop_*: the Artifact hunt's artifacts springing out of the hole: seconds of the first hop, its height in pixels, where each lands (tiles from the hole, nearest and furthest), the smaller bounces after, and seconds between one artifact and the next.",
+      "required": ["ring_radius", "ring_lift", "ring_color", "ring_back", "hole_color", "stillness", "hop_seconds", "hop_height", "hop_distance", "hop_bounces", "hop_spread"],
+      "additionalProperties": false,
+      "properties": {
+        "ring_radius": {"type": "number", "minimum": 1},
+        "ring_lift": {"type": "number"},
+        "ring_color": {"type": "string"},
+        "ring_back": {"type": "string"},
+        "hole_color": {"type": "string"},
+        "stillness": {"type": "number", "minimum": 0},
+        "hop_seconds": {"type": "number", "minimum": 0.01},
+        "hop_height": {"type": "number", "minimum": 0},
+        "hop_distance": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "number", "minimum": 0}},
+        "hop_bounces": {"type": "integer", "minimum": 0},
+        "hop_spread": {"type": "number", "minimum": 0},
+        "pile_distance": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "number", "minimum": 0}},
+        "pile_spread": {"type": "number", "minimum": 0},
+        "hop_rest": {"type": "number", "minimum": 0, "description": "Seconds an artifact lies on the ground after its last bounce before it can be picked up (made up, 2026-12-02)."}
+      }
+    },
+    "popup_input_guard": {
+      "description": "How long a window that pops up by itself in a run ignores keys, so a key meant for moving doesn't pick something.",
+      "type": "object",
+      "required": ["seconds"],
+      "additionalProperties": false,
+      "properties": {"seconds": {"type": "number", "minimum": 0}}
+    },
+    "hero_death": {
+      "type": "object",
+      "required": ["seconds", "time_scale", "zoom", "tint"],
+      "additionalProperties": false,
+      "description": "The Hero's last moment before the Defeat screen.",
+      "properties": {
+        "seconds": {"type": "number", "minimum": 0, "description": "How long it lasts for the player; 0 for none."},
+        "time_scale": {"type": "number", "minimum": 0.01, "maximum": 1, "description": "The game's speed meanwhile."},
+        "zoom": {"type": "number", "minimum": 1, "description": "How much closer the view comes."},
+        "tint": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number", "minimum": 0, "maximum": 1}, "description": "The colour the Hero turns."}
+      }
+    },
+    "hero_victory": {
+      "type": "object",
+      "required": ["seconds", "time_scale", "zoom", "tint"],
+      "additionalProperties": false,
+      "description": "The winning moment before the Victory screen.",
+      "properties": {
+        "seconds": {"type": "number", "minimum": 0, "description": "How long it lasts for the player; 0 for none."},
+        "time_scale": {"type": "number", "minimum": 0.01, "maximum": 1, "description": "The game's speed meanwhile."},
+        "zoom": {"type": "number", "minimum": 1, "description": "How much closer the view comes."},
+        "tint": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number", "minimum": 0, "maximum": 1}, "description": "The colour the Hero turns."},
+        "sweep_seconds": {"type": "number", "minimum": 0, "description": "How long, in real seconds, Gold, resources and artifacts on the screen take to fly into the Hero as the run is won."},
+        "sweep_hold": {"type": "number", "minimum": 0, "description": "Real seconds the view waits before closing in on the Hero when something flies in, so the flight is seen whole; at most the moment's seconds. The moment keeps its length."},
+        "sweep_margin": {"type": "number", "minimum": 0, "description": "How far past the screen's edge, in pixels, pickups are still swept in; 0 for the screen alone."}
+      }
+    },
+    "announcement": {
+      "description": "Messages at the top of the screen: how long they stay, and how many show at once.",
+      "type": "object",
+      "required": [
+        "seconds"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "seconds": {
+          "type": "number",
+          "minimum": 0.01
+        },
+        "stack_seconds": {
+          "type": "number",
+          "minimum": 0,
+          "description": "A message said within this long of the last, while it shows, goes on a line under it."
+        },
+        "max_lines": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "prison_show": {
+      "type": "object",
+      "description": "The Prison's faces-behind-bars show (ui/prison_show.gd). Times in seconds; intro and reveal are shares of the jingle; confetti, sparks and fireworks per show (base, rare, jackpot).",
+      "required": ["fallback_seconds", "rider_scale", "rider_speed", "dim", "intro", "reveal", "prison_scale", "portrait_scale", "cell_offset", "cell_color", "cell_frame", "flicker_first", "flicker_last", "squash", "squash_seconds", "hop_height", "hop_speed", "wobble", "bars", "bar_width", "bar_color", "bar_glow", "bar_wobble", "bend_seconds", "bend", "bar_fly_speed", "spotlights", "spotlight_width", "spotlight_swing", "spotlight_speed", "spotlight_colors", "flash_seconds", "flash", "gold_flash", "pop_seconds", "freed_scale", "ring_seconds", "ring_radius", "ring_width", "ring_color", "gravity", "confetti", "confetti_speed", "confetti_size", "confetti_colors", "sparks", "spark_speed", "spark_size", "spark_color", "particle_seconds", "fireworks", "rocket_speed", "rocket_seconds", "burst_particles", "burst_speed", "coins", "coin_scale", "coin_speed", "shake", "shake_seconds", "rainbow_speed", "banner_gap", "banner_seconds", "cell_gap", "cell_slide", "more_cells_at", "cell_ring_radius", "cell_effects", "rider_gap", "tick_sparks", "rays", "ray_color", "ray_speed", "ray_length", "ray_seconds", "frame_width", "frame_color", "frame_shade", "twinkles", "twinkle_seconds", "twinkle_size", "twinkle_radius", "twinkle_color", "burst_art", "burst_art_scale", "reveal_effects"],
+      "additionalProperties": false,
+      "properties": {
+        "fallback_seconds": {"type": "number", "minimum": 0},
+        "rider_scale": {"type": "number", "minimum": 0, "description": "Size of the freed Hero riding away, against the map art."},
+        "rider_speed": {"type": "number", "minimum": 0, "description": "Screen pixels a second the freed Hero rides left."},
+        "dim": {"type": "string", "pattern": "^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$"},
+        "intro": {"type": "number", "minimum": 0, "maximum": 1},
+        "reveal": {"type": "number", "minimum": 0, "maximum": 1},
+        "prison_scale": {"type": "number", "minimum": 0},
+        "prison_shift": {"type": "number", "description": "How far right of the middle the Prison stands, in pixels, so the cell doesn't hide it."},
+        "portrait_scale": {"type": "number", "minimum": 0},
+        "cell_offset": {"type": "integer", "minimum": 0},
+        "cell_color": {"type": "string", "pattern": "^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$"},
+        "cell_frame": {"type": "string", "pattern": "^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$"},
+        "flicker_first": {"type": "number", "minimum": 0},
+        "flicker_last": {"type": "number", "minimum": 0},
+        "squash": {"type": "number", "minimum": 0},
+        "squash_seconds": {"type": "number", "minimum": 0},
+        "hop_height": {"type": "integer", "minimum": 0},
+        "hop_speed": {"type": "number", "minimum": 0},
+        "wobble": {"type": "number", "minimum": 0},
+        "bars": {"type": "integer", "minimum": 0},
+        "bar_width": {"type": "integer", "minimum": 0},
+        "bar_color": {"type": "string", "pattern": "^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$"},
+        "bar_glow": {"type": "string", "pattern": "^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$"},
+        "bar_wobble": {"type": "integer", "minimum": 0},
+        "bend_seconds": {"type": "number", "minimum": 0},
+        "bend": {"type": "integer", "minimum": 0},
+        "bar_fly_speed": {"type": "integer", "minimum": 0},
+        "spotlights": {"type": "integer", "minimum": 0},
+        "spotlight_width": {"type": "number", "minimum": 0},
+        "spotlight_swing": {"type": "number", "minimum": 0},
+        "spotlight_speed": {"type": "number", "minimum": 0},
+        "spotlight_colors": {"type": "array", "minItems": 1, "items": {"type": "string", "pattern": "^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$"}},
+        "flash_seconds": {"type": "number", "minimum": 0},
+        "flash": {"type": "string", "pattern": "^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$"},
+        "gold_flash": {"type": "string", "pattern": "^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$"},
+        "pop_seconds": {"type": "number", "minimum": 0},
+        "freed_scale": {"type": "number", "minimum": 0},
+        "ring_seconds": {"type": "number", "minimum": 0},
+        "ring_radius": {"type": "integer", "minimum": 0},
+        "ring_width": {"type": "integer", "minimum": 0},
+        "ring_color": {"type": "string", "pattern": "^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$"},
+        "gravity": {"type": "integer", "minimum": 0},
+        "confetti": {"type": "object", "required": ["base", "rare", "jackpot"], "additionalProperties": false, "properties": {"base": {"type": "integer", "minimum": 0}, "rare": {"type": "integer", "minimum": 0}, "jackpot": {"type": "integer", "minimum": 0}}},
+        "confetti_speed": {"type": "integer", "minimum": 0},
+        "confetti_size": {"type": "integer", "minimum": 0},
+        "confetti_colors": {"type": "array", "minItems": 1, "items": {"type": "string", "pattern": "^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$"}},
+        "sparks": {"type": "object", "required": ["base", "rare", "jackpot"], "additionalProperties": false, "properties": {"base": {"type": "integer", "minimum": 0}, "rare": {"type": "integer", "minimum": 0}, "jackpot": {"type": "integer", "minimum": 0}}},
+        "spark_speed": {"type": "integer", "minimum": 0},
+        "spark_size": {"type": "integer", "minimum": 0},
+        "spark_color": {"type": "string", "pattern": "^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$"},
+        "particle_seconds": {"type": "number", "minimum": 0},
+        "fireworks": {"type": "object", "required": ["base", "rare", "jackpot"], "additionalProperties": false, "properties": {"base": {"type": "integer", "minimum": 0}, "rare": {"type": "integer", "minimum": 0}, "jackpot": {"type": "integer", "minimum": 0}}},
+        "rocket_speed": {"type": "integer", "minimum": 0},
+        "rocket_seconds": {"type": "number", "minimum": 0},
+        "burst_particles": {"type": "integer", "minimum": 0},
+        "burst_speed": {"type": "integer", "minimum": 0},
+        "coins": {"type": "integer", "minimum": 0},
+        "coin_scale": {"type": "number", "minimum": 0},
+        "coin_speed": {"type": "integer", "minimum": 0},
+        "shake": {"type": "integer", "minimum": 0},
+        "shake_seconds": {"type": "number", "minimum": 0},
+        "rainbow_speed": {"type": "number", "minimum": 0},
+        "banner_gap": {"type": "integer", "minimum": 0},
+        "banner_seconds": {"type": "number", "minimum": 0},
+        "cell_gap": {"type": "integer", "minimum": 0, "description": "Pixels between the cells when the Prison frees more than one Hero."},
+        "cell_slide": {"type": "number", "minimum": 0, "description": "Cell widths a second the cells move apart when another pops in."},
+        "more_cells_at": {"type": "array", "minItems": 1, "items": {"type": "number", "minimum": 0, "maximum": 1}, "description": "When the second and third cells pop in, as shares of the time from the first face to the reveal."},
+        "cell_ring_radius": {"type": "integer", "minimum": 0, "description": "The shockwave round a cell popping in."},
+        "cell_effects": {"$ref": "#/$defs/show_effects"},
+        "rider_gap": {"type": "integer", "minimum": 0, "description": "Pixels between the freed Heroes riding off."},
+        "tick_sparks": {"type": "integer", "minimum": 0, "description": "Sparks through the bars at each new face, at most; fewer early on."},
+        "rays": {"type": "integer", "minimum": 0, "description": "Sun rays behind the Prison from the reveal on."},
+        "ray_color": {"type": "string", "pattern": "^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$"},
+        "ray_speed": {"type": "number", "description": "Radians a second the rays turn."},
+        "ray_length": {"type": "integer", "minimum": 0},
+        "ray_seconds": {"type": "number", "minimum": 0, "description": "Seconds the rays take to fade in."},
+        "frame_width": {"type": "integer", "minimum": 0, "description": "The freed Hero's gold frame."},
+        "frame_color": {"type": "string", "pattern": "^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$"},
+        "frame_shade": {"type": "string", "pattern": "^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$"},
+        "twinkles": {"type": "number", "minimum": 0, "description": "Stars a second around the freed Hero."},
+        "twinkle_seconds": {"type": "number", "minimum": 0},
+        "twinkle_size": {"type": "integer", "minimum": 0},
+        "twinkle_radius": {"type": "integer", "minimum": 0},
+        "twinkle_color": {"type": "string", "pattern": "^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$"},
+        "burst_art": {"type": "string", "description": "AssetDB id of the animation at each firework's burst."},
+        "burst_art_scale": {"type": "number", "minimum": 0},
+        "reveal_effects": {
+          "type": "object",
+          "description": "Spell animations played at the reveal, per show.",
+          "required": ["base", "rare", "jackpot"],
+          "additionalProperties": false,
+          "properties": {
+            "base": {"$ref": "#/$defs/show_effects"},
+            "rare": {"$ref": "#/$defs/show_effects"},
+            "jackpot": {"$ref": "#/$defs/show_effects"}
+          }
+        }
+      }
+    },
+    "level_up": {
+      "description": "The level-up window: how long before it takes keys, and the reroll, banish and Ultimate effects.",
+      "type": "object",
+      "required": ["arm_seconds", "reroll_seconds", "banish_seconds", "banish_scale", "banish_turn", "banish_rise", "ultimate_pulse_seconds", "ultimate_dim"],
+      "additionalProperties": false,
+      "properties": {
+        "arm_seconds": {"type": "number", "minimum": 0},
+        "reroll_seconds": {"type": "number", "minimum": 0},
+        "banish_seconds": {"type": "number", "minimum": 0},
+        "banish_scale": {"type": "number", "minimum": 0},
+        "banish_turn": {"type": "number"},
+        "banish_rise": {"type": "number", "minimum": 0},
+        "ultimate_pulse_seconds": {"type": "number", "minimum": 0},
+        "ultimate_dim": {"type": "number", "minimum": 0}
+      }
+    },
+    "skill_effects": { "description": "Effects shown for Secondary skills: Resistance, the wind trail, Tactics, the white flag, Morale and Luck.","type": "object", "required": ["resist", "wind_trail", "tactics", "white_flag", "morale_luck"], "additionalProperties": false, "properties": {"resist": {"type": "object", "required": ["seconds", "color"], "additionalProperties": false, "properties": {"seconds": {"type": "number", "minimum": 0}, "color": {"type": "string", "pattern": "^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$"}}}, "wind_trail": {"type": "object", "required": ["seconds", "width", "color", "alpha", "min_wind"], "additionalProperties": false, "properties": {"seconds": {"type": "number", "minimum": 0}, "width": {"type": "number", "minimum": 0}, "color": {"type": "string", "pattern": "^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$"}, "alpha": {"type": "number", "minimum": 0, "maximum": 1}, "min_wind": {"type": "number", "minimum": 0}}}, "tactics": {"type": "object", "required": ["tint", "below"], "additionalProperties": false, "properties": {"tint": {"type": "string", "pattern": "^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$"}, "outline": {"type": "string", "pattern": "^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$", "description": "The line round a frozen creature without one of its own."}, "outline_width": {"type": "number", "minimum": 0}, "below": {"type": "number", "minimum": 0}}}, "white_flag": {"type": "object", "required": ["seconds", "height", "size"], "additionalProperties": false, "properties": {"seconds": {"type": "number", "minimum": 0}, "height": {"type": "number", "minimum": 0}, "size": {"type": "number", "minimum": 0}}}, "morale_luck": {"type": "object", "required": ["max", "height"], "additionalProperties": false, "properties": {"max": {"type": "integer", "minimum": 0}, "height": {"type": "number"}}}}},
+    "slowed": {
+      "description": "The tint on a slowed creature.",
+      "type": "object",
+      "required": [
+        "color"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "color": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$"
+        }
+      }
+    },
+    "new_game": {
+      "type": "object",
+      "description": "Places on the New Game screen that the New Game tab of tools/main_editor.py moves.",
+      "required": ["tavern", "difficulty_text_y", "goal_box_change"],
+      "additionalProperties": false,
+      "properties": {
+        "tavern": {
+          "type": "object",
+          "description": "Pixels the mini Tavern in the starting bonus box is moved from the box's middle (x right, y down).",
+          "required": ["x", "y"],
+          "additionalProperties": false,
+          "properties": {"x": {"type": "integer"}, "y": {"type": "integer"}}
+        },
+        "difficulty_text_y": {"type": "integer", "minimum": 0, "maximum": 500, "description": "Top of the left page's box with the chosen difficulty's changes, in the window's pixels."},
+        "goal_box_change": {"type": "integer", "minimum": -20, "maximum": 30, "description": "Pixels added to the height of both the Victory and the Loss box; the Hero box above them loses twice that."}
+      }
+    },
+    "secondary_hero": {
+      "type": "object",
+      "description": "The Secondary Hero riding beside the Hero when New Game's 'This hero joins the run' is ticked (Ultimate Heroes); only for show.",
+      "required": ["follow_distance", "catch_up", "snap_distance", "alpha"],
+      "additionalProperties": false,
+      "properties": {
+        "follow_distance": {"type": "number", "minimum": 0, "description": "Pixels the Secondary Hero rides to the Hero's side, across the way the Hero faces (above when riding sideways, to the right when riding up or down)."},
+        "alpha": {"type": "number", "minimum": 0.1, "maximum": 1, "description": "How solid the Secondary Hero is drawn (1 solid), so it isn't taken for the Hero."},
+        "catch_up": {"type": "number", "minimum": 0.1, "description": "The Secondary Hero's speed while catching up, times the Hero's move_speed."},
+        "snap_distance": {"type": "number", "minimum": 1, "description": "Further than this many pixels from the Hero, the Secondary Hero is set down behind them at once."}
+      }
+    },
+    "world_bars": {
+      "description": "Hit Points bars on the map: over the Ballista, bosses, the Hero, the Catapult and dwellings.",
+      "type": "object",
+      "required": ["ballista", "boss", "hero", "dwelling"],
+      "additionalProperties": false,
+      "properties": {
+        "ballista": {
+          "type": "object",
+          "required": ["width", "height", "fill", "back", "border", "z_index"],
+          "properties": {
+            "width": { "type": "number", "minimum": 1 },
+            "height": { "type": "number", "minimum": 1 },
+            "below": { "type": "number" },
+            "above": { "type": "number" },
+            "fill": { "type": "string", "pattern": "^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$" },
+            "back": { "type": "string", "pattern": "^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$" },
+            "border": { "type": "string", "pattern": "^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$" },
+            "z_index": { "type": "integer" },
+            "elites": { "type": "array", "items": { "enum": ["boss", "mini_boss"] } }
+          },
+          "additionalProperties": false
+        },
+        "dwelling": {
+          "type": "object",
+          "required": ["width", "height", "fill", "back", "border", "z_index"],
+          "properties": {
+            "width": { "type": "number", "minimum": 1 },
+            "height": { "type": "number", "minimum": 1 },
+            "below": { "type": "number" },
+            "above": { "type": "number" },
+            "fill": { "type": "string", "pattern": "^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$" },
+            "back": { "type": "string", "pattern": "^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$" },
+            "border": { "type": "string", "pattern": "^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$" },
+            "z_index": { "type": "integer" },
+            "elites": { "type": "array", "items": { "enum": ["boss", "mini_boss"] } }
+          },
+          "additionalProperties": false
+        },
+        "boss": {
+          "type": "object",
+          "required": ["width", "height", "fill", "back", "border", "z_index"],
+          "properties": {
+            "width": { "type": "number", "minimum": 1 },
+            "width_per_body": { "type": "number", "minimum": 0, "description": "A large creature's bar is this share of its drawn width, when that is wider than width." },
+            "max_width": { "type": "number", "minimum": 1, "description": "The widest a bar grows over a large creature." },
+            "height": { "type": "number", "minimum": 1 },
+            "below": { "type": "number" },
+            "above": { "type": "number" },
+            "fill": { "type": "string", "pattern": "^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$" },
+            "back": { "type": "string", "pattern": "^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$" },
+            "border": { "type": "string", "pattern": "^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$" },
+            "z_index": { "type": "integer" },
+            "elites": { "type": "array", "items": { "enum": ["boss", "mini_boss"] } }
+          },
+          "additionalProperties": false
+        },
+        "hero": {
+          "type": "object",
+          "required": ["width", "height", "fill", "back", "border", "z_index"],
+          "properties": {
+            "width": { "type": "number", "minimum": 1 },
+            "height": { "type": "number", "minimum": 1 },
+            "below": { "type": "number" },
+            "above": { "type": "number" },
+            "fill": { "type": "string", "pattern": "^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$" },
+            "back": { "type": "string", "pattern": "^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$" },
+            "border": { "type": "string", "pattern": "^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$" },
+            "z_index": { "type": "integer" },
+            "elites": { "type": "array", "items": { "enum": ["boss", "mini_boss"] } }
+          },
+          "additionalProperties": false
+        },
+        "catapult": {
+          "type": "object",
+          "required": ["width", "height", "fill", "back", "border", "z_index"],
+          "properties": {
+            "width": { "type": "number", "minimum": 1 },
+            "height": { "type": "number", "minimum": 1 },
+            "below": { "type": "number" },
+            "fill": { "type": "string", "pattern": "^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$" },
+            "back": { "type": "string", "pattern": "^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$" },
+            "border": { "type": "string", "pattern": "^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$" },
+            "z_index": { "type": "integer" }
+          },
+          "additionalProperties": false
+        }
+      }
+    },
+    "stack_count": {
+      "description": "HoMM3's stack-size box under a unit: its place, colours and tint for allies and enemies.",
+      "type": "object",
+      "required": ["gap", "z_index", "tint", "color", "enemy_tint", "enemy_below"],
+      "additionalProperties": false,
+      "properties": {
+        "gap": { "type": "number" },
+        "z_index": { "type": "integer" },
+        "tint": { "type": "string", "pattern": "^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$" },
+        "color": { "type": "string", "pattern": "^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$" },
+        "enemy_tint": { "type": "string", "pattern": "^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$", "description": "The inside of an enemy stack's box (a creature bank's guard). Made up." },
+        "enemy_below": { "type": "number", "minimum": 0, "description": "How far under an enemy stack's middle its box starts, in its body radii. Made up." }
+      }
+    },
+    "outlines": {
+      "type": "object",
+      "required": ["width", "pulse", "pulse_seconds", "elites"],
+      "additionalProperties": false,
+      "description": "The lines round some creatures' bodies (scripts/effects/outline.gdshader).",
+      "properties": {
+        "width": { "type": "number", "minimum": 1, "maximum": 3, "description": "In the art's own pixels." },
+        "pulse": { "type": "number", "minimum": 0, "maximum": 1, "description": "How much darker a pulsing line gets at the low point of its pulse." },
+        "pulse_seconds": { "type": "number", "minimum": 0.01 },
+        "elites": {
+          "type": "object",
+          "description": "Per elite (boss, mini_boss, guard, or a stack's size name: several, pack, lots, horde, throng): its line.",
+          "additionalProperties": {
+            "type": "object",
+            "required": ["color"],
+            "additionalProperties": false,
+            "properties": {
+              "color": { "type": "string" },
+              "pulsing": { "type": "boolean", "description": "Steady when missing." },
+              "from_month": { "type": "integer", "minimum": 1, "description": "The first Month it is worn in; 1 when missing." }
+            }
+          }
+        }
+      }
+    },
+    "ally_marker": {
+      "description": "The mark under the Hero's own creatures: size and colours.",
+      "type": "object",
+      "required": [
+        "width",
+        "height",
+        "color",
+        "guest_color"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "width": {
+          "type": "number",
+          "minimum": 0.01
+        },
+        "height": {
+          "type": "number",
+          "minimum": 0.01
+        },
+        "color": { "type": "string", "description": "The army's ring, RRGGBB." },
+        "guest_color": { "type": "string", "description": "The ring under guests, RRGGBB." }
+      }
+    },
+    "shots": {
+      "description": "How shooters' missiles are drawn: size, tumbling and spinning, arcs, rays and impacts.",
+      "type": "object",
+      "required": [
+        "width", "creatures", "tumbling", "tumble_fps", "rays", "ray_length", "ray_width", "frame_angles"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "width": {
+          "type": "number",
+          "minimum": 0.01
+        },
+        "creatures": {"type": "object", "additionalProperties": {"type": "string"}},
+        "tumbling": {"type": "object", "additionalProperties": {"type": "integer", "minimum": 1}},
+        "tumble_fps": {"type": "number", "minimum": 0},
+        "spin": {"type": "object", "additionalProperties": {"type": "number"}, "description": "Projectile set -> turns a second the shot spins as it flies, rolling the way it flies."},
+        "impacts": {
+          "type": "object",
+          "description": "Projectile set, or a creature's own id (which comes first) -> the animation (art, played once) and sound where its shot lands; alpha how see-through it is drawn (1 solid), scale its size against the art's.",
+          "additionalProperties": {
+            "type": "object",
+            "required": ["art"],
+            "additionalProperties": false,
+            "properties": {
+              "art": {"type": "string"},
+              "sound": {"type": "string"},
+              "alpha": {"type": "number", "minimum": 0, "maximum": 1},
+              "scale": {"type": "number", "minimum": 0.01}
+            }
+          }
+        },
+        "rays": {"type": "object", "additionalProperties": {"type": "array", "items": {"type": "string"}, "minItems": 2, "maxItems": 2}},
+        "arc": {
+          "type": "object",
+          "description": "By shot set: lobbed in a small arc when shot mostly sideways, up to height pixels higher in the middle of a level shot, none when less than flat (0 to 1) of its way is sideways.",
+          "additionalProperties": {
+            "type": "object", "required": ["height", "flat"], "additionalProperties": false,
+            "properties": { "height": { "type": "number", "minimum": 0 }, "flat": { "type": "number", "minimum": 0, "maximum": 0.99 } }
+          }
+        },
+        "zigzag": {
+          "type": "object",
+          "description": "By shot set: drawn swinging amplitude pixels to each side, once per wavelength pixels flown.",
+          "additionalProperties": {
+            "type": "object", "required": ["amplitude", "wavelength"], "additionalProperties": false,
+            "properties": { "amplitude": { "type": "number", "minimum": 0 }, "wavelength": { "type": "number", "minimum": 1 } }
+          }
+        },
+        "frame_angles": {"type": "array", "items": {"type": "number", "minimum": -90, "maximum": 90}, "minItems": 1, "description": "The angle in degrees (90 up to -90 down) each projectile frame is drawn at, in frame order; the frame nearest a shot's angle is shown."},
+        "ray_length": {"type": "number", "minimum": 0},
+        "ray_width": {"type": "number", "minimum": 0}
+      }
+    },
+    "experience_pickup": {
+      "description": "How Experience pickups look: the pictures for each size of piece.",
+      "type": "object",
+      "required": ["tiers", "size_per_log"],
+      "additionalProperties": false,
+      "properties": {
+        "note": {"type": "string"},
+        "art": {"type": "string", "description": "The crystal's picture; the placeholder without it."},
+        "mirror": {"type": "boolean", "description": "Draw the crystal flipped left to right."},
+        "tiers": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["from", "tint", "min_size", "max_size"],
+            "additionalProperties": false,
+            "properties": {
+              "from": {"type": "integer", "minimum": 0},
+              "tint": {"type": "string", "pattern": "^([0-9a-fA-F]{6})?$"},
+              "min_size": {"type": "number", "minimum": 0.01},
+              "max_size": {"type": "number", "minimum": 0.01}
+            }
+          }
+        },
+        "size_per_log": {"type": "number", "minimum": 0}
+      }
+    },
+    "spells": {
+      "description": "How Spell effects are drawn: rings, blasts and the animations on the Hero.",
+      "type": "object",
+      "required": [
+        "aura_ring_seconds",
+        "effect_ring_seconds",
+        "blast_seconds",
+        "hero_ring_width",
+        "hero_ring_height",
+        "hero_animation_scale",
+        "hero_animation_alpha",
+        "projectile_width",
+        "projectile_gap",
+        "orbit_width",
+        "blast_width",
+        "burn_width",
+        "burn_fade",
+        "ring_width",
+        "beam_width",
+        "patch_width",
+        "chain_ray",
+        "berserk_tint"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "aura_ring_seconds": {
+          "type": "number",
+          "minimum": 0.01
+        },
+        "effect_ring_seconds": {
+          "type": "number",
+          "minimum": 0.01
+        },
+        "blast_seconds": {
+          "type": "number",
+          "minimum": 0.01
+        },
+        "hero_ring_width": {
+          "type": "number",
+          "minimum": 0.01
+        },
+        "hero_ring_height": {
+          "type": "number",
+          "minimum": 0.01
+        },
+        "hero_animation_scale": {
+          "type": "number",
+          "minimum": 0.01
+        },
+        "hero_heal_scale": {
+          "type": "number",
+          "minimum": 0.01,
+          "description": "A healing spell's animation on the Hero (Cure), times its own size. Made up (2026-12-02)."
+        },
+        "hero_heal_lift": {
+          "type": "number",
+          "minimum": 0,
+          "description": "How many pixels above the Hero's feet a healing spell's animation is drawn."
+        },
+        "hero_animation_lifts": {
+          "type": "object",
+          "additionalProperties": { "type": "number", "minimum": 0 },
+          "description": "Spell id -> how many pixels above the Hero's feet its lasting animation is drawn, in front of the rider. Spells not listed stay at the feet."
+        },
+        "hero_animation_alpha": {
+          "type": "number",
+          "minimum": 0.01
+        },
+        "stack_hit_alphas": {
+          "type": "object",
+          "additionalProperties": { "type": "number", "minimum": 0.01, "maximum": 1 },
+          "description": "Spell id -> how opaque its hit animation is on each of the Hero's stacks it reaches (1 solid). Spells not listed are drawn solid."
+        },
+        "projectile_width": {
+          "type": "number",
+          "minimum": 0.01
+        },
+        "projectile_gap": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Pixels from the Hero's middle to the back end of a spell shot when it sets off, so it doesn't appear inside the Hero."
+        },
+        "orbit_width": {
+          "type": "number",
+          "minimum": 0.01
+        },
+        "blast_width": {
+          "type": "number",
+          "minimum": 0.01
+        },
+        "burn_width": {
+          "type": "number",
+          "minimum": 0.01,
+          "description": "How wide the burning ground an Ultimate Fireball leaves is drawn, times the blast's area (its radius); the Fire Field's flames reach a little past their middle."
+        },
+        "burn_fade": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Seconds the burning ground takes to fade in at the start and out at the end."
+        },
+        "ring_width": {
+          "type": "number",
+          "minimum": 0.01
+        },
+        "beam_width": {
+          "type": "number",
+          "minimum": 0.01
+        },
+        "patch_width": {
+          "type": "number",
+          "minimum": 0.01,
+          "description": "How wide a ground spell's patch is drawn, times its area."
+        },
+        "sand_width": {
+          "type": "number",
+          "minimum": 0.01,
+          "description": "How wide Quicksand's patches are drawn, times their area, in place of patch_width: an enemy is held once its body touches the patch's circle, so the sand reaches past that circle by about a body. patch_width when missing."
+        },
+        "berserk_tint": { "type": "string", "description": "How a creature under Berserk is coloured." },
+        "chain_ray": {
+          "type": "object",
+          "description": "Chain Lightning's streak between strikes.",
+          "required": ["outer", "core", "width"],
+          "additionalProperties": false,
+          "properties": {
+            "outer": { "type": "string" },
+            "core": { "type": "string" },
+            "width": { "type": "number", "minimum": 0.01 },
+            "first_scale": { "type": "number", "minimum": 0, "description": "The first strike's hit animation, times its usual size." },
+            "jag": { "type": "number", "minimum": 0, "description": "How far a bolt's kinks reach either side, in pixels." },
+            "flicker": { "type": "number", "minimum": 0.01, "description": "Seconds between a bolt's new crooked shapes." },
+            "sparks": { "type": "integer", "minimum": 0, "description": "Short crossed bolts where each leap strikes." },
+            "spark_length": { "type": "number", "minimum": 0 },
+            "leap_gap": { "type": "number", "minimum": 0, "description": "Seconds between one leap and the next. 0: all at once." }
+          }
+        }
+      }
+    }
+  }
+}

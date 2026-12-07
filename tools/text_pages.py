@@ -1,0 +1,70 @@
+"""Two editing pages for words, served as tabs by tools/main_editor.py:
+
+- Texts: every text the game shows from data/ (tooltips, cards, windows), file
+  by file, with a search. Only the words change: every other byte of the file
+  stays as it was.
+- Spells and Skills: every spell's and skill's fields, their words first, with
+  their cards as the game draws them. Saving writes only what changed
+  (page_server.write_changes), so spells.json keeps its hand-made layout.
+
+The Texts tab can't add or remove a field: a text that isn't in a file yet is
+added in the tab for that file, or by hand.
+"""
+import json
+
+from page_server import ART, COMMON, REPO, Tool, entries_tool, file_stamp, mana_cost_mult, read, texts, write_strings
+
+DATA = REPO / "data"
+SPELLS = DATA / "spells.json"
+SKILLS = DATA / "skills.json"
+
+
+def _schema(path):
+    """A data file's schema."""
+    return read(DATA / "schemas" / (path.stem + ".schema.json"))
+
+
+def _save_files(body: dict) -> list:
+    """body: {"files": {name: {"stamp", "changes": [{path, value}]}}}."""
+    files = body.get("files", {})
+    for name, part in files.items():
+        path = DATA / name
+        if path.parent != DATA or path.suffix != ".json" or not path.is_file():
+            return [f"There is no data file {name}."]
+        if part.get("stamp") != file_stamp(path):
+            return [f"data/{name} was changed on disk since this page loaded. Reload to see it (your changes here are lost)."]
+    errors = []
+    for name, part in files.items():
+        if part.get("changes"):
+            errors += write_strings(DATA / name, part["changes"], _schema(DATA / name))
+    return errors
+
+
+# ---------------------------------------------------------------- Texts
+
+def texts_state() -> dict:
+    """The Texts page's data: every data file's texts, with its stamp."""
+    files = []
+    for path in sorted(DATA.glob("*.json")):
+        found = texts(read(path))
+        if found:
+            files.append({"file": path.name, "stamp": file_stamp(path), "texts": found})
+    return {"files": files}
+
+
+TEXTS = Tool("texts", "Texts", lambda: (COMMON / "texts_page.html").read_text(encoding="utf-8"), texts_state, _save_files)
+
+
+# ---------------------------------------------------------------- Spells and Skills
+
+def _spells_extra() -> dict:
+    """What the Spells page shows beside the data: HoMM3's own texts and the mana cost
+    multiplier."""
+    imported = ART / "text" / "spells.json"
+    heroes3 = json.loads(imported.read_text(encoding="utf-8")) if imported.is_file() else {}
+    # The game shows mana_cost times balance.json's mana.cost_mult (SpellManager.cost_mult).
+    return {"heroes3": heroes3, "cost_mult": mana_cost_mult()}
+
+
+SPELLS_TOOL = entries_tool("spells", "Spells", SPELLS, "spells", "spells_page.html", _spells_extra)
+SKILLS_TOOL = entries_tool("skills", "Skills", SKILLS, "skills", "skills_page.html")

@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "town_unlocks.json",
+  "type": "object",
+  "required": ["towns"],
+  "additionalProperties": false,
+  "properties": {
+    "_meta": { "type": "object" },
+    "towns": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["unlockable", "siegable"],
+        "additionalProperties": false,
+        "properties": {
+          "unlockable": { "type": "boolean" },
+          "siegable": { "type": "boolean" }
+        }
+      }
+    }
+  }
+}

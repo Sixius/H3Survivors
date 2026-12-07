@@ -1,0 +1,105 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "skills.json",
+  "type": "object",
+  "required": [
+    "skills"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "_meta": {
+      "type": "object"
+    },
+    "skills": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "status",
+          "max_level",
+          "description",
+          "level_descriptions",
+          "levels"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "enabled",
+              "unbuilt"
+            ]
+          },
+          "max_level": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4
+          },
+          "description": {
+            "type": "string"
+          },
+          "level_descriptions": {
+            "type": "array",
+            "minItems": 3,
+            "maxItems": 4,
+            "items": {
+              "type": "string"
+            }
+          },
+          "levels": {
+            "type": "array",
+            "minItems": 3,
+            "maxItems": 4,
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "stat",
+                  "kind",
+                  "value"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "stat": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "flat",
+                      "percent"
+                    ]
+                  },
+                  "value": {
+                    "type": "number"
+                  },
+                  "filter": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  },
+                  "specialty": {
+                    "type": "boolean",
+                    "description": "false: a Hero with this skill as specialty does not raise this value (default true)."
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

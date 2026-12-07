@@ -1,0 +1,592 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Spell casting</title>
+<link rel="stylesheet" href="../common/base.css">
+<script src="../common/panels.js"></script>
+<style>
+  body { display: flex; height: 100vh; }
+  #left { width: 560px; display: flex; flex-direction: column; background: #26221c; border-right: 2px solid #8a6a2a; }
+  #filters { padding: 8px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; font-size: calc(12px * var(--text, 1)); color: #b8b09a; }
+  #filters select, #filters input { font-size: calc(12px * var(--text, 1)); padding: 2px 4px; }
+  #find { flex: 1 1 120px; }
+  #tablewrap { flex: 1; overflow: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: calc(12px * var(--text, 1)); }
+  th { position: sticky; top: 0; background: #332d24; color: #f0d878; text-align: left; padding: 4px; cursor: pointer; user-select: none; white-space: nowrap; font-weight: normal; }
+  th.on::after { content: " \25B2"; font-size: calc(9px * var(--text, 1)); } th.on.down::after { content: " \25BC"; }
+  td { padding: 2px 4px; border-bottom: 1px solid #332d24; white-space: nowrap; }
+  td.n { text-align: right; font-variant-numeric: tabular-nums; }
+  tr { cursor: pointer; } tr:hover td { background: #332d24; } tr.sel td { background: #4a3d24; }
+  tr.off td { color: #8a8474; }
+  tr.changed td.name::after { content: " \2022"; color: #ffd040; }
+  td img { width: 36px; height: 36px; object-fit: contain; vertical-align: middle; image-rendering: pixelated; }
+  .sw { display: inline-block; width: 10px; height: 10px; border-radius: 50%; vertical-align: middle; }
+  #main { flex: 1; overflow: auto; display: flex; flex-direction: column; }
+  #viewbar { padding: 6px 12px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; font-size: calc(12px * var(--text, 1)); color: #b8b09a; }
+  #viewbar .lv button.on { background: #8a6a2a; color: #fff; }
+  #viewbar input[type=number] { width: 60px; }
+  #canvaswrap { position: relative; flex: 0 0 auto; height: 58vh; min-height: 320px; margin: 0 12px; border: 1px solid #554a36; }
+  canvas { display: block; width: 100%; height: 100%; cursor: crosshair; }
+  #readout { position: absolute; right: 8px; bottom: 6px; font: calc(12px * var(--text, 1)) monospace; color: #e8e0c8; background: #000a; padding: 2px 6px; pointer-events: none; }
+  #legend { position: absolute; left: 8px; top: 6px; font-size: calc(12px * var(--text, 1)); background: #000b; padding: 4px 8px; max-width: 46%; pointer-events: none; }
+  #legend div { margin: 1px 0; }
+  #legend .t { color: #f0d878; font-size: calc(13px * var(--text, 1)); }
+  #below { padding: 8px 12px 60px; display: flex; gap: 24px; flex-wrap: wrap; align-items: flex-start; }
+  #numbers { flex: 1 1 520px; max-width: 1200px; }
+  #numbers table td, #numbers table th { cursor: default; }
+  #numbers input { width: 64px; font-size: calc(12px * var(--text, 1)); padding: 1px 4px; }
+  #numbers input.changed-field { border-color: #ffd040; }
+  #numbers .res { color: #8fd08f; }
+  #numbers .key { color: #e0c070; } #numbers .key[title] { text-decoration: underline dotted #6a6252; cursor: help; }
+  #about { flex: 1 1 280px; max-width: 420px; font-size: calc(13px * var(--text, 1)); color: #b8b09a; }
+  #about p { margin: 0 0 6px; }
+</style>
+<div id="left">
+  <div id="filters">
+    <input id="find" placeholder="Search">
+    <select id="f-school"><option value="">All schools</option></select>
+    <select id="f-level"><option value="">All levels</option></select>
+    <select id="f-type"><option value="">All types</option></select>
+    <select id="f-role"><option value="">All roles</option></select>
+    <select id="f-target"><option value="">All targets</option></select>
+    <label><input type="checkbox" id="f-built" checked> Built only</label>
+  </div>
+  <div id="tablewrap"><table><thead id="head"></thead><tbody id="rows"></tbody></table></div>
+</div>
+<div id="main">
+  <div class="bar"><button id="save">Save</button><button id="revert">Revert</button><span class="state" id="state"></span><span class="notes" id="notes"></span></div>
+  <div id="viewbar">
+    <span class="lv" id="levels"></span>
+    <label><input type="checkbox" id="all-levels"> Every level's rings</label>
+    <label title="Settings' All targets at: Expert is HoMM3's order (the default); Advanced swaps the Advanced and Expert blocks of spells whose Advanced block holds all.">All targets at
+      <select id="mass"><option value="expert">Expert</option><option value="advanced">Advanced</option></select></label>
+    <label title="Settings' protection_on_creatures: Stone Skin, Shield and Air Shield work on the Hero's creatures.">
+      <input type="checkbox" id="oncr"> Shields on creatures</label>
+    <label title="The Hero's area_mult (artifacts, specialties): multiplies area and hole.">Area x <input type="number" id="amult" value="1" step="0.05" min="0.1"></label>
+    <label>Zoom <input type="range" id="zoom" min="0.2" max="3" step="0.05" value="0.6"></label>
+    <label><input type="checkbox" id="screen" checked> Screen frame</label>
+    <label><input type="checkbox" id="grid" checked> Grid</label>
+  </div>
+  <div id="canvaswrap"><canvas id="view"></canvas><div id="legend"></div><div id="readout"></div></div>
+  <div id="below">
+    <div id="numbers"></div>
+    <div id="about"></div>
+  </div>
+</div>
+<script src="../common/page.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+let D = null, saved = '', savedById = {}, sel = null, level = 2, sortKey = 'school', sortDown = false;
+const shown = new Set();   // spells drawn over the picked one (their rings only)
+const LEVELS = ['Basic', 'Advanced', 'Expert', 'Ultimate'];
+const LEVEL_KEYS = ['basic', 'advanced', 'expert', 'ultimate'];
+const SCHOOL_COLOR = {fire: '#ff7a4a', water: '#5ab4ff', air: '#c8e8ff', earth: '#c8a060', all: '#e0c0ff'};
+const LEVEL_COLOR = ['#8fd08f', '#5ab4ff', '#f0d878', '#ff8ad8'];
+const COMPARE = ['#ff7a4a', '#5ab4ff', '#8fd08f', '#ff8ad8', '#c8a060', '#a0f0f0', '#f0a0a0', '#d0d0ff'];
+
+// The numbers that place or size a spell, by behavior, with what each means
+// in the game's code (scripts/spells/behaviors/<behavior>.gd).
+const GEOMETRY = {
+  projectile: {speed: 'pixels a second; the reach is speed x lifetime', lifetime: 'seconds a shot flies', area: 'how wide the shot strikes', count: 'shots a cast', spread: 'degrees between shots', lone_radius: 'how close another creature counts against a target (lone_aim)', fork_reach: 'Ultimate: how far a fork flies', shard_spread: 'Ultimate: degrees between shards'},
+  burst: {range: 'targets are picked within it', area: 'the blast\'s radius', hole: 'the spared middle (a ring)', count: 'blasts a cast'},
+  aura: {area: 'the pulse\'s radius round the Hero'},
+  orbit: {area: 'the orbit\'s radius', size: 'each orb\'s width (it strikes within half of it)', count: 'orbs', burst_reach: 'Ultimate: how far the orbs fly off at the end'},
+  effect: {range: 'enemies are looked for within it', area: 'the circle\'s radius, laid where most enemies stand', all: '0 one target, 1 every one', groups: 'Ultimate: more circles after the biggest', seek: 'how far a berserk creature looks for another'},
+  ground: {range: 'targets (or patches) within it', min_reach: 'the least distance from the Hero', area: 'each patch strikes within it', count: 'patches', gap: 'pixels between patches in a row', ring_radius: 'Ultimate: the ring round the Hero', ring_count: 'Ultimate: patches in the ring', blast: 'Ultimate: a mine\'s blast radius', chain_reach: 'Ultimate', chain_blast: 'Ultimate'},
+  chain: {range: 'the first strike is within it', jump: 'how far it leaps to the next', count: 'strikes', group_radius: 'the first strike counts the enemies within it'},
+  teleport: {range: 'how far the Hero is set down (half when near)', danger: 'enemies within it make a spot worse', door: 'Ultimate'},
+  guest: {range: 'the creature is picked within it'},
+};
+
+const entries = () => D.entries;
+const side = s => ($('oncr').checked && s.on_creatures) ? s.on_creatures : s;
+function order(block) {
+  const o = ['basic', 'advanced', 'expert'];
+  if ($('mass').value === 'expert' && block.levels && 'all' in (block.levels.advanced || {})) [o[1], o[2]] = [o[2], o[1]];
+  if (block.levels && block.levels.ultimate) o.push('ultimate');
+  return o;
+}
+// SpellBase.stat without the Hero: base plus the level blocks reached.
+function stat(s, key, lv = level) {
+  const b = side(s);
+  if (!b.base) return 0;
+  let v = b.base[key] ?? 0;
+  const o = order(b);
+  for (let i = 0; i < Math.min(lv + 1, o.length); i++) v += (b.levels[o[i]] || {})[key] ?? 0;
+  if (key === 'area' || key === 'hole') v *= Number($('amult').value) || 1;
+  return v;
+}
+const topLevel = s => side(s).levels ? Math.min(level, order(side(s)).length - 1) : level;
+const behavior = s => s.behavior || '';
+function role(s) {
+  const b = behavior(s), base = side(s).base || {};
+  if (!b) return '';
+  if (b === 'effect') return side(s).target === 'creatures' ? 'Debuff' : ('heal' in base ? 'Heal' : 'Buff');
+  if (b === 'guest') return 'Summon';
+  if (b === 'teleport' || b === 'town_portal') return 'Travel';
+  if ('damage' in base || 'per_power' in base) return 'Damage';
+  return 'Control';
+}
+// Who it reaches: one, every one, the Hero...
+function reaches(s) {
+  const b = behavior(s), t = side(s).target;
+  if (b === 'effect') {
+    const all = stat(s, 'all', topLevel(s)) > 0;
+    if (t === 'hero') return 'Hero';
+    if (t === 'allies') return all ? 'All stacks' : 'One stack';
+    return all ? (stat(s, 'area') > 0 ? 'Circle' : 'All in range') : (stat(s, 'area') > 0 && stat(s, 'all') > 0 ? 'Circle' : 'One enemy');
+  }
+  return {projectile: 'Line', burst: 'Circle', aura: 'Round Hero', orbit: 'Orbit', ground: 'Patches', chain: 'Chain', teleport: 'Hero', guest: 'One enemy', town_portal: 'Hero'}[b] || '';
+}
+const reach = s => behavior(s) === 'projectile' ? stat(s, 'speed', topLevel(s)) * stat(s, 'lifetime', topLevel(s))
+  : behavior(s) === 'aura' ? stat(s, 'area', topLevel(s)) : behavior(s) === 'orbit' ? stat(s, 'area', topLevel(s)) * D.orbit_reach : stat(s, 'range', topLevel(s));
+const area = s => behavior(s) === 'orbit' ? stat(s, 'size', topLevel(s)) / 2 : stat(s, 'area', topLevel(s));
+const round = v => Math.round(v * 10) / 10;
+
+const COLUMNS = [
+  {key: 'show', title: '', get: s => shown.has(s.id) ? 1 : 0},
+  {key: 'name', title: 'Spell', get: s => s.name},
+  {key: 'school', title: 'School', get: s => s.school},
+  {key: 'spell_level', title: 'Lvl', get: s => s.spell_level, n: true},
+  {key: 'type', title: 'Type', get: behavior},
+  {key: 'role', title: 'Role', get: role},
+  {key: 'reaches', title: 'Reaches', get: reaches},
+  {key: 'range', title: 'Range', get: s => round(reach(s)), n: true},
+  {key: 'area', title: 'Area', get: s => round(area(s)), n: true},
+  {key: 'mana', title: 'Mana', get: s => s.mana_cost, n: true},
+];
+
+function fillFilters() {
+  const fill = (id, values) => {
+    const el = $(id), keep = el.value;
+    el.replaceChildren(el.options[0], ...[...new Set(values)].filter(v => v !== '' && v != null).sort()
+      .map(v => Object.assign(document.createElement('option'), {value: v, textContent: v})));
+    el.value = keep;
+  };
+  fill('f-school', entries().map(s => s.school));
+  fill('f-level', entries().map(s => String(s.spell_level)));
+  fill('f-type', entries().map(behavior));
+  fill('f-role', entries().map(role));
+  fill('f-target', entries().map(reaches));
+}
+
+function visible() {
+  const q = $('find').value.toLowerCase();
+  return entries().filter(s => (!$('f-built').checked || s.status === 'enabled')
+    && (!$('f-school').value || s.school === $('f-school').value)
+    && (!$('f-level').value || String(s.spell_level) === $('f-level').value)
+    && (!$('f-type').value || behavior(s) === $('f-type').value)
+    && (!$('f-role').value || role(s) === $('f-role').value)
+    && (!$('f-target').value || reaches(s) === $('f-target').value)
+    && (!q || (s.name + ' ' + s.id).toLowerCase().includes(q)));
+}
+
+function table() {
+  $('head').replaceChildren(Object.assign(document.createElement('tr'), {}));
+  const hr = $('head').firstChild;
+  for (const c of COLUMNS) {
+    const th = document.createElement('th');
+    th.textContent = c.title || '◎';
+    if (!c.title) th.title = 'Drawn over the picked spell (rings only)';
+    if (c.key === sortKey) th.className = 'on' + (sortDown ? ' down' : '');
+    th.onclick = () => { if (sortKey === c.key) sortDown = !sortDown; else { sortKey = c.key; sortDown = false; } table(); };
+    hr.appendChild(th);
+  }
+  const col = COLUMNS.find(c => c.key === sortKey);
+  const list = visible().sort((a, b) => {
+    const x = col.get(a), y = col.get(b);
+    const by = typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y));
+    return (sortDown ? -by : by) || a.spell_level - b.spell_level || a.name.localeCompare(b.name);
+  });
+  $('rows').replaceChildren(...list.map(s => {
+    const tr = document.createElement('tr');
+    tr.className = (s.id === sel ? 'sel ' : '') + (s.status !== 'enabled' ? 'off ' : '') + (JSON.stringify(s) !== savedById[s.id] ? 'changed' : '');
+    for (const c of COLUMNS) {
+      const td = document.createElement('td');
+      if (c.key === 'show') {
+        const box = Object.assign(document.createElement('input'), {type: 'checkbox', checked: shown.has(s.id), disabled: !s.base});
+        box.onclick = e => { e.stopPropagation(); box.checked ? shown.add(s.id) : shown.delete(s.id); table(); draw(); };
+        td.appendChild(box);
+      } else if (c.key === 'name') {
+        td.className = 'name';
+        td.append(Object.assign(document.createElement('img'), {src: 'art/spell/' + s.id + '.png', onerror() { this.style.visibility = 'hidden'; }}), ' ', s.name);
+      } else if (c.key === 'school') {
+        td.append(Object.assign(document.createElement('span'), {className: 'sw', style: 'background:' + (SCHOOL_COLOR[s.school] || '#888')}), ' ', s.school);
+      } else {
+        const v = c.get(s);
+        td.textContent = c.n && !v ? '' : v;
+        if (c.n) td.className = 'n';
+      }
+      tr.appendChild(td);
+    }
+    tr.onclick = () => { sel = s.id; table(); show(); };
+    return tr;
+  }));
+}
+
+function levelButtons() {
+  $('levels').replaceChildren(...LEVELS.map((name, i) => {
+    const b = Object.assign(document.createElement('button'), {textContent: name, className: i === level ? 'on' : ''});
+    b.onclick = () => { level = i; levelButtons(); table(); show(); };
+    return b;
+  }));
+}
+
+// ---------------------------------------------------------------- drawing
+
+const cv = $('view'), ctx = cv.getContext('2d');
+let pan = {x: 0, y: 0};
+const zoom = () => Number($('zoom').value);
+const X = x => cv.width / 2 + pan.x + x * zoom();
+const Y = y => cv.height / 2 + pan.y + y * zoom();
+
+function circle(x, y, r, color, {fill = 0, dash = null, width = 1.5, label = ''} = {}) {
+  if (!(r > 0)) return;
+  ctx.beginPath();
+  ctx.arc(X(x), Y(y), r * zoom(), 0, Math.PI * 2);
+  if (fill) { ctx.globalAlpha = fill; ctx.fillStyle = color; ctx.fill(); ctx.globalAlpha = 1; }
+  ctx.setLineDash(dash || []);
+  ctx.strokeStyle = color; ctx.lineWidth = width; ctx.stroke();
+  ctx.setLineDash([]);
+  if (label) text(label, x + r * Math.SQRT1_2, y - r * Math.SQRT1_2, color);
+}
+function ring(x, y, inner, outer, color, alpha) {
+  ctx.beginPath();
+  ctx.arc(X(x), Y(y), outer * zoom(), 0, Math.PI * 2);
+  ctx.arc(X(x), Y(y), Math.max(inner, 0) * zoom(), 0, Math.PI * 2, true);
+  ctx.globalAlpha = alpha; ctx.fillStyle = color; ctx.fill(); ctx.globalAlpha = 1;
+  circle(x, y, outer, color); if (inner > 0) circle(x, y, inner, color, {dash: [3, 3]});
+}
+function band(x1, y1, x2, y2, width, color, alpha) {
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.globalAlpha = alpha; ctx.strokeStyle = color; ctx.lineWidth = Math.max(width * zoom(), 1);
+  ctx.beginPath(); ctx.moveTo(X(x1), Y(y1)); ctx.lineTo(X(x2), Y(y2)); ctx.stroke();
+  ctx.globalAlpha = 1; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(X(x1), Y(y1)); ctx.lineTo(X(x2), Y(y2)); ctx.stroke();
+  ctx.restore();
+}
+function text(t, x, y, color) {
+  ctx.font = '12px sans-serif'; ctx.fillStyle = '#000c';
+  const w = ctx.measureText(t).width;
+  ctx.fillRect(X(x) + 3, Y(y) - 13, w + 6, 16);
+  ctx.fillStyle = color; ctx.fillText(t, X(x) + 6, Y(y));
+}
+function dot(x, y, r, color) { ctx.beginPath(); ctx.arc(X(x), Y(y), r * zoom(), 0, Math.PI * 2); ctx.fillStyle = color; ctx.fill(); }
+const enemy = (x, y) => { dot(x, y, D.ally_radius, '#c03030'); circle(x, y, D.ally_radius, '#ff8080', {width: 1}); };
+
+function backdrop() {
+  ctx.fillStyle = '#18200f'; ctx.fillRect(0, 0, cv.width, cv.height);
+  if ($('grid').checked) {
+    const step = zoom() < 0.4 ? 100 : 50;
+    const left = -(cv.width / 2 + pan.x) / zoom(), top = -(cv.height / 2 + pan.y) / zoom();
+    ctx.lineWidth = 1;
+    for (let gx = Math.floor(left / step) * step; X(gx) < cv.width; gx += step) {
+      ctx.strokeStyle = gx % 100 === 0 ? '#2e3a22' : '#232c1a'; ctx.beginPath(); ctx.moveTo(X(gx), 0); ctx.lineTo(X(gx), cv.height); ctx.stroke();
+    }
+    for (let gy = Math.floor(top / step) * step; Y(gy) < cv.height; gy += step) {
+      ctx.strokeStyle = gy % 100 === 0 ? '#2e3a22' : '#232c1a'; ctx.beginPath(); ctx.moveTo(0, Y(gy)); ctx.lineTo(cv.width, Y(gy)); ctx.stroke();
+    }
+  }
+  if ($('screen').checked) {
+    const [w, h] = D.screen;
+    ctx.setLineDash([8, 6]); ctx.strokeStyle = '#7a7060'; ctx.lineWidth = 1.5;
+    ctx.strokeRect(X(-w / 2), Y(-h / 2), w * zoom(), h * zoom()); ctx.setLineDash([]);
+    text(`The screen, ${w} x ${h}`, -w / 2, h / 2 - 4 / zoom(), '#b8b09a');
+  }
+}
+function hero() {
+  dot(0, 0, 13, '#f0d878'); circle(0, 0, 13, '#000', {width: 1});
+}
+
+// Draws one spell at level lv round the Hero, aimed right. full: its example
+// shapes too; otherwise its reach ring and area ring only (compared spells,
+// other levels).
+function drawSpell(s, lv, color, full, legend) {
+  const v = k => stat(s, k, lv);
+  const b = behavior(s), t = side(s).target;
+  const L = (k, val) => legend && legend.push([k, typeof val === 'number' ? round(val) : val]);
+  if (!full) {
+    const r = b === 'projectile' ? v('speed') * v('lifetime') : (b === 'aura' || b === 'orbit') ? v('area') : v('range');
+    circle(0, 0, r, color, {dash: [6, 4], label: r ? s.name.split(' ')[0] + ' ' + round(r) : ''});
+    if (b === 'orbit' || b === 'burst' || (b === 'effect' && v('area') > 0) || b === 'ground') {
+      const a = b === 'orbit' ? v('size') / 2 : v('area');
+      const at = b === 'orbit' ? v('area') : (b === 'ground' ? Math.max(v('min_reach'), v('range') * 0.6) : v('range') * 0.6);
+      circle(at, 0, a, color, {width: 1, fill: 0.08});
+    }
+    return;
+  }
+  if (b === 'projectile') {
+    const r = v('speed') * v('lifetime'), n = Math.max(1, Math.round(v('count')));
+    circle(0, 0, r, color, {dash: [6, 4], label: 'reach ' + round(r)});
+    L('reach (speed x lifetime)', r); L('shot width (area)', v('area'));
+    const gap = D.feel.projectile_gap || 0;
+    for (let i = 0; i < n; i++) {
+      const ang = (v('spread') * (i - (n - 1) / 2)) * Math.PI / 180;
+      band(Math.cos(ang) * gap, Math.sin(ang) * gap, Math.cos(ang) * r, Math.sin(ang) * r, v('area'), color, 0.35);
+      if (v('fork_reach') > 0) circle(Math.cos(ang) * r * 0.6, Math.sin(ang) * r * 0.6, v('fork_reach'), color, {dash: [2, 3], label: 'fork ' + round(v('fork_reach'))});
+    }
+    if (v('lone_radius') > 0) { enemy(r * 0.55, -40); circle(r * 0.55, -40, v('lone_radius'), '#ff8080', {dash: [2, 3], label: 'lone_radius ' + round(v('lone_radius'))}); }
+    if (v('pierce') > 0) L('pierce', v('pierce'));
+  } else if (b === 'burst') {
+    const r = v('range'), n = Math.max(1, Math.round(v('count')));
+    circle(0, 0, r, color, {dash: [6, 4], label: 'range ' + round(r)});
+    L('range', r); L('area (radius)', v('area')); if (v('hole')) L('hole', v('hole')); L('count', n);
+    for (let i = 0; i < n; i++) {
+      const ang = (i - (n - 1) / 2) * 0.7, d = r * 0.65;
+      const x = Math.cos(ang) * d, y = Math.sin(ang) * d;
+      enemy(x, y);
+      ring(x, y, v('hole'), v('area'), color, 0.25);
+      if (i === 0) text('area ' + round(v('area')), x + v('area'), y, color);
+    }
+    circle(0, 0, r + v('area'), color, {dash: [1, 5], width: 1, label: 'farthest ' + round(r + v('area'))});
+  } else if (b === 'aura') {
+    ring(0, 0, 0, v('area'), color, 0.2);
+    text('area ' + round(v('area')), v('area') * 0.7, -v('area') * 0.7, color);
+    L('area (radius round the Hero)', v('area'));
+  } else if (b === 'orbit') {
+    const n = Math.max(1, Math.round(v('count'))), r = v('area');
+    circle(0, 0, r, color, {label: 'orbit ' + round(r)});
+    circle(0, 0, r * D.orbit_reach, color, {dash: [6, 4], width: 1, label: 'casts when enemies within ' + round(r * D.orbit_reach)});
+    for (let i = 0; i < n; i++) {
+      const ang = Math.PI * 2 * i / n;
+      circle(Math.cos(ang) * r, Math.sin(ang) * r, v('size') / 2, color, {fill: 0.4});
+    }
+    if (v('burst_reach') > 0) circle(0, 0, r + v('burst_reach'), color, {dash: [2, 3], label: 'burst ' + round(r + v('burst_reach'))});
+    L('orbit radius (area)', r); L('orb width (size)', v('size')); L('count', n); L('cast trigger (balance spell_orbit_reach x' + D.orbit_reach + ')', r * D.orbit_reach);
+  } else if (b === 'effect') {
+    if (t === 'hero') {
+      circle(0, 0, D.feel.hero_ring_width / 2 || 30, color, {fill: 0.25, label: 'the Hero'});
+      L('works on', 'the Hero');
+    } else if (t === 'allies') {
+      const all = v('all') > 0, n = 5;
+      circle(0, 0, D.follow_distance, '#6a6252', {dash: [2, 4], width: 1, label: 'stacks follow at ' + D.follow_distance});
+      for (let i = 0; i < n; i++) {
+        const ang = Math.PI * 2 * i / n + 0.3, x = Math.cos(ang) * D.follow_distance, y = Math.sin(ang) * D.follow_distance;
+        dot(x, y, D.ally_radius, '#3a6ad0');
+        if (all || i === 0) circle(x, y, D.ally_radius + 6, color, {width: 2.5});
+      }
+      L('works on', all ? 'every stack, anywhere' : 'one stack, anywhere'); L('range', 'none');
+    } else {
+      const r = v('range'), a = v('area'), all = v('all') > 0;
+      circle(0, 0, r, color, {dash: [6, 4], label: 'range ' + round(r)});
+      L('range', r);
+      if (a > 0) {
+        const x = r * 0.6;
+        enemy(x, 0); enemy(x + a * 0.4, a * 0.3); enemy(x - a * 0.3, -a * 0.4);
+        ring(x, 0, 0, a, color, 0.22);
+        text('area ' + round(a), x + a * 0.7, -a * 0.7, color);
+        circle(0, 0, r + a, color, {dash: [1, 5], width: 1, label: 'farthest ' + round(r + a)});
+        L('area (circle radius)', a);
+        if (!all) L('note', 'all 0 here: one target');
+        if (v('groups') > 0) {
+          L('more circles (groups)', v('groups'));
+          for (let g = 0; g < v('groups'); g++) ring(-r * 0.5, (g - (v('groups') - 1) / 2) * a * 2.2, 0, a, color, 0.12);
+        }
+        if (v('seek') > 0) { circle(x, 0, v('seek'), '#ff9a8a', {dash: [2, 3], label: 'seek ' + round(v('seek'))}); L('seek', v('seek')); }
+      } else if (all) {
+        for (let i = 0; i < 6; i++) { const ang = i * 1.05; enemy(Math.cos(ang) * r * 0.7, Math.sin(ang) * r * 0.5); }
+        ring(0, 0, 0, r, color, 0.1);
+        L('works on', 'every enemy in range');
+      } else {
+        const x = r * 0.6;
+        enemy(x, 0); circle(x, 0, D.ally_radius + 6, color, {width: 2.5});
+        if (v('pierce') > 0) { band(0, 0, r, 0, D.ray_width, color, 0.3); L('ray width (code RAY_WIDTH)', D.ray_width); }
+        L('works on', 'one enemy');
+      }
+    }
+  } else if (b === 'ground') {
+    const r = v('range'), mn = v('min_reach'), a = v('area'), n = Math.max(1, Math.round(v('count')));
+    const base = side(s).base || {};
+    const kind = ('once' in base) ? 'mines' : ('hold' in base) ? 'sand' : ('block' in base) ? 'field' : 'wall';
+    circle(0, 0, r, color, {dash: [6, 4], label: 'range ' + round(r)});
+    if (mn > 0) circle(0, 0, mn, color, {dash: [2, 4], width: 1, label: 'min_reach ' + round(mn)});
+    L('range', r); if (mn) L('min_reach', mn); L('patch radius (area)', a); L('count', n);
+    let spots = [];
+    if (kind === 'mines' || kind === 'sand') {
+      // A fixed spread between min_reach and range, as the game rolls it.
+      let seed = 7;
+      const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      for (let i = 0; i < n; i++) { const d = mn + (r - mn) * Math.sqrt(rnd()); const ang = rnd() * Math.PI * 2; spots.push([Math.cos(ang) * d, Math.sin(ang) * d]); }
+      L('laid', 'scattered between min_reach and range');
+    } else {
+      let mid = r * 0.6;
+      if (kind === 'field') mid = Math.max(mid / 2, mn);
+      if (kind === 'wall') enemy(mid, 0); else enemy(r * 0.6, 0);
+      for (let i = 0; i < n; i++) spots.push([mid, (i - (n - 1) / 2) * v('gap')]);
+      L('gap', v('gap')); L('laid', kind === 'field' ? 'a row between the Hero and the nearest enemy' : 'a row across the nearest enemy');
+      if (kind === 'wall' && v('ring') > 0) {
+        const rc = Math.max(1, Math.round(v('ring_count'))); spots = [];
+        for (let i = 0; i < rc; i++) { const ang = Math.PI * 2 * i / rc; spots.push([Math.cos(ang) * v('ring_radius'), Math.sin(ang) * v('ring_radius')]); }
+        circle(0, 0, v('ring_radius'), color, {dash: [2, 3], width: 1, label: 'ring ' + round(v('ring_radius'))});
+        L('laid', 'a ring round the Hero');
+      }
+    }
+    for (const [x, y] of spots) {
+      circle(x, y, a, color, {fill: 0.3});
+      if (v('blast') > 0) circle(x, y, v('blast'), color, {dash: [2, 3], width: 1});
+    }
+    if (v('blast') > 0) L('blast', v('blast'));
+  } else if (b === 'chain') {
+    const r = v('range'), j = v('jump'), n = Math.max(1, Math.round(v('count')));
+    circle(0, 0, r, color, {dash: [6, 4], label: 'range ' + round(r)});
+    let x = r * 0.6, y = 0;
+    if (v('group_radius') > 0) circle(x, y, v('group_radius'), '#a0a0ff', {dash: [2, 3], width: 1, label: 'group_radius ' + round(v('group_radius'))});
+    circle(x, y, j, color, {dash: [3, 3], width: 1, label: 'jump ' + round(j)});
+    ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(X(0), Y(0)); ctx.lineTo(X(x), Y(y));
+    const pts = [[x, y]];
+    for (let i = 1; i < n; i++) { const ang = 0.4 + i * 1.9; x += Math.cos(ang) * j * 0.85; y += Math.sin(ang) * j * 0.85; ctx.lineTo(X(x), Y(y)); pts.push([x, y]); }
+    ctx.stroke(); ctx.lineWidth = 1;
+    pts.forEach(([px, py]) => enemy(px, py));
+    L('range', r); L('jump', j); L('strikes (count)', n); if (v('group_radius')) L('group_radius', v('group_radius'));
+  } else if (b === 'teleport') {
+    const r = v('range');
+    circle(0, 0, r, color, {label: 'set down at ' + round(r)});
+    circle(0, 0, r / 2, color, {dash: [3, 3], width: 1, label: 'near ' + round(r / 2)});
+    dot(r, 0, 13, '#f0d87888');
+    if (v('danger') > 0) circle(r, 0, v('danger'), '#ff8080', {dash: [2, 3], width: 1, label: 'danger ' + round(v('danger'))});
+    L('range', r); if (v('danger')) L('danger', v('danger'));
+  } else if (b === 'guest') {
+    const r = v('range');
+    circle(0, 0, r, color, {dash: [6, 4], label: 'range ' + round(r)});
+    if (r > 0) { enemy(r * 0.6, 0); circle(r * 0.6, 0, D.ally_radius + 6, color, {width: 2.5}); }
+    L('range', r || 'none (beside the Hero)');
+  } else {
+    L('drawn', s.base ? 'nothing to draw' : 'not built: no numbers');
+  }
+}
+
+function draw() {
+  const w = cv.clientWidth, h = cv.clientHeight;
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+  backdrop();
+  const s = entries().find(e => e.id === sel);
+  const legend = [];
+  let i = 0;
+  for (const id of shown) {
+    const o = entries().find(e => e.id === id);
+    if (o && o.id !== sel) drawSpell(o, topLevelOf(o), COMPARE[i++ % COMPARE.length], false, null);
+  }
+  if (s) {
+    if ($('all-levels').checked && side(s).levels) {
+      const n = order(side(s)).length;
+      for (let lv = 0; lv < n; lv++) if (lv !== topLevel(s)) drawSpell(s, lv, LEVEL_COLOR[lv], false, null);
+    }
+    drawSpell(s, topLevel(s), SCHOOL_COLOR[s.school] || '#f0d878', true, legend);
+  }
+  hero();
+  const box = $('legend');
+  box.replaceChildren();
+  if (s) {
+    box.append(Object.assign(document.createElement('div'), {className: 't', textContent: `${s.name}, ${LEVELS[topLevel(s)]}` + (topLevel(s) < level ? ' (it has no ' + LEVELS[level] + ')' : '')}));
+    for (const [k, val] of legend) box.append(Object.assign(document.createElement('div'), {textContent: `${k}: ${val}`}));
+    if ($('all-levels').checked && side(s).levels) box.append(Object.assign(document.createElement('div'), {innerHTML: LEVELS.slice(0, order(side(s)).length).map((n, lv) => `<span style="color:${LEVEL_COLOR[lv]}">${n}</span>`).join(' · ')}));
+  }
+  let k = 0;
+  for (const id of shown) {
+    const o = entries().find(e => e.id === id);
+    if (o && o.id !== sel) box.append(Object.assign(document.createElement('div'), {innerHTML: `<span style="color:${COMPARE[k++ % COMPARE.length]}">○ ${o.name}</span>`}));
+  }
+}
+const topLevelOf = o => topLevel(o);
+
+cv.addEventListener('mousemove', e => {
+  const r = cv.getBoundingClientRect();
+  const u = uiScale(), x = ((e.clientX - r.left) / u - cv.width / 2 - pan.x) / zoom(), y = ((e.clientY - r.top) / u - cv.height / 2 - pan.y) / zoom();
+  if (drag) { pan.x += e.movementX / u; pan.y += e.movementY / u; draw(); }
+  $('readout').textContent = `${Math.round(Math.hypot(x, y))} px from the Hero  (${Math.round(x)}, ${Math.round(y)})`;
+});
+let drag = false;
+cv.addEventListener('mousedown', () => { drag = true; });
+addEventListener('mouseup', () => { drag = false; });
+cv.addEventListener('dblclick', () => { pan = {x: 0, y: 0}; draw(); });
+cv.addEventListener('wheel', e => { e.preventDefault(); $('zoom').value = Math.min(3, Math.max(0.2, zoom() * (e.deltaY < 0 ? 1.1 : 0.9))); draw(); }, {passive: false});
+addEventListener('resize', draw);
+
+// ---------------------------------------------------------------- the numbers
+
+function show() {
+  draw();
+  const s = entries().find(e => e.id === sel);
+  const box = $('numbers');
+  box.replaceChildren();
+  $('about').replaceChildren();
+  if (!s) return;
+  const b = side(s);
+  $('about').append(...[
+    `<b>${s.name}</b>: ${s.school} magic, level ${s.spell_level}, ${s.status}. ${b.description || ''}`,
+    ...(b.level_descriptions || []).map((t, i) => `<span style="color:${LEVEL_COLOR[i]}">${LEVELS[i]}</span>: ${t}`),
+    'Drawn at the game\'s scale, aimed right. Drag to pan, wheel to zoom, double-click to centre. Red dots are example enemies; the Hero\'s area_mult is not counted unless set above.',
+  ].map(h => Object.assign(document.createElement('p'), {innerHTML: h})));
+  if (!b.base) { box.textContent = 'This spell has no numbers in data/spells.json (not built).'; return; }
+  const geo = GEOMETRY[behavior(s)] || {};
+  const keys = Object.keys(geo).filter(k => k in b.base || Object.values(b.levels).some(l => k in l) || ['range', 'area', 'count'].includes(k) && k in geo);
+  const blocks = ['base', ...order(b)];
+  const h2 = Object.assign(document.createElement('h2'), {textContent: 'Range and area numbers' + (b !== s ? ' (its on_creatures block)' : '')});
+  const p = Object.assign(document.createElement('p'), {textContent: 'Each level adds its block to the ones before it, in this order (Settings above). Empty: not in the file. The green columns are the totals.'});
+  const t = document.createElement('table');
+  const head = document.createElement('tr');
+  head.append(...['', ...blocks.map(k => k === 'base' ? 'base' : '+' + k), ...blocks.slice(1).map((_, i) => '= ' + LEVELS[i])].map(x => Object.assign(document.createElement('th'), {textContent: x})));
+  t.appendChild(head);
+  const old = JSON.parse(savedById[s.id] || '{}');
+  const oldSide = ($('oncr').checked && old.on_creatures) ? old.on_creatures : old;
+  for (const k of keys) {
+    const tr = document.createElement('tr');
+    tr.appendChild(Object.assign(document.createElement('td'), {className: 'key', textContent: k, title: geo[k] || (D.schema.$defs.values.properties[k] || {}).description || ''}));
+    for (const block of blocks) {
+      const holder = () => block === 'base' ? b.base : (b.levels[block] ||= {});
+      const now = block === 'base' ? b.base[k] : (b.levels[block] || {})[k];
+      const before = block === 'base' ? (oldSide.base || {})[k] : ((oldSide.levels || {})[block] || {})[k];
+      const input = Object.assign(document.createElement('input'), {type: 'number', step: 'any', value: now ?? ''});
+      if (now !== before) input.classList.add('changed-field');
+      input.oninput = () => {
+        if (input.value === '') delete holder()[k]; else holder()[k] = Number(input.value);
+        input.classList.toggle('changed-field', holder()[k] !== before);
+        touched(false);
+      };
+      const td = document.createElement('td'); td.appendChild(input); tr.appendChild(td);
+    }
+    for (let lv = 0; lv < blocks.length - 1; lv++) tr.appendChild(Object.assign(document.createElement('td'), {className: 'n res', textContent: round(stat(s, k, lv))}));
+    t.appendChild(tr);
+  }
+  box.append(h2, p, t);
+}
+
+function touched(rebuild = true) {
+  JSON.stringify(D.entries) === saved ? Page.clean() : Page.dirty();
+  table(); draw();
+  if (rebuild) show(); else refreshTotals();
+}
+function refreshTotals() {
+  const s = entries().find(e => e.id === sel);
+  if (!s) return;
+  const rows = $('numbers').querySelectorAll('tr');
+  rows.forEach((tr, i) => {
+    if (!i) return;
+    const k = tr.firstChild.textContent;
+    const res = tr.querySelectorAll('td.res');
+    res.forEach((td, lv) => { td.textContent = round(stat(s, k, lv)); });
+  });
+}
+
+async function load() {
+  D = await (await fetch('data')).json();
+  if (!Page.restoring) {
+    saved = JSON.stringify(D.entries);
+    savedById = Object.fromEntries(D.entries.map(s => [s.id, JSON.stringify(s)]));
+  }
+  // #spell=fireball&show=frost_ring,slow&rings=1 opens on that spell, with others drawn over it.
+  const hash = new URLSearchParams(location.hash.slice(1));
+  if (!sel && hash.get('spell')) sel = hash.get('spell');
+  for (const id of (hash.get('show') || '').split(',')) if (D.entries.some(s => s.id === id)) shown.add(id);
+  if (hash.get('rings')) $('all-levels').checked = true;
+  if (!sel || !D.entries.some(s => s.id === sel)) sel = (D.entries.find(s => s.status === 'enabled' && s.base) || D.entries[0]).id;
+  fillFilters(); levelButtons(); table(); show();
+  Page.clean();
+}
+
+for (const id of ['find', 'f-school', 'f-level', 'f-type', 'f-role', 'f-target', 'f-built']) $(id).addEventListener('input', table);
+for (const id of ['mass', 'oncr', 'amult']) $(id).addEventListener('input', () => { fillFilters(); table(); show(); });
+for (const id of ['zoom', 'screen', 'grid', 'all-levels']) $(id).addEventListener('input', draw);
+
+Page.init({tool: 'casting', load, body: () => ({stamp: D.stamp, entries: D.entries})});
+</script>

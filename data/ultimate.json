@@ -1,0 +1,59 @@
+{
+  "_meta": {
+    "design": "The unlocks' order and counts (docs/ULTIMATE-PLAN.md); forge.cost_per_part 1000 Gold; upgrades.cost_per_level 1000 Gold x level (after HoMM3's Schools of War and Magic); upgrades.growth_per_level 10% a point.",
+    "made_up": "scroll_look, forge.animation, town_portal.ask_again_seconds and every other number.",
+    "history": "Why a number is what it is: git log of this file."
+  },
+  "unlocks": [
+    {"id": "note", "grails": 1, "status": "enabled", "scroll": "BUILD\nMORE\nGRAILS"},
+    {"id": "forge", "grails": 2, "status": "enabled", "scroll": "ARTIFACT\nFORGE"},
+    {"id": "skills", "grails": 3, "status": "enabled", "scroll": "ULTIMATE\nSKILLS"},
+    {"id": "spells", "grails": 4, "status": "enabled", "scroll": "ULTIMATE\nSPELLS"},
+    {"id": "quarterfacts", "grails": 5, "status": "enabled", "scroll": "QUARTER-\nFACTS"},
+    {"id": "heroes", "grails": 6, "status": "enabled", "scroll": "ULTIMATE\nHEROES"},
+    {"id": "upgrades", "grails": 7, "status": "enabled", "scroll": "ULTIMATE\nUPGRADES"},
+    {"id": "market", "grails": 8, "status": "enabled", "scroll": "MARKET OF\nWISHES"},
+    {"id": "prestige", "grails": 9, "status": "enabled", "scroll": "ULTIMATE\nPRESTIGE"}
+  ],
+  "scroll_look": {
+    "scale": 2.0,
+    "read_scale": 3.0,
+    "bob_height": 5,
+    "bob_seconds": 1.6,
+    "spots": [
+      {"x": 18, "y": 36, "turn": -5},
+      {"x": 616, "y": 58, "turn": 4},
+      {"x": 26, "y": 176, "turn": 6},
+      {"x": 608, "y": 204, "turn": -6},
+      {"x": 10, "y": 316, "turn": -3},
+      {"x": 622, "y": 350, "turn": 5},
+      {"x": 22, "y": 452, "turn": 3},
+      {"x": 612, "y": 486, "turn": -4}
+    ]
+  },
+  "forge": {
+    "cost_per_part": {
+      "gold": 1000
+    },
+    "animation": {
+      "fly_seconds": 0.45,
+      "hold_seconds": 0.9,
+      "fade_seconds": 0.25,
+      "result_scale": 2.0,
+      "effect": "spell/fireball/effect",
+      "effect_scale": 1.0,
+      "caster_scale": 0.6,
+      "caster_apart": 110,
+      "caster_down": 44
+    }
+  },
+  "upgrades": {
+    "cost_per_level": {
+      "gold": 1000
+    },
+    "growth_per_level": 0.1
+  },
+  "town_portal": {
+    "ask_again_seconds": 60
+  }
+}

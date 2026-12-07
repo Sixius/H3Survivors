@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Creature abilities</title>
+<link rel="stylesheet" href="../common/base.css">
+<script src="../common/panels.js"></script>
+<link rel="stylesheet" href="../common/entries.css">
+<style>
+  .town { color: #f0d878; font-size: calc(12px * var(--text, 1)); margin: 10px 0 2px; text-transform: capitalize; border-bottom: 1px solid #554a36; }
+  .row .chips { color: #8a8474; font-size: calc(11px * var(--text, 1)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 240px; }
+  .who { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; }
+  .who span { background: #3a3226; border: 1px solid #6a5a3a; border-radius: 3px; padding: 1px 6px; font-size: calc(12px * var(--text, 1)); display: flex; gap: 4px; align-items: center; }
+  .who img { width: 22px; height: 22px; object-fit: contain; }
+  .who button { background: none; border: none; color: #ff9a6a; padding: 0 2px; }
+  .checks { columns: 200px; font-size: calc(13px * var(--text, 1)); }
+  #edit { display: block; max-width: 1100px; }
+  .checks label { display: block; break-inside: avoid; padding: 1px 0; }
+  .checks label.has { color: #f0d878; }
+  .warn { color: #e0b070; font-size: calc(12px * var(--text, 1)); }
+  .mode { display: flex; gap: 4px; margin-bottom: 6px; }
+  .mode button.on { background: #8a6a2a; color: #fff; }
+  #round { width: 70px; }
+</style>
+<div id="left">
+  <div class="mode"><button id="m-ab" class="on">By ability</button><button id="m-cr">By creature</button></div>
+  <input id="find" placeholder="Search" style="width:100%">
+  <div class="listtools" id="only"><label><input type="checkbox" id="withab"> Only creatures with abilities</label></div>
+  <div class="listtools"><button class="small" id="add">+ new ability</button></div>
+  <div id="list"></div>
+</div>
+<div id="main">
+  <div class="bar"><button id="save">Save</button><button id="revert">Revert</button><span class="state" id="state"></span></div>
+  <div class="pane">
+    <div id="edit">
+      <div class="notes" id="notes"></div>
+      <p>A HoMM3 round lasts <input type="number" id="round" step="0.1" min="0.1"> seconds here (round_seconds): an ability's <code>rounds</code> are counted in it. What each ability does is the game's code (<code>scripts/allies/ally_abilities.gd</code>): here are its numbers, its name and who has it.</p>
+      <div id="body"></div>
+    </div>
+    <div><div id="cards"></div></div>
+  </div>
+</div>
+<script src="../common/form.js"></script>
+<script src="../common/page.js"></script>
+<script src="../common/notes.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => { const n = document.createElement(tag); Object.assign(n, props); n.append(...kids); return n; };
+const IMMUNE = {'': 'none', 1: 'level 1 spells', 2: 'levels 1-2', 3: 'levels 1-3', 4: 'levels 1-4', 5: 'every spell'};
+let D = null, saved = '', notesLoaded = {}, mode = 'ability', sel = null, added = new Set();
+const A = () => D.data.abilities, C = () => D.data.creatures;
+const creature = id => D.creatures.find(c => c.id === id) || {id, name: id, town: '?', level: 0, flags: []};
+const has = (cid, aid) => (C()[cid] || []).includes(aid);
+const holders = aid => Object.keys(C()).filter(cid => has(cid, aid));
+const icon = cid => 'art/ui/creature_small/' + cid + '.png';
+
+async function load() {
+  D = await (await fetch('data')).json();
+  D.notes ||= {};
+  if (!Page.restoring) { saved = JSON.stringify(D.data); notesLoaded = JSON.parse(JSON.stringify(D.notes)); added = new Set(); }
+  $('round').value = D.data.round_seconds;
+  if (!sel) sel = {kind: 'ability', id: Object.keys(A())[0]};
+  if (sel.kind === 'ability' && !A()[sel.id]) sel = {kind: 'ability', id: Object.keys(A())[0]};
+  list(); show();
+  Page.clean();
+}
+function touched() { JSON.stringify(D.data) === saved && !Notes.dirty(D.notes, notesLoaded) ? Page.clean() : Page.dirty(); list(); cards(); }
+// The rounds and chances as the game counts them.
+Form.hint = (key, value) => key === 'rounds' ? `= ${+(value * D.data.round_seconds).toFixed(2)} s in the game (× round_seconds)`
+  : key === 'chance' ? `= ${Math.round(value * 100)}% a hit` : '';
+Form.changed = () => { touched(); const h = document.querySelector('#body h1'); if (h && sel.kind === 'ability') h.textContent = A()[sel.id].name; };
+
+function list() {
+  const find = $('find').value.toLowerCase();
+  const box = $('list');
+  box.replaceChildren();
+  $('only').style.display = mode === 'creature' ? '' : 'none';
+  $('add').style.display = mode === 'ability' ? '' : 'none';
+  if (mode === 'ability') {
+    for (const [id, a] of Object.entries(A())) {
+      if (find && !(a.name + ' ' + id).toLowerCase().includes(find)) continue;
+      const r = el('div', {className: 'row' + (sel.kind === 'ability' && sel.id === id ? ' sel' : '')},
+        el('span', {className: 'name', textContent: a.name}), el('span', {className: 'tag', textContent: holders(id).length + (holders(id).length === 1 ? ' creature' : ' creatures')}));
+      r.onclick = () => { sel = {kind: 'ability', id}; list(); show(); };
+      box.append(r);
+    }
+    return;
+  }
+  const towns = [...D.towns, ...new Set(D.creatures.map(c => c.town).filter(t => !D.towns.includes(t)))];
+  for (const town of towns) {
+    const rows = D.creatures.filter(c => c.town === town && (!$('withab').checked || (C()[c.id] || []).length || D.data.spell_immunity[c.id])
+      && (!find || (c.name + ' ' + c.id + ' ' + (C()[c.id] || []).map(a => (A()[a] || {}).name).join(' ')).toLowerCase().includes(find)))
+      .sort((a, b) => a.level - b.level || a.upgraded - b.upgraded);
+    if (!rows.length) continue;
+    box.append(el('div', {className: 'town', textContent: town}));
+    for (const c of rows) {
+      const img = el('img', {src: icon(c.id)});
+      img.onerror = () => { img.style.visibility = 'hidden'; };
+      const names = (C()[c.id] || []).map(a => (A()[a] || {name: a}).name).join(', ');
+      const r = el('div', {className: 'row' + (sel.kind === 'creature' && sel.id === c.id ? ' sel' : '')}, img,
+        el('span', {className: 'name', textContent: c.name}), el('span', {className: 'chips', textContent: names, title: names}));
+      r.onclick = () => { sel = {kind: 'creature', id: c.id}; list(); show(); };
+      box.append(r);
+    }
+  }
+}
+function picker(placeholder, ids, act) {
+  const pick = el('select', {}, el('option', {value: '', textContent: placeholder}));
+  for (const town of D.towns) {
+    const group = el('optgroup', {label: town});
+    for (const c of D.creatures.filter(c => c.town === town && ids.includes(c.id)).sort((a, b) => a.level - b.level || a.upgraded - b.upgraded))
+      group.append(el('option', {value: c.id, textContent: `${c.name} (level ${c.level})`}));
+    if (group.children.length) pick.append(group);
+  }
+  pick.onchange = () => { if (pick.value) act(pick.value); };
+  return pick;
+}
+function show() {
+  const body = $('body');
+  body.replaceChildren();
+  if (sel.kind === 'ability') {
+    const a = A()[sel.id];
+    const del = el('button', {className: 'small', textContent: 'Delete ability'});
+    del.onclick = () => {
+      if (!confirm(`Delete ${a.name}? Every creature loses it.`)) return;
+      for (const cid of holders(sel.id)) C()[cid] = C()[cid].filter(x => x !== sel.id);
+      for (const cid of Object.keys(C())) if (!C()[cid].length) delete C()[cid];
+      delete A()[sel.id]; sel = {kind: 'ability', id: Object.keys(A())[0]}; touched(); show();
+    };
+    body.append(el('h1', {textContent: a.name}), el('p', {textContent: sel.id + ' '}, del));
+    if (added.has(sel.id)) body.append(el('p', {className: 'warn', textContent: 'New here: the game\'s code doesn\'t know this ability yet, so it only shows its name on the cards.'}));
+    body.append(Notes.box({live: D.notes, loaded: notesLoaded, kind: 'ability', id: sel.id, changed: touched}));
+    body.append(Form.build(D.schema, Form.resolve(D.schema.properties.abilities.additionalProperties), a));
+    body.append(el('h2', {textContent: 'Creatures with it'}));
+    const who = el('div', {className: 'who'});
+    for (const cid of holders(sel.id)) {
+      const x = el('button', {textContent: '✕', title: 'Take it away'});
+      x.onclick = () => { C()[cid] = C()[cid].filter(v => v !== sel.id); if (!C()[cid].length) delete C()[cid]; touched(); show(); };
+      const img = el('img', {src: icon(cid)});
+      img.onerror = () => img.remove();
+      const chip = el('span', {}, img, creature(cid).name, x);
+      chip.ondblclick = () => { sel = {kind: 'creature', id: cid}; mode = 'creature'; modeButtons(); list(); show(); };
+      who.append(chip);
+    }
+    body.append(who, picker('+ give it to a creature', D.creatures.map(c => c.id).filter(cid => !has(cid, sel.id)),
+      cid => { (C()[cid] ||= []).push(sel.id); touched(); show(); }));
+  } else {
+    const c = creature(sel.id);
+    body.append(el('h1', {textContent: c.name}), el('p', {textContent: `${c.id} · ${c.town} · level ${c.level}${c.upgraded ? ' (upgraded)' : ''}${(c.flags || []).length ? ' · ' + c.flags.join(', ') : ''}`}));
+    body.append(Notes.box({live: D.notes, loaded: notesLoaded, kind: 'creature', id: sel.id, changed: touched,
+      label: 'Change notes on its specialty', help: 'any creature, with one or not yet; the Creatures tab shows the same note'}));
+    body.append(el('h2', {textContent: 'Abilities'}), el('p', {textContent: 'In the order ticked; the card lists them in this order.'}));
+    const checks = el('div', {className: 'checks'});
+    for (const [aid, a] of Object.entries(A())) {
+      const box = el('input', {type: 'checkbox', checked: has(sel.id, aid)});
+      box.onchange = () => {
+        if (box.checked) (C()[sel.id] ||= []).push(aid);
+        else { C()[sel.id] = C()[sel.id].filter(v => v !== aid); if (!C()[sel.id].length) delete C()[sel.id]; }
+        touched(); show();
+      };
+      checks.append(el('label', {className: has(sel.id, aid) ? 'has' : ''}, box, ' ' + a.name));
+    }
+    body.append(checks);
+    const imm = el('select', {}, ...Object.entries(IMMUNE).map(([v, t]) => el('option', {value: v, textContent: t})));
+    imm.value = D.data.spell_immunity[sel.id] ?? '';
+    imm.onchange = () => { if (imm.value) D.data.spell_immunity[sel.id] = Number(imm.value); else delete D.data.spell_immunity[sel.id]; touched(); };
+    body.append(el('h2', {textContent: 'Spell immunity'}), el('p', {}, 'The Hero\'s spells of these levels pass this creature by: ', imm));
+  }
+  cards();
+}
+// As CreatureCard._describe: "Flies. Disease, Curse."
+function cards() {
+  const out = [];
+  const shown = sel.kind === 'creature' ? [sel.id] : holders(sel.id).slice(0, 6);
+  for (const cid of shown) {
+    const c = creature(cid);
+    const traits = (c.flags || []).includes('flying') ? ['Flies'] : [];
+    const names = (C()[cid] || []).map(a => (A()[a] || {name: a}).name);
+    if (names.length) traits.push(names.join(', '));
+    const img = el('img', {src: 'art/ui/creature_big/' + cid + '.png'});
+    img.onerror = () => img.remove();
+    out.push(el('div', {}, el('h4', {textContent: 'The line on ' + c.name + '\'s card'}),
+      el('div', {className: 'card'}, el('h3', {textContent: c.name}), img, el('p', {textContent: traits.length ? traits.join('. ') + '.' : '(no abilities)'}))));
+  }
+  $('cards').replaceChildren(...out);
+}
+function modeButtons() { $('m-ab').classList.toggle('on', mode === 'ability'); $('m-cr').classList.toggle('on', mode === 'creature'); }
+$('m-ab').onclick = () => { mode = 'ability'; modeButtons(); list(); };
+$('m-cr').onclick = () => { mode = 'creature'; modeButtons(); list(); };
+$('find').oninput = list;
+$('withab').onchange = list;
+$('round').oninput = () => { const v = Number($('round').value); if (v > 0) { D.data.round_seconds = v; touched(); show(); } };
+$('add').onclick = () => {
+  const id = prompt('The new ability\'s id (small letters, digits and _):');
+  if (!id || A()[id]) return;
+  A()[id] = {name: id.replace(/_/g, ' ')}; added.add(id); sel = {kind: 'ability', id}; touched(); show();
+};
+Page.init({tool: 'abilities', load, body: () => ({stamp: D.stamp, data: D.data, notes: Notes.changes(D.notes, notesLoaded)})});
+</script>

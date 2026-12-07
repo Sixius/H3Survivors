@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Heroes</title>
+<link rel="stylesheet" href="../common/base.css">
+<script src="../common/panels.js"></script>
+<link rel="stylesheet" href="../common/entries.css">
+<style>
+  .spec { display: grid; grid-template-columns: max-content minmax(220px, 420px); gap: 6px 12px; align-items: center; }
+  .spec > span { color: #b8b09a; font-size: calc(12px * var(--text, 1)); }
+  .spec select, .spec input[type=text] { width: 100%; }
+  .spec input[type=number] { width: 110px; }
+  .warn { color: #ff9a60; margin: 6px 0 0; }
+  .card .row2 { display: flex; justify-content: center; gap: 14px; margin: 4px 0 8px; }
+  .card .row2 div { font-size: 13px; }
+  .card .row2 img { width: 44px; height: 44px; margin: 0 auto 2px; }
+</style>
+<div id="left">
+  <input id="find" placeholder="Search (name, id, Town, specialty)" style="width:100%">
+  <div class="listtools"><label><input type="checkbox" id="ingame" checked> Only Heroes in the game</label><span id="count"></span></div>
+  <div id="list"></div>
+</div>
+<div id="main">
+  <div class="bar"><button id="save">Save</button><button id="revert">Revert</button><span class="state" id="state"></span></div>
+  <div class="pane">
+    <div id="edit">
+     <div id="wordscol">
+      <div class="notes" id="notes"></div>
+      <h1 id="title"></h1><p id="sub"></p>
+      <p>data/heroes.json is your own file: change what you like; a null stays null. Save refuses a specialty the game's data check would.</p>
+      <div id="words"></div>
+     </div>
+     <div id="allcol">
+      <h2>Every field <button class="small" id="toggle">Show every field</button></h2>
+      <p>Class, Town, status, primary skills, starting spell and skills, as data/heroes.json has them. Saving writes only what changed.</p>
+      <div id="all"></div>
+     </div>
+    </div>
+    <div><div id="cards"></div></div>
+  </div>
+</div>
+<script src="../common/form.js"></script>
+<script src="../common/page.js"></script>
+<script src="../common/notes.js"></script>
+<script src="../common/entries.js"></script>
+<script>
+const D = () => Entries.D;
+const el = (tag, props = {}, ...kids) => { const n = document.createElement(tag); Object.assign(n, props); n.append(...kids); return n; };
+const byId = (list, id) => D()[list].find(x => x.id === id) || {};
+const cap = s => String(s || '').replace(/_/g, ' ').replace(/^./, c => c.toUpperCase());
+const KINDS = {skill: 'Secondary skill', spell: 'Spell', creature: 'Creature', stat: 'Stat', war_machine: 'War machine', resource: 'Resource'};
+const RESOURCES = ['wood', 'mercury', 'ore', 'sulfur', 'crystal', 'gems', 'gold'];
+const kindOf = s => Object.keys(KINDS).find(k => s && k in s) || '';
+// A new specialty of a kind, with HoMM3's usual numbers.
+function fresh(kind, hero) {
+  const enabled = list => D()[list].find(x => x.status === 'enabled') || D()[list][0];
+  switch (kind) {
+    case 'skill': return {skill: enabled('skills').id, per_level: 0.05};
+    case 'spell': return {spell: enabled('spells').id, per_level: 0.03};
+    case 'creature': return {creature: (D().creatures.find(c => c.town === hero.town && !c.upgraded) || D().creatures[0]).id};
+    case 'stat': return {stat: 'gold_per_day', value: 5, name: 'Gold', icon: 'ui/resource/gold'};
+    case 'war_machine': return {war_machine: 'ballista'};
+    case 'resource': return {resource: 'gold', amount: 350};
+  }
+  return {};
+}
+// The id's choices for a kind: [value, text].
+function choices(kind, hero) {
+  const off = x => x.status && x.status !== 'enabled' ? '  (' + x.status + ': does nothing yet)' : '';
+  switch (kind) {
+    case 'skill': return D().skills.map(s => [s.id, s.name + off(s)]);
+    case 'spell': return D().spells.map(s => [s.id, `${s.name} (${s.school} ${s.spell_level})` + off(s)]);
+    case 'creature': return D().creatures.filter(c => c.town === hero.town && !c.upgraded).map(c => [c.id, `L${c.level} ${c.name}`]);
+    case 'stat': return D().stats.map(s => [s, s]);
+    case 'war_machine': return D().war_machines.map(w => [w.id, w.name]);
+    case 'resource': return RESOURCES.map(r => [r, cap(r)]);
+  }
+  return [];
+}
+function select(options, value, set) {
+  const pick = el('select', {}, ...options.map(([v, t]) => el('option', {value: v, textContent: t})));
+  if (!options.some(([v]) => v === value)) pick.prepend(el('option', {value, textContent: value + '  (not found)'}));
+  pick.value = value;
+  pick.onchange = () => set(pick.value);
+  return pick;
+}
+function number(value, step, set) {
+  const box = el('input', {type: 'number', value, step, min: 0});
+  box.oninput = () => { const n = Number(box.value); const ok = box.value !== '' && Number.isFinite(n) && n >= 0; box.classList.toggle('f-bad', !ok); if (ok) set(n); };
+  return box;
+}
+function specialtyBox(h) {
+  const s = h.specialty || {};
+  const kind = kindOf(s);
+  const grid = el('div', {className: 'spec'});
+  const row = (label, node) => grid.append(el('span', {textContent: label}), node);
+  const redo = () => { Entries.changed(); Entries.show(); };
+  row('Kind', select(Object.entries(KINDS), kind, k => { h.specialty = fresh(k, h); redo(); }));
+  if (kind) row(KINDS[kind], select(choices(kind, h), s[kind], v => { s[kind] = v; redo(); }));
+  if (kind === 'skill' || kind === 'spell') {
+    row('per_level', number(s.per_level, 0.01, n => { s.per_level = n; Entries.changed(); }));
+  }
+  if (kind === 'stat') {
+    const flat = 'value' in s;
+    row('Grows', select([['value', 'flat: the same each Day'], ['per_level', 'percent per Hero level']], flat ? 'value' : 'per_level', v => {
+      const n = s.value ?? s.per_level ?? 0; delete s.value; delete s.per_level; s[v] = n; redo(); }));
+    row(flat ? 'value' : 'per_level', number(flat ? s.value : s.per_level, flat ? 1 : 0.01, n => { s[flat ? 'value' : 'per_level'] = n; Entries.changed(); }));
+    for (const key of ['name', 'icon']) {
+      const box = el('input', {type: 'text', value: s[key] ?? ''});
+      box.oninput = () => { s[key] = box.value; Entries.changed(); };
+      row(key, box);
+    }
+  }
+  if (kind === 'resource') row('amount', number(s.amount, 1, n => { s.amount = Math.round(n); Entries.changed(); }));
+  const notes = [];
+  const thing = kind === 'skill' ? byId('skills', s.skill) : kind === 'spell' ? byId('spells', s.spell) : null;
+  if (thing && thing.status && thing.status !== 'enabled') notes.push(`${thing.name} is ${thing.status}: this specialty does nothing until it is built.`);
+  if (h.status !== 'enabled') notes.push('This Hero is unused: set status to enabled (Every field) to put them in the game.');
+  return el('div', {}, grid, ...notes.map(n => el('p', {className: 'warn', textContent: n})));
+}
+// As HeroPick.specialty_icon: [art id, name].
+function specialtyIcon(s) {
+  if ('spell' in s) return ['spell/' + s.spell, byId('spells', s.spell).name || cap(s.spell)];
+  if ('skill' in s) return ['skill/' + s.skill, byId('skills', s.skill).name || cap(s.skill)];
+  if ('icon' in s) return [s.icon, s.name || ''];
+  if ('war_machine' in s) return ['artifact/' + s.war_machine, byId('war_machines', s.war_machine).name || cap(s.war_machine)];
+  if ('creature' in s) return ['ui/creature_small/' + s.creature, byId('creatures', s.creature).name || cap(s.creature)];
+  if ('resource' in s) return ['ui/resource/' + s.resource, cap(s.resource)];
+  return ['', s.name || ''];
+}
+// As HeroPick.specialty_line.
+function specialtyLine(s) {
+  const title = specialtyIcon(s)[1];
+  if ('spell' in s) {
+    const spell = byId('spells', s.spell);
+    if (spell.target === 'allies') return fmt(T('%s grows stronger on your creatures with each Hero level, most on weak ones.'), title);
+    if (spell.target === 'hero') return fmt(T('%s grows stronger with each Hero level.'), title);
+    if (spell.behavior === 'effect') return fmt(T('%s hinders enemies more with each Hero level, most weak creatures.'), title);
+    return fmt(T('%s does more damage with each Hero level, most against weak creatures.'), title);
+  }
+  if ('skill' in s) return fmt(T('The %s skill\'s bonus grows by %d%% of itself with each Hero level.'), title, Math.round((s.per_level || 0) * 100));
+  if ('stat' in s) {
+    if ('value' in s) return fmt(T('+%d %s each Day of a run.'), Math.round(s.value), title);
+    return fmt(T('%s found: more with each Hero level.'), title);
+  }
+  if ('war_machine' in s) {
+    const skill = byId('skills', byId('war_machines', s.war_machine).skill).name || '';
+    return fmt(T('Every run starts with a %s%s.'), title, skill ? fmt(T(' and the %s skill'), skill) : '');
+  }
+  if ('creature' in s) return fmt(T('%s and its upgrade: more Attack and Defense as the Hero levels, and +%d Speed.'), title, D().creature_specialty.speed);
+  if ('resource' in s) return fmt(T('+%d %s every %d Weeks of a run.'), s.amount || 1, title, D().specialty_weeks);
+  return '';
+}
+const PRIMARY = [['attack', 'Attack'], ['defense', 'Defense'], ['spell_power', 'Spell Power'], ['knowledge', 'Knowledge']];
+const LEVELS = ['Basic', 'Advanced', 'Expert'];
+const SUFFIXES = ['', '_advanced', '_expert'];
+function icons(items) {
+  return el('div', {className: 'row2'}, ...items.map(([art, text]) => {
+    const img = el('img', {src: 'art/' + art + '.png'});
+    img.onerror = () => { img.style.visibility = 'hidden'; };
+    return el('div', {}, img, ...text.split('\n').map(t => el('div', {textContent: t})));
+  }));
+}
+// As HeroPick.hero_card: the right-click card.
+function card(h) {
+  const node = Entries.card(h.name, 'art/hero/' + h.id + '/portrait.png', [`${cap(h.class)} of ${D().towns[h.town] || h.town}`]);
+  node.append(icons(PRIMARY.map(([key, name]) => ['ui/primary/' + key, `${name}\n${h.primary_skills[key]}`])));
+  const special = specialtyIcon(h.specialty || {});
+  node.append(icons([[special[0], 'Specialty: ' + special[1]]]));
+  const does = specialtyLine(h.specialty || {});
+  if (does) node.append(Entries.line(does));
+  const starts = [];
+  if (h.starting_spell != null) starts.push(['spell/' + h.starting_spell, 'Spell\n' + (byId('spells', h.starting_spell).name || cap(h.starting_spell))]);
+  for (const skill of h.starting_skills || []) starts.push(['skill/' + skill.id + SUFFIXES[skill.level - 1], `${LEVELS[skill.level - 1]}\n${byId('skills', skill.id).name || cap(skill.id)}`]);
+  if (starts.length) node.append(icons(starts));
+  return node;
+}
+Entries.init({
+  tool: 'heroes',
+  notes: {kind: 'hero', label: 'Change notes on the specialty'},
+  icon: h => 'art/hero/' + h.id + '/portrait_small.png',
+  tag: h => `${D().towns[h.town] || h.town} · ${specialtyIcon(h.specialty || {})[1]}`,
+  inGame: h => h.status === 'enabled',
+  sub: h => `${h.id} · ${cap(h.class)} of ${D().towns[h.town] || h.town} · ${h.status}${h.locked ? ' · locked (freed from a Prison)' : ''}`,
+  texts: h => [{label: 'name', help: 'the Heroes III name', path: ['name']}],
+  parts: h => [
+    {label: 'Specialty', help: 'what the game does with it is in the card', node: specialtyBox(h)},
+    {label: 'Primary skills', path: ['primary_skills']},
+  ],
+  cards: h => [{title: 'The Hero card (right-click on New Game)', node: card(h)}],
+});
+</script>

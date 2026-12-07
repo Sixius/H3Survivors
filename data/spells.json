@@ -1,0 +1,1201 @@
+{
+  "_meta": {
+    "sources": "Chain Lightning's first strike, HoMM3's reach: anywhere on the battlefield, at every level (15 hexes across, 528 px at our creature scale 0.8; VCMI's chain targeting). Names, schools, levels, mana costs, chances, per_power and each level's damage: SPTRAITS.TXT. Effect sizes from SPTRAITS.TXT: Shield 15/30%, Air Shield 25/50%, Bloodlust, Precision and Weakness 3/6, Disrupting Ray 3/4/5, Prayer 2/4, Slayer +8, Misfortune and Sorrow -1/-2, Fortune and Mirth +1/+2, Hypnotize 25 x Spell Power + 10/20/50, Clone's levels 5/6/7, Teleport's mana 12/6/3, Stone Skin +3/+6. VCMI's spell settings (a reference): Quicksand's 4/6/8 patches, Force Field's 2/3/3 hexes, Fire Wall's 2/3/3, Land Mine's 4/6/8, Chain Lightning's halving; Slayer's lists: VCMI's KING_1/2/3.",
+    "design": "Ultimate Teleport (Dimension Door only) costing 10 times Expert's mana; Chain Lightning's targets 4/5/6/10 (Basic to Ultimate) and its longest leap about half the screen (640 px of 1280); Effect spells: Basic one stack, Advanced every stack, Expert HoMM3's stronger number; 'All targets at: Expert' (HoMM3's order) by default; circles laid where most enemies stand; Town Portal ends the run (at Ultimate a Tactical retreat); Magic Arrow's, Ice Bolt's, Destroy Undead's and Chain Lightning's per_power a fifth higher (12, 24, 12, 48) and potency x1.05 for every damage spell but Death Ripple; Chain Lightning's 4/7/10 strikes, 15 at Ultimate in one chain; Cure heals Spell Power + 1/2/3/5 by level, its Spell Power with diminishing returns (half counted at power_half); Misfortune and Sorrow give enemies luck and morale; Berserk's circle growing each level; blast_mult 0.25.",
+    "made_up": "Every other number: Chain Lightning's jump_falloff, sizes, ranges, durations, timings, Cure's power_half 15. Damage is scaled by balance.json's spell_damage (made up); level texts show it after that scaling.",
+    "history": "Why a number is what it is: git log of this file."
+  },
+  "spells": [
+    {
+      "id": "magic_arrow",
+      "name": "Magic Arrow",
+      "description": "Shoots a nearby enemy, rather one standing apart than one in a crowd.",
+      "level_descriptions": ["1 arrow: 8.8 x Spell Power + 7 damage", "1 arrow: 8.8 x Spell Power + 15 damage", "1 arrow: 8.8 x Spell Power + 22 damage", "1 arrow that flies through every enemy in its path: 8.8 x Spell Power + 22 damage"],
+      "status": "enabled",
+      "school": "all",
+      "spell_level": 1,
+      "mana_cost": 5,
+      "max_level": 4,
+      "behavior": "projectile",
+      "ignores_flags": [],
+      "chance": { "castle": 30, "rampart": 30, "tower": 30, "inferno": 30, "necropolis": 30, "dungeon": 30, "stronghold": 30, "fortress": 30, "conflux": 30 },
+      "base": {
+        "count": 1,
+        "area": 8,
+        "speed": 320,
+        "lifetime": 1.2,
+        "pierce": 0,
+        "spread": 12,
+        "damage": 10,
+        "potency": 1.05, "per_power": 12,
+        "lone_aim": 12,
+        "lone_radius": 40
+      },
+      "levels": {
+        "basic": {},
+        "advanced": { "damage": 10 },
+        "expert": { "damage": 10 },
+        "ultimate": { "pierce": 999 }
+      }
+    },
+    {
+      "id": "lightning_bolt",
+      "name": "Lightning Bolt",
+      "description": "A fast bolt that passes through everything in its way.",
+      "level_descriptions": ["1 bolt: 13.8 x Spell Power + 6 damage\nAimed where it passes through the most enemies", "Wider bolt: 13.8 x Spell Power + 11 damage", "Wider bolt: 13.8 x Spell Power + 28 damage", "Wider bolt that splits into 2 bolts at the first enemy it strikes, each for half: 13.8 x Spell Power + 28 damage"],
+      "status": "enabled",
+      "school": "air",
+      "spell_level": 2,
+      "mana_cost": 10,
+      "max_level": 4,
+      "behavior": "projectile",
+      "ignores_flags": [],
+      "chance": { "castle": 4, "rampart": 4, "tower": 50, "inferno": 20, "necropolis": 6, "dungeon": 50, "stronghold": 50, "fortress": 4, "conflux": 25 },
+      "base": {
+        "count": 1,
+        "area": 16,
+        "speed": 1000,
+        "lifetime": 0.4,
+        "pierce": 999,
+        "spread": 25,
+        "potency": 0.7875,
+        "damage": 10,
+        "per_power": 25,
+        "crowd_aim": 1
+      },
+      "levels": {
+        "basic": {},
+        "advanced": { "area": 5, "damage": 10 },
+        "expert": { "damage": 30 },
+        "ultimate": { "fork": 2, "fork_split": 1, "fork_reach": 250, "fork_spread": 60, "fork_gap": 20, "fork_mult": 0.5 }
+      }
+    },
+    {
+      "id": "fireball",
+      "name": "Fireball",
+      "description": "A blast where enemies stand.",
+      "level_descriptions": ["1 blast: 7.3 x Spell Power + 11 damage", "Larger blast: 7.3 x Spell Power + 22 damage", "2 larger blasts: 7.3 x Spell Power + 44 damage", "2 larger blasts that leave the ground burning for 3 seconds: 7.3 x Spell Power + 44 damage, a quarter of it each second after"],
+      "status": "enabled",
+      "school": "fire",
+      "spell_level": 3,
+      "mana_cost": 15,
+      "max_level": 4,
+      "behavior": "burst",
+      "ignores_flags": [],
+      "chance": { "castle": 8, "rampart": 8, "tower": 8, "inferno": 50, "necropolis": 12, "dungeon": 16, "stronghold": 12, "fortress": 2, "conflux": 12 },
+      "base": {
+        "count": 1,
+        "area": 48,
+        "delay": 0.6,
+        "range": 270,
+        "damage": 15,
+        "potency": 1.05, "per_power": 10
+      },
+      "levels": {
+        "basic": {},
+        "advanced": { "area": 10, "damage": 15 },
+        "expert": { "count": 1, "damage": 30 },
+        "ultimate": { "burn": 3.0, "burn_interval": 1.0, "burn_mult": 0.25 }
+      }
+    },
+    {
+      "id": "death_ripple",
+      "name": "Death Ripple",
+      "description": "A wave harms the living around you.",
+      "level_descriptions": ["7 x Spell Power + 14 damage", "Wider wave: 7 x Spell Power + 28 damage", "Widest wave: 7 x Spell Power + 42 damage", "Widest wave, which rolls back in and hits again: 7 x Spell Power + 42 damage"],
+      "status": "enabled",
+      "school": "earth",
+      "spell_level": 2,
+      "mana_cost": 10,
+      "max_level": 4,
+      "behavior": "aura",
+      "ignores_flags": ["undead"],
+      "chance": { "castle": 0, "rampart": 0, "tower": 0, "inferno": 0, "necropolis": 50, "dungeon": 0, "stronghold": 0, "fortress": 0, "conflux": 0 },
+      "base": {
+        "area": 70,
+        "damage": 10,
+        "per_power": 5,
+        "potency": 2.0
+      },
+      "levels": {
+        "basic": {},
+        "advanced": { "area": 14, "damage": 10 },
+        "expert": { "area": 14, "damage": 10 },
+        "ultimate": { "returns": 1, "return_delay": 0.6 }
+      }
+    },
+    {
+      "id": "fire_shield",
+      "name": "Fire Shield",
+      "description": "Flames circle you and burn what they touch.",
+      "level_descriptions": ["2 flames for 4 seconds: 21 damage", "3 flames for 4 seconds: 26 damage", "4 flames for 5 seconds: 32 damage", "4 flames for 5 seconds, which then fly outward through every enemy in their way: 32 damage"],
+      "status": "enabled",
+      "school": "fire",
+      "spell_level": 4,
+      "mana_cost": 16,
+      "max_level": 4,
+      "behavior": "orbit",
+      "ignores_flags": [],
+      "chance": { "castle": 5, "rampart": 5, "tower": 5, "inferno": 5, "necropolis": 5, "dungeon": 5, "stronghold": 0, "fortress": 0, "conflux": 5 },
+      "base": {
+        "count": 2,
+        "area": 56,
+        "size": 22,
+        "speed": 200,
+        "duration": 4.0,
+        "hit_interval": 0.5,
+        "damage": 20,
+        "potency": 1.05, "per_power": 0
+      },
+      "levels": {
+        "basic": {},
+        "advanced": { "count": 1, "damage": 5 },
+        "expert": { "count": 1, "duration": 1.0, "damage": 5 },
+        "ultimate": { "burst": 1, "burst_reach": 170, "burst_speed": 320 }
+      }
+    },
+    {
+      "id": "haste",
+      "name": "Haste",
+      "description": "Your creatures move faster for a while.",
+      "level_descriptions": ["One stack moves 30% faster for 4 seconds", "All your stacks move 30% faster for 4 seconds", "All your stacks move 50% faster for 4 seconds", "All your stacks move 50% faster, for good"],
+      "advanced_one_target": "One stack moves 50% faster for 4 seconds",
+      "status": "enabled",
+      "school": "air",
+      "spell_level": 1,
+      "mana_cost": 6,
+      "max_level": 4,
+      "behavior": "effect",
+      "target": "allies",
+      "ignores_flags": [],
+      "chance": { "castle": 5, "rampart": 10, "tower": 5, "inferno": 5, "necropolis": 5, "dungeon": 10, "stronghold": 5, "fortress": 10, "conflux": 10 },
+      "base": {
+        "duration": 4.0,
+        "all": 0,
+        "speed": 0.3
+      },
+      "levels": {
+        "basic": {},
+        "advanced": { "all": 1 },
+        "expert": { "speed": 0.2 },
+        "ultimate": { "permanent": 1 }
+      }
+    },
+    {
+      "id": "slow",
+      "name": "Slow",
+      "description": "Enemies near you move slower.",
+      "level_descriptions": ["The nearest enemy moves 25% slower for 4 seconds", "Enemies in the biggest group near you move 25% slower for 4 seconds", "Enemies in the biggest group near you move 50% slower for 4 seconds", "Enemies in the two biggest groups near you move 50% slower for 4 seconds"],
+      "advanced_one_target": "The nearest enemy moves 50% slower for 4 seconds",
+      "status": "enabled",
+      "school": "earth",
+      "spell_level": 1,
+      "mana_cost": 6,
+      "max_level": 4,
+      "behavior": "effect",
+      "target": "creatures",
+      "creature_effect": "slow",
+      "ignores_flags": [],
+      "chance": { "castle": 5, "rampart": 10, "tower": 10, "inferno": 10, "necropolis": 5, "dungeon": 5, "stronghold": 5, "fortress": 5, "conflux": 10 },
+      "base": {
+        "range": 200,
+        "area": 80,
+        "duration": 4.0,
+        "effect": -0.25,
+        "all": 0
+      },
+      "levels": {
+        "basic": {},
+        "advanced": { "all": 1 },
+        "expert": { "effect": -0.25 },
+        "ultimate": { "groups": 1 }
+      }
+    },
+    {
+      "id": "frost_ring",
+      "name": "Frost Ring",
+      "description": "A ring of frost that spares its middle.",
+      "level_descriptions": ["1 ring: 7.3 x Spell Power + 11 damage", "Larger ring: 7.3 x Spell Power + 22 damage", "Larger still: 7.3 x Spell Power + 44 damage", "Larger still, and a second ring closes in on the same spot: 7.3 x Spell Power + 44 damage each"],
+      "status": "enabled",
+      "school": "water",
+      "spell_level": 3,
+      "mana_cost": 12,
+      "max_level": 4,
+      "behavior": "burst",
+      "ignores_flags": [],
+      "chance": { "castle": 16, "rampart": 16, "tower": 16, "inferno": 0, "necropolis": 12, "dungeon": 12, "stronghold": 12, "fortress": 4, "conflux": 12 },
+      "base": {
+        "count": 1,
+        "area": 64,
+        "hole": 22,
+        "no_mark": 1,
+        "delay": 0.4,
+        "range": 220,
+        "damage": 15,
+        "potency": 1.05, "per_power": 10
+      },
+      "levels": {
+        "basic": {},
+        "advanced": { "area": 8, "damage": 15 },
+        "expert": { "area": 8, "damage": 30 },
+        "ultimate": { "echo": 1, "echo_delay": 0.5 }
+      }
+    },
+    {
+      "id": "stone_skin",
+      "name": "Stone Skin",
+      "description": "Your skin turns hard as stone for a while.",
+      "level_descriptions": ["You take 9% less damage for 6 seconds", "You take 18% less damage for 6 seconds", "You take 18% less damage for 9 seconds", "You take 27% less damage for 9 seconds"],
+      "status": "enabled",
+      "school": "earth",
+      "spell_level": 1,
+      "mana_cost": 5,
+      "max_level": 4,
+      "behavior": "effect",
+      "target": "hero",
+      "hero_stat": {"stat": "damage_reduction", "kind": "flat"},
+      "ignores_flags": [],
+      "chance": { "castle": 5, "rampart": 5, "tower": 10, "inferno": 5, "necropolis": 10, "dungeon": 5, "stronghold": 10, "fortress": 5, "conflux": 5 },
+      "on_creatures": {
+        "target": "allies",
+        "description": "Your creatures' skin turns hard as stone, and enemies touching them move slower.",
+        "level_descriptions": ["One stack: +3 Defense for 6 seconds", "All your stacks: +3 Defense for 6 seconds", "All your stacks: +6 Defense for 6 seconds", "All your stacks: +9 Defense for 6 seconds"],
+        "advanced_one_target": "One stack: +6 Defense for 6 seconds",
+        "base": {
+          "duration": 6.0,
+          "all": 0,
+          "defense": 3
+        },
+        "levels": {
+          "basic": {},
+          "advanced": { "all": 1 },
+          "expert": { "defense": 3 },
+          "ultimate": { "defense": 3 }
+        }
+      },
+      "base": {
+        "duration": 6.0,
+        "effect": 0.09
+      },
+      "levels": {
+        "basic": {},
+        "advanced": { "effect": 0.09 },
+        "expert": { "duration": 3.0 },
+        "ultimate": { "effect": 0.09 }
+      }
+    },
+    {
+      "id": "shield",
+      "name": "Shield",
+      "description": "A shield of earth turns the blows of creatures that reach you.",
+      "level_descriptions": ["Blows from creatures touching you: 15% less damage for 6 seconds", "Blows from creatures touching you: 30% less damage for 6 seconds", "Blows from creatures touching you: 30% less damage for 9 seconds", "Blows from creatures touching you: 30% less damage for 9 seconds, and 3 in 10 are thrown back at them"],
+      "status": "enabled",
+      "school": "earth",
+      "spell_level": 1,
+      "mana_cost": 5,
+      "max_level": 4,
+      "behavior": "effect",
+      "reflect_stat": "contact_reflect_chance",
+      "target": "hero",
+      "hero_stat": {"stat": "contact_damage_reduction", "kind": "flat"},
+      "ignores_flags": [],
+      "chance": { "castle": 10, "rampart": 3, "tower": 5, "inferno": 3, "necropolis": 10, "dungeon": 5, "stronghold": 5, "fortress": 5, "conflux": 5 },
+      "on_creatures": {
+        "target": "allies",
+        "description": "A shield of earth on your creatures holds back the enemies touching them.",
+        "level_descriptions": ["One stack slows enemies touching it 15% more, for 6 seconds", "All your stacks slow enemies touching them 15% more, for 6 seconds", "All your stacks slow enemies touching them 30% more, for 6 seconds"],
+        "advanced_one_target": "One stack slows enemies touching it 30% more, for 6 seconds",
+        "base": {
+          "duration": 6.0,
+          "all": 0,
+          "slow_bonus": 0.15
+        },
+        "levels": {
+          "basic": {},
+          "advanced": { "all": 1 },
+          "expert": { "slow_bonus": 0.15 }
+        }
+      },
+      "base": {
+        "duration": 6.0,
+        "effect": 0.15
+      },
+      "levels": {
+        "basic": {},
+        "advanced": { "effect": 0.15 },
+        "expert": { "duration": 3.0 },
+        "ultimate": { "reflect": 0.3 }
+      }
+    },
+    {
+      "id": "air_shield",
+      "name": "Air Shield",
+      "description": "A wall of wind takes the force out of enemy shots.",
+      "level_descriptions": ["Enemy shots: 25% less damage for 8 seconds", "Enemy shots: 50% less damage for 8 seconds", "Enemy shots: 50% less damage for 12 seconds", "Enemy shots: 50% less damage for 12 seconds, and half of them are thrown back at the shooter"],
+      "status": "enabled",
+      "school": "air",
+      "spell_level": 3,
+      "mana_cost": 12,
+      "max_level": 4,
+      "behavior": "effect",
+      "reflect_stat": "shot_reflect_chance",
+      "target": "hero",
+      "hero_stat": {"stat": "shot_damage_reduction", "kind": "flat"},
+      "ignores_flags": [],
+      "chance": { "castle": 4, "rampart": 8, "tower": 8, "inferno": 2, "necropolis": 4, "dungeon": 4, "stronghold": 8, "fortress": 4, "conflux": 4 },
+      "on_creatures": {
+        "target": "allies",
+        "description": "Winds round your creatures catch flying enemies, even for those that can't fly.",
+        "level_descriptions": ["One stack that can't fly holds up flying enemies too, at 25% of its slowing, for 8 seconds", "All your stacks that can't fly hold up flying enemies, at 25% of their slowing, for 8 seconds", "All your stacks that can't fly hold up flying enemies, at 50% of their slowing, for 8 seconds"],
+        "advanced_one_target": "One stack that can't fly holds up flying enemies too, at 50% of its slowing, for 8 seconds",
+        "base": {
+          "duration": 8.0,
+          "all": 0,
+          "flyer_slow": 0.25
+        },
+        "levels": {
+          "basic": {},
+          "advanced": { "all": 1 },
+          "expert": { "flyer_slow": 0.25 }
+        }
+      },
+      "base": {
+        "duration": 8.0,
+        "effect": 0.25
+      },
+      "levels": {
+        "basic": {},
+        "advanced": { "effect": 0.25 },
+        "expert": { "duration": 4.0 },
+        "ultimate": { "reflect": 0.5 }
+      }
+    },
+    {
+      "id": "bless",
+      "name": "Bless",
+      "description": "Your creatures strike with all their might.",
+      "level_descriptions": ["One stack always deals its highest damage for 6 seconds", "All your stacks always deal their highest damage for 6 seconds", "All your stacks deal their highest damage +3% for 6 seconds", "All your stacks deal their highest damage +6% for 6 seconds"],
+      "advanced_one_target": "One stack deals its highest damage +3% for 6 seconds",
+      "status": "enabled",
+      "school": "water",
+      "spell_level": 1,
+      "mana_cost": 5,
+      "max_level": 4,
+      "behavior": "effect",
+      "target": "allies",
+      "ignores_flags": [],
+      "chance": { "castle": 10, "rampart": 5, "tower": 5, "inferno": 0, "necropolis": 0, "dungeon": 3, "stronghold": 3, "fortress": 5, "conflux": 5 },
+      "base": {
+        "duration": 6.0,
+        "all": 0,
+        "max_damage": 1
+      },
+      "levels": {
+        "basic": {},
+        "advanced": { "all": 1 },
+        "expert": { "damage_bonus": 0.03 },
+        "ultimate": { "damage_bonus": 0.03 }
+      }
+    },
+    {
+      "id": "curse",
+      "name": "Curse",
+      "description": "Enemies near you strike feebly.",
+      "level_descriptions": ["The nearest enemy deals only its lowest damage for 4 seconds", "Enemies in the biggest group near you deal only their lowest damage for 4 seconds", "Enemies in the biggest group near you deal 20% under their lowest damage for 4 seconds", "Enemies in the two biggest groups near you deal 20% under their lowest damage for 4 seconds"],
+      "advanced_one_target": "The nearest enemy deals 20% under its lowest damage for 4 seconds",
+      "status": "enabled",
+      "school": "fire",
+      "spell_level": 1,
+      "mana_cost": 6,
+      "max_level": 4,
+      "behavior": "effect",
+      "target": "creatures",
+      "creature_effect": "curse",
+      "ignores_flags": [],
+      "chance": { "castle": 0, "rampart": 0, "tower": 3, "inferno": 5, "necropolis": 10, "dungeon": 5, "stronghold": 0, "fortress": 0, "conflux": 0 },
+      "base": {
+        "range": 200,
+        "area": 80,
+        "duration": 4.0,
+        "effect": 0.0,
+        "all": 0
+      },
+      "levels": {
+        "basic": {},
+        "advanced": { "all": 1 },
+        "expert": { "effect": 0.2 },
+        "ultimate": { "groups": 1 }
+      }
+    },
+    {
+      "id": "bloodlust",
+      "name": "Bloodlust",
+      "description": "Your creatures who fight hand to hand thirst for blood.",
+      "level_descriptions": ["One melee stack: +3 Attack for 6 seconds", "All melee stacks: +3 Attack for 6 seconds", "All melee stacks: +6 Attack for 6 seconds", "All melee stacks: +6 Attack and your own Attack for 6 seconds"],
+      "advanced_one_target": "One melee stack: +6 Attack for 6 seconds",
+      "status": "enabled",
+      "school": "fire",
+      "spell_level": 1,
+      "mana_cost": 5,
+      "max_level": 4,
+      "behavior": "effect",
+      "target": "allies",
+      "roles": ["attacker", "defender"],
+      "ignores_flags": [],
+      "chance": { "castle": 0, "rampart": 0, "tower": 0, "inferno": 10, "necropolis": 5, "dungeon": 5, "stronghold": 10, "fortress": 5, "conflux": 5 },
+      "base": {
+        "duration": 6.0,
+        "all": 0,
+        "attack": 3
+      },
+      "levels": {
+        "basic": {},
+        "advanced": { "all": 1 },
+        "expert": { "attack": 3 },
+        "ultimate": { "hero_attack": 1 }
+      }
+    },
+    {
+      "id": "precision",
+      "name": "Precision",
+      "description": "Your shooters' aim grows true.",
+      "level_descriptions": ["One shooting stack: +3 Attack for 6 seconds", "All shooting stacks: +3 Attack for 6 seconds", "All shooting stacks: +6 Attack for 6 seconds", "All shooting stacks: +6 Attack and your own Attack for 6 seconds"],
+      "advanced_one_target": "One shooting stack: +6 Attack for 6 seconds",
+      "status": "enabled",
+      "school": "air",
+      "spell_level": 2,
+      "mana_cost": 8,
+      "max_level": 4,
+      "behavior": "effect",
+      "target": "allies",
+      "roles": ["support"],
+      "ignores_flags": [],
+      "chance": { "castle": 6, "rampart": 6, "tower": 4, "inferno": 8, "necropolis": 2, "dungeon": 6, "stronghold": 4, "fortress": 4, "conflux": 2 },
+      "base": {
+        "duration": 6.0,
+        "all": 0,
+        "attack": 3
+      },
+      "levels": {
+        "basic": {},
+        "advanced": { "all": 1 },
+        "expert": { "attack": 3 },
+        "ultimate": { "hero_attack": 1 }
+      }
+    },
+    {
+      "id": "weakness",
+      "name": "Weakness",
+      "description": "Enemies near you lose their strength.",
+      "level_descriptions": ["The nearest enemy: -3 Attack, 9% less damage to you, for 6 seconds", "Enemies in the biggest group near you: -3 Attack, 9% less damage to you, for 6 seconds", "Enemies in the biggest group near you: -6 Attack, 18% less damage to you, for 6 seconds", "Enemies in the two biggest groups near you: -6 Attack, 18% less damage to you, for 6 seconds"],
+      "advanced_one_target": "The nearest enemy: -6 Attack, 18% less damage to you, for 6 seconds",
+      "status": "enabled",
+      "school": "water",
+      "spell_level": 2,
+      "mana_cost": 8,
+      "max_level": 4,
+      "behavior": "effect",
+      "target": "creatures",
+      "creature_effect": "weakness",
+      "ignores_flags": [],
+      "chance": { "castle": 2, "rampart": 2, "tower": 2, "inferno": 8, "necropolis": 4, "dungeon": 4, "stronghold": 4, "fortress": 4, "conflux": 4 },
+      "base": {
+        "range": 200,
+        "area": 80,
+        "duration": 6.0,
+        "effect": 0.09,
+        "all": 0
+      },
+      "levels": {
+        "basic": {},
+        "advanced": { "all": 1 },
+        "expert": { "effect": 0.09 },
+        "ultimate": { "groups": 1 }
+      }
+    },
+    {
+      "id": "disrupting_ray",
+      "name": "Disrupting Ray",
+      "description": "A ray strips the armor from the toughest enemy near you.",
+      "level_descriptions": ["The toughest enemy near you: -3 Defense for good, adding up with each cast", "The toughest enemy near you: -4 Defense for good, adding up with each cast", "The toughest enemy near you: -5 Defense for good, adding up with each cast", "Every enemy in the ray's line: -5 Defense for good, adding up with each cast"],
+      "status": "enabled",
+      "school": "air",
+      "spell_level": 2,
+      "mana_cost": 10,
+      "max_level": 4,
+      "behavior": "effect",
+      "target": "creatures",
+      "creature_effect": "disrupt",
+      "pick": "toughest",
+      "ignores_flags": [],
+      "chance": { "castle": 6, "rampart": 4, "tower": 6, "inferno": 12, "necropolis": 4, "dungeon": 6, "stronghold": 6, "fortress": 6, "conflux": 8 },
+      "base": {
+        "range": 200,
+        "effect": 3,
+        "all": 0
+      },
+      "levels": {
+        "basic": {},
+        "advanced": { "effect": 1 },
+        "expert": { "effect": 1 },
+        "ultimate": { "pierce": 1 }
+      }
+    },
+    {
+      "id": "prayer",
+      "name": "Prayer",
+      "description": "Your creatures fight with a blessing from on high.",
+      "level_descriptions": ["One stack: +2 Attack, +2 Defense and 20% faster for 10 seconds", "All your stacks: +2 Attack, +2 Defense and 20% faster for 10 seconds", "All your stacks: +4 Attack, +4 Defense and 40% faster for 10 seconds", "All your stacks: +4 Attack and your own Attack, +4 Defense and your own Defense, and 40% faster for 10 seconds"],
+      "advanced_one_target": "One stack: +4 Attack, +4 Defense and 40% faster for 10 seconds",
+      "status": "enabled",
+      "school": "water",
+      "spell_level": 4,
+      "mana_cost": 16,
+      "max_level": 4,
+      "behavior": "effect",
+      "target": "allies",
+      "ignores_flags": [],
+      "chance": { "castle": 10, "rampart": 5, "tower": 5, "inferno": 0, "necropolis": 0, "dungeon": 0, "stronghold": 0, "fortress": 0, "conflux": 5 },
+      "base": {
+        "duration": 10.0,
+        "all": 0,
+        "attack": 2,
+        "defense": 2,
+        "speed": 0.2
+      },
+      "levels": {
+        "basic": {},
+        "advanced": { "all": 1 },
+        "expert": { "attack": 2, "defense": 2, "speed": 0.2 },
+        "ultimate": { "hero_attack": 1, "hero_defense": 1 }
+      }
+    },
+    {
+      "id": "blind",
+      "name": "Blind",
+      "description": "Enemies near you are struck blind.",
+      "level_descriptions": ["The nearest enemy stands still and does nothing for 3 seconds, or until hurt", "Enemies in the biggest group near you stand still and do nothing for 3 seconds, or until hurt", "Enemies in the biggest group near you stand still and do nothing for 5 seconds, or until hurt", "Enemies in the two biggest groups near you stand still and do nothing for 5 seconds, or until hurt"],
+      "advanced_one_target": "The nearest enemy stands still and does nothing for 5 seconds, or until hurt",
+      "status": "enabled",
+      "school": "fire",
+      "spell_level": 2,
+      "mana_cost": 10,
+      "max_level": 4,
+      "behavior": "effect",
+      "target": "creatures",
+      "creature_effect": "blind",
+      "ignores_flags": [],
+      "chance": { "castle": 4, "rampart": 6, "tower": 2, "inferno": 12, "necropolis": 4, "dungeon": 4, "stronghold": 4, "fortress": 6, "conflux": 8 },
+      "base": {
+        "range": 200,
+        "area": 70,
+        "duration": 3.0,
+        "all": 0
+      },
+      "levels": {
+        "basic": {},
+        "advanced": { "all": 1 },
+        "expert": { "duration": 2.0 },
+        "ultimate": { "groups": 1 }
+      }
+    },
+    {
+      "id": "forgetfulness",
+      "name": "Forgetfulness",
+      "description": "Enemy shooters forget how to aim.",
+      "level_descriptions": ["The nearest enemy shooter: its shots do 50% less damage for 6 seconds", "Enemy shooters in the biggest group near you: their shots do 50% less damage for 6 seconds", "Enemy shooters in the biggest group near you forget to shoot and come to fight hand to hand, for 6 seconds", "Enemy shooters in the two biggest groups near you forget to shoot and come to fight hand to hand, for 6 seconds"],
+      "advanced_one_target": "The nearest enemy shooter forgets to shoot and comes to fight hand to hand, for 6 seconds",
+      "status": "enabled",
+      "school": "water",
+      "spell_level": 3,
+      "mana_cost": 12,
+      "max_level": 4,
+      "behavior": "effect",
+      "target": "creatures",
+      "creature_effect": "forget",
+      "ignores_flags": [],
+      "chance": { "castle": 8, "rampart": 8, "tower": 4, "inferno": 4, "necropolis": 4, "dungeon": 4, "stronghold": 4, "fortress": 4, "conflux": 8 },
+      "base": {
+        "range": 320,
+        "area": 120,
+        "duration": 6.0,
+        "effect": 0.5,
+        "all": 0
+      },
+      "levels": {
+        "basic": {},
+        "advanced": { "all": 1 },
+        "expert": { "effect": 0.5 },
+        "ultimate": { "groups": 1 }
+      }
+    },
+    {
+      "id": "cure",
+      "name": "Cure",
+      "description": "Your wounds close. It waits until you are hurt.",
+      "level_descriptions": ["Heals you 1 Hit Point + Spell Power, with less from each point past a few (half of it counts at 15)", "Heals you 2 Hit Points + Spell Power, with less from each point past a few (half of it counts at 15)", "Heals you 3 Hit Points + Spell Power, with less from each point past a few (half of it counts at 15)", "Heals you 5 Hit Points + Spell Power (half of it counts at 15), and as much again over 3 seconds"],
+      "status": "enabled",
+      "school": "water",
+      "spell_level": 1,
+      "mana_cost": 6,
+      "max_level": 4,
+      "behavior": "effect",
+      "target": "hero",
+      "ignores_flags": [],
+      "chance": { "castle": 10, "rampart": 10, "tower": 5, "inferno": 5, "necropolis": 0, "dungeon": 5, "stronghold": 5, "fortress": 10, "conflux": 5 },
+      "base": {
+        "per_power": 1,
+        "heal": 1,
+        "power_half": 15
+      },
+      "levels": {
+        "basic": {},
+        "advanced": { "heal": 1 },
+        "expert": { "heal": 1 },
+        "ultimate": { "heal": 2, "linger": 3.0 }
+      }
+    },
+    {
+      "id": "slayer",
+      "name": "Slayer",
+      "description": "Your creatures strike hardest at the mightiest foes.",
+      "level_descriptions": ["One stack: +8 Attack against Dragons, Behemoths, Hydras and Firebirds for 10 seconds", "All your stacks: +8 Attack against Dragons, Behemoths, Hydras and Firebirds for 10 seconds", "All your stacks: +8 Attack against those, Angels, Devils, Giants and Titans for 10 seconds", "All your stacks: +8 Attack and your own Attack against those, Angels, Devils, Giants and Titans for 10 seconds"],
+      "advanced_one_target": "One stack: +8 Attack against Dragons, Behemoths, Hydras, Firebirds, Angels, Devils, Giants and Titans for 10 seconds",
+      "status": "enabled",
+      "school": "fire",
+      "spell_level": 4,
+      "mana_cost": 16,
+      "max_level": 4,
+      "behavior": "effect",
+      "target": "allies",
+      "slayer_kinds": [["behemoth", "ancient_behemoth", "green_dragon", "gold_dragon", "red_dragon", "black_dragon", "bone_dragon", "ghost_dragon", "hydra", "chaos_hydra", "firebird", "phoenix", "faerie_dragon", "rust_dragon", "crystal_dragon", "azure_dragon"], ["angel", "archangel", "devil", "arch_devil"], ["giant", "titan"]],
+      "ignores_flags": [],
+      "chance": { "castle": 5, "rampart": 5, "tower": 5, "inferno": 5, "necropolis": 5, "dungeon": 5, "stronghold": 0, "fortress": 0, "conflux": 5 },
+      "base": {
+        "duration": 10.0,
+        "all": 0,
+        "slayer_attack": 8,
+        "slayer_kinds": 1
+      },
+      "levels": {
+        "basic": {},
+        "advanced": { "all": 1 },
+        "expert": { "slayer_kinds": 2 },
+        "ultimate": { "hero_attack": 1 }
+      }
+    },
+    {
+      "id": "ice_bolt",
+      "name": "Ice Bolt",
+      "description": "A heavy shard of ice at the nearest enemy.",
+      "level_descriptions": ["1 bolt: 17.6 x Spell Power + 7 damage", "1 bolt: 17.6 x Spell Power + 15 damage", "1 bolt: 17.6 x Spell Power + 37 damage", "1 bolt that shatters on its target into 3 shards flying on, for half each: 17.6 x Spell Power + 37 damage"],
+      "status": "enabled",
+      "school": "water",
+      "spell_level": 2,
+      "mana_cost": 8,
+      "max_level": 4,
+      "behavior": "projectile",
+      "ignores_flags": [],
+      "chance": { "castle": 50, "rampart": 50, "tower": 6, "inferno": 0, "necropolis": 6, "dungeon": 6, "stronghold": 4, "fortress": 50, "conflux": 25 },
+      "base": {
+        "count": 1,
+        "area": 10,
+        "speed": 380,
+        "lifetime": 0.9,
+        "pierce": 0,
+        "spread": 0,
+        "damage": 10,
+        "potency": 1.05, "per_power": 24
+      },
+      "levels": {
+        "basic": {},
+        "advanced": { "damage": 10 },
+        "expert": { "damage": 30 },
+        "ultimate": { "shards": 3, "shard_spread": 28, "shard_life": 0.35, "shard_mult": 0.5 }
+      }
+    },
+    {
+      "id": "fire_wall",
+      "name": "Fire Wall",
+      "description": "A wall of flames across the way of the nearest enemy.",
+      "level_descriptions": ["2 flames for 4 seconds, burning each second: 7.3 x Spell Power + 7 damage", "3 flames for 4 seconds, burning each second: 7.3 x Spell Power + 15 damage", "3 flames for 4 seconds, burning each second: 7.3 x Spell Power + 37 damage", "A ring of 10 flames round you for 4 seconds, burning each second: 7.3 x Spell Power + 37 damage"],
+      "status": "enabled",
+      "school": "fire",
+      "spell_level": 2,
+      "mana_cost": 8,
+      "max_level": 4,
+      "behavior": "ground",
+      "ignores_flags": [],
+      "chance": { "castle": 4, "rampart": 4, "tower": 4, "inferno": 12, "necropolis": 4, "dungeon": 4, "stronghold": 4, "fortress": 4, "conflux": 8 },
+      "base": {
+        "count": 2,
+        "area": 16,
+        "gap": 24,
+        "range": 200,
+        "duration": 4.0,
+        "hit_interval": 1.0,
+        "damage": 10,
+        "potency": 1.05, "per_power": 10
+      },
+      "levels": {
+        "basic": {},
+        "advanced": { "count": 1, "damage": 10 },
+        "expert": { "damage": 30 },
+        "ultimate": { "ring": 1, "ring_count": 10, "ring_radius": 64 }
+      }
+    },
+    {
+      "id": "land_mine",
+      "name": "Land Mine",
+      "description": "Mines around you blow up under the first enemy to step on each.",
+      "level_descriptions": ["4 mines for 15 seconds: 7.3 x Spell Power + 18 damage each, a quarter to others beside it", "6 mines for 15 seconds: 7.3 x Spell Power + 37 damage each, a quarter to others beside it", "8 mines for 15 seconds: 7.3 x Spell Power + 74 damage each, a quarter to others beside it", "8 mines for 15 seconds, each blast setting off the mines near it: 7.3 x Spell Power + 74 damage each, a quarter to others beside it"],
+      "status": "enabled",
+      "school": "fire",
+      "spell_level": 3,
+      "mana_cost": 18,
+      "max_level": 4,
+      "behavior": "ground",
+      "ignores_flags": [],
+      "chance": { "castle": 8, "rampart": 8, "tower": 8, "inferno": 6, "necropolis": 8, "dungeon": 12, "stronghold": 8, "fortress": 2, "conflux": 4 },
+      "base": {
+        "once": 1,
+        "count": 4,
+        "area": 12,
+        "blast": 26,
+        "blast_mult": 0.25,
+        "range": 160,
+        "min_reach": 50,
+        "duration": 15.0,
+        "damage": 25,
+        "potency": 1.05, "per_power": 10
+      },
+      "levels": {
+        "basic": {},
+        "advanced": { "count": 2, "damage": 25 },
+        "expert": { "count": 2, "damage": 50 },
+        "ultimate": { "chain": 1, "chain_reach": 80, "chain_blast": 34 }
+      }
+    },
+    {
+      "id": "destroy_undead",
+      "name": "Destroy Undead",
+      "description": "Strikes every undead enemy near you. It waits while none are near.",
+      "level_descriptions": ["Every undead enemy near you: 8.8 x Spell Power + 7 damage", "Every undead enemy near you: 8.8 x Spell Power + 15 damage", "Every undead enemy near you: 8.8 x Spell Power + 37 damage", "Every enemy near you, living or undead: 8.8 x Spell Power + 37 damage"],
+      "status": "enabled",
+      "school": "air",
+      "spell_level": 3,
+      "mana_cost": 15,
+      "max_level": 4,
+      "behavior": "aura",
+      "ignores_flags": [],
+      "only_flags": ["undead"],
+      "chance": { "castle": 12, "rampart": 8, "tower": 8, "inferno": 2, "necropolis": 0, "dungeon": 4, "stronghold": 4, "fortress": 2, "conflux": 4 },
+      "base": {
+        "area": 320,
+        "damage": 10,
+        "potency": 1.05, "per_power": 12
+      },
+      "levels": {
+        "basic": {},
+        "advanced": { "damage": 10 },
+        "expert": { "damage": 30 },
+        "ultimate": { "all_kinds": 1 }
+      }
+    },
+    {
+      "id": "chain_lightning",
+      "name": "Chain Lightning",
+      "description": "Lightning strikes the nearest enemy and leaps on to the next, half as hard each time.",
+      "level_descriptions": ["Strikes 4 enemies: 35.3 x Spell Power + 18 damage, halved at each leap", "Strikes 5 enemies: 35.3 x Spell Power + 37 damage, halved at each leap", "Strikes 6 enemies: 35.3 x Spell Power + 74 damage, halved at each leap", "Strikes 10 enemies: 35.3 x Spell Power + 74 damage, halved at each leap"],
+      "status": "enabled",
+      "school": "air",
+      "spell_level": 4,
+      "mana_cost": 24,
+      "max_level": 4,
+      "behavior": "chain",
+      "ignores_flags": [],
+      "chance": { "castle": 10, "rampart": 10, "tower": 10, "inferno": 10, "necropolis": 10, "dungeon": 10, "stronghold": 0, "fortress": 0, "conflux": 10 },
+      "base": {
+        "count": 4,
+        "range": 528,
+        "jump": 640,
+        "falloff": 0.5,
+        "jump_falloff": 0.5,
+        "duration": 0.5,
+        "damage": 25,
+        "potency": 1.05, "per_power": 48,
+        "group_radius": 90, "group_pull": 45
+      },
+      "levels": {
+        "basic": {},
+        "advanced": { "count": 1, "damage": 25 },
+        "expert": { "count": 1, "damage": 50 },
+        "ultimate": { "count": 4 }
+      }
+    },
+    {
+      "id": "fortune",
+      "name": "Fortune",
+      "description": "Luck smiles on your creatures.",
+      "level_descriptions": ["One stack: luck +1 for 10 seconds", "All your stacks: luck +1 for 10 seconds", "All your stacks: luck +2 for 10 seconds", "All your stacks: luck +3 for 10 seconds"],
+      "advanced_one_target": "One stack: luck +2 for 10 seconds",
+      "status": "enabled",
+      "school": "air",
+      "spell_level": 2,
+      "mana_cost": 7,
+      "max_level": 4,
+      "behavior": "effect",
+      "target": "allies",
+      "ignores_flags": [],
+      "chance": { "castle": 4, "rampart": 6, "tower": 4, "inferno": 4, "necropolis": 2, "dungeon": 2, "stronghold": 4, "fortress": 4, "conflux": 2 },
+      "base": {
+        "duration": 10.0,
+        "all": 0,
+        "luck": 1
+      },
+      "levels": {
+        "basic": {},
+        "advanced": { "all": 1 },
+        "expert": { "luck": 1 },
+        "ultimate": { "luck": 1 }
+      }
+    },
+    {
+      "id": "mirth",
+      "name": "Mirth",
+      "description": "Your creatures fight in high spirits.",
+      "level_descriptions": ["One stack: morale +1 for 10 seconds", "All your stacks: morale +1 for 10 seconds", "All your stacks: morale +2 for 10 seconds", "All your stacks: morale +3 for 10 seconds"],
+      "advanced_one_target": "One stack: morale +2 for 10 seconds",
+      "status": "enabled",
+      "school": "water",
+      "spell_level": 3,
+      "mana_cost": 12,
+      "max_level": 4,
+      "behavior": "effect",
+      "target": "allies",
+      "ignores_flags": [],
+      "chance": { "castle": 4, "rampart": 4, "tower": 4, "inferno": 2, "necropolis": 4, "dungeon": 4, "stronghold": 12, "fortress": 2, "conflux": 4 },
+      "base": {
+        "duration": 10.0,
+        "all": 0,
+        "morale": 1
+      },
+      "levels": {
+        "basic": {},
+        "advanced": { "all": 1 },
+        "expert": { "morale": 1 },
+        "ultimate": { "morale": 1 }
+      }
+    },
+    {
+      "id": "quicksand",
+      "name": "Quicksand",
+      "description": "Patches of quicksand round you hold fast the enemies on foot that step in.",
+      "level_descriptions": ["4 patches for 15 seconds: an enemy on foot stepping in is stuck for 3 seconds", "6 patches for 15 seconds: an enemy on foot stepping in is stuck for 3 seconds", "8 patches for 15 seconds: an enemy on foot stepping in is stuck for 3 seconds", "8 patches for 15 seconds: any enemy stepping or flying in is stuck for 3 seconds"],
+      "status": "enabled",
+      "school": "earth",
+      "spell_level": 2,
+      "mana_cost": 8,
+      "max_level": 4,
+      "behavior": "ground",
+      "ignores_flags": [],
+      "chance": { "castle": 4, "rampart": 4, "tower": 6, "inferno": 4, "necropolis": 4, "dungeon": 4, "stronghold": 6, "fortress": 6, "conflux": 4 },
+      "base": {
+        "hold": 3.0,
+        "count": 4,
+        "area": 16.8,
+        "range": 160,
+        "min_reach": 50,
+        "duration": 15.0
+      },
+      "levels": {
+        "basic": {},
+        "advanced": { "count": 2 },
+        "expert": { "count": 2 },
+        "ultimate": { "flyers": 1 }
+      }
+    },
+    {
+      "id": "force_field",
+      "name": "Force Field",
+      "description": "A wall of force between you and the nearest enemy that those on foot can't cross.",
+      "level_descriptions": ["A wall 2 wide for 6 seconds", "A wall 3 wide for 6 seconds", "A wall 3 wide for 8 seconds", "A wall 3 wide for 8 seconds, which throws back those who touch it"],
+      "status": "enabled",
+      "school": "earth",
+      "spell_level": 3,
+      "mana_cost": 12,
+      "max_level": 4,
+      "behavior": "ground",
+      "ignores_flags": [],
+      "chance": { "castle": 4, "rampart": 4, "tower": 8, "inferno": 2, "necropolis": 8, "dungeon": 8, "stronghold": 4, "fortress": 4, "conflux": 8 },
+      "base": {
+        "block": 1,
+        "count": 2,
+        "area": 16,
+        "gap": 24,
+        "range": 200,
+        "min_reach": 50,
+        "duration": 6.0
+      },
+      "levels": {
+        "basic": {},
+        "advanced": { "count": 1 },
+        "expert": { "duration": 2.0 },
+        "ultimate": { "throw": 50 }
+      }
+    },
+    {
+      "id": "misfortune",
+      "name": "Misfortune",
+      "description": "Enemies near you strike with bad luck: some blows land at half strength.",
+      "level_descriptions": ["The nearest enemy: luck -1 for 6 seconds", "Enemies in the biggest group near you: luck -1 for 6 seconds", "Enemies in the biggest group near you: luck -2 for 6 seconds", "Enemies in the two biggest groups near you: luck -2 for 6 seconds"],
+      "advanced_one_target": "The nearest enemy: luck -2 for 6 seconds",
+      "status": "enabled",
+      "school": "fire",
+      "spell_level": 3,
+      "mana_cost": 12,
+      "max_level": 4,
+      "behavior": "effect",
+      "target": "creatures",
+      "creature_effect": "misfortune",
+      "ignores_flags": [],
+      "chance": { "castle": 4, "rampart": 4, "tower": 4, "inferno": 6, "necropolis": 8, "dungeon": 4, "stronghold": 4, "fortress": 2, "conflux": 4 },
+      "base": {
+        "range": 200,
+        "area": 80,
+        "duration": 6.0,
+        "effect": 1,
+        "all": 0
+      },
+      "levels": {
+        "basic": {},
+        "advanced": { "all": 1 },
+        "expert": { "effect": 1 },
+        "ultimate": { "groups": 1 }
+      }
+    },
+    {
+      "id": "sorrow",
+      "name": "Sorrow",
+      "description": "Enemies near you lose heart: some let a blow go by.",
+      "level_descriptions": ["The nearest enemy: morale -1 for 6 seconds", "Enemies in the biggest group near you: morale -1 for 6 seconds", "Enemies in the biggest group near you: morale -2 for 6 seconds", "Enemies in the two biggest groups near you: morale -2 for 6 seconds"],
+      "advanced_one_target": "The nearest enemy: morale -2 for 6 seconds",
+      "status": "enabled",
+      "school": "earth",
+      "spell_level": 4,
+      "mana_cost": 16,
+      "max_level": 4,
+      "behavior": "effect",
+      "target": "creatures",
+      "creature_effect": "sorrow",
+      "ignores_flags": [],
+      "chance": { "castle": 5, "rampart": 5, "tower": 5, "inferno": 5, "necropolis": 5, "dungeon": 5, "stronghold": 0, "fortress": 0, "conflux": 5 },
+      "base": {
+        "range": 200,
+        "area": 80,
+        "duration": 6.0,
+        "effect": 1,
+        "all": 0
+      },
+      "levels": {
+        "basic": {},
+        "advanced": { "all": 1 },
+        "expert": { "effect": 1 },
+        "ultimate": { "groups": 1 }
+      }
+    },
+    {
+      "id": "berserk",
+      "name": "Berserk",
+      "description": "Enemies where most stand turn on each other instead of you.",
+      "level_descriptions": ["Enemies within 30 of the biggest group's middle attack each other for 5 seconds", "Enemies within 50 of the biggest group's middle attack each other for 5 seconds", "Enemies within 75 of the biggest group's middle attack each other for 5 seconds", "Enemies within 75 of the biggest group's middle attack each other for 5 seconds, and those they strike go berserk too"],
+      "status": "enabled",
+      "school": "fire",
+      "spell_level": 4,
+      "mana_cost": 20,
+      "max_level": 4,
+      "behavior": "effect",
+      "target": "creatures",
+      "creature_effect": "berserk",
+      "ignores_flags": [],
+      "chance": { "castle": 5, "rampart": 5, "tower": 5, "inferno": 5, "necropolis": 10, "dungeon": 5, "stronghold": 0, "fortress": 0, "conflux": 5 },
+      "base": {
+        "range": 200,
+        "area": 30,
+        "duration": 5.0,
+        "seek": 120,
+        "all": 1
+      },
+      "levels": {
+        "basic": {},
+        "advanced": { "area": 20 },
+        "expert": { "area": 25 },
+        "ultimate": { "spreads": 1 }
+      }
+    },
+    {
+      "id": "teleport",
+      "name": "Teleport",
+      "description": "When enemies close in round you, you vanish and appear where the fewest stand.",
+      "level_descriptions": ["With 6 or more enemies close by, you jump up to 200 away", "With 6 or more enemies close by, you jump up to 200 away, at half the mana", "With 6 or more enemies close by, you jump up to 200 away, at a quarter of the mana", "Becomes Dimension Door: when its mana is full, left click a spot on the map to jump there. You no longer jump from crowds by yourself"],
+      "status": "enabled",
+      "school": "water",
+      "spell_level": 3,
+      "mana_cost": 15,
+      "max_level": 4,
+      "behavior": "teleport",
+      "ignores_flags": [],
+      "chance": { "castle": 8, "rampart": 8, "tower": 8, "inferno": 8, "necropolis": 8, "dungeon": 8, "stronghold": 8, "fortress": 10, "conflux": 8 },
+      "base": {
+        "range": 200,
+        "danger": 80,
+        "hurt_danger": 140,
+        "hurt_seconds": 1.5,
+        "crowd": 6,
+        "tries": 16
+      },
+      "levels": {
+        "basic": { "mana_cost": -3 },
+        "advanced": { "mana_cost": -6 },
+        "expert": { "mana_cost": -3 },
+        "ultimate": { "door": 1, "mana_cost": 27 }
+      }
+    },
+    {
+      "id": "hypnotize",
+      "name": "Hypnotize",
+      "description": "The toughest enemy near you that is weak enough fights for you for a while.",
+      "level_descriptions": ["An enemy with up to 25 x Spell Power + 10 Hit Points fights for you for 10 seconds", "An enemy with up to 25 x Spell Power + 20 Hit Points fights for you for 10 seconds", "An enemy with up to 25 x Spell Power + 50 Hit Points fights for you for 10 seconds", "Two enemies with up to 25 x Spell Power + 50 Hit Points each fight for you for 10 seconds"],
+      "status": "enabled",
+      "school": "air",
+      "spell_level": 3,
+      "mana_cost": 18,
+      "max_level": 4,
+      "behavior": "guest",
+      "guest_source": "enemy",
+      "ignores_flags": [],
+      "chance": { "castle": 4, "rampart": 4, "tower": 8, "inferno": 6, "necropolis": 0, "dungeon": 8, "stronghold": 4, "fortress": 4, "conflux": 12 },
+      "base": {
+        "range": 200,
+        "duration": 10.0,
+        "leave": 1.5,
+        "per_power": 25,
+        "effect": 10
+      },
+      "levels": {
+        "basic": {},
+        "advanced": { "effect": 10 },
+        "expert": { "effect": 30 },
+        "ultimate": { "more": 1 }
+      }
+    },
+    {
+      "id": "clone",
+      "name": "Clone",
+      "description": "A copy of your strongest stack fights beside you for a while.",
+      "level_descriptions": ["A copy of your highest stack up to level 5 fights for 10 seconds", "A copy of your highest stack up to level 6 fights for 10 seconds", "A copy of your highest stack up to level 7 fights for 10 seconds", "Becomes Clones: once each Day, a copy of your highest stack up to level 7 that fights for 3 Days"],
+      "status": "enabled",
+      "school": "water",
+      "spell_level": 4,
+      "mana_cost": 24,
+      "max_level": 4,
+      "behavior": "guest",
+      "guest_source": "stack",
+      "ignores_flags": [],
+      "chance": { "castle": 5, "rampart": 5, "tower": 10, "inferno": 5, "necropolis": 5, "dungeon": 5, "stronghold": 0, "fortress": 0, "conflux": 10 },
+      "base": {
+        "duration": 10.0,
+        "leave": 1.5,
+        "effect": 5
+      },
+      "levels": {
+        "basic": {},
+        "advanced": { "effect": 1 },
+        "expert": { "effect": 1 },
+        "ultimate": { "daily": 1, "days": 3 }
+      }
+    },
+    {
+      "id": "town_portal",
+      "name": "Town Portal",
+      "name_only": true,
+      "always_offered": true,
+      "description": "You open a portal and ride home to your Town: a Tactical retreat, neither Victory nor Defeat.",
+      "level_descriptions": ["A Tactical retreat to your Town", "A Tactical retreat to your Town", "A Tactical retreat to your Town"],
+      "status": "enabled",
+      "school": "earth",
+      "spell_level": 4,
+      "mana_cost": 16,
+      "max_level": 3,
+      "behavior": "town_portal",
+      "ignores_flags": [],
+      "chance": { "castle": 10, "rampart": 10, "tower": 10, "inferno": 10, "necropolis": 10, "dungeon": 10, "stronghold": 0, "fortress": 0, "conflux": 10 },
+      "base": {},
+      "levels": { "basic": {}, "advanced": {}, "expert": {} }
+    },
+    { "id": "earthquake",              "name": "Earthquake",                  "status": "unbuilt",  "school": "earth", "spell_level": 3,  "mana_cost": 20,  "max_level": 3, "ignores_flags": [],
+      "chance": { "castle": 4, "rampart": 8, "tower": 4, "inferno": 6, "necropolis": 4, "dungeon": 4, "stronghold": 4, "fortress": 50, "conflux": 4 } },
+    { "id": "implosion",               "name": "Implosion",                   "status": "unbuilt",  "school": "earth", "spell_level": 5,  "mana_cost": 30,  "max_level": 3, "ignores_flags": [],
+      "chance": { "castle": 0, "rampart": 16, "tower": 14, "inferno": 16, "necropolis": 20, "dungeon": 12, "stronghold": 0, "fortress": 0, "conflux": 13 } },
+    { "id": "inferno",                 "name": "Inferno",                     "status": "unbuilt",  "school": "fire",  "spell_level": 4,  "mana_cost": 16,  "max_level": 3, "ignores_flags": [],
+      "chance": { "castle": 5, "rampart": 5, "tower": 5, "inferno": 10, "necropolis": 5, "dungeon": 5, "stronghold": 0, "fortress": 0, "conflux": 10 } },
+    { "id": "meteor_shower",           "name": "Meteor Shower",               "status": "unbuilt",  "school": "earth", "spell_level": 4,  "mana_cost": 16,  "max_level": 3, "ignores_flags": [],
+      "chance": { "castle": 10, "rampart": 10, "tower": 10, "inferno": 10, "necropolis": 10, "dungeon": 10, "stronghold": 0, "fortress": 0, "conflux": 10 } },
+    { "id": "armageddon",              "name": "Armageddon",                  "status": "unbuilt",  "school": "fire",  "spell_level": 4,  "mana_cost": 24,  "max_level": 3, "ignores_flags": [],
+      "chance": { "castle": 0, "rampart": 0, "tower": 0, "inferno": 5, "necropolis": 5, "dungeon": 10, "stronghold": 0, "fortress": 0, "conflux": 0 } },
+    { "id": "protection_from_air",     "name": "Protection from Air",         "status": "unbuilt",  "school": "air",   "spell_level": 2,  "mana_cost": 7,   "max_level": 3, "ignores_flags": [],
+      "chance": { "castle": 2, "rampart": 2, "tower": 2, "inferno": 4, "necropolis": 2, "dungeon": 2, "stronghold": 2, "fortress": 2, "conflux": 2 } },
+    { "id": "protection_from_fire",    "name": "Protection from Fire",        "status": "unbuilt",  "school": "fire",  "spell_level": 1,  "mana_cost": 5,   "max_level": 3, "ignores_flags": [],
+      "chance": { "castle": 3, "rampart": 3, "tower": 3, "inferno": 3, "necropolis": 3, "dungeon": 3, "stronghold": 3, "fortress": 3, "conflux": 3 } },
+    { "id": "protection_from_water",   "name": "Prot. from Water",            "status": "unbuilt",  "school": "water", "spell_level": 1,  "mana_cost": 5,   "max_level": 3, "ignores_flags": [],
+      "chance": { "castle": 3, "rampart": 3, "tower": 3, "inferno": 3, "necropolis": 3, "dungeon": 3, "stronghold": 3, "fortress": 3, "conflux": 3 } },
+    { "id": "protection_from_earth",   "name": "Prot. from Earth",            "status": "unbuilt",  "school": "earth", "spell_level": 3,  "mana_cost": 12,  "max_level": 3, "ignores_flags": [],
+      "chance": { "castle": 4, "rampart": 4, "tower": 4, "inferno": 2, "necropolis": 4, "dungeon": 4, "stronghold": 4, "fortress": 0, "conflux": 4 } },
+    { "id": "anti_magic",              "name": "Anti-Magic",                  "status": "unbuilt",  "school": "earth", "spell_level": 3,  "mana_cost": 15,  "max_level": 3, "ignores_flags": [],
+      "chance": { "castle": 12, "rampart": 8, "tower": 8, "inferno": 4, "necropolis": 8, "dungeon": 8, "stronghold": 12, "fortress": 10, "conflux": 12 } },
+    { "id": "dispel",                  "name": "Dispel",                      "status": "unbuilt",  "school": "water", "spell_level": 1,  "mana_cost": 5,   "max_level": 3, "ignores_flags": [],
+      "chance": { "castle": 10, "rampart": 10, "tower": 10, "inferno": 10, "necropolis": 10, "dungeon": 10, "stronghold": 10, "fortress": 10, "conflux": 10 } },
+    { "id": "magic_mirror",            "name": "Magic Mirror",                "status": "unbuilt",  "school": "air",   "spell_level": 5,  "mana_cost": 25,  "max_level": 3, "ignores_flags": [],
+      "chance": { "castle": 0, "rampart": 16, "tower": 14, "inferno": 0, "necropolis": 0, "dungeon": 12, "stronghold": 0, "fortress": 0, "conflux": 13 } },
+    { "id": "resurrection",            "name": "Resurrection",                "status": "unbuilt",  "school": "earth", "spell_level": 4,  "mana_cost": 20,  "max_level": 3, "ignores_flags": [],
+      "chance": { "castle": 10, "rampart": 10, "tower": 10, "inferno": 10, "necropolis": 10, "dungeon": 10, "stronghold": 0, "fortress": 0, "conflux": 5 } },
+    { "id": "animate_dead",            "name": "Animate Dead",                "status": "unbuilt",  "school": "earth", "spell_level": 3,  "mana_cost": 15,  "max_level": 3, "ignores_flags": [],
+      "chance": { "castle": 0, "rampart": 0, "tower": 0, "inferno": 0, "necropolis": 16, "dungeon": 0, "stronghold": 0, "fortress": 0, "conflux": 0 } },
+    { "id": "sacrifice",               "name": "Sacrifice",                   "status": "unbuilt",  "school": "fire",  "spell_level": 5,  "mana_cost": 25,  "max_level": 3, "ignores_flags": [],
+      "chance": { "castle": 0, "rampart": 0, "tower": 0, "inferno": 20, "necropolis": 16, "dungeon": 12, "stronghold": 0, "fortress": 0, "conflux": 0 } },
+    { "id": "frenzy",                  "name": "Frenzy",                      "status": "unbuilt",  "school": "fire",  "spell_level": 4,  "mana_cost": 16,  "max_level": 3, "ignores_flags": [],
+      "chance": { "castle": 5, "rampart": 5, "tower": 5, "inferno": 5, "necropolis": 5, "dungeon": 5, "stronghold": 0, "fortress": 0, "conflux": 5 } },
+    { "id": "titans_lightning_bolt",   "name": "Titan's Lightning Bolt",      "status": "unbuilt",  "school": "air",   "spell_level": 5,  "mana_cost": 0,   "max_level": 3, "ignores_flags": [],
+      "chance": { "castle": 0, "rampart": 0, "tower": 0, "inferno": 0, "necropolis": 0, "dungeon": 0, "stronghold": 0, "fortress": 0, "conflux": 0 } },
+    { "id": "counterstrike",           "name": "Counterstrike",               "status": "unbuilt",  "school": "air",   "spell_level": 4,  "mana_cost": 24,  "max_level": 3, "ignores_flags": [],
+      "chance": { "castle": 5, "rampart": 10, "tower": 5, "inferno": 5, "necropolis": 5, "dungeon": 5, "stronghold": 0, "fortress": 0, "conflux": 5 } },
+    { "id": "remove_obstacle",         "name": "Remove Obstacle",             "status": "unbuilt",  "school": "water", "spell_level": 2,  "mana_cost": 7,   "max_level": 3, "ignores_flags": [],
+      "chance": { "castle": 4, "rampart": 4, "tower": 6, "inferno": 4, "necropolis": 4, "dungeon": 4, "stronghold": 4, "fortress": 4, "conflux": 4 } },
+    { "id": "fire_elemental",          "name": "Fire Elemental",              "status": "unbuilt",  "school": "fire",  "spell_level": 5,  "mana_cost": 25,  "max_level": 3, "ignores_flags": [],
+      "chance": { "castle": 0, "rampart": 0, "tower": 0, "inferno": 16, "necropolis": 0, "dungeon": 12, "stronghold": 0, "fortress": 0, "conflux": 12 } },
+    { "id": "earth_elemental",         "name": "Earth Elemental",             "status": "unbuilt",  "school": "earth", "spell_level": 5,  "mana_cost": 25,  "max_level": 3, "ignores_flags": [],
+      "chance": { "castle": 0, "rampart": 16, "tower": 14, "inferno": 16, "necropolis": 16, "dungeon": 12, "stronghold": 0, "fortress": 0, "conflux": 12 } },
+    { "id": "water_elemental",         "name": "Water Elemental",             "status": "unbuilt",  "school": "water", "spell_level": 5,  "mana_cost": 25,  "max_level": 3, "ignores_flags": [],
+      "chance": { "castle": 0, "rampart": 16, "tower": 14, "inferno": 0, "necropolis": 0, "dungeon": 12, "stronghold": 0, "fortress": 0, "conflux": 12 } },
+    { "id": "air_elemental",           "name": "Air Elemental",               "status": "unbuilt",  "school": "air",   "spell_level": 5,  "mana_cost": 25,  "max_level": 3, "ignores_flags": [],
+      "chance": { "castle": 0, "rampart": 0, "tower": 14, "inferno": 0, "necropolis": 16, "dungeon": 0, "stronghold": 0, "fortress": 0, "conflux": 12 } },
+    { "id": "summon_boat",             "name": "Summon Boat",                 "status": "no_use",   "school": "water", "spell_level": 1,  "mana_cost": 8,   "max_level": 3, "ignores_flags": [],
+      "chance": { "castle": 3, "rampart": 5, "tower": 5, "inferno": 5, "necropolis": 3, "dungeon": 5, "stronghold": 5, "fortress": 3, "conflux": 3 } },
+    { "id": "scuttle_boat",            "name": "Scuttle Boat",                "status": "no_use",   "school": "water", "spell_level": 2,  "mana_cost": 8,   "max_level": 3, "ignores_flags": [],
+      "chance": { "castle": 6, "rampart": 4, "tower": 4, "inferno": 4, "necropolis": 4, "dungeon": 4, "stronghold": 4, "fortress": 4, "conflux": 4 } },
+    { "id": "visions",                 "name": "Visions",                     "status": "no_use",   "school": "all",   "spell_level": 2,  "mana_cost": 4,   "max_level": 3, "ignores_flags": [],
+      "chance": { "castle": 2, "rampart": 2, "tower": 2, "inferno": 4, "necropolis": 2, "dungeon": 2, "stronghold": 2, "fortress": 2, "conflux": 2 } },
+    { "id": "view_earth",              "name": "View Earth",                  "status": "no_use",   "school": "earth", "spell_level": 1,  "mana_cost": 2,   "max_level": 3, "ignores_flags": [],
+      "chance": { "castle": 3, "rampart": 3, "tower": 3, "inferno": 3, "necropolis": 3, "dungeon": 3, "stronghold": 3, "fortress": 3, "conflux": 3 } },
+    { "id": "disguise",                "name": "Disguise",                    "status": "no_use",   "school": "air",   "spell_level": 2,  "mana_cost": 4,   "max_level": 3, "ignores_flags": [],
+      "chance": { "castle": 2, "rampart": 2, "tower": 2, "inferno": 4, "necropolis": 2, "dungeon": 2, "stronghold": 2, "fortress": 0, "conflux": 2 } },
+    { "id": "view_air",                "name": "View Air",                    "status": "no_use",   "school": "air",   "spell_level": 1,  "mana_cost": 2,   "max_level": 3, "ignores_flags": [],
+      "chance": { "castle": 3, "rampart": 3, "tower": 3, "inferno": 3, "necropolis": 3, "dungeon": 3, "stronghold": 3, "fortress": 3, "conflux": 3 } },
+    { "id": "fly",                     "name": "Fly",                         "status": "no_use",   "school": "air",   "spell_level": 5,  "mana_cost": 20,  "max_level": 3, "ignores_flags": [],
+      "chance": { "castle": 0, "rampart": 16, "tower": 16, "inferno": 16, "necropolis": 16, "dungeon": 12, "stronghold": 0, "fortress": 0, "conflux": 13 } },
+    { "id": "water_walk",              "name": "Water Walk",                  "status": "no_use",   "school": "water", "spell_level": 4,  "mana_cost": 12,  "max_level": 3, "ignores_flags": [],
+      "chance": { "castle": 10, "rampart": 10, "tower": 10, "inferno": 10, "necropolis": 10, "dungeon": 10, "stronghold": 0, "fortress": 0, "conflux": 10 } },
+    { "id": "dimension_door",          "name": "Dimension Door",              "status": "no_use",   "school": "air",   "spell_level": 5,  "mana_cost": 25,  "max_level": 3, "ignores_flags": [],
+      "chance": { "castle": 0, "rampart": 20, "tower": 14, "inferno": 16, "necropolis": 16, "dungeon": 16, "stronghold": 0, "fortress": 0, "conflux": 13 } }
+  ]
+}

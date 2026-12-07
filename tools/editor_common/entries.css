@@ -1,0 +1,39 @@
+/* The entry list pages (entries.js): spells, skills. */
+body { display: flex; height: 100vh; }
+#left { width: 380px; overflow: auto; background: #26221c; border-right: 2px solid #8a6a2a; padding: 8px; }
+#main { flex: 1; overflow: auto; }
+#main > .pane { padding: 10px 16px 60px; display: flex; gap: 24px; flex-wrap: wrap; align-items: flex-start; }
+/* Wide screens: the words, every field and the cards side by side. */
+#edit { flex: 1 1 480px; max-width: 1500px; display: flex; gap: 24px; flex-wrap: wrap; align-items: flex-start; }
+#wordscol { flex: 1 1 420px; max-width: 720px; min-width: 0; }
+#allcol { flex: 1 1 420px; max-width: 760px; min-width: 0; }
+#allcol > h2:first-child { margin-top: 4px; }
+.row { display: flex; align-items: center; gap: 8px; padding: 3px 6px; cursor: pointer; border-radius: 3px; }
+.row:hover { background: #332d24; } .row.sel { background: #4a3d24; }
+.row img { width: 44px; height: 44px; object-fit: contain; flex: none; image-rendering: pixelated; }
+#title { display: flex; align-items: center; gap: 10px; }
+#title img { width: 64px; height: 64px; object-fit: contain; image-rendering: pixelated; }
+.row .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .row .tag { color: #8a8474; font-size: calc(11px * var(--text, 1)); white-space: nowrap; }
+#count { margin-left: auto; color: #8a8474; }
+.row.changed .name::after { content: " \2022"; color: #ffd040; }
+.row.off .name { color: #8a8474; }
+.listtools { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0; font-size: calc(12px * var(--text, 1)); color: #b8b09a; }
+label.f { display: block; margin: 10px 0 2px; color: #b8b09a; font-size: calc(12px * var(--text, 1)); }
+label.f small { color: #8a8474; }
+#words input[type=text] { width: 100%; }
+#words textarea { height: auto; min-height: 34px; }
+.changed-field { border-color: #ffd040 !important; }
+#all { margin-top: 8px; }
+.card { width: 340px; background: #2a2116; border: 3px solid #b08a3a; box-shadow: 0 0 0 1px #000, 0 6px 18px #000; padding: 10px 14px 14px; text-align: center; color: #f4ecd2; font: 14px/1.35 Georgia, serif; }
+.card.wide { width: 440px; }
+.card h3 { margin: 0 0 6px; color: #f0d878; font-size: 16px; font-weight: normal; }
+.card img { max-width: 82px; max-height: 82px; object-fit: contain; display: block; margin: 0 auto 6px; }
+.card p { margin: 0 0 5px; color: #f4ecd2; max-width: none; white-space: pre-wrap; }
+.card .k { color: #f0c040; }
+#cards { display: flex; flex-direction: column; flex-wrap: wrap; gap: 16px; max-height: calc(100vh - 110px); align-content: flex-start; }
+#cards h4 { margin: 0 0 4px; color: #b8b09a; font: calc(12px * var(--text, 1)) sans-serif; }
+.opts { display: flex; gap: 10px; flex-wrap: wrap; font-size: calc(12px * var(--text, 1)); color: #b8b09a; margin-bottom: 8px; }
+
+/* Change notes (notes.js). */
+.claude-notes { margin: 10px 0; padding: 6px 8px; border-left: 3px solid #6a8ad0; background: #1f2430; border-radius: 0 4px 4px 0; }
+.claude-notes textarea { width: 100%; min-height: 54px; }

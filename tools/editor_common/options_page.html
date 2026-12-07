@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Options</title>
+<link rel="stylesheet" href="../common/base.css">
+<script src="../common/panels.js"></script>
+<style>
+  body { display: flex; height: 100vh; }
+  #left { flex: 1; overflow: auto; padding: 12px 16px 40px; min-width: 0; }
+  #right { width: 700px; overflow: auto; background: #26221c; border-left: 2px solid #8a6a2a; }
+  #right .pane { padding: 8px 12px 40px; }
+  .tools { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin: 8px 0 12px; font-size: calc(13px * var(--text, 1)); }
+  .note { font-size: calc(12px * var(--text, 1)); color: #8a8474; }
+  #board { display: grid; grid-template-columns: repeat(auto-fill, minmax(440px, 1fr)); gap: 12px; align-items: start; }
+  .tab { background: #221f1a; border: 1px solid #3e372b; border-radius: 5px; padding: 8px; }
+  .tab.current { border-color: #c09a4a; }
+  .tab .head { display: grid; grid-template-columns: 1fr auto; gap: 4px 6px; margin-bottom: 6px; }
+  .tab .head input { width: 100%; }
+  .tab .head .title { font-size: calc(15px * var(--text, 1)); color: #f0d878; }
+  .tab .head .hint { grid-column: 1 / -1; font-size: calc(12px * var(--text, 1)); }
+  .rows { min-height: 40px; display: flex; flex-direction: column; gap: 3px; padding-bottom: 4px; }
+  .row { display: flex; gap: 6px; align-items: center; padding: 3px 5px; border-radius: 3px; background: #2a2620; border: 1px solid transparent; cursor: grab; font-size: calc(13px * var(--text, 1)); }
+  .row:hover { background: #332d24; }
+  .row.sel { border-color: #ffd040; }
+  .row.over { box-shadow: 0 -2px 0 #ffd040; }
+  .rows.over-end { box-shadow: inset 0 -2px 0 #ffd040; }
+  .row.group { background: none; }
+  .row.group input { flex: 1; color: #f0d878; background: transparent; border-color: #3e372b; }
+  .row .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row .name i { color: #8a8474; font-style: normal; font-size: calc(11px * var(--text, 1)); margin-left: 6px; }
+  .row .kind { color: #8a8474; font: calc(11px * var(--text, 1)) monospace; }
+  .row.hidden .name { opacity: .55; font-style: italic; }
+  .row.disabled .name { opacity: .55; }
+  .row.deleted .name { opacity: .4; text-decoration: line-through; }
+  .states { display: inline-flex; }
+  .states button { padding: 0 6px; font-size: calc(11px * var(--text, 1)); border-radius: 0; margin-left: -1px; background: #1b1915; color: #8a8474; }
+  .states button:first-child { border-radius: 3px 0 0 3px; } .states button:last-child { border-radius: 0 3px 3px 0; }
+  .states button.on { color: #fff; }
+  .states button.on.s-shown { background: #3d5a32; } .states button.on.s-hidden { background: #4a4a4a; }
+  .states button.on.s-disabled { background: #6a5a2a; } .states button.on.s-deleted { background: #7a3a2e; }
+  .x { background: none; border: none; color: #ff9a6a; padding: 0 3px; visibility: hidden; }
+  .row:hover .x, .tab .head:hover .x { visibility: visible; }
+  .adds { display: flex; gap: 6px; margin-top: 4px; }
+  #sound { max-width: 440px; }
+  #shot { display: block; image-rendering: pixelated; background: #111; max-width: none; }
+  #shotstate { min-height: 18px; }
+  h3 { color: #f0d878; font-weight: normal; margin: 14px 0 4px; font-size: calc(14px * var(--text, 1)); }
+  .field { display: grid; grid-template-columns: 110px 1fr; gap: 6px 10px; align-items: start; font-size: calc(13px * var(--text, 1)); margin: 4px 0; }
+  .field > label { color: #b8b09a; padding-top: 4px; }
+  .field input:not([type=checkbox]), .field select { width: 100%; }
+  .para { display: flex; gap: 4px; align-items: start; margin-bottom: 4px; }
+  .para textarea { flex: 1; min-height: 44px; height: auto; }
+  .choice { display: grid; grid-template-columns: 110px 130px 1fr auto; gap: 4px; margin-bottom: 4px; }
+  .choice input { width: 100%; }
+  .why { color: #b8b09a; font-size: calc(12px * var(--text, 1)); margin: 2px 0 6px; }
+</style>
+<div id="left">
+  <h1>Options</h1>
+  <p>The game's Options window (<code>data/options.json</code>): its tabs, the rows of each and every setting's words. Drag a row to reorder it or onto another tab. Each setting has a state: <b>Shown</b>; <b>Hidden</b> (not in the window, the player's choice still holds); <b>Disabled</b> (shown greyed, can't be changed, holds its value); <b>Deleted</b> (not in the window, holds its value). A group title with nothing shown under it is left out. Click a setting to edit its words and the value it holds.</p>
+  <div class="tools">
+    <label>Show <select id="filter">
+      <option value="">every setting</option><option value="shown">shown</option><option value="hidden">hidden</option>
+      <option value="disabled">disabled</option><option value="deleted">deleted</option><option value="changed">not shown</option>
+    </select></label>
+    <input id="find" placeholder="Search the words">
+    <span id="count" class="note"></span>
+  </div>
+  <div id="board"></div>
+  <h2>Mute</h2>
+  <p class="note">Under the volumes on every tab, so it is on no tab here.</p>
+  <div id="sound" class="rows"></div>
+  <div id="addsetting" class="adds"></div>
+</div>
+<div id="right">
+  <div class="bar"><button id="save">Save</button><button id="revert">Revert</button><span class="state" id="state"></span></div>
+  <div class="pane">
+    <div class="notes" id="notes"></div>
+    <div class="tools">
+      <label>Tab <select id="tabpick"></select></label>
+      <label title="The buttons the window has during a run (Restart, Main Menu, Quit) instead of the main menu's"><input type="checkbox" id="inrun"> In a run</label>
+      <label>Zoom <select id="zoom"><option>1</option><option>1.5</option><option>2</option></select></label>
+      <label title="Off: no picture (quicker)"><input type="checkbox" id="real" checked> The game's picture</label>
+    </div>
+    <div id="shotstate" class="note"></div>
+    <img id="shot" alt="">
+    <div id="detail"></div>
+  </div>
+</div>
+<script src="../common/page.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => { const n = document.createElement(tag); Object.assign(n, props); n.append(...kids); return n; };
+const WORDS = {shown: 'Shown', hidden: 'Hidden', disabled: 'Disabled', deleted: 'Deleted'};
+const WHY = {
+  shown: 'In the window; the player chooses.',
+  hidden: 'Not in the window. The player\'s last choice still holds.',
+  disabled: 'In the window, greyed: it can\'t be changed and holds the value below.',
+  deleted: 'Not in the window, and holds the value below.',
+};
+let D = null, saved = '', selected = null, tab = null, dragging = null;
+
+async function load() {
+  D = await (await fetch('data')).json();
+  if (!Page.restoring) saved = JSON.stringify(D.data);
+  if (!tab || !D.data.tabs.some(t => t.id === tab)) tab = D.data.tabs[0]?.id;
+  if (selected && !D.data.settings[selected]) selected = null;
+  draw();
+  JSON.stringify(D.data) === saved ? Page.clean() : Page.dirty();
+}
+function touched(redraw = true) {
+  JSON.stringify(D.data) === saved ? Page.clean() : Page.dirty();
+  if (redraw) draw(); else count();
+  askShot();
+}
+const S = () => D.data.settings;
+const def = id => D.defaults[id];
+// What a locked setting holds: its value, else the game's default.
+const held = id => ('value' in S()[id] ? S()[id].value : def(id));
+const word = (id, value) => {
+  const e = S()[id];
+  if (e.kind === 'switch') return value ? 'on' : 'off';
+  const c = (e.choices || []).find(c => c.value === value);
+  return c ? c.word : String(value);
+};
+function visible(id) {
+  const e = S()[id], f = $('filter').value, words = $('find').value.toLowerCase();
+  if (f === 'changed' ? e.state === 'shown' : f && e.state !== f) return false;
+  if (!words) return true;
+  const all = [id, e.title, ...(e.info || []), ...(e.choices || []).flatMap(c => [c.word, c.hint])].join(' ').toLowerCase();
+  return all.includes(words);
+}
+function count() {
+  const all = Object.values(S());
+  const by = s => all.filter(e => e.state === s).length;
+  $('count').textContent = `${all.length} settings: ${by('shown')} shown, ${by('hidden')} hidden, ${by('disabled')} disabled, ${by('deleted')} deleted`;
+}
+
+function states(id) {
+  const box = el('span', {className: 'states'});
+  for (const s of D.states) {
+    const b = el('button', {textContent: WORDS[s], title: WHY[s], className: `s-${s}` + (S()[id].state === s ? ' on' : '')});
+    b.onclick = e => { e.stopPropagation(); setState(id, s); };
+    box.append(b);
+  }
+  return box;
+}
+function setState(id, s) {
+  S()[id].state = s;
+  if (s !== 'disabled' && s !== 'deleted') delete S()[id].value;
+  selected = id;
+  touched();
+}
+function settingRow(id, where) {
+  const e = S()[id];
+  const row = el('div', {className: `row ${e.state}` + (selected === id ? ' sel' : ''), draggable: true});
+  const name = el('span', {className: 'name', title: id}, e.title, el('i', {textContent: id}));
+  row.append(name, el('span', {className: 'kind', textContent: e.kind}), states(id));
+  row.onclick = () => { selected = id; tab = where?.tabId ?? tab; draw(); askShot(); };
+  if (where) dragRow(row, where);
+  return row;
+}
+function groupRow(where) {
+  const r = where.tab.rows[where.index];
+  const row = el('div', {className: 'row group', draggable: true});
+  const input = el('input', {value: r.group, title: 'A yellow title over the settings below it'});
+  input.oninput = () => { r.group = input.value; touched(false); };
+  input.onmousedown = e => e.stopPropagation();
+  const x = el('button', {className: 'x', textContent: '✕', title: 'Remove this group title'});
+  x.onclick = () => { where.tab.rows.splice(where.index, 1); touched(); };
+  row.append(input, x);
+  dragRow(row, where);
+  return row;
+}
+// Rows are dragged within a tab or onto another; dropped on a row they go before it.
+function dragRow(row, where) {
+  row.ondragstart = e => { dragging = where; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', ''); };
+  row.ondragend = () => { dragging = null; document.querySelectorAll('.over, .over-end').forEach(n => n.classList.remove('over', 'over-end')); };
+  row.ondragover = e => { if (!dragging) return; e.preventDefault(); e.stopPropagation(); row.classList.add('over'); };
+  row.ondragleave = () => row.classList.remove('over');
+  row.ondrop = e => { e.preventDefault(); e.stopPropagation(); moveTo(where.tab, where.index); };
+}
+function moveTo(target, index) {
+  if (!dragging) return;
+  const from = dragging.tab, [item] = from.rows.splice(dragging.index, 1);
+  if (from === target && dragging.index < index) index -= 1;
+  target.rows.splice(index, 0, item);
+  if (item.setting) tab = target.id;
+  dragging = null;
+  touched();
+}
+
+function draw() {
+  const board = $('board');
+  board.replaceChildren();
+  D.data.tabs.forEach((t, ti) => {
+    const card = el('div', {className: 'tab' + (t.id === tab ? ' current' : '')});
+    const title = el('input', {className: 'title', value: t.title, title: 'The tab button\'s word'});
+    title.oninput = () => { t.title = title.value; touched(false); pickTabs(); };
+    const left = el('button', {className: 'small', textContent: '◀', title: 'Move this tab left', disabled: ti === 0});
+    left.onclick = () => { D.data.tabs.splice(ti - 1, 0, ...D.data.tabs.splice(ti, 1)); touched(); };
+    const right = el('button', {className: 'small', textContent: '▶', title: 'Move this tab right', disabled: ti === D.data.tabs.length - 1});
+    right.onclick = () => { D.data.tabs.splice(ti + 1, 0, ...D.data.tabs.splice(ti, 1)); touched(); };
+    const x = el('button', {className: 'x', textContent: '✕', title: 'Remove this tab (only when it has no settings left)'});
+    x.onclick = () => {
+      if (t.rows.some(r => r.setting)) { alert('Move or delete its settings first: a setting must be on a tab.'); return; }
+      D.data.tabs.splice(ti, 1); touched();
+    };
+    const hint = el('input', {className: 'hint', value: t.hint, title: 'The status bar\'s line over the tab button'});
+    hint.oninput = () => { t.hint = hint.value; touched(false); };
+    card.append(el('div', {className: 'head'}, title, el('span', {}, left, right, x), hint));
+    const rows = el('div', {className: 'rows'});
+    t.rows.forEach((r, index) => {
+      const where = {tab: t, index, tabId: t.id};
+      if (r.group !== undefined) rows.append(groupRow(where));
+      else if (S()[r.setting] && visible(r.setting)) rows.append(settingRow(r.setting, where));
+    });
+    rows.ondragover = e => { if (!dragging) return; e.preventDefault(); rows.classList.add('over-end'); };
+    rows.ondragleave = () => rows.classList.remove('over-end');
+    rows.ondrop = e => { e.preventDefault(); moveTo(t, t.rows.length); };
+    card.onclick = e => { if (e.target === card) { tab = t.id; draw(); askShot(); } };
+    const addGroup = el('button', {className: 'small', textContent: '+ group title'});
+    addGroup.onclick = () => { t.rows.push({group: 'New group'}); touched(); };
+    card.append(rows, el('div', {className: 'adds'}, addGroup));
+    board.append(card);
+  });
+  if (D.data.tabs.length < 4) {
+    const add = el('button', {textContent: '+ tab', title: 'The window has room for four'});
+    add.onclick = () => {
+      let n = 1; while (D.data.tabs.some(t => t.id === `tab_${n}`)) n++;
+      D.data.tabs.push({id: `tab_${n}`, title: 'New tab', hint: '', rows: []}); touched();
+    };
+    board.append(add);
+  }
+  $('sound').replaceChildren(...(S().sound ? [settingRow('sound', null)] : []));
+  const add = $('addsetting');
+  add.replaceChildren();
+  if (D.unlisted.length) {
+    const pick = el('select', {}, ...D.unlisted.filter(n => !S()[n]).map(n => el('option', {value: n, textContent: n})));
+    const go = el('button', {textContent: '+ setting', title: 'A setting of the game the window doesn\'t list yet; it goes on the chosen tab'});
+    go.onclick = () => addSetting(pick.value);
+    if (pick.options.length) add.append(el('span', {className: 'note', textContent: 'Add a setting of the game:'}), pick, go);
+  }
+  pickTabs();
+  detail();
+  count();
+}
+function addSetting(id) {
+  if (!id) return;
+  const value = def(id), on = typeof value === 'boolean';
+  S()[id] = on ? {kind: 'switch', title: id, state: 'shown', info: ['On: ', 'Off: ']}
+    : {kind: 'cycle', title: id, state: 'shown', choices: [{value, word: String(value), hint: ''}]};
+  const t = D.data.tabs.find(t => t.id === tab) || D.data.tabs[0];
+  t.rows.push({setting: id});
+  selected = id;
+  touched();
+}
+function pickTabs() {
+  $('tabpick').replaceChildren(...D.data.tabs.map(t => el('option', {value: t.id, textContent: t.title})));
+  $('tabpick').value = tab;
+}
+
+// The chosen setting: its state, the value it holds, its words.
+function detail() {
+  const box = $('detail');
+  box.replaceChildren();
+  if (!selected || !S()[selected]) {
+    box.append(el('p', {className: 'note', textContent: 'Click a setting to edit it.'}));
+    return;
+  }
+  const id = selected, e = S()[id];
+  box.append(el('h3', {textContent: `${e.title}  (${id})`}));
+  const field = (label, ...kids) => box.append(el('div', {className: 'field'}, el('label', {textContent: label}), el('div', {}, ...kids)));
+  field('State', states(id), el('div', {className: 'why', textContent: WHY[e.state]}));
+  if (e.state === 'disabled' || e.state === 'deleted') {
+    const values = e.kind === 'switch' ? [true, false] : (e.choices || []).map(c => c.value);
+    const pick = el('select', {},
+      el('option', {value: '', textContent: `The game's default (${word(id, def(id))})`}),
+      ...values.map((v, i) => el('option', {value: String(i), textContent: word(id, v)})));
+    pick.value = 'value' in e ? String(values.findIndex(v => v === e.value)) : '';
+    pick.onchange = () => { if (pick.value === '') delete e.value; else e.value = values[Number(pick.value)]; touched(); };
+    field('Holds', pick);
+  } else {
+    field('Default', el('span', {className: 'note', textContent: `${word(id, def(id))} (scripts/autoload/settings.gd)`}));
+  }
+  const title = el('input', {value: e.title});
+  title.oninput = () => { e.title = title.value; touched(false); const n = document.querySelector('.row.sel .name'); if (n) n.firstChild.textContent = e.title; };
+  field(e.kind === 'choice' ? 'Title over' : 'Title', title);
+  if (e.kind === 'switch') {
+    e.info = e.info || [];
+    const list = el('div');
+    const drawInfo = () => {
+      list.replaceChildren(...e.info.map((text, i) => {
+        const area = el('textarea', {value: text});
+        const fit = () => { area.style.height = 'auto'; area.style.height = area.scrollHeight + 2 + 'px'; };
+        area.oninput = () => { e.info[i] = area.value; fit(); touched(false); };
+        requestAnimationFrame(fit);
+        const x = el('button', {className: 'small', textContent: '✕', title: 'Remove this paragraph'});
+        x.onclick = () => { e.info.splice(i, 1); drawInfo(); touched(false); };
+        return el('div', {className: 'para'}, area, x);
+      }));
+      const add = el('button', {className: 'small', textContent: '+ paragraph'});
+      add.onclick = () => { e.info.push(''); drawInfo(); touched(false); };
+      list.append(add);
+    };
+    drawInfo();
+    field('Right-click card', list);
+  } else {
+    e.choices = e.choices || [];
+    const list = el('div');
+    const fixed = typeof def(id) !== 'string';
+    const drawChoices = () => {
+      list.replaceChildren(el('div', {className: 'choice note'}, el('span', {textContent: 'value'}), el('span', {textContent: 'word'}), el('span', {textContent: 'hint (status bar)'}), el('span')));
+      e.choices.forEach((c, i) => {
+        const value = el('input', {value: String(c.value), title: 'The setting\'s value: the game must know it'});
+        value.oninput = () => {
+          const v = typeof def(id) === 'boolean' ? value.value === 'true' : typeof def(id) === 'number' ? Number(value.value) : value.value;
+          c.value = v; touched(false);
+        };
+        const w = el('input', {value: c.word}); w.oninput = () => { c.word = w.value; touched(false); };
+        const h = el('input', {value: c.hint}); h.oninput = () => { c.hint = h.value; touched(false); };
+        const x = el('button', {className: 'small', textContent: '✕', title: 'Remove this choice'});
+        x.onclick = () => { e.choices.splice(i, 1); drawChoices(); touched(false); };
+        list.append(el('div', {className: 'choice'}, value, w, h, e.kind === 'choice' ? el('span') : x));
+      });
+      if (e.kind === 'cycle') {
+        const add = el('button', {className: 'small', textContent: '+ choice'});
+        add.onclick = () => { e.choices.push({value: def(id), word: '', hint: ''}); drawChoices(); touched(false); };
+        list.append(add);
+      }
+    };
+    drawChoices();
+    field(e.kind === 'choice' ? 'The two boxes' : 'Choices, in click order', list,
+      el('div', {className: 'why', textContent: fixed ? 'A value the game doesn\'t accept is ignored when clicked.' : ''}));
+  }
+}
+
+// The game's own picture of the window (tools/options_shot.gd, through the
+// server), asked for a moment after a change.
+let shotWait = null, shotAsk = 0;
+function askShot() {
+  clearTimeout(shotWait);
+  if (!$('real').checked || !D) return;
+  shotWait = setTimeout(getShot, 600);
+}
+async function getShot() {
+  const ask = ++shotAsk;
+  $('shotstate').textContent = 'The game is drawing the window...';
+  let answer;
+  try {
+    answer = await (await fetch('save', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Tool': 'options'},
+      body: JSON.stringify({preview: {data: D.data, tab, run: $('inrun').checked}})})).json();
+  } catch (e) { answer = {png: ''}; }
+  if (ask !== shotAsk) return;
+  if (!answer.png) { $('shotstate').textContent = 'The game couldn\'t draw it (Godot not found, or it failed).'; return; }
+  $('shotstate').textContent = '';
+  $('shot').src = 'data:image/png;base64,' + answer.png;
+}
+$('shot').onload = () => { const z = Number($('zoom').value); $('shot').style.width = $('shot').naturalWidth * z + 'px'; };
+$('zoom').onchange = () => $('shot').onload();
+$('tabpick').onchange = () => { tab = $('tabpick').value; draw(); askShot(); };
+$('inrun').onchange = askShot;
+$('real').onchange = () => { $('shot').hidden = !$('real').checked; askShot(); };
+$('filter').onchange = draw;
+$('find').oninput = draw;
+Page.init({tool: 'options', load: async () => { await load(); askShot(); }, body: () => ({stamp: D.stamp, data: D.data})});
+</script>

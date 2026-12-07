@@ -1,0 +1,696 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Assets</title>
+<link rel="stylesheet" href="../common/base.css">
+<script src="../common/panels.js"></script>
+<style>
+  body { display: flex; height: 100vh; }
+  #main { flex: 1; overflow: auto; display: flex; flex-direction: column; }
+  #side { width: 440px; overflow: auto; background: #26221c; border-left: 2px solid #8a6a2a; padding: 10px 12px 40px; }
+  #filters { position: sticky; top: 0; z-index: 3; background: #1d1d1d; padding: 8px 12px; border-bottom: 1px solid #554a36; display: flex; flex-direction: column; gap: 6px; }
+  .line { display: flex; gap: 6px 10px; align-items: center; flex-wrap: wrap; font-size: calc(12px * var(--text, 1)); color: #b8b09a; }
+  .chip { border: 1px solid #554a36; border-radius: 12px; padding: 1px 9px; cursor: pointer; background: #26221c; user-select: none; }
+  .chip.on { background: #6a5226; border-color: #c09a4a; color: #fff; }
+  .chip i { font-style: normal; color: #8a8474; margin-left: 3px; } .chip.on i { color: #e0d0a0; }
+  .tile .flag { position: absolute; top: 2px; right: 4px; font-size: calc(15px * var(--text, 1)); color: #6e6858; opacity: 0; z-index: 2; text-shadow: 0 0 3px #000; }
+  .tile:hover .flag, .tile .flag.on { opacity: 1; } .tile .flag.on { color: #ffd040; }
+  .tile .pic { position: relative; }
+  .tile .play { position: absolute; left: 4px; top: 4px; z-index: 2; font-size: calc(12px * var(--text, 1)); padding: 1px 7px; }
+  .list .tile .play { top: 10px; }
+  .tile canvas { max-width: 100%; max-height: 100%; image-rendering: pixelated; }
+  .zoomed .tile canvas { max-width: none; max-height: none; }
+  .tile .anim { position: absolute; left: 4px; top: 2px; font-size: calc(12px * var(--text, 1)); color: #c8b890; text-shadow: 0 0 3px #000; z-index: 2; }
+  .list .tile .anim { display: none; }
+  /* Two answers on every tile: in H3 Survivors (colour of the status) and in HoMM3. */
+  .tags { display: flex; gap: 3px; flex-wrap: wrap; margin-top: 1px; }
+  .tag { font-size: calc(10px * var(--text, 1)); border-radius: 7px; padding: 0 5px; border: 1px solid var(--c); color: var(--c); white-space: nowrap; line-height: 1.35; background: #1d1d1d; }
+  .tag.homm { border-style: dashed; }
+  .h-used { --c: #a8a08c; } .h-cut { --c: #d08cff; } .h-none { --c: #6e6858; }
+  .tile .cap .tags span { display: inline-block; color: var(--c); }
+  #side .answer { margin: 4px 0; font-size: calc(12px * var(--text, 1)); color: #b8b09a; }
+  #side .answer .tag { font-size: calc(12px * var(--text, 1)); margin-right: 4px; }
+  button.quick { font-size: calc(12px * var(--text, 1)); padding: 1px 8px; }
+  #unreadable { color: #ff9a6a; }
+  .s-played { --c: #3fe0c0; } .s-used { --c: #6cc36c; } .s-maybe { --c: #e0c050; } .s-unused { --c: #ff7a6a; } .s-not { --c: #6aa8ff; }
+  .chip.st::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--c); margin-right: 5px; }
+  #find { width: 260px; }
+  #count { margin-left: auto; color: #8a8474; }
+  #grid { padding: 10px 12px 40px; display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(var(--tile), 1fr)); }
+  #grid.list { grid-template-columns: 1fr; gap: 0; }
+  .tile { background: #24201a; border: 1px solid #3a3328; border-radius: 4px; cursor: pointer; overflow: hidden; position: relative; }
+  .tile:hover { border-color: #8a7a5a; } .tile.sel { border-color: #ffd040; box-shadow: 0 0 0 1px #ffd040; }
+  .tile .pic { height: var(--tile); display: flex; align-items: center; justify-content: center; background: repeating-conic-gradient(#2a2a2a 0 25%, #222 0 50%) 0 0 / 16px 16px; }
+  .tile .pic { overflow: hidden; }
+  .tile .pic img { max-width: 100%; max-height: 100%; image-rendering: pixelated; }
+  /* At a zoom the picture keeps its own size times the zoom, cut by the tile. */
+  .zoomed .tile .pic img { max-width: none; max-height: none; }
+  .tile .pic .sym { font-size: calc(30px * var(--text, 1)); color: #8a7a5a; }
+  .tile .cap { font-size: calc(11px * var(--text, 1)); padding: 2px 5px; border-left: 3px solid var(--c); overflow-wrap: anywhere; line-height: 1.3; }
+  .tile .cap b { font-weight: normal; color: #e8e0c8; display: block; user-select: all; cursor: text; }
+  .tile .cap span { color: #8a8474; display: block; }
+  .short .tile .cap b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .list .tile { display: grid; grid-template-columns: 48px 1fr 120px 130px 150px 90px 70px 80px; align-items: center; border-radius: 0; border-width: 0 0 1px; }
+  .list .tile .pic { height: 40px; }
+  .list .tile .cap { border-left-width: 3px; }
+  .list .tile .col { font-size: calc(11px * var(--text, 1)); color: #8a8474; padding: 0 6px; }
+  #more { margin: 0 12px 30px; }
+  #side h2 { margin: 4px 0 6px; overflow-wrap: anywhere; font-size: calc(15px * var(--text, 1)); }
+  #view { background: repeating-conic-gradient(#2a2a2a 0 25%, #222 0 50%) 0 0 / 16px 16px; min-height: 120px; display: flex; align-items: center; justify-content: center; padding: 8px; overflow: auto; max-height: 460px; }
+  #view img, #view canvas { image-rendering: pixelated; }
+  #view pre { white-space: pre-wrap; font-size: calc(12px * var(--text, 1)); max-height: 420px; overflow: auto; margin: 0; width: 100%; background: #141414; padding: 6px; }
+  .ctl { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: calc(12px * var(--text, 1)); color: #b8b09a; margin: 6px 0; }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; font-size: calc(12px * var(--text, 1)); margin: 8px 0; }
+  dt { color: #8a8474; } dd { margin: 0; overflow-wrap: anywhere; } dd code { font-size: calc(11px * var(--text, 1)); }
+  .why { font-size: calc(12px * var(--text, 1)); color: #b8b09a; margin: 4px 0; }
+  #wait { padding: 30px; color: #b8b09a; }
+  /* What it is: a category list, each with what the game uses and doesn't. */
+  #left { width: 300px; overflow: auto; background: #26221c; border-right: 2px solid #8a6a2a; padding: 10px 8px 40px; }
+  #left h3 { margin: 4px 6px 6px; font-size: calc(13px * var(--text, 1)); color: #c09a4a; text-transform: uppercase; letter-spacing: .05em; }
+  #left .hint { font-size: calc(12px * var(--text, 1)); color: #8a8474; margin: 0 6px 8px; }
+  .cat { display: grid; grid-template-columns: 1fr auto; gap: 2px 6px; padding: 5px 8px; border-radius: 4px; cursor: pointer; border: 1px solid transparent; }
+  .cat:hover { background: #332d24; }
+  .cat.on { background: #4a3d24; border-color: #c09a4a; }
+  .cat .n { font-size: calc(14px * var(--text, 1)); }
+  .cat .all { color: #8a8474; font-size: calc(12px * var(--text, 1)); align-self: center; }
+  .cat .split { grid-column: 1 / -1; display: flex; gap: 4px; flex-wrap: wrap; }
+  .cat .split span { font-size: calc(11px * var(--text, 1)); border-radius: 9px; padding: 0 7px; border: 1px solid #4a4030; background: #1d1d1d; }
+  .cat .split span::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--c); margin-right: 4px; }
+  .cat .split span:hover { border-color: var(--c); color: #fff; }
+  .cat .split span.on { border-color: var(--c); background: #3a3226; color: #fff; }
+  .s-inuse { --c: #6cc36c; }
+  #showing { padding: 6px 12px; background: #241f18; border-bottom: 1px solid #3e372b; font-size: calc(13px * var(--text, 1)); display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  #showing b { color: #f0d878; font-weight: normal; }
+  #showing .x { margin-left: auto; }
+  details#more-filters > summary { cursor: pointer; color: #b8b09a; font-size: calc(12px * var(--text, 1)); }
+</style>
+<div id="left">
+  <h3>What it is</h3>
+  <p class="hint">Every tile answers two questions. <b>H3S</b> (solid label, and the tile's left edge): does H3 Survivors use it?
+    <b>HoMM3</b> (dashed label): does HoMM3 itself use it? A violet <span class="h-cut" style="color:var(--c)">HoMM3 cut</span> is likely cut content.</p>
+  <p class="hint">Click a kind to see all of it, or one of its counts (in H3 Survivors):
+    <span class="s-inuse" style="color:var(--c)">&#9679;</span> in use,
+    <span class="s-unused" style="color:var(--c)">&#9679;</span> imported but unused,
+    <span class="s-not" style="color:var(--c)">&#9679;</span> never imported.</p>
+  <div id="cats"></div>
+</div>
+<div id="main">
+  <div id="filters">
+    <div class="line"><input id="find" placeholder="Search ids, folders, install names, DEF types (space = and)">
+      <label>Folder <select id="top"></select></label> <select id="folder"></select>
+      <label>Sort <select id="sort"></select></label>
+      <button class="small" id="dir" title="Ascending / descending">&#x2191;</button>
+      <label>then <select id="sort2"></select></label>
+      <button class="small" id="dir2" title="Ascending / descending">&#x2191;</button>
+      <button class="small" id="starfirst" title="Flagged (&#x2605;) first, then the sort you had; again: back">&#x2605; first</button>
+      <span id="count"></span></div>
+    <div class="line" id="quick"><span>Quick</span></div>
+    <div class="line" id="statuses"></div>
+    <div class="line" id="homms"></div>
+    <div class="line" id="kinds"></div>
+    <div class="line" id="origins"></div>
+    <details id="more-filters"><summary>More filters: DEF type, size, frames, flagged</summary>
+    <div class="line">
+      <label>DEF type <select id="deftype"></select></label>
+      <label>Size from <input type="number" id="minw" style="width:60px" placeholder="w"> &times; <input type="number" id="minh" style="width:60px" placeholder="h"> px</label>
+      <label>Frames from <input type="number" id="minf" style="width:50px" placeholder="1"></label>
+      <label><input type="checkbox" id="flagged"> Only flagged &#x2605;</label>
+      <button class="small" id="copyflags" title="Copy the flagged entries' names, one a line">Copy flagged</button>
+      <button class="small" id="clearflags">Clear flags</button>
+    </div>
+    </details>
+    <div class="line">
+      <label>View <select id="mode"><option value="grid">Tiles</option><option value="list">List</option></select></label>
+      <label>Tile size <input type="range" id="tile" min="48" max="400" value="112"></label>
+      <label>Picture <select id="zoom"><option value="0">fits the tile</option><option value="1">own size</option>
+        <option value="2">2&times;</option><option value="3">3&times;</option><option value="4">4&times;</option></select></label>
+      <label>Names <select id="names"><option value="id">full id</option><option value="name">last part</option><option value="short">last part, one line</option></select></label>
+      <label>Animate tiles <select id="animate"><option value="hover">on hover</option><option value="always">always</option><option value="off">off</option></select></label>
+      <label><input type="checkbox" id="play"> Play sounds when picked</label>
+      <span id="log" style="color:#8a8474"></span> <span id="unreadable"></span>
+      <button class="small" id="rescan" title="Read the code, data, install and import again (half a minute)">Rescan</button>
+    </div>
+  </div>
+  <div id="showing"></div>
+  <div id="wait">Reading the assets, the code, the install and what the importer takes from it. The first time takes about half a minute.</div>
+  <div id="grid"></div>
+  <button id="more" style="display:none">Show more</button>
+</div>
+<div id="side"><p class="why">Pick an asset to see it, where the game names it and where it came from. Arrow keys move through the list.</p><div id="info"></div></div>
+<script>
+const $ = id => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => { const n = document.createElement(tag); Object.assign(n, props); n.append(...kids); return n; };
+const STATUS = {played: ['Seen in play', 's-played', 'The game loaded it while you played (the play record, scripts/asset_use.gd), or while the bot and the window tools played it through (tools/asset-sweep.ps1).'],
+  used: ['Used', 's-used', 'Its id is written in the game\'s code or data, or the code builds it from the id of an entry in data/ of that kind ("artifact/" + an artifact\'s id).'],
+  maybe: ['Maybe used', 's-maybe', 'It fits a name the code builds (a pattern such as town/%s/icon/%s, or a folder plus an id). Probably used, if that id exists.'],
+  unused: ['Unused', 's-unused', 'Imported, but never seen in play and no sign of it in the code or data. Check before removing it from the asset map: some names are built in ways the browser cannot follow.'],
+  'not imported': ['Not imported', 's-not', 'In the HoMM3 install (its archives, a mod\'s archives or loose files), but the importer never reads it.']};
+// Sorting by status puts the ones to look at first.
+const STATUS_ORDER = {unused: 0, 'not imported': 1, maybe: 2, used: 3, played: 4};
+const ORIGIN = {HoMM3: 'The game\'s own archives and music.',
+  'HD mod': 'The HD mod\'s files in this install.', Other: 'Other files in the install.'};
+const SYM = {sound: '♪', music: '♫', font: 'Aa', text: '≣', video: '▶', other: '?', animation: '↻', picture: '▣'};
+const SPRITES = ['picture', 'animation'], SOUNDS = ['sound', 'music'];
+const SORTS = {id: 'Name', last: 'Last part of the name', folder: 'Folder', kind: 'Kind', status: 'Status (unused first)',
+  origin: 'Source', from: 'Install file', def_type: 'DEF type', bytes: 'File size', w: 'Width', h: 'Height', area: 'Area',
+  aspect: 'Width / height', frames: 'Frames', groups: 'Groups', seconds: 'Length', named: 'Times named in code and data',
+  seen: 'First seen in play', flag: 'Flagged first'};
+let ITEMS = [], shown = [], limit = 300, sel = null, desc = false, desc2 = false;
+// Does HoMM3 itself use it (tools/homm3_names.py): named somewhere in HoMM3, named nowhere, or not HoMM3's art.
+const HOMM = {used: ['Used', 'h-used', "Named in HoMM3's programs, text tables, campaigns or maps.", 'HoMM3 used'],
+  cut: ['Not used (cut?)', 'h-cut', "HoMM3's own art or sound that nothing in HoMM3 names: likely cut content. A guess: some names HoMM3 builds in ways the browser cannot follow.", 'HoMM3 cut'],
+  none: ['Not checked', 'h-none', "Not HoMM3's own art or sound (a mod's files, texts, data), so not checked.", '']};
+// Short words for the tile's H3 Survivors label.
+const H3S = {played: 'H3S seen', used: 'H3S used', maybe: 'H3S maybe', unused: 'H3S unused', 'not imported': 'H3S not imported'};
+const on = {status: new Set(Object.keys(STATUS)), homm: new Set(Object.keys(HOMM)), kind: new Set(), origin: new Set()};
+const flags = new Set(JSON.parse(localStorage.getItem('assets.flags') || '[]'));
+const saveFlags = () => localStorage.setItem('assets.flags', JSON.stringify([...flags]));
+// A name that stays the same after a rescan: the imported id, or where in the install.
+const keyOf = item => item.status === 'not imported' ? item.top + '/' + item.id : item.id;
+const rawUrl = item => 'raw/' + item.src + '/' + encodeURIComponent(item.id);
+
+for (const box of ['sort', 'sort2']) $(box).replaceChildren(...(box === 'sort2' ? [el('option', {value: '', textContent: '-'})] : []),
+  ...Object.entries(SORTS).map(([v, t]) => el('option', {value: v, textContent: t})));
+$('sort2').value = '';
+
+async function load() {
+  $('wait').style.display = '';
+  const data = await (await fetch('data')).json();
+  ITEMS = data.items;
+  $('log').textContent = data.log.files ? `Play record: ${data.log.files} files seen since ${data.log.since}.`
+    : 'No play record yet: each session played in a window adds what it loads (the asset_use console command saves it at once).';
+  $('log').textContent += data.log.bot_runs ? ` Bot: ${data.log.bot_files} files in ${data.log.bot_runs} runs.` : ' No bot sweep yet (tools/asset-sweep.ps1).';
+  $('log').title = data.log.path;
+  $('unreadable').textContent = data.unreadable.length ? `${data.unreadable.length} archive(s) can't be read` : '';
+  $('unreadable').title = data.unreadable.join('\n');
+  for (const item of ITEMS) {
+    item.origin = item.origin || 'HoMM3';
+    item.homm = item.homm3 === undefined ? 'none' : item.homm3 ? 'used' : 'cut';
+    item.area = (item.w || 0) * (item.h || 0) || undefined;
+    item.aspect = item.w && item.h ? item.w / item.h : undefined;
+    item.groups_n = item.groups ? Object.keys(item.groups).length : undefined;
+    item.last = item.id.split('/').pop();
+    item.src_name = item.status === 'not imported' ? item.id : (item.from[0] || '');
+    item.key = keyOf(item);
+    item.cat = category(item);
+  }
+  const kinds = [...new Set(ITEMS.map(i => i.kind))].sort();
+  if (!on.kind.size) kinds.forEach(k => on.kind.add(k));
+  const origins = Object.keys(ORIGIN).filter(o => ITEMS.some(i => i.origin === o));
+  if (!on.origin.size) origins.forEach(o => on.origin.add(o));
+  chips('statuses', Object.keys(STATUS), 'status', s => STATUS[s][0], s => 'st ' + STATUS[s][1]);
+  chips('homms', Object.keys(HOMM), 'homm', h => HOMM[h][0], h => 'st ' + HOMM[h][1]);
+  chips('kinds', kinds, 'kind', k => k, () => '');
+  chips('origins', origins, 'origin', o => o, () => '');
+  const tops = [...new Set(ITEMS.map(i => i.top))].sort();
+  $('top').replaceChildren(el('option', {value: '', textContent: 'All'}), ...tops.map(t => el('option', {value: t, textContent: t})));
+  const types = [...new Set(ITEMS.map(i => i.def_type).filter(Boolean))].sort();
+  $('deftype').replaceChildren(el('option', {value: '', textContent: 'any'}), ...types.map(t => el('option', {value: t, textContent: t})));
+  folders();
+  quick();
+  cats();
+  $('wait').style.display = 'none';
+  draw();
+}
+// What an entry is, by its DEF type, where it was imported to, or its kind.
+const CATS = ['Map objects', 'Creatures', 'Heroes', 'Towns', 'Spells & effects', 'Artifacts', 'Skills', 'Terrain', 'Interface',
+  'Other pictures', 'Sounds', 'Music', 'Videos', 'Fonts & texts'];
+function category(i) {
+  const t = i.def_type || '', id = i.id;
+  if (t === 'map object' || id.startsWith('ui/map_object/')) return 'Map objects';
+  if (t === 'creature' || i.top === 'creature' || id.startsWith('ui/creature_')) return 'Creatures';
+  if (t === 'map hero' || t === 'battle hero' || i.top === 'hero') return 'Heroes';
+  if (t === 'spell' || i.top === 'spell' || id.startsWith('ui/effect/')) return 'Spells & effects';
+  if (t === 'terrain' || id.startsWith('ui/ground')) return 'Terrain';
+  if (i.top === 'town') return 'Towns';
+  if (i.top === 'artifact') return 'Artifacts';
+  if (i.top === 'skill') return 'Skills';
+  if (i.kind === 'music') return 'Music';
+  if (i.kind === 'sound') return 'Sounds';
+  if (i.kind === 'video') return 'Videos';
+  if (i.kind === 'font' || i.kind === 'text') return 'Fonts & texts';
+  if (t === 'interface' || i.top === 'ui') return 'Interface';
+  return 'Other pictures';
+}
+// The use groups of the category list: in use (seen in play, named or fitting
+// a name the code builds), imported but unused, never imported.
+const USE = {inuse: ['In use', 's-inuse', ['played', 'used', 'maybe']], unused: ['Unused', 's-unused', ['unused']],
+  not: ['Not imported', 's-not', ['not imported']]};
+let cat = '';
+function cats() {
+  const rows = CATS.map(name => {
+    const mine = ITEMS.filter(i => i.cat === name);
+    if (!mine.length) return null;
+    const isOn = cat === name;
+    const statusOnly = group => USE[group][2].length === on.status.size && USE[group][2].every(s => on.status.has(s));
+    const row = el('div', {className: 'cat' + (isOn ? ' on' : ''), title: 'All ' + name.toLowerCase()},
+      el('span', {className: 'n', textContent: name}), el('span', {className: 'all', textContent: mine.length}));
+    const split = el('div', {className: 'split'});
+    for (const [group, [label, cls, statuses]] of Object.entries(USE)) {
+      const n = mine.filter(i => statuses.includes(i.status)).length;
+      if (!n) continue;
+      const chip = el('span', {className: cls + (isOn && statusOnly(group) ? ' on' : ''), textContent: n, title: `${label}: ${name.toLowerCase()}`});
+      chip.onclick = e => { e.stopPropagation(); pickCat(name, statuses); };
+      split.append(chip);
+    }
+    row.append(split);
+    row.onclick = () => pickCat(isOn && on.status.size === Object.keys(STATUS).length ? '' : name, Object.keys(STATUS));
+    return row;
+  }).filter(Boolean);
+  const all = el('div', {className: 'cat' + (cat ? '' : ' on')}, el('span', {className: 'n', textContent: 'Everything'}), el('span', {className: 'all', textContent: ITEMS.length}));
+  all.onclick = () => pickCat('', Object.keys(STATUS));
+  $('cats').replaceChildren(all, ...rows);
+}
+// One category and the statuses to show; the other filters go back to all.
+function pickCat(name, statuses) {
+  cat = name;
+  on.status = new Set(statuses);
+  on.kind = new Set(ITEMS.map(i => i.kind));
+  on.origin = new Set(ITEMS.map(i => i.origin));
+  on.homm = new Set(Object.keys(HOMM));
+  $('top').value = ''; folders(); $('deftype').value = ''; $('flagged').checked = false;
+  $('find').value = ''; $('minw').value = $('minh').value = $('minf').value = '';
+  $('sort').value = statuses.length < Object.keys(STATUS).length ? 'folder' : 'id';
+  refreshChips(); draw();
+}
+// What is shown, in words, with a way back to everything.
+function showing() {
+  const parts = [];
+  parts.push(el('span', {}, 'Showing ', el('b', {textContent: cat || 'everything'})));
+  const allStatus = on.status.size === Object.keys(STATUS).length;
+  if (!allStatus) parts.push(el('span', {}, '\u203a ', el('b', {textContent: [...on.status].map(s => STATUS[s][0]).join(' or ')})));
+  const more = [];
+  if (on.kind.size !== new Set(ITEMS.map(i => i.kind)).size) more.push([...on.kind].join(', '));
+  if (on.origin.size !== new Set(ITEMS.map(i => i.origin)).size) more.push([...on.origin].join(', '));
+  if ($('top').value) more.push('in ' + $('top').value + ($('folder').value ? '/' + $('folder').value : ''));
+  if ($('deftype').value) more.push('DEF ' + $('deftype').value);
+  if ($('find').value) more.push('"' + $('find').value + '"');
+  if ($('flagged').checked) more.push('flagged');
+  if (on.homm.size !== Object.keys(HOMM).length) more.push('in HoMM3: ' + [...on.homm].map(h => HOMM[h][0].toLowerCase()).join(' or '));
+  if ($('minw').value || $('minh').value || $('minf').value) more.push('size or frames limited');
+  if (more.length) parts.push(el('span', {}, '\u203a ', el('b', {textContent: more.join(', ')})));
+  parts.push(el('span', {textContent: '\u2014 ' + shown.length + ' of ' + ITEMS.length}));
+  const filtered = cat || !allStatus || more.length;
+  if (filtered) {
+    const clear = el('button', {className: 'small x', textContent: 'Show everything'});
+    clear.onclick = () => pickCat('', Object.keys(STATUS));
+    parts.push(clear);
+  }
+  $('showing').replaceChildren(...parts);
+}
+const LABEL = {status: 'In H3 Survivors', homm: 'In HoMM3', kind: 'Kind', origin: 'Source'};
+function chips(box, values, group, label, cls) {
+  $(box).replaceChildren(el('span', {textContent: LABEL[group]}), ...values.map(v => {
+    const c = el('span', {className: 'chip ' + cls(v) + (on[group].has(v) ? ' on' : ''), title: group === 'status' ? STATUS[v][2] : group === 'homm' ? HOMM[v][2] : group === 'origin' ? ORIGIN[v] : ''},
+      label(v), el('i', {textContent: ITEMS.filter(i => i[group] === v).length}));
+    c.onclick = e => {
+      // A click picks only this one; Ctrl or Shift adds or removes it.
+      if (e.ctrlKey || e.shiftKey || e.metaKey) on[group].has(v) ? on[group].delete(v) : on[group].add(v);
+      else if (on[group].size === 1 && on[group].has(v)) values.forEach(x => on[group].add(x));
+      else { on[group].clear(); on[group].add(v); }
+      chips(box, values, group, label, cls); draw();
+    };
+    return c;
+  }), el('span', {textContent: 'click: only this, again: all, Ctrl+click: add', style: 'color:#6e6858'}));
+}
+function refreshChips() {
+  const kinds = [...new Set(ITEMS.map(i => i.kind))].sort();
+  chips('statuses', Object.keys(STATUS), 'status', s => STATUS[s][0], s => 'st ' + STATUS[s][1]);
+  chips('homms', Object.keys(HOMM), 'homm', h => HOMM[h][0], h => 'st ' + HOMM[h][1]);
+  chips('kinds', kinds, 'kind', k => k, () => '');
+  chips('origins', Object.keys(ORIGIN).filter(o => ITEMS.some(i => i.origin === o)), 'origin', o => o, () => '');
+}
+// One click to the lists worth going through.
+function quick() {
+  const set = (statuses, kinds, sort, origins, homms) => {
+    on.status = new Set(statuses);
+    on.kind = new Set(kinds || ITEMS.map(i => i.kind));
+    on.origin = new Set(origins || ITEMS.map(i => i.origin));
+    on.homm = new Set(homms || Object.keys(HOMM));
+    $('top').value = ''; folders(); $('deftype').value = ''; $('flagged').checked = false;
+    cat = '';
+    if (sort) {
+      $('sort').value = sort[0]; desc = !!sort[1]; $('dir').innerHTML = desc ? '&#x2193;' : '&#x2191;';
+      $('sort2').value = sort[2] || ''; desc2 = !!sort[3]; $('dir2').innerHTML = desc2 ? '&#x2193;' : '&#x2191;';
+    }
+    refreshChips(); draw();
+  };
+  const buttons = [
+    ['Unused map objects', 'Map object sprites the game doesn\'t use: imported but unused, or never imported', () => pickCat('Map objects', ['unused', 'not imported'])],
+    ['Unused sprites', 'Imported pictures and animations with no sign of use', () => set(['unused'], SPRITES, ['folder'])],
+    ['Unused sounds', 'Imported sounds and music with no sign of use', () => set(['unused'], SOUNDS, ['folder'])],
+    ['Not imported sprites', 'Pictures and animations in the install the importer never reads, by DEF type (creatures, map objects...), most frames first', () => set(['not imported'], SPRITES, ['def_type', false, 'frames', true])],
+    ['Not imported sounds', 'Sounds and music in the install the importer never reads, longest first', () => set(['not imported'], SOUNDS, ['seconds', true])],
+    ['Unused or not imported', 'Everything the game doesn\'t use', () => set(['unused', 'not imported'], null, ['status'])],
+    ['Unused by HoMM3', "HoMM3's own art and sound that nothing in HoMM3 names: likely cut content, imported or not, by kind and folder", () => set(Object.keys(STATUS), null, ['kind', false, 'folder'], null, ['cut'])],
+    ['Everything', 'Show all', () => set(Object.keys(STATUS), null, ['id'])],
+  ];
+  $('quick').replaceChildren(el('span', {textContent: 'Quick'}), ...buttons.map(([t, title, f]) => {
+    const b = el('button', {className: 'small quick', textContent: t, title}); b.onclick = f; return b;
+  }));
+}
+// The tile's two labels: in H3 Survivors, in HoMM3.
+function tags(item) {
+  const box = el('div', {className: 'tags'}, el('span', {className: 'tag h3s ' + STATUS[item.status][1], textContent: H3S[item.status], title: 'In H3 Survivors: ' + STATUS[item.status][2]}));
+  if (item.homm !== 'none') box.append(el('span', {className: 'tag homm ' + HOMM[item.homm][1], textContent: HOMM[item.homm][3], title: 'In HoMM3: ' + HOMM[item.homm][2]}));
+  return box;
+}
+function folders() {
+  const top = $('top').value;
+  const list = top ? [...new Set(ITEMS.filter(i => i.top === top).map(i => i.folder))].sort() : [];
+  $('folder').replaceChildren(el('option', {value: '', textContent: top ? 'every sub-folder' : '-'}), ...list.map(f => el('option', {value: f, textContent: f})));
+  $('folder').disabled = !top;
+}
+function matches(item, words) {
+  if (!on.status.has(item.status) || !on.kind.has(item.kind) || !on.origin.has(item.origin)) return false;
+  if (cat && item.cat !== cat) return false;
+  if ($('top').value && item.top !== $('top').value) return false;
+  if ($('folder').value && item.folder !== $('folder').value) return false;
+  if ($('deftype').value && item.def_type !== $('deftype').value) return false;
+  if ($('minw').value && (item.w || 0) < Number($('minw').value)) return false;
+  if ($('minh').value && (item.h || 0) < Number($('minh').value)) return false;
+  if ($('minf').value && (item.frames || 0) < Number($('minf').value)) return false;
+  if ($('flagged').checked && !flags.has(item.key)) return false;
+  if (!on.homm.has(item.homm)) return false;
+  if (!words.length) return true;
+  const text = [item.id, item.folder, item.from.join(' '), item.named_as || '', item.def_type || '', item.origin, (item.parts || []).join(' '), (item.same_as || []).map(s => s.id).join(' '), item.homm3_effect || ''].join(' ').toLowerCase();
+  return words.every(w => text.includes(w));
+}
+// The value to sort by; undefined ones always go last.
+function value(item, key) {
+  switch (key) {
+    case 'status': return STATUS_ORDER[item.status];
+    case 'groups': return item.groups_n;
+    case 'from': return item.src_name || undefined;
+    case 'flag': return flags.has(item.key) ? 0 : 1;
+    case 'seen': return item.seen || undefined;
+    case 'named': return item.status === 'not imported' ? undefined : item.named || 0;
+    case 'def_type': return item.def_type || undefined;
+    default: return item[key] === '' ? undefined : item[key];
+  }
+}
+function compare(a, b, key, down) {
+  if (!key) return 0;
+  const x = value(a, key), y = value(b, key);
+  if (x === undefined || y === undefined) return (x === undefined) - (y === undefined);
+  const c = typeof x === 'string' ? x.localeCompare(y) : x - y;
+  return down ? -c : c;
+}
+function draw() {
+  const words = $('find').value.toLowerCase().split(/\s+/).filter(Boolean);
+  const key = $('sort').value, key2 = $('sort2').value;
+  shown = ITEMS.filter(i => matches(i, words));
+  shown.sort((a, b) => compare(a, b, key, desc) || compare(a, b, key2, desc2) || a.id.localeCompare(b.id));
+  limit = 300;
+  $('count').textContent = shown.length + ' of ' + ITEMS.length;
+  showing();
+  if ($('cats').childElementCount) cats();
+  tiles();
+}
+const sizeText = n => n > 1e6 ? (n / 1e6).toFixed(1) + ' MB' : n > 1e3 ? Math.round(n / 1e3) + ' KB' : n + ' B';
+function thumb(item) {
+  if (item.status === 'not imported') {
+    if (item.ext === 'def') return rawUrl(item) + '/thumb.png';
+    if (['pcx', 'bmp', 'png'].includes(item.ext)) return rawUrl(item);
+    return null;
+  }
+  if (item.kind === 'picture') return 'file/' + item.files[0];
+  if (item.kind === 'animation') return 'file/' + item.still;
+  return null;
+}
+
+// ------------------------------------------------------------------ animations: one strip or sheet each
+// {img, frames: [[x, y, w, h]], fps} for an entry: an imported sheet and its meta.json, or a DEF's group as a strip.
+const sheets = new Map();
+function sheetOf(item, group) {
+  const key = item.key + '|' + (group ?? '');
+  if (!sheets.has(key)) sheets.set(key, (async () => {
+    if (item.status === 'not imported') {
+      const groups = Object.entries(item.groups || {});
+      const g = group ?? (groups.find(([, n]) => n > 1) || groups[0] || [0])[0];
+      const img = new Image(); img.src = `${rawUrl(item)}/strip/${g}.png`;
+      await img.decode();
+      const n = Math.min(item.groups?.[g] || 1, Math.max(1, Math.floor(16384 / Math.max(1, item.w || img.naturalWidth))));
+      const w = img.naturalWidth / n;
+      return {img, frames: Array.from({length: n}, (_, k) => [k * w, 0, w, img.naturalHeight]), fps: 10};
+    }
+    const meta = await (await fetch('file/' + item.id + '/meta.json')).json();
+    const img = new Image(); img.src = 'file/' + item.id + '/sheet.png';
+    await img.decode();
+    const groups = Object.entries(meta).filter(([, v]) => v && v.frames && v.frames.length);
+    const pickd = group != null ? meta[group] : (meta.idle?.frames?.length > 1 ? meta.idle : (groups.find(([, v]) => v.frames.length > 1) || groups[0])[1]);
+    return {img, frames: pickd.frames, fps: pickd.fps || 10};
+  })());
+  return sheets.get(key);
+}
+const animated = item => item.kind === 'animation' && (item.status !== 'not imported' || item.ext === 'def');
+// Tiles playing now: canvas -> {sheet, i, next}. One timer draws them all.
+const playing = new Map();
+let ticker = null;
+function tick() {
+  const now = performance.now();
+  for (const [canvas, a] of playing) {
+    if (!canvas.isConnected) { playing.delete(canvas); continue; }
+    if (now < a.next) continue;
+    a.i = (a.i + 1) % a.sheet.frames.length; a.next = now + 1000 / a.sheet.fps;
+    drawFrame(canvas, a.sheet, a.i, a.zoom);
+  }
+  if (!playing.size) { clearInterval(ticker); ticker = null; }
+}
+function drawFrame(canvas, sheet, i, zoom) {
+  const [x, y, w, h] = sheet.frames[i];
+  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; if (zoom) { canvas.style.width = w * zoom + 'px'; canvas.style.height = h * zoom + 'px'; } }
+  const g = canvas.getContext('2d'); g.imageSmoothingEnabled = false;
+  g.clearRect(0, 0, w, h); g.drawImage(sheet.img, x, y, w, h, 0, 0, w, h);
+}
+async function startTile(tile, item) {
+  if (tile._canvas) return;
+  const canvas = el('canvas'); tile._canvas = canvas;
+  let sheet;
+  try { sheet = await sheetOf(item); } catch { tile._canvas = null; return; }
+  if (tile._canvas !== canvas || sheet.frames.length < 2) { if (tile._canvas === canvas) tile._canvas = null; return; }
+  const pic = tile.querySelector('.pic');
+  tile._still = [...pic.childNodes];
+  const zoom = Number($('zoom').value);
+  drawFrame(canvas, sheet, 0, zoom);
+  pic.replaceChildren(canvas);
+  playing.set(canvas, {sheet, i: 0, next: 0, zoom});
+  if (!ticker) ticker = setInterval(tick, 30);
+}
+function stopTile(tile) {
+  const canvas = tile._canvas; tile._canvas = null;
+  if (!canvas) return;
+  playing.delete(canvas);
+  if (tile._still && canvas.isConnected) tile.querySelector('.pic').replaceChildren(...tile._still);
+}
+const watcher = new IntersectionObserver(entries => {
+  for (const e of entries) e.isIntersecting ? startTile(e.target, e.target._item) : stopTile(e.target);
+}, {rootMargin: '100px'});
+
+// ------------------------------------------------------------------ sounds from a tile
+const player = new Audio();
+let playingTile = null;
+function soundUrl(item) { return item.status === 'not imported' ? rawUrl(item) : 'file/' + item.files[0]; }
+function toggleSound(item, button) {
+  if (playingTile === button) { player.pause(); button.textContent = '▶'; playingTile = null; return; }
+  if (playingTile) playingTile.textContent = '▶';
+  player.src = soundUrl(item); player.play().catch(() => {});
+  button.textContent = '■'; playingTile = button;
+}
+player.onended = () => { if (playingTile) playingTile.textContent = '▶'; playingTile = null; };
+
+function tiles() {
+  const grid = $('grid');
+  const zoom = Number($('zoom').value);
+  const list = $('mode').value === 'list';
+  grid.className = (list ? 'list' : '') + (zoom ? ' zoomed' : '') + ($('names').value === 'short' ? ' short' : '');
+  grid.style.setProperty('--tile', $('tile').value + 'px');
+  watcher.disconnect();
+  playing.clear();
+  const mode = $('animate').value;
+  grid.replaceChildren(...shown.slice(0, limit).map(item => {
+    const pic = el('div', {className: 'pic'});
+    const src = thumb(item);
+    if (src) {
+      const img = el('img', {src, loading: 'lazy'});
+      img.onerror = () => img.replaceWith(el('span', {className: 'sym', textContent: SYM[item.kind]}));
+      // At a zoom: the picture's own size times it, crisp.
+      if (zoom) img.onload = () => { img.style.width = img.naturalWidth * zoom + 'px'; img.style.height = img.naturalHeight * zoom + 'px'; };
+      pic.append(img);
+    } else pic.append(el('span', {className: 'sym', textContent: SYM[item.kind] || '?'}));
+    // The name to tell me about an asset by: its full id (selectable), or its last part.
+    const name = $('names').value === 'id' ? item.id : item.last;
+    const facts = [item.w ? item.w + '×' + item.h : '', item.frames > 1 ? item.frames + ' fr' : '', item.seconds ? item.seconds + ' s' : ''].filter(Boolean).join(' ');
+    const flag = el('span', {className: 'flag' + (flags.has(item.key) ? ' on' : ''), textContent: '★', title: 'Flag it (kept in this browser): Only flagged, Copy flagged'});
+    flag.onclick = e => {
+      e.stopPropagation();
+      flags.has(item.key) ? flags.delete(item.key) : flags.add(item.key);
+      flag.classList.toggle('on', flags.has(item.key)); saveFlags();
+    };
+    const tile = el('div', {className: 'tile ' + STATUS[item.status][1] + (item === sel ? ' sel' : ''), title: item.id + (item.def_type ? ' (' + item.def_type + ')' : '')},
+      pic, el('div', {className: 'cap'}, el('b', {textContent: name}), el('span', {textContent: ' ' + facts})), flag);
+    tile.querySelector('.cap').append(tags(item));
+    tile._item = item;
+    if (animated(item) && (item.frames || 2) > 1) {
+      tile.append(el('span', {className: 'anim', textContent: '↻'}));
+      if (mode === 'hover') { tile.onmouseenter = () => startTile(tile, item); tile.onmouseleave = () => stopTile(tile); }
+      else if (mode === 'always') watcher.observe(tile);
+    }
+    if (SOUNDS.includes(item.kind)) {
+      const b = el('button', {className: 'small play', textContent: playingTile && player.src.endsWith(soundUrl(item)) ? '■' : '▶', title: 'Listen'});
+      b.onclick = e => { e.stopPropagation(); toggleSound(item, b); };
+      pic.append(b);
+    }
+    if (list) tile.append(el('span', {className: 'col ' + STATUS[item.status][1], style: 'color:var(--c)', textContent: STATUS[item.status][0]}),
+      el('span', {className: 'col ' + HOMM[item.homm][1], style: 'color:var(--c)', textContent: item.homm === 'none' ? '' : 'HoMM3: ' + HOMM[item.homm][0].toLowerCase()}),
+      el('span', {className: 'col', textContent: item.folder}), el('span', {className: 'col', textContent: item.def_type || item.kind}),
+      el('span', {className: 'col', textContent: item.origin}), el('span', {className: 'col', textContent: sizeText(item.bytes)}));
+    tile.onclick = () => pick(item, tile);
+    return tile;
+  }));
+  $('more').style.display = shown.length > limit ? '' : 'none';
+  $('more').textContent = `Show more (${shown.length - limit} left)`;
+}
+
+// ------------------------------------------------------------------ the preview
+let anim = null;
+function stopAnim() { if (anim) clearInterval(anim); anim = null; }
+function pick(item, tile) {
+  sel = item;
+  document.querySelectorAll('.tile.sel').forEach(t => t.classList.remove('sel'));
+  if (tile) { tile.classList.add('sel'); tile.scrollIntoView({block: 'nearest'}); }
+  stopAnim();
+  const info = $('info');
+  const view = el('div', {id: 'view'});
+  const ctl = el('div', {className: 'ctl'});
+  const zoom = el('select', {}, ...[1, 2, 3, 4].map(z => el('option', {value: z, textContent: z + '×'})));
+  zoom.value = item.w && item.w < 120 ? 3 : item.w && item.w < 260 ? 2 : 1;
+  const raw = item.status === 'not imported';
+  info.replaceChildren(el('h2', {textContent: item.id}), view, ctl);
+  if (item.kind === 'animation' && animated(item)) animation(item, view, ctl, zoom);
+  else if (item.kind === 'picture' || item.kind === 'animation') {
+    const img = el('img', {src: raw ? (item.ext === 'def' ? rawUrl(item) + '/thumb.png' : rawUrl(item)) : 'file/' + item.files[0]});
+    const fit = () => { img.style.width = (img.naturalWidth * zoom.value) + 'px'; };
+    img.onload = fit; zoom.onchange = fit;
+    view.append(img); ctl.append('Zoom', zoom);
+  } else if (SOUNDS.includes(item.kind)) {
+    const audio = el('audio', {controls: true, src: soundUrl(item), style: 'width:100%'});
+    view.append(audio);
+    if ($('play').checked) { player.pause(); audio.play().catch(() => {}); }
+  } else if (item.kind === 'text' || (raw && item.ext === 'txt')) {
+    const pre = el('pre', {textContent: '...'});
+    fetch(raw ? rawUrl(item) : 'file/' + item.files[0]).then(r => r.text()).then(t => { pre.textContent = t.slice(0, 20000); });
+    view.append(pre);
+  } else view.append(el('span', {className: 'why', textContent: 'No preview for this kind.'}));
+  const st = STATUS[item.status], hm = HOMM[item.homm];
+  info.append(el('p', {className: 'answer'}, el('b', {textContent: 'In H3 Survivors: '}), el('span', {className: 'tag h3s ' + st[1], textContent: st[0]}), st[2]),
+    el('p', {className: 'answer'}, el('b', {textContent: 'In HoMM3: '}), el('span', {className: 'tag homm ' + hm[1], textContent: hm[0]}),
+      item.homm === 'used' ? 'named in ' + item.homm3 + '.' : hm[2] + (item.hota ? ' Horn of the Abyss names it in ' + item.hota + '.' : '')));
+  const dl = el('dl');
+  const row = (k, v) => { if (v !== undefined && v !== '' && !(Array.isArray(v) && !v.length)) dl.append(el('dt', {textContent: k}), el('dd', {}, ...[].concat(v))); };
+  row('Kind', item.kind + (item.ext ? ' (' + item.ext + ')' : ''));
+  row('DEF type', item.def_type || '');
+  row('Size', item.w ? `${item.w} × ${item.h} px` : '');
+  row('Frames', item.frames ? item.frames + ' in ' + Object.entries(item.groups || {}).map(([g, n]) => `${g} ${n}`).join(', ') : '');
+  row('Length', item.seconds ? item.seconds + ' s' : '');
+  row('File size', sizeText(item.bytes));
+  row('Source', item.origin);
+  row(raw ? 'In' : 'Folder', item.folder);
+  row('Seen in play', item.seen ? 'first on ' + item.seen + (item.seen_by === 'bot' ? ', by the bot or a window tool (tools/asset-sweep.ps1)' : '') : '');
+  row('Same thing imported', (item.same_as || []).map(s => el('div', {}, link(s.id), ` (${STATUS[s.status][0].toLowerCase()})`))
+    .concat(item.same_more ? [el('div', {textContent: `and ${item.same_more} more`})] : []));
+  row('HoMM3 effect of', item.homm3_effect ? item.homm3_effect + " (HoMM3's own name for it, in Heroes3.exe)" : '');
+  row('Named as', item.named_as ? el('code', {textContent: item.named_as}) : '');
+  row('Id from', item.id_from ? 'an entry\'s id in ' + item.id_from : '');
+  row('Where', item.where.map(w => el('div', {}, el('code', {textContent: w}))).concat(item.named > item.where.length ? [el('div', {textContent: `and ${item.named - item.where.length} more`})] : []));
+  row('Files', item.files.map(f => el('div', {}, el('code', {textContent: f}))));
+  row('Parts', (item.parts || []).map(f => el('div', {}, el('code', {textContent: f}))));
+  row('Made from', item.from.map(f => el('div', {}, el('code', {textContent: f.replace(/^music:/, 'Mp3/')}))));
+  info.append(dl);
+  const copy = el('button', {className: 'small', textContent: 'Copy id'});
+  copy.onclick = () => navigator.clipboard.writeText(item.id);
+  const flag = el('button', {className: 'small', textContent: flags.has(item.key) ? '★ Flagged' : '☆ Flag'});
+  flag.onclick = () => { flags.has(item.key) ? flags.delete(item.key) : flags.add(item.key); saveFlags(); flag.textContent = flags.has(item.key) ? '★ Flagged' : '☆ Flag'; tiles(); };
+  info.append(copy, ' ', flag);
+}
+// An imported id that opens its own entry when clicked.
+function link(id) {
+  const target = ITEMS.find(i => i.id === id && i.status !== 'not imported');
+  const code = el('code', {textContent: id});
+  if (!target) return code;
+  return el('a', {href: '#', title: 'Open it', onclick: e => { e.preventDefault(); pick(target, null); }}, code);
+}
+// Plays an imported animation (its sheet and meta.json) or a DEF from the install, by group.
+async function animation(item, view, ctl, zoom) {
+  const canvas = el('canvas');
+  view.append(canvas);
+  const group = el('select');
+  const fps = el('input', {type: 'number', value: 10, min: 1, max: 30, style: 'width:50px'});
+  const pause = el('button', {className: 'small', textContent: 'Pause'});
+  const fr = el('span');
+  let sheet = null, i = 0, going = true;
+  ctl.append('Group', group, 'Zoom', zoom, 'fps', fps, pause, fr);
+  const show = () => {
+    if (!sheet || !sheet.frames.length) return;
+    const k = i % sheet.frames.length, [x, y, w, h] = sheet.frames[k], z = Number(zoom.value);
+    canvas.width = w * z; canvas.height = h * z;
+    const g = canvas.getContext('2d'); g.imageSmoothingEnabled = false;
+    g.drawImage(sheet.img, x, y, w, h, 0, 0, w * z, h * z);
+    fr.textContent = `${k + 1}/${sheet.frames.length}`;
+  };
+  const run = () => { stopAnim(); if (going) anim = setInterval(() => { i++; show(); }, 1000 / Math.max(1, Number(fps.value))); };
+  pause.onclick = () => { going = !going; pause.textContent = going ? 'Pause' : 'Play'; run(); };
+  canvas.onclick = () => { if (!going) { i++; show(); } };
+  fps.onchange = run; zoom.onchange = show;
+  let groups;
+  if (item.status === 'not imported') groups = Object.entries(item.groups || {}).filter(([, n]) => n).map(([k, n]) => [k, n]);
+  else {
+    const meta = await (await fetch('file/' + item.id + '/meta.json')).json();
+    groups = Object.entries(meta).filter(([, v]) => v && v.frames && v.frames.length).map(([k, v]) => [k, v.frames.length]);
+  }
+  if (sel !== item) return;
+  group.replaceChildren(...groups.map(([k, n]) => el('option', {value: k, textContent: `${k} (${n})`})));
+  // Start on the group a tile plays: the first that moves.
+  const moving = groups.find(([k, n]) => k === 'idle' && n > 1) || groups.find(([, n]) => n > 1);
+  if (moving) group.value = moving[0];
+  group.onchange = async () => {
+    const asked = group.value;
+    try { const s = await sheetOf(item, asked); if (sel !== item || group.value !== asked) return; sheet = s; }
+    catch { view.replaceChildren(el('span', {className: 'why', textContent: 'Can\'t show this one.'})); return; }
+    fps.value = Math.round(sheet.fps || 10); i = 0; show(); run();
+  };
+  group.onchange();
+}
+
+let typing = null;
+$('find').oninput = () => { clearTimeout(typing); typing = setTimeout(draw, 150); };
+for (const id of ['sort', 'sort2', 'folder', 'minw', 'minh', 'minf', 'deftype', 'flagged']) $(id).onchange = draw;
+$('top').onchange = () => { folders(); draw(); };
+$('dir').onclick = () => { desc = !desc; $('dir').innerHTML = desc ? '&#x2193;' : '&#x2191;'; draw(); };
+$('dir2').onclick = () => { desc2 = !desc2; $('dir2').innerHTML = desc2 ? '&#x2193;' : '&#x2191;'; draw(); };
+// Flagged first: the sort you had moves to "then"; a second click puts it back.
+$('starfirst').onclick = () => {
+  if ($('sort').value === 'flag') { $('sort').value = $('sort2').value || 'id'; $('sort2').value = ''; desc = desc2; desc2 = false; }
+  else { $('sort2').value = $('sort').value; desc2 = desc; $('sort').value = 'flag'; desc = false; }
+  $('dir').innerHTML = desc ? '&#x2193;' : '&#x2191;'; $('dir2').innerHTML = desc2 ? '&#x2193;' : '&#x2191;';
+  draw();
+};
+$('mode').onchange = tiles;
+$('tile').oninput = () => $('grid').style.setProperty('--tile', $('tile').value + 'px');
+$('zoom').onchange = tiles;
+$('names').onchange = tiles;
+$('animate').onchange = tiles;
+$('copyflags').onclick = () => navigator.clipboard.writeText([...flags].sort().join('\n'));
+$('clearflags').onclick = () => { if (flags.size && confirm(`Clear ${flags.size} flag(s)?`)) { flags.clear(); saveFlags(); draw(); } };
+$('more').onclick = () => { limit += 300; tiles(); };
+$('rescan').onclick = async () => { $('rescan').disabled = true; $('rescan').textContent = 'Rescanning...'; sheets.clear(); await fetch('rescan'); await load(); $('rescan').disabled = false; $('rescan').textContent = 'Rescan'; };
+addEventListener('keydown', e => {
+  if (!sel || !['ArrowDown', 'ArrowUp'].includes(e.key) || ['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
+  const at = shown.indexOf(sel) + (e.key === 'ArrowDown' ? 1 : -1);
+  if (at < 0 || at >= shown.length) return;
+  e.preventDefault();
+  if (at >= limit) { limit += 300; tiles(); }
+  pick(shown[at], $('grid').children[at]);
+});
+load();
+</script>

@@ -1,0 +1,274 @@
+{
+  "_meta": {
+    "note": "Where things go in the game's windows, in each window's own pixels from its top left (scripts/window_layout.gd). A place is a box (x, y, w wide, h high), a spot (x, y), a line of corners (points, each [x, y], from the top left of the box named in from, when given) or a single measure (value). about says what the place is, for the editor. The main editor's Windows tab moves them over the game's own picture of each window.",
+    "made_up": "Every number: set by eye on the HoMM3 art, first as the windows' constants."
+  },
+  "windows": {
+    "seer_map": {
+      "name": "Seer's map",
+      "places": {
+        "map": {"x": 108, "y": 172, "w": 400, "h": 220, "about": "The land across both pages: a land picture larger than the box is shrunk into it, a smaller one sits in its middle."},
+        "title": {"x": 114, "y": 88, "w": 186, "h": 22, "about": "The Hut's name, at the top of the left page."},
+        "text": {"x": 116, "y": 110, "w": 182, "h": 60, "about": "The Seer's words under the name; they wrap to the width and may run below the box."},
+        "rewards": {"x": 322, "y": 104, "w": 180, "h": 50, "about": "The treasure: its pictures in a row along the top, each amount under its picture."},
+        "close": {"x": 479, "y": 405, "w": 36, "h": 56, "about": "The ribbon that closes the book: where it can be clicked."},
+        "ribbon": {"from": "close", "points": [[-1, 0], [35, 0], [35, 46], [17, 34], [-1, 46]], "about": "The yellow line round the close ribbon while it has the focus; it closes back to the first corner."},
+        "ribbon_line": {"value": 2, "about": "How thick that yellow line is, in pixels."}
+      }
+    },
+    "fort": {
+      "name": "Fort\r",
+      "places": {
+        "title": {"x": 200, "y": 1, "w": 400, "h": 20},
+        "box": {"w": 386, "h": 126},
+        "name": {"x": 2, "y": 2, "w": 152, "h": 18, "kind": "inner", "about": "Within a box."},
+        "building": {"x": 4, "y": 21, "w": 150, "h": 70, "kind": "inner"},
+        "building_name": {"x": 2, "y": 92, "w": 152, "h": 18, "kind": "inner"},
+        "creature": {"x": 159, "y": 4, "w": 100, "h": 120, "kind": "inner"},
+        "feet": {"x": 50, "y": 108, "kind": "inner"},
+        "stat_icons": {"x": 261, "y": 3, "kind": "inner"},
+        "stat": {"x": 289, "y": 0, "w": 92, "h": 18, "kind": "inner"},
+        "status": {"x": 4, "y": 554, "w": 740, "h": 18},
+        "exit": {"x": 748, "y": 556, "w": 48, "h": 40},
+        "resource_bar": {"x": 7, "y": 575}
+      }
+    },
+    "forge": {
+      "name": "Artifact Forge\r",
+      "places": {
+        "title": {"x": 0, "y": 10, "w": 760, "h": 26},
+        "grid_at": {"x": 20, "y": 50},
+        "count": {"x": 2, "y": 26, "w": 40, "h": 16, "kind": "inner"},
+        "page_back": {"x": 20, "y": 284, "w": 40, "h": 24},
+        "page_line": {"x": 64, "y": 284, "w": 232, "h": 24},
+        "page_on": {"x": 300, "y": 284, "w": 40, "h": 24},
+        "combination_line": {"x": 20, "y": 318, "w": 342, "h": 18},
+        "combination_at": {"x": 20, "y": 340},
+        "owned_line": {"x": 20, "y": 394, "w": 342, "h": 18},
+        "owned_at": {"x": 20, "y": 416},
+        "row_arrow": {"x": 20, "y": 18, "kind": "offset"},
+        "trash": {"x": 20, "y": 490, "w": 160, "h": 28},
+        "kind_at": {"x": 380, "y": 50, "about": "The anvil, right of the collection."},
+        "kind_size": {"w": 174, "h": 28},
+        "parts_middle": {"x": 560, "y": 92},
+        "hint": {"x": 380, "y": 142, "w": 360, "h": 18},
+        "preview": {"x": 516, "y": 144, "w": 88, "h": 88, "about": "The forged artifact's picture stands where the hint was: the hint only shows while parts are missing. Under it the kind and each part on a line of its own, five lines for a Quarterfact."},
+        "name": {"x": 380, "y": 234, "w": 360, "h": 82},
+        "effects": {"x": 380, "y": 322, "w": 360, "h": 98},
+        "cost": {"x": 380, "y": 424, "w": 360, "h": 18},
+        "state": {"x": 380, "y": 446, "w": 360, "h": 36},
+        "forge": {"x": 380, "y": 490, "w": 160, "h": 28},
+        "exit": {"x": 650, "y": 490, "w": 90, "h": 28},
+        "status": {"x": 12, "y": 526, "w": 736, "h": 18},
+        "filter_button": {"x": 20, "y": 10, "w": 160, "h": 26, "about": "In the title's row, over the collection: shows one slot's artifacts at a time."},
+        "recipes_button": {"w": 130, "h": 26, "about": "In the window's top right corner: folds the list of combination artifacts out beside the window and back in. Pressed, with the list out, at first; the choice is kept between visits, in Settings. Its right edge is the OK button's."},
+        "recipe_icon": {"w": 30, "h": 30}
+      }
+    },
+    "hero_screen": {
+      "name": "Hero screen\r",
+      "places": {
+        "portrait": {"x": 18, "y": 18, "w": 58, "h": 64, "about": "Where things are on the art."},
+        "name": {"x": 86, "y": 24, "w": 210, "h": 24},
+        "class_line": {"x": 86, "y": 52, "w": 210, "h": 22},
+        "town_upgrades": {"x": 8, "y": 73, "w": 296, "h": 15, "about": "What the Hero's Town's Ultimate Upgrades add, between the class and the primary skills."},
+        "primary_icon": {"w": 42, "h": 42},
+        "specialty": {"x": 18, "y": 180},
+        "experience": {"x": 18, "y": 228},
+        "mana": {"x": 162, "y": 228},
+        "box": {"w": 136, "h": 44, "about": "A picture with two lines beside it."},
+        "morale_box": {"x": 175, "y": 179, "w": 53, "h": 45, "about": "The art's morale and luck boxes."},
+        "luck_box": {"x": 233, "y": 179, "w": 53, "h": 45},
+        "hit_points": {"x": 18, "y": 420, "about": "In the art's fourth row of skills: its first box, or its second when a seventh skill has the first. With eight skills there is no box left for it."},
+        "slot": {"w": 44, "h": 44},
+        "backpack_at": {"x": 338, "y": 357, "about": "The art's backpack row under the figure, and the arrows either side."},
+        "backpack_back": {"x": 312, "y": 357, "w": 24, "h": 44},
+        "backpack_on": {"x": 568, "y": 357, "w": 24, "h": 44},
+        "backpack_count": {"x": 2, "y": 26, "w": 40, "h": 16, "kind": "inner", "about": "The number of copies of a backpack artifact, in its box's lower right corner."},
+        "backpack_title": {"x": 338, "y": 341, "w": 228, "h": 16, "about": "Over the backpack's boxes: what they are, as nothing there can be clicked."},
+        "book": {"x": 545, "y": 302, "w": 44, "h": 44},
+        "flag": {"x": 606, "y": 8},
+        "hero_list": {"x": 611, "y": 88, "w": 48, "h": 32},
+        "army_at": {"x": 15, "y": 485},
+        "army_size": {"w": 58, "h": 64},
+        "exit": {"x": 612, "y": 510, "w": 48, "h": 40},
+        "artifacts_button": {"x": 484, "y": 503, "w": 108, "h": 30, "about": "In the empty red stretch right of the army."},
+        "status": {"x": 8, "y": 561, "w": 656, "h": 18}
+      }
+    },
+    "artifacts_screen": {
+      "name": "Artifacts screen\r",
+      "places": {
+        "title": {"x": 0, "y": 10, "w": 760, "h": 26},
+        "figure_at": {"x": 398, "y": 44},
+        "grid_at": {"x": 20, "y": 50},
+        "count": {"x": 2, "y": 26, "w": 40, "h": 16, "kind": "inner", "about": "The number of copies, in the box's lower right corner."},
+        "page_back": {"x": 20, "y": 376, "w": 40, "h": 24},
+        "page_line": {"x": 64, "y": 376, "w": 232, "h": 24},
+        "page_on": {"x": 300, "y": 376, "w": 40, "h": 24},
+        "totals": {"x": 20, "y": 406, "w": 342, "h": 18},
+        "forge_line": {"x": 20, "y": 446, "w": 60, "h": 24, "about": "Combination artifacts that can be forged now, from one copy of each part."},
+        "forge_at": {"x": 84, "y": 436},
+        "clear": {"x": 20, "y": 490, "w": 160, "h": 28},
+        "preset_at": {"x": 372, "y": 414},
+        "preset_size": {"w": 120, "h": 28},
+        "exit": {"x": 650, "y": 490, "w": 90, "h": 28},
+        "status": {"x": 12, "y": 526, "w": 736, "h": 18},
+        "town_note": {"x": 186, "y": 495, "w": 458, "h": 18, "about": "Whose collection this is, between Take All Off and OK."},
+        "forge_button": {"x": 20, "y": 10, "w": 110, "h": 26, "about": "Ultimate's Artifact Forge, in the title's row, once the Town has one."},
+        "filter_button": {"x": 580, "y": 10, "w": 160, "h": 26, "about": "Opposite it: shows the collection's artifacts of one slot at a time."}
+      }
+    },
+    "market": {
+      "name": "Marketplace\r",
+      "places": {
+        "title": {"x": 150, "y": 17, "w": 300, "h": 20},
+        "trader": {"x": 316, "y": 48, "w": 256, "h": 75},
+        "give_heading": {"x": 28, "y": 139, "w": 258, "h": 18},
+        "get_heading": {"x": 316, "y": 139, "w": 258, "h": 18},
+        "give_panel": {"x": 39, "y": 182, "about": "The two panels of resources, and each resource's place in them, as the game lays them out: two rows of three, Gold alone below."},
+        "get_panel": {"x": 327, "y": 182},
+        "slot": {"w": 69, "h": 66},
+        "icon": {"x": 19, "y": 8, "kind": "inner", "about": "Within a slot."},
+        "amount": {"x": 0, "y": 48, "w": 69, "h": 16, "kind": "inner"},
+        "give_showcase": {"x": 122, "y": 449, "about": "The amounts being traded, at the bottom."},
+        "get_showcase": {"x": 410, "y": 449},
+        "slider": {"x": 230, "y": 489, "w": 137, "h": 16, "about": "The slider's arrows sit at its ends; the knob runs between them."},
+        "max": {"x": 228, "y": 520, "w": 64, "h": 32},
+        "trade": {"x": 306, "y": 520, "w": 64, "h": 32},
+        "ok": {"x": 516, "y": 520, "w": 64, "h": 32},
+        "status": {"x": 8, "y": 567, "w": 585, "h": 18}
+      }
+    },
+    "recruit": {
+      "name": "Recruit\r",
+      "places": {
+        "title": {"x": 20, "y": 22, "w": 445, "h": 20},
+        "card": {"w": 102, "h": 132},
+        "stage_feet": {"x": 50, "y": 112, "kind": "inner"},
+        "available_title": {"x": 172, "y": 224, "w": 64, "h": 18},
+        "available": {"x": 173, "y": 244, "w": 64, "h": 18},
+        "recruit_title": {"x": 247, "y": 224, "w": 64, "h": 18},
+        "recruit": {"x": 247, "y": 244, "w": 64, "h": 18},
+        "cost_title": {"x": 0, "y": 223, "w": 96, "h": 18},
+        "cost_icon": {"x": 32, "y": 243},
+        "cost_value": {"x": 0, "y": 278, "w": 96, "h": 18},
+        "slider": {"x": 173, "y": 279, "w": 138, "h": 16},
+        "max": {"x": 134, "y": 313, "w": 64, "h": 32},
+        "buy": {"x": 212, "y": 313, "w": 64, "h": 32},
+        "cancel": {"x": 290, "y": 313, "w": 64, "h": 32},
+        "status": {"x": 8, "y": 369, "w": 469, "h": 19}
+      }
+    },
+    "blacksmith": {
+      "name": "Blacksmith\r",
+      "places": {
+        "title": {"x": 20, "y": 20, "w": 355, "h": 22},
+        "picture": {"x": 125, "y": 50, "w": 150, "h": 70, "about": "The art's picture frame, and its two text boxes."},
+        "description": {"x": 33, "y": 135, "w": 329, "h": 67},
+        "state": {"x": 33, "y": 216, "w": 329, "h": 67},
+        "slot": {"w": 44, "h": 44},
+        "price": {"x": -18, "y": 48, "w": 80, "h": 16, "kind": "inner", "about": "Under each war machine."},
+        "buy": {"x": 45, "y": 446, "w": 64, "h": 30},
+        "close": {"x": 290, "y": 445, "w": 64, "h": 30},
+        "status": {"x": 8, "y": 495, "w": 379, "h": 18},
+        "forge": {"x": 140, "y": 447, "w": 116, "h": 28, "about": "Between Buy and Close: the Town's Artifact Forge (Ultimate), when it has one."},
+        "option_box": {"w": 32, "h": 24}
+      }
+    },
+    "mage_guild": {
+      "name": "Mage Guild\r",
+      "places": {
+        "view_at": {"x": 332, "y": 76},
+        "scroll": {"w": 83, "h": 61},
+        "icon": {"x": 13, "y": 5, "w": 57, "h": 48, "kind": "inner", "about": "The research's picture on its scroll, and its name under it."},
+        "name": {"x": -4, "y": 60, "w": 91, "h": 15, "kind": "inner"},
+        "mark_at": {"x": 60, "y": 40, "kind": "inner"},
+        "resource_bar": {"x": 7, "y": 575},
+        "status": {"x": 7, "y": 556, "w": 737, "h": 18},
+        "exit": {"x": 748, "y": 556, "w": 48, "h": 40},
+        "mana_spot": {"x": 520, "y": 437, "about": "What a scroll still rolled up is called: its research isn't told before its time. The mana this Town's Mage Guild gives its Heroes each second of a run now: in the bottom shelf's first free place, straight on the shelf, with a blue globe (the Orb of Driving Rain's picture) and the amount under it as a research has its name (the line over the arch wasn't clear enough)."}
+      }
+    },
+    "level_up": {
+      "name": "Level-up\r",
+      "places": {
+        "title": {"x": 22, "y": 23, "w": 341, "h": 22, "about": "Where things are on the window's art."},
+        "portrait": {"x": 170, "y": 65, "w": 58, "h": 64},
+        "level_line": {"x": 22, "y": 151, "w": 341, "h": 23},
+        "primary_icon": {"x": 173, "y": 190, "w": 42, "h": 42},
+        "primary_line": {"x": 22, "y": 242, "w": 341, "h": 23},
+        "prompt": {"x": 30, "y": 270, "w": 325, "h": 38},
+        "choice_box": {"w": 74, "h": 54},
+        "ok": {"x": 296, "y": 412, "w": 64, "h": 30},
+        "reroll_button": {"x": 25, "y": 412, "w": 126, "h": 30},
+        "banish_button": {"x": 157, "y": 412, "w": 126, "h": 30}
+      }
+    },
+    "university": {
+      "name": "University\r",
+      "places": {
+        "picture_middle": {"x": 232, "y": 76},
+        "speech": {"x": 26, "y": 128, "w": 414, "h": 74},
+        "first_icon": {"x": 54, "y": 234},
+        "icon": {"w": 44, "h": 44},
+        "bar_above": {"x": -28, "y": -22, "kind": "offset"},
+        "bar_below": {"x": -28, "y": 48, "kind": "offset"},
+        "bar": {"w": 100, "h": 18},
+        "ok": {"x": 200, "y": 313, "w": 64, "h": 32},
+        "status": {"x": 8, "y": 362, "w": 449, "h": 19}
+      }
+    },
+    "build": {
+      "name": "Build\r",
+      "places": {
+        "title": {"x": 20, "y": 20, "w": 355, "h": 22},
+        "picture": {"x": 125, "y": 50, "w": 150, "h": 70},
+        "description": {"x": 33, "y": 135, "w": 329, "h": 67},
+        "state": {"x": 33, "y": 216, "w": 329, "h": 67},
+        "cost": {"x": 25, "y": 300, "w": 345, "h": 130},
+        "cost_step": {"x": 80, "y": 62, "kind": "offset"},
+        "ok": {"x": 45, "y": 446, "w": 64, "h": 30},
+        "cancel": {"x": 290, "y": 445, "w": 64, "h": 30},
+        "status": {"x": 8, "y": 495, "w": 379, "h": 18}
+      }
+    },
+    "puzzle": {
+      "name": "Puzzle map\r",
+      "places": {
+        "map": {"x": 8, "y": 8, "w": 592, "h": 544, "about": "Where things are on the art, as the original lays them out."},
+        "map_border": {"x": 6, "y": 6, "w": 596, "h": 548},
+        "logo": {"x": 607, "y": 3},
+        "title": {"x": 607, "y": 84, "w": 186, "h": 22},
+        "count": {"x": 607, "y": 108, "w": 186, "h": 20},
+        "ok": {"x": 670, "y": 538, "w": 64, "h": 32},
+        "resource_bar": {"x": 3, "y": 575}
+      }
+    },
+    "town_portal": {
+      "name": "Town Portal\r",
+      "places": {
+        "title": {"x": 16, "y": 18, "w": 274, "h": 22},
+        "row": {"x": 14, "y": 126, "w": 262, "h": 24, "about": "The list's first row, and how far down the next is. The art has ROWS of them."},
+        "ok": {"x": 15, "y": 403, "w": 64, "h": 30},
+        "cancel": {"x": 229, "y": 403, "w": 64, "h": 30},
+        "status": {"x": 8, "y": 444, "w": 290, "h": 18}
+      }
+    },
+    "town_hall": {
+      "name": "Town Hall\r",
+      "places": {
+        "title": {"x": 200, "y": 2, "w": 400, "h": 20},
+        "resource_bar": {"x": 7, "y": 575},
+        "status": {"x": 5, "y": 556, "w": 740, "h": 18},
+        "exit": {"x": 748, "y": 556, "w": 48, "h": 40}
+      }
+    },
+    "map_place": {
+      "name": "Map place",
+      "places": {
+        "box": {"w": 74, "h": 62}
+      }
+    }
+  }
+}

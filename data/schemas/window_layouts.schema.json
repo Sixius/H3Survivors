@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "window_layouts.json",
+  "type": "object",
+  "required": [
+    "windows"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "_meta": {
+      "type": "object"
+    },
+    "windows": {
+      "type": "object",
+      "description": "Each window's places, by the window's id (the one its script asks WindowLayout with).",
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "name",
+          "places"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The window's name in the editor."
+          },
+          "places": {
+            "type": "object",
+            "description": "The window's places by name, as its script asks for them.",
+            "additionalProperties": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "x": {
+                  "type": "integer",
+                  "description": "Pixels from the window's left edge."
+                },
+                "y": {
+                  "type": "integer",
+                  "description": "Pixels from the window's top edge."
+                },
+                "w": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "A box's width."
+                },
+                "h": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "A box's height."
+                },
+                "points": {
+                  "type": "array",
+                  "description": "A line's corners in order, each [x, y].",
+                  "items": {
+                    "type": "array",
+                    "minItems": 2,
+                    "maxItems": 2,
+                    "items": {
+                      "type": "integer"
+                    }
+                  }
+                },
+                "from": {
+                  "type": "string",
+                  "description": "The box of the same window whose top left the points are counted from."
+                },
+                "value": {
+                  "type": "number",
+                  "description": "A single measure, such as a line's thickness or a gap."
+                },
+                "about": {
+                  "type": "string",
+                  "description": "What the place is, shown in the editor."
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "inner",
+                    "offset"
+                  ],
+                  "description": "inner: a box or spot measured inside a part of the window (a slot, a row), not from the window's top left; offset: a step or shift between things. Both are set as numbers, not dragged on the picture."
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

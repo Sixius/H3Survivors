@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Siege shooters</title>
+<link rel="stylesheet" href="../common/base.css">
+<script src="../common/panels.js"></script>
+<style>
+  body { display: flex; height: 100vh; }
+  #left { flex: 1; overflow: auto; padding: 12px 16px 40px; }
+  #right { width: 400px; overflow: auto; background: #26221c; border-left: 2px solid #8a6a2a; }
+  #right .pane { padding: 8px 12px 40px; }
+  .tools { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin: 8px 0; font-size: calc(13px * var(--text, 1)); }
+  #canvas { display: block; image-rendering: pixelated; background: #555; }
+  #status { color: #b8b09a; font: calc(12px * var(--text, 1)) monospace; height: 18px; margin: 4px 0; }
+  .post { border: 1px solid #3e372b; border-radius: 4px; padding: 6px 8px; margin: 6px 0; background: #221f1a; font-size: calc(12px * var(--text, 1)); color: #b8b09a; cursor: pointer; }
+  .post.sel { border-color: #ffd040; }
+  .post b { color: #f0d878; font-weight: normal; font-size: calc(14px * var(--text, 1)); }
+  .post .row { display: flex; gap: 6px; align-items: center; margin: 3px 0; flex-wrap: wrap; }
+  .post input { width: 58px; }
+  .post .changed { border-color: #ffd040; }
+  .note { font-size: calc(12px * var(--text, 1)); color: #8a8474; }
+  .warn { font-size: calc(12px * var(--text, 1)); color: #e0b070; }
+</style>
+<div id="left">
+  <h1>Siege shooters</h1>
+  <p>The shooters on each castle's towers and keep, drawn as the game stands them: feet at <code>stand</code>, mirrored across <code>mirror_x</code> unless the post is in the middle, nothing below <code>cut</code>, the battlements (<code>covers</code>) over them. Drag a shooter to move it (its mirror image follows); with "Drag moves" set to cut or covers, dragging moves those instead. Arrow keys nudge the picked post a pixel, Shift for 10.</p>
+  <div class="tools">
+    <label>Town <select id="town"></select></label>
+    <label>Zoom <select id="zoom"><option>1</option><option selected>1.5</option><option>2</option><option>3</option></select></label>
+    <span>Drag moves <label><input type="radio" name="drag" value="stand" checked> shooter</label>
+      <label><input type="radio" name="drag" value="cut"> cut</label>
+      <label><input type="radio" name="drag" value="covers"> covers</label></span>
+    <label><input type="checkbox" id="ghost" checked> Hidden part faintly</label>
+    <label><input type="checkbox" id="marks" checked> Feet and cut lines</label>
+  </div>
+  <canvas id="canvas" tabindex="0"></canvas>
+  <div id="status"></div>
+</div>
+<div id="right">
+  <div class="bar"><button id="save">Save</button><button id="revert">Revert</button><span class="state" id="state"></span></div>
+  <div class="pane">
+    <div class="notes" id="notes"></div>
+    <div id="about" class="note"></div>
+    <div id="posts"></div>
+  </div>
+</div>
+<script src="../common/page.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => { const n = document.createElement(tag); Object.assign(n, props); n.append(...kids); return n; };
+let D = null, town = null, picked = -1, drag = null, hover = null, saved = '';
+const images = {};
+
+function image(url) {
+  if (!images[url]) {
+    const img = new Image();
+    img.onload = () => { const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; c.getContext('2d').drawImage(img, 0, 0); img.data = c.getContext('2d').getImageData(0, 0, img.width, img.height); draw(); };
+    img.src = url;
+    images[url] = img;
+  }
+  return images[url];
+}
+async function load() {
+  const keep = town ? town.id : null;
+  D = await (await fetch('data')).json();
+  if (!Page.restoring) saved = JSON.stringify(D.towns.map(t => t.posts));
+  for (const k of Object.keys(images)) delete images[k];
+  $('town').replaceChildren(...D.towns.map(t => el('option', {value: t.id, textContent: t.id})));
+  town = D.towns.find(t => t.id === keep) || D.towns[0];
+  $('town').value = town.id;
+  picked = -1;
+  side(); draw();
+  Page.clean();
+}
+function touched() { JSON.stringify(D.towns.map(t => t.posts)) === saved ? Page.clean() : Page.dirty(); }
+
+// ------------------------------------------------------------------ drawing, as siege_preview.tower_shooters
+const mx = () => town.mirror_x;
+function copies() {
+  const out = [];
+  town.posts.forEach((post, i) => {
+    for (const mirrored of post.middle ? [false] : [false, true]) {
+      const [sx0, sy] = post.stand;
+      const sx = mirrored ? mx() * 2 - sx0 : sx0;
+      const [fw, fh] = town.frame;
+      const footX = mirrored ? town.feet[0] : fw - town.feet[0];
+      const top = sy - town.feet[1];
+      const cut = post.cut ?? sy;
+      const rows = Math.max(0, Math.min(fh, Math.floor(cut - top)));
+      out.push({i, post, mirrored, x: sx - footX, y: top, rows, sx, sy, cut, flip: !mirrored});
+    }
+  });
+  return out;
+}
+function draw() {
+  if (!town) return;
+  const [bx, by, bw, bh] = D.box, z = Number($('zoom').value);
+  const canvas = $('canvas'), g = canvas.getContext('2d');
+  canvas.width = bw; canvas.height = bh;
+  canvas.style.width = bw * z + 'px'; canvas.style.height = bh * z + 'px';
+  g.imageSmoothingEnabled = false;
+  g.clearRect(0, 0, bw, bh);
+  const base = image('base/' + town.id + '.png');
+  if (base.complete && base.naturalWidth) g.drawImage(base, 0, 0);
+  const frame = image('shooter/' + town.id + '.png');
+  const [fw, fh] = town.frame;
+  for (const c of copies()) {
+    if (frame.complete && frame.naturalWidth) {
+      g.save();
+      if (c.flip) { g.translate(c.x - bx + fw, 0); g.scale(-1, 1); } else g.translate(c.x - bx, 0);
+      if ($('ghost').checked) { g.globalAlpha = 0.25; g.drawImage(frame, 0, c.y - by); g.globalAlpha = 1; }
+      if (c.rows) g.drawImage(frame, 0, 0, fw, c.rows, 0, c.y - by, fw, c.rows);
+      g.restore();
+    }
+    for (const cover of c.post.covers) {
+      const art = image('cover/' + cover.art + '.png');
+      if (!art.complete || !art.naturalWidth) continue;
+      const [first, last] = cover.rows || [0, art.naturalHeight];
+      for (const flip of cover.both ? [c.mirrored, !c.mirrored] : [c.mirrored]) {
+        let x = cover.at[0];
+        if (flip) x = mx() * 2 - x - art.naturalWidth;
+        g.save();
+        if (flip) { g.translate(x - bx + art.naturalWidth, 0); g.scale(-1, 1); } else g.translate(x - bx, 0);
+        g.drawImage(art, 0, first, art.naturalWidth, last - first, 0, cover.at[1] + first - by, art.naturalWidth, last - first);
+        g.restore();
+      }
+    }
+  }
+  if ($('marks').checked) {
+    for (const c of copies()) {
+      const on = c.i === picked;
+      g.strokeStyle = on ? '#ffd040' : 'rgba(255,255,255,.5)';
+      g.setLineDash([3, 3]);
+      g.beginPath(); g.moveTo(c.sx - bx - 30, c.cut - by + .5); g.lineTo(c.sx - bx + 30, c.cut - by + .5); g.stroke();
+      g.setLineDash([]);
+      g.fillStyle = on ? '#ffd040' : '#fff';
+      g.fillRect(c.sx - bx - 2, c.sy - by - 2, 5, 5);
+    }
+    g.strokeStyle = 'rgba(100,200,255,.4)';
+    g.beginPath(); g.moveTo(mx() - bx + .5, 0); g.lineTo(mx() - bx + .5, bh); g.stroke();
+  }
+  const p = town.posts[picked];
+  $('status').textContent = hover ? `post ${hover.i + 1}${hover.mirrored ? ' (mirror image)' : ''}  stand ${hover.post.stand.join(', ')}  cut ${hover.post.cut}`
+    : p ? `picked post ${picked + 1}  stand ${p.stand.join(', ')}  cut ${p.cut}` : '';
+}
+function at(event) {
+  const r = $('canvas').getBoundingClientRect(), z = Number($('zoom').value) * uiScale();
+  const x = (event.clientX - r.left) / z + D.box[0], y = (event.clientY - r.top) / z + D.box[1];
+  const frame = image('shooter/' + town.id + '.png');
+  const [fw, fh] = town.frame;
+  for (const c of copies().reverse()) {
+    let px = Math.floor(x - c.x), py = Math.floor(y - c.y);
+    if (px < 0 || py < 0 || px >= fw || py >= fh) continue;
+    if (c.flip) px = fw - 1 - px;
+    if (!frame.data || frame.data.data[(py * fw + px) * 4 + 3] > 40) return {c, x, y};
+    if (Math.abs(x - c.sx) < 6 && Math.abs(y - c.sy) < 6) return {c, x, y};
+  }
+  return {c: null, x, y};
+}
+const mode = () => document.querySelector('input[name=drag]:checked').value;
+$('canvas').onpointerdown = e => {
+  const hit = at(e);
+  $('canvas').focus();
+  if (!hit.c) return;
+  picked = hit.c.i; side();
+  const post = hit.c.post;
+  drag = {c: hit.c, x: hit.x, y: hit.y, stand: [...post.stand], cut: post.cut, covers: post.covers.map(c => [...c.at])};
+  $('canvas').setPointerCapture(e.pointerId);
+  draw();
+};
+$('canvas').onpointermove = e => {
+  const hit = at(e);
+  if (!drag) { if ((hit.c && hit.c.i) !== (hover && hover.i) || (hit.c && hit.c.mirrored) !== (hover && hover.mirrored)) { hover = hit.c; draw(); } return; }
+  let dx = Math.round(hit.x - drag.x), dy = Math.round(hit.y - drag.y);
+  if (drag.c.mirrored) dx = -dx;   // the mirror image moves the other way round
+  const post = drag.c.post;
+  if (mode() === 'stand') post.stand = [drag.stand[0] + dx, drag.stand[1] + dy];
+  else if (mode() === 'cut') post.cut = drag.cut + dy;
+  else post.covers.forEach((c, k) => { c.at = [drag.covers[k][0] + dx, drag.covers[k][1] + dy]; });
+  touched(); draw();
+};
+$('canvas').onpointerup = () => { if (drag) { drag = null; side(); } };
+$('canvas').onkeydown = e => {
+  const post = town.posts[picked];
+  const step = e.shiftKey ? 10 : 1;
+  const move = {ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step]}[e.key];
+  if (!post || !move) return;
+  e.preventDefault();
+  if (mode() === 'stand') post.stand = [post.stand[0] + move[0], post.stand[1] + move[1]];
+  else if (mode() === 'cut') post.cut += move[1];
+  else post.covers.forEach(c => { c.at = [c.at[0] + move[0], c.at[1] + move[1]]; });
+  touched(); draw(); side();
+};
+
+// ------------------------------------------------------------------ the posts
+function was(i) { return JSON.parse(saved)[D.towns.indexOf(town)][i]; }
+function num(get, set, old) {
+  const box = el('input', {type: 'number', value: get()});
+  box.classList.toggle('changed', get() !== old);
+  box.oninput = () => { if (box.value !== '' && Number.isFinite(Number(box.value))) { set(Math.round(Number(box.value))); box.classList.toggle('changed', get() !== old); touched(); draw(); } };
+  box.onclick = e => e.stopPropagation();
+  return box;
+}
+function side() {
+  $('about').replaceChildren(el('p', {textContent: `Shooter: ${town.shooter} · mirror_x ${town.mirror_x} · written to ${town.path.join('.')}`}));
+  if (town.shared.length) $('about').append(el('p', {className: 'warn', textContent: 'Shared with ' + town.shared.join(', ') + ': a change here moves theirs too.'}));
+  $('posts').replaceChildren(...town.posts.map((post, i) => {
+    const old = was(i) || post;
+    const kind = post.middle ? 'one in the middle' : 'and its mirror image' + (post.own_side ? ', each shoots on its own side' : '');
+    const box = el('div', {className: 'post' + (i === picked ? ' sel' : '')},
+      el('div', {className: 'row'}, el('b', {textContent: 'Post ' + (i + 1)}), kind),
+      el('div', {className: 'row'}, 'stand x', num(() => post.stand[0], v => { post.stand = [v, post.stand[1]]; }, old.stand[0]),
+        'y', num(() => post.stand[1], v => { post.stand = [post.stand[0], v]; }, old.stand[1]),
+        'cut', num(() => post.cut, v => { post.cut = v; }, old.cut)),
+      ...post.covers.map((cover, k) => el('div', {className: 'row'}, cover.art.split('/').pop(), 'at',
+        num(() => cover.at[0], v => { cover.at = [v, cover.at[1]]; }, old.covers[k].at[0]),
+        num(() => cover.at[1], v => { cover.at = [cover.at[0], v]; }, old.covers[k].at[1]))));
+    box.onclick = () => { picked = i; side(); draw(); };
+    return box;
+  }));
+}
+// What Save sends: each changed number at its place in siege.json.
+function body() {
+  const changes = [], before = JSON.parse(saved);
+  D.towns.forEach((t, ti) => t.posts.forEach((post, i) => {
+    const old = before[ti][i], base = [...t.path, i];
+    [0, 1].forEach(k => { if (post.stand[k] !== old.stand[k]) changes.push({path: [...base, 'stand', k], value: post.stand[k]}); });
+    if (post.cut !== old.cut) changes.push({path: [...base, 'cut'], value: post.cut});
+    post.covers.forEach((c, ci) => [0, 1].forEach(k => {
+      if (c.at[k] !== old.covers[ci].at[k]) changes.push({path: [...base, 'covers', ci, 'at', k], value: c.at[k]});
+    }));
+  }));
+  return {stamp: D.stamp, changes};
+}
+$('town').onchange = () => { town = D.towns.find(t => t.id === $('town').value); picked = -1; hover = null; side(); draw(); };
+$('zoom').onchange = draw; $('ghost').onchange = draw; $('marks').onchange = draw;
+Page.init({tool: 'shooters', load, body});
+</script>

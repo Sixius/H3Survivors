@@ -1,0 +1,555 @@
+class_name TerrainGround
+extends Node2D
+## Draws a WorldMap: its terrain, meeting the next through HoMM3's edge tiles
+## (TerrainEdges; a soft fade where a terrain's edge art is missing), its
+## roads, its scenery lying flat so it never hides a unit, and the mountains
+## around it, far enough out that nothing past them is ever seen. It is drawn
+## once, in square chunks, so only what is on screen costs anything. Lava (and
+## water) glows as in HoMM3, through steps of its art (ui/ground/<terrain>_<n>)
+## swapped in place; animated scenery such as lava pools plays as sprites. Each
+## tile shows a frame of its own, now and then a decorated one, as in HoMM3.
+## Rivers lie between the ground and the roads, rippling through the steps of
+## their art (ui/river/<kind>_<frame>), unless Settings.rivers is off.
+
+const FEEL_PATH := "res://data/feel.json"
+const GRASS := "grass"
+## Each of these fades over those before it.
+const OVERLAP: Array[String] = ["sand", "dirt", "lava", "subterranean", "rough", "grass", "swamp", "snow"]
+## Tiles along a chunk's side.
+const CHUNK := 16
+## HoMM3's road pieces by what they join (north 1, east 2, south 4, west 8), as
+## [frame, mirrored left to right, mirrored top to bottom].
+const ROAD_PIECES: Array = [
+	[16, false, false], [14, false, true], [15, false, false], [0, false, true],
+	[14, false, false], [10, false, false], [0, false, false], [6, false, false],
+	[15, true, false], [0, true, true], [12, false, false], [8, false, true],
+	[0, true, false], [6, true, false], [8, false, false], [16, false, false],
+]
+
+## HoMM3's river pieces by what they join (north 1, east 2, south 4, west 8), as
+## [first frame, how many look alike from there, mirrored left to right,
+## mirrored top to bottom]. A river's end is a straight piece cut off at the
+## tile's side, hidden under scenery.
+const RIVER_PIECES: Array = [
+	[9, 1, false, false], [9, 2, false, true], [11, 2, false, false], [0, 4, false, true],
+	[9, 2, false, false], [9, 2, false, false], [0, 4, false, false], [7, 2, false, false],
+	[11, 2, true, false], [0, 4, true, true], [11, 2, false, false], [5, 2, false, true],
+	[0, 4, true, false], [7, 2, true, false], [5, 2, false, false], [4, 1, false, false],
+]
+
+var _map: WorldMap
+var _rules: Dictionary = {}
+var _seed := 0
+var _roads := true
+## Terrain -> its art; an AnimatedTexture where the art has steps.
+var _ground_art: Dictionary[String, Texture2D] = {}
+var _cycling: Array[AnimatedTexture] = []
+## Terrain -> whether it has edge tiles.
+var _edged: Dictionary[String, bool] = {}
+## Terrain -> whether its tiles pick frames of their own (_varies).
+var _varied: Dictionary[String, bool] = {}
+## Scenery id -> its frames when it has more than one, else null.
+var _animated: Dictionary[String, SpriteFrames] = {}
+## River art id -> its picture, an AnimatedTexture where it ripples; null
+## where there is no art.
+var _river_art: Dictionary[String, Texture2D] = {}
+## Rippling river art -> its steps a second.
+var _rippling: Dictionary[AnimatedTexture, float] = {}
+## The ground's chunks, redrawn when rivers are switched.
+var _chunks: Array[Node2D] = []
+## Settings.rivers as last drawn.
+var _rivers_shown := true
+
+
+func _init() -> void:
+	texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+
+
+func _ready() -> void:
+	Settings.changed.connect(_on_settings_changed)
+
+
+# Rivers switched on or off in Options: the chunks are drawn again.
+func _on_settings_changed() -> void:
+	if Settings.rivers == _rivers_shown or _map == null:
+		return
+	_rivers_shown = Settings.rivers
+	for chunk in _chunks:
+		chunk.queue_redraw()
+	set_process(not _cycling.is_empty() or _rivers_shown and not _rippling.is_empty())
+
+
+## Replaces whatever was drawn before.
+func show_map(map: WorldMap, run_seed: int) -> void:
+	var rules: Variant = JsonFile.load_field(FEEL_PATH, "ground")
+	if not rules is Dictionary:
+		return
+	var reach := int(rules["outside_tiles"])
+	map.lay_edge(reach)
+	_show(map, run_seed, Rect2i(Vector2i.ZERO, Vector2i.ONE * map.size).grow(reach), true)
+
+
+## Draws only the tiles in cells (they may reach past the map's edge), and the
+## scenery touching them, roads or not. Replaces whatever was drawn before. For
+## the puzzle picture, which hides roads.
+func show_area(map: WorldMap, run_seed: int, cells: Rect2i, roads: bool) -> void:
+	var rules: Variant = JsonFile.load_field(FEEL_PATH, "ground")
+	if not rules is Dictionary:
+		return
+	if map.edge_scenery.is_empty():
+		map.lay_edge(int(rules["outside_tiles"]))
+	_show(map, run_seed, cells, roads)
+
+
+# Lays the ground in chunks over the drawn cells, then the scenery in chunks
+# by the tile of each piece's bottom right corner, and gets every river
+# picture ready.
+func _show(map: WorldMap, run_seed: int, drawn: Rect2i, roads: bool) -> void:
+	_map = map
+	_seed = run_seed
+	_roads = roads
+	for child in get_children():
+		remove_child(child)
+		child.queue_free()
+	_rules = JsonFile.load_field(FEEL_PATH, "ground")
+	_ground_art.clear()
+	_cycling.clear()
+	_edged.clear()
+	_varied.clear()
+	_animated.clear()
+	_river_art.clear()
+	_rippling.clear()
+	_chunks.clear()
+	_rivers_shown = Settings.rivers
+	for terrain in OVERLAP:
+		_art(terrain)
+	for x in range(drawn.position.x, drawn.end.x, CHUNK):
+		for y in range(drawn.position.y, drawn.end.y, CHUNK):
+			_chunks.append(_add_layer(_draw_chunk.bind(Rect2i(x, y, CHUNK, CHUNK).intersection(drawn))))
+	# Scenery in chunks too, by the tile of each piece's bottom right corner, row
+	# by row from the top so nearer pieces cover farther ones.
+	var by_chunk: Dictionary = {}
+	for piece: Dictionary in map.scenery + map.edge_scenery:
+		var rect: Rect2i = piece["rect"]
+		if not rect.intersects(drawn):
+			continue
+		by_chunk.get_or_add(Vector2i((Vector2(rect.end - Vector2i.ONE) / CHUNK).floor()), []).append(piece)
+	var keys := by_chunk.keys()
+	keys.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return a.y < b.y or a.y == b.y and a.x < b.x)
+	for key: Vector2i in keys:
+		_add_scenery(by_chunk[key])
+	# The art of every river on the map, drawn or not, so switching rivers on
+	# later finds it ready.
+	for river: Dictionary in map.rivers:
+		for cell: Vector2i in river["cells"]:
+			var piece: Array = RIVER_PIECES[map.river_joins(cell)]
+			for n in int(piece[1]):
+				_river_texture("%s_%d" % [river["kind"], int(piece[0]) + n])
+	set_process(not _cycling.is_empty() or _rivers_shown and not _rippling.is_empty())
+
+
+## For the debug console: the map's rivers and whether they are drawn.
+func rivers_text() -> String:
+	if _map == null:
+		return "no map"
+	var kinds: PackedStringArray = []
+	var tiles := 0
+	for river: Dictionary in _map.rivers:
+		kinds.append("%s %d" % [river["kind"], (river["cells"] as Array).size()])
+		tiles += (river["cells"] as Array).size()
+	return "rivers %s: %d (%s), %d tiles; %d rippling pictures" % ["shown" if _rivers_shown else "hidden",
+			_map.rivers.size(), ", ".join(kinds) if kinds else "none", tiles, _rippling.size()]
+
+
+## How many river tiles the chunks draw now: none while Settings.rivers is off.
+func drawn_river_tiles() -> int:
+	if _map == null or not _rivers_shown:
+		return 0
+	var tiles := 0
+	for river: Dictionary in _map.rivers:
+		tiles += (river["cells"] as Array).size()
+	return tiles
+
+
+## For the debug console: which terrains glow, and how many scenery pieces play.
+func animation_text() -> String:
+	var glowing: PackedStringArray = []
+	for terrain: String in _ground_art:
+		if _ground_art[terrain] is AnimatedTexture:
+			glowing.append("%s (%d steps)" % [terrain, (_ground_art[terrain] as AnimatedTexture).frames])
+	var playing := get_children().filter(func(child: Node) -> bool: return child is AnimatedSprite2D).size()
+	return "glowing ground: %s; animated scenery: %d" % [", ".join(glowing) if glowing else "none", playing]
+
+
+## For the debug console: which terrains pick a frame per tile, which repeat
+## their art (not listed, or art imported before the frames were laid), and
+## which draw HoMM3's edge tiles rather than fades.
+func frames_text() -> String:
+	var varied: PackedStringArray = []
+	var repeated: PackedStringArray = []
+	for terrain in OVERLAP:
+		if _map and _varies(terrain):
+			varied.append(terrain)
+		else:
+			repeated.append(terrain)
+	var edged := OVERLAP.filter(func(terrain: String) -> bool: return _map != null and _has_edges(terrain))
+	return "frame per tile (%d%% roll decorated): %s; repeating: %s; HoMM3 edges: %s" % [
+			roundi(float(_rules.get("decorated_chance", 0.0)) * 100.0), ", ".join(varied) if varied else "none",
+			", ".join(repeated) if repeated else "none", ", ".join(edged) if edged else "none (fades)"]
+
+
+# Steps the glowing ground and the rippling rivers by the game clock.
+func _process(_delta: float) -> void:
+	var step := int(GameClock.now() / float(_rules["cycle_seconds"]))
+	for art in _cycling:
+		art.current_frame = step % art.frames
+	if not _rivers_shown:
+		return
+	for art: AnimatedTexture in _rippling:
+		art.current_frame = int(GameClock.now() * _rippling[art]) % art.frames
+
+
+# A node that paints itself with the given call, given the node.
+func _add_layer(paint: Callable) -> Node2D:
+	var layer := Node2D.new()
+	# The node is passed ahead of anything already bound.
+	layer.draw.connect(paint.bind(layer))
+	add_child(layer)
+	return layer
+
+
+# Paints one chunk: each tile (an edge tile, or its art with fades from its
+# neighbours), then the rivers over the ground, then the roads over both.
+func _draw_chunk(on: CanvasItem, cells: Rect2i) -> void:
+	for x in range(cells.position.x, cells.end.x):
+		for y in range(cells.position.y, cells.end.y):
+			var cell := Vector2i(x, y)
+			var terrain := _map.terrain_of(cell)
+			var area := _area(cell)
+			var shape: Array = TerrainEdges.shape(_map.foreign_around(cell))
+			if shape[0] != TerrainEdges.PLAIN and shape[0] != TerrainEdges.INVALID and _has_edges(terrain):
+				_draw_edge_tile(on, cell, terrain, shape, area)
+				continue
+			on.draw_texture_rect_region(_art(terrain), area, _frame(cell, terrain, area))
+			# A tile HoMM3 has no edge for (rare after WorldMap's smoothing) takes
+			# fades from every neighbour; otherwise only from those without edges.
+			# A plain tile has no other terrain round it, except dirt and sand,
+			# which count none or only sand.
+			if shape[0] != TerrainEdges.PLAIN or terrain in [TerrainEdges.DIRT, TerrainEdges.SAND] \
+					or not _has_edges(terrain):
+				_draw_edges(on, cell, terrain, shape[0] == TerrainEdges.INVALID)
+	if _rivers_shown:
+		for x in range(cells.position.x, cells.end.x):
+			for y in range(cells.position.y, cells.end.y):
+				_draw_river(on, Vector2i(x, y))
+	if not _roads:
+		return
+	for x in range(cells.position.x, cells.end.x):
+		for y in range(cells.position.y, cells.end.y):
+			_draw_road(on, Vector2i(x, y))
+
+
+# The part of the terrain's art this tile shows. Where the art holds plain then
+# decorated frames (tile_frames), the tile picks one by the seed, now and then
+# a decorated one, as VCMI lays HoMM3's ground; otherwise the part of the
+# repeating art under the tile.
+func _frame(cell: Vector2i, terrain: String, area: Rect2) -> Rect2:
+	if not _varies(terrain):
+		return area
+	var counts: Array = _rules["tile_frames"][terrain]
+	var columns := floori(_art(terrain).get_size().x / _map.tile)
+	var roll := _roll(cell, terrain)
+	var frame := (roll >> 10) % int(counts[0])
+	if int(counts[1]) > 0 and _decorated(cell, terrain):
+		frame = int(counts[0]) + (roll >> 10) % int(counts[1])
+	return Rect2(Vector2(frame % columns, floori(float(frame) / columns)) * _map.tile, Vector2.ONE * _map.tile)
+
+
+# A number fixed by the run's seed, the tile and the terrain.
+func _roll(cell: Vector2i, terrain: String) -> int:
+	return hash([_seed, cell, terrain])
+
+
+# A tile rolls to be decorated at decorated_chance, but of two such tiles side
+# by side (not corner to corner) only the lower roll keeps it, so decorations
+# never touch along a side. Each tile decides alone, the same from any side.
+func _decorated(cell: Vector2i, terrain: String) -> bool:
+	var limit := int(float(_rules["decorated_chance"]) * 1024.0)
+	var roll := _roll(cell, terrain)
+	if (roll & 1023) >= limit:
+		return false
+	for side: Vector2i in [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]:
+		var other := _roll(cell + side, terrain)
+		if (other & 1023) < limit and ((other & 1023) < (roll & 1023) or (other & 1023) == (roll & 1023) and other < roll):
+			return false
+	return true
+
+
+# Whether the terrain's art holds the frames tile_frames counts; art from before
+# the importer laid them that way (or a stand-in) repeats as it did.
+func _varies(terrain: String) -> bool:
+	if not _varied.has(terrain):
+		var counts: Array = _rules.get("tile_frames", {}).get(terrain, [])
+		var cells := (_art(terrain).get_size() / _map.tile).floor()
+		_varied[terrain] = counts.size() >= 2 and int(counts[0]) >= 1 \
+				and cells.x * cells.y >= int(counts[0]) + int(counts[1])
+	return _varied[terrain]
+
+
+# The tile's square in world pixels.
+func _area(cell: Vector2i) -> Rect2:
+	return Rect2(_map.middle_of(cell) - Vector2.ONE * _map.tile / 2.0, Vector2.ONE * _map.tile)
+
+
+# HoMM3's edge tile for the shape, a variant picked by the seed, mirrored as
+# the shape says: dirt's own (dirt_edge_frames), a terrain's fraying into sand
+# (sand_edge_frames) where sand is all it meets, else into dirt (edge_frames).
+func _draw_edge_tile(on: CanvasItem, cell: Vector2i, terrain: String, shape: Array, area: Rect2) -> void:
+	var table := "edge_frames"
+	if terrain == TerrainEdges.DIRT:
+		table = "dirt_edge_frames"
+	elif _map.edges_on_sand(cell):
+		table = "sand_edge_frames"
+	var listed: Array = _rules.get(table, _rules["edge_frames"])[shape[0]]
+	var frame := int(listed[0]) + (hash([_seed, cell, terrain, shape[0]]) >> 4) % maxi(int(listed[1]), 1)
+	var art := _art("edges/" + terrain)
+	var columns := floori(art.get_size().x / _map.tile)
+	var size := Vector2.ONE * _map.tile
+	var from := Rect2(Vector2(frame % columns, floori(float(frame) / columns)) * _map.tile, size)
+	on.draw_set_transform(area.get_center(), 0.0, Vector2(-1.0 if shape[1] else 1.0, -1.0 if shape[2] else 1.0))
+	on.draw_texture_rect_region(art, Rect2(-size / 2.0, size), from)
+	on.draw_set_transform(Vector2.ZERO)
+
+
+# Whether the terrain has HoMM3's edge tiles imported (ui/ground/edges/<terrain>).
+func _has_edges(terrain: String) -> bool:
+	if not _edged.has(terrain):
+		var id := "ui/ground/edges/" + terrain
+		_edged[terrain] = _rules.has("edge_frames") and AssetDB.has_texture(id) \
+				and AssetDB.get_texture(id).get_size().x >= _map.tile * 2
+	return _edged[terrain]
+
+
+# What the neighbors that overlap this tile's terrain reach into it; with
+# every_side false, only those without edge tiles of their own.
+func _draw_edges(on: CanvasItem, cell: Vector2i, terrain: String, every_side: bool) -> void:
+	var rank := OVERLAP.find(terrain)
+	var middle := _map.middle_of(cell)
+	var half := _map.tile / 2.0
+	for side: Vector2i in [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]:
+		var other := _map.terrain_of(cell + side)
+		if OVERLAP.find(other) <= rank or not every_side and _has_edges(other):
+			continue
+		var out := Vector2(side) * half
+		var along := Vector2(-side.y, side.x) * half
+		var a := middle + out - along
+		var b := middle + out + along
+		var inward := -Vector2(side)
+		_fade(on, cell, other, [a, b, b + inward * _depth(b), a + inward * _depth(a)], [1.0, 1.0, 0.0, 0.0])
+	# A terrain that only touches at a corner.
+	for corner: Vector2i in [Vector2i(-1, -1), Vector2i(1, -1), Vector2i(1, 1), Vector2i(-1, 1)]:
+		var other := _map.terrain_of(cell + corner)
+		if OVERLAP.find(other) <= rank or not every_side and _has_edges(other) \
+				or other == _map.terrain_of(cell + Vector2i(corner.x, 0)) \
+				or other == _map.terrain_of(cell + Vector2i(0, corner.y)):
+			continue
+		var at := middle + Vector2(corner) * half
+		var depth := _depth(at)
+		_fade(on, cell, other, [at, at - Vector2(corner.x * depth, 0), at - Vector2(0, corner.y * depth)],
+				[1.0, 0.0, 0.0])
+
+
+# A piece of a terrain over the cell, as see-through at each point as alphas
+# says, cut from the frame the cell would show in that terrain.
+func _fade(on: CanvasItem, cell: Vector2i, terrain: String, points: Array, alphas: Array) -> void:
+	var art := _art(terrain)
+	var area := _area(cell)
+	var shift := _frame(cell, terrain, area).position - area.position
+	var colors := PackedColorArray()
+	var uvs := PackedVector2Array()
+	for i in points.size():
+		colors.append(Color(1, 1, 1, alphas[i]))
+		uvs.append((points[i] + shift) / art.get_size())
+	on.draw_polygon(PackedVector2Array(points), colors, uvs, art)
+
+
+# How far an edge reaches at a point; the same from both tiles that share it.
+func _depth(at: Vector2) -> float:
+	return _rules["fringe"] * (0.35 + 0.65 * (hash([_seed, Vector2i(at.round())]) % 1000) / 1000.0)
+
+
+# HoMM3's road piece for what the road joins on this tile, mirrored as the
+# piece says; a plain strip without the art.
+func _draw_road(on: CanvasItem, cell: Vector2i) -> void:
+	var road := _map.road_of(cell)
+	if road.is_empty():
+		return
+	var joins := 0
+	var sides: Array[Vector2i] = [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
+	for i in sides.size():
+		if not _map.road_of(cell + sides[i]).is_empty():
+			joins |= 1 << i
+	var piece: Array = ROAD_PIECES[joins]
+	var id := "ui/road/%s_%d" % [road, piece[0]]
+	var middle := _map.middle_of(cell)
+	if not AssetDB.has_texture(id):
+		_draw_plain_road(on, middle, sides, joins)
+		return
+	var art := AssetDB.get_texture(id)
+	on.draw_set_transform(middle, 0.0, Vector2(-1.0 if piece[1] else 1.0, -1.0 if piece[2] else 1.0))
+	on.draw_texture(art, -art.get_size() / 2.0)
+	on.draw_set_transform(Vector2.ZERO)
+
+
+# HoMM3's piece for what the river joins, one of those alike picked by the
+# seed, mirrored as the piece says. A road crossing is drawn over it later.
+func _draw_river(on: CanvasItem, cell: Vector2i) -> void:
+	var kind := _map.river_of(cell)
+	if kind.is_empty():
+		return
+	var joins := _map.river_joins(cell)
+	var piece: Array = RIVER_PIECES[joins]
+	var frame := int(piece[0]) + (hash([_seed, cell, "river"]) >> 4) % int(piece[1])
+	var art := _river_texture("%s_%d" % [kind, frame])
+	var middle := _map.middle_of(cell)
+	if art == null:
+		_draw_plain_road(on, middle, [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT], joins,
+				Color(_rules["river_color"] as String))
+		return
+	on.draw_set_transform(middle, 0.0, Vector2(-1.0 if piece[2] else 1.0, -1.0 if piece[3] else 1.0))
+	on.draw_texture(art, -art.get_size() / 2.0)
+	on.draw_set_transform(Vector2.ZERO)
+
+
+# The river piece's picture, null without art. Its steps are cut from the
+# sheet into pictures of their own, as an AnimatedTexture can't step through
+# parts of one picture.
+func _river_texture(name: String) -> Texture2D:
+	if _river_art.has(name):
+		return _river_art[name]
+	var id := "ui/river/" + name
+	var art: Texture2D = null
+	if AssetDB.has_texture(id):
+		var frames := AssetDB.get_frames(id)
+		var steps := mini(frames.get_frame_count("idle"), AnimatedTexture.MAX_FRAMES)
+		if steps <= 1:
+			art = AssetDB.get_texture(id)
+		else:
+			var ripple := AnimatedTexture.new()
+			ripple.frames = steps
+			# Stepped by _process from the GameClock, not by itself.
+			ripple.pause = true
+			for n in steps:
+				ripple.set_frame_texture(n, _whole(frames.get_frame_texture("idle", n)))
+			_rippling[ripple] = frames.get_animation_speed("idle")
+			art = ripple
+	_river_art[name] = art
+	return art
+
+
+# A frame cut from a sheet, as a picture of its own with its empty margin.
+static func _whole(frame: Texture2D) -> Texture2D:
+	if not frame is AtlasTexture:
+		return frame
+	var cut := frame as AtlasTexture
+	var image := Image.create_empty(int(cut.get_width()), int(cut.get_height()), false, Image.FORMAT_RGBA8)
+	var part := cut.atlas.get_image().get_region(Rect2i(cut.region))
+	part.convert(Image.FORMAT_RGBA8)
+	image.blit_rect(part, Rect2i(Vector2i.ZERO, part.get_size()), Vector2i(cut.margin.position))
+	return ImageTexture.create_from_image(image)
+
+
+# A stand-in: a strip from the middle toward each joined side.
+func _draw_plain_road(on: CanvasItem, middle: Vector2, sides: Array[Vector2i], joins: int,
+		color := Color.TRANSPARENT) -> void:
+	if color == Color.TRANSPARENT:
+		color = Color(_rules["road_color"] as String)
+	var width := _map.tile / 2.0
+	on.draw_rect(Rect2(middle - Vector2.ONE * width / 2.0, Vector2.ONE * width), color)
+	for i in sides.size():
+		if joins & (1 << i):
+			on.draw_line(middle, middle + Vector2(sides[i]) * _map.tile / 2.0, color, width)
+
+
+# Nearer pieces, those lower on screen, are drawn over farther ones. Still
+# pieces are painted together; an animated one is a sprite in its turn.
+func _add_scenery(pieces: Array) -> void:
+	pieces.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["rect"].end.y < b["rect"].end.y)
+	var still: Array = []
+	for piece: Dictionary in pieces:
+		var frames := _scenery_frames(piece["id"])
+		if frames == null:
+			still.append(piece)
+			continue
+		if not still.is_empty():
+			_add_layer(_draw_scenery.bind(still))
+			still = []
+		var sprite := AnimatedSprite2D.new()
+		sprite.sprite_frames = frames
+		sprite.centered = false
+		# Its bottom right corner is that of its tiles, as for a still piece.
+		var area := _scenery_area(piece)
+		sprite.position = area.end - frames.get_frame_texture("idle", 0).get_size()
+		add_child(sprite)
+		sprite.play("idle")
+	if not still.is_empty():
+		_add_layer(_draw_scenery.bind(still))
+
+
+# The piece's frames when it has more than one, else null. Looked up once per
+# id: a map has thousands of pieces of a few dozen kinds.
+func _scenery_frames(id: String) -> SpriteFrames:
+	if not _animated.has(id):
+		var frames: SpriteFrames = null
+		if not id.is_empty() and AssetDB.has_texture(id):
+			frames = AssetDB.get_frames(id)
+			if frames.get_frame_count("idle") <= 1:
+				frames = null
+		_animated[id] = frames
+	return _animated[id]
+
+
+# The tiles a scenery piece covers, in world pixels.
+func _scenery_area(piece: Dictionary) -> Rect2:
+	var rect: Rect2i = piece["rect"]
+	return Rect2(_map.bounds.position + Vector2(rect.position * _map.tile), Vector2(rect.size * _map.tile))
+
+
+# Paints still scenery pieces, or a soft blot where a piece's art is missing.
+func _draw_scenery(on: CanvasItem, pieces: Array) -> void:
+	for piece: Dictionary in pieces:
+		var area := _scenery_area(piece)
+		var id: String = piece["id"]
+		if not id.is_empty() and AssetDB.has_texture(id):
+			var art := AssetDB.get_texture(id)
+			# Its bottom right corner is that of its tiles, as in the game.
+			on.draw_texture(art, area.end - art.get_size())
+		else:
+			on.draw_set_transform(area.get_center(), 0.0, area.size / 2.0)
+			on.draw_circle(Vector2.ZERO, 1.0, Color(_rules["scenery_colors"].get(piece["kind"], "00000080") as String))
+			on.draw_set_transform(Vector2.ZERO)
+
+
+# A terrain's ground art, kept; an AnimatedTexture when it has glowing steps
+# (ui/ground/<terrain>_1, _2 ...).
+func _art(terrain: String) -> Texture2D:
+	if _ground_art.has(terrain):
+		return _ground_art[terrain]
+	# "edges/<terrain>" is that terrain's edge tiles.
+	var id := "ui/ground" if terrain == GRASS else "ui/ground/" + terrain
+	var art := AssetDB.get_texture(id)
+	var steps := 1
+	while steps < AnimatedTexture.MAX_FRAMES and AssetDB.has_texture("%s_%d" % [id, steps]):
+		steps += 1
+	if steps > 1:
+		var cycle := AnimatedTexture.new()
+		cycle.frames = steps
+		# Stepped by _process from the GameClock, not by itself.
+		cycle.pause = true
+		cycle.set_frame_texture(0, art)
+		for n in range(1, steps):
+			cycle.set_frame_texture(n, AssetDB.get_texture("%s_%d" % [id, n]))
+		_cycling.append(cycle)
+		art = cycle
+	_ground_art[terrain] = art
+	return art

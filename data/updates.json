@@ -1,0 +1,9 @@
+{
+  "_meta": {
+    "design": "version_url: GitHub's latest release of the game's repo (Sixius/H3Survivors).",
+    "made_up": "timeout_sec.",
+    "history": "Why a number is what it is: git log of this file."
+  },
+  "version_url": "https://api.github.com/repos/Sixius/H3Survivors/releases/latest",
+  "timeout_sec": 5
+}

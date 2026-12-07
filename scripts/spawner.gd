@@ -1,0 +1,389 @@
+class_name Spawner
+extends Node
+## Sends creatures in from just off screen, in step with GameClock. Most are the
+## Week's creature; the rest are those of the Towns at home on the terrain under
+## the Hero (ContentFilter.native_terrain), worth no more AI value than the Week
+## may draw (week_value) or than the Week's creature, with growth as their weight. A wave has an AI value budget for its Week
+## (spawner.wave_budget) and each creature costs its AI value, so weak creatures
+## come in numbers and strong ones seldom. Upgraded creatures don't come in these waves,
+## unless the Week's creature is one (spawner.upgraded_week_chance).
+## Above Normal a wave may also buy a stack (spawner.stacks): several of a far
+## weaker creature of any Town in one body (EnemyFactory.create_stack), named
+## as HoMM3 names a stack by its size. A blue one is Several (5) and hits a
+## little harder than the Week's creature; a red one is a Pack to a Throng (10
+## to 100, more as the Weeks, the difficulty and Impossible+ go up) and hits
+## much harder. It costs the wave the AI value of all its creatures.
+## Once Pandora's Box is opened (pandora) the horde comes for the rest of the
+## run: spawner.pandora's max_alive (as many as the game can hold) and
+## interval in place of the usual, and each wave brings per_wave creatures
+## whatever their AI value, as well as its budget. The faster the Hero defeats
+## enemies, the more of those come as blue or red stacks (pandora.stacks,
+## horde_stack_tier()): stronger, not more, so the crowd on screen stays within
+## what the game can hold.
+
+const BALANCE_PATH := "res://data/balance.json"
+
+## The creature the Week is named after (ContentFilter), set by the Week's event.
+var week_creature: Dictionary = {}
+## The highest AI value the Week could have drawn (WeekMonthEvents.value_range),
+## set with week_creature; the terrain's creatures may be worth as much.
+var week_value := 0.0
+## The ground the Hero walks, set by the run.
+var map: WorldMap
+## What share of their size waves come at, asked at each wave: fewer while the
+## Hero is near the enemy castle (SiegeGarrison.wave_share).
+var share: Callable = func() -> float: return 1.0
+## Pandora's Box is open: the horde's rules (spawner.pandora) hold.
+var pandora := false
+
+var _hero: Hero
+var _spawn: Callable
+var _rules: Dictionary = {}
+var _creatures: Array = []
+var _next_at := 0.0
+## GameClock's time at the last frame, for holding waves back under Tactics.
+var _last_now := 0.0
+## When to next look for enemies left far behind.
+var _next_relocate := 0.0
+## AI value left to spend on creatures, carried over to the next wave; below 0
+## while a creature bought on credit is paid off.
+var _owed := 0.0
+## GameClock times of the latest defeats, oldest first, for the Hero's pace.
+var _defeats: Array[float] = []
+
+
+## spawn is called with (stats, position). False, with an error, if there are no
+## creatures.
+func setup(hero: Hero, spawn: Callable) -> bool:
+	_hero = hero
+	_spawn = spawn
+	var rules: Variant = JsonFile.load_field(BALANCE_PATH, "spawner")
+	if rules is Dictionary:
+		_rules = rules
+	week_creature = {}
+	week_value = 0.0
+	pandora = false
+	_defeats.clear()
+	if not Events.creature_died.is_connected(_on_creature_died):
+		Events.creature_died.connect(_on_creature_died)
+	_creatures = ContentFilter.all_creatures()
+	if _creatures.is_empty():
+		push_error("Spawner: no creatures")
+	_next_at = GameClock.now() + _rules.get("first_delay", 0.0)
+	_last_now = GameClock.now()
+	set_process(not _creatures.is_empty() and not _rules.is_empty())
+	return not _creatures.is_empty()
+
+
+## The creatures of a terrain that may come along with the Week's creature:
+## those of the Towns at home there, and those of no Town that
+## spawner.terrain_creatures names for it (Nomads, Mummies and golems on sand). Other
+## creatures of no Town have no terrain, so they only come in their own Week.
+func locals(terrain: String) -> Array:
+	if week_creature.is_empty() or terrain.is_empty():
+		return []
+	var most := maxf(week_value, float(week_creature["ai_value"]))
+	var named: Array = _rules.get("terrain_creatures", {}).get(terrain, [])
+	return _creatures.filter(func(creature: Dictionary) -> bool:
+		return creature["id"] != week_creature["id"] \
+				and float(creature["ai_value"]) <= most \
+				and not creature["upgraded"] \
+				and (ContentFilter.native_terrain(creature) == terrain or creature["id"] in named))
+
+
+## The creatures a stack of this tier and count may be made of: any that may
+## come, plain or upgraded, of which that many are worth no more than
+## stacks.max_worth of the Week's creature.
+func stack_creatures(tier: String, count: int) -> Array:
+	if week_creature.is_empty():
+		return []
+	var most := _stack_worth(tier)
+	return _creatures.filter(func(creature: Dictionary) -> bool:
+		return EnemyFactory.stack_cost(creature, count) <= most and creature["id"] != week_creature["id"])
+
+
+# The most AI value a stack of this tier may be worth this Week.
+func _stack_worth(tier: String) -> float:
+	return float(week_creature["ai_value"]) * float(_rules.get("stacks", {}).get("max_worth", {}).get(tier, 0.0))
+
+
+## Which stack the next buy is, by the run's difficulty and Week: "red", "blue"
+## or "" for a single creature.
+func stack_tier() -> String:
+	var stacks: Dictionary = _rules.get("stacks", {})
+	var chances: Dictionary = stacks.get("chance", {}).get(Settings.difficulty, {})
+	if chances.is_empty():
+		return ""
+	var roll := Rng.randf()
+	for tier: String in ["red", "blue"]:
+		if Calendar.week < int(stacks.get("from_week", {}).get(tier, 1)):
+			continue
+		roll -= float(chances.get(tier, 0.0))
+		if roll < 0.0:
+			return tier
+	return ""
+
+
+## How many creatures a stack of this tier holds now. A blue one is always its
+## smallest. A red one grows from stacks.red_count.start for the difficulty by
+## per_week each Week after red stacks begin, and by per_plus for each level of
+## Impossible+, within the tier's limits (enemies.stacks).
+func stack_count(tier: String) -> int:
+	var limits: Array = EnemyFactory.stack_rules().get(tier, {}).get("count", [1, 1])
+	var growth: Dictionary = _rules.get("stacks", {}).get("red_count", {})
+	if tier != "red" or growth.is_empty():
+		return int(limits[0])
+	var weeks := maxi(Calendar.week - int(_rules["stacks"].get("from_week", {}).get("red", 1)), 0)
+	var need := float(growth.get("start", {}).get(Settings.difficulty, limits[0])) \
+			* pow(float(growth.get("per_week", 1.0)), weeks) \
+			* (1.0 + float(growth.get("per_plus", 0.0)) * Settings.plus_tier())
+	return clampi(roundi(need), int(limits[0]), int(limits[1]))
+
+
+## A creature for a wave on a terrain, or {} before a Week's creature is set.
+func pick(terrain: String) -> Dictionary:
+	var others := locals(terrain)
+	if others.is_empty() or Rng.randf() < float(_rules["week_share"]):
+		return week_creature
+	var weights := others.map(func(creature: Dictionary) -> float: return creature["growth"])
+	return Rng.pick_weighted(others, weights)
+
+
+## Where something of the given size enters: a random spot just outside the
+## view, on the map rather than in the mountains around it, and outside the
+## castle's walls.
+func edge_position() -> Vector2:
+	var half: Vector2 = get_viewport().get_visible_rect().size / 2.0 + Vector2.ONE * _rules["margin"]
+	var offset: Vector2
+	# While the Hero moves, some come in ahead, so fewer gather behind.
+	var moving := _hero.still_for() <= Hero.MOVING_GAP
+	if moving and Rng.randf() < float(_rules["ahead_chance"]):
+		var way := _hero.facing.rotated(deg_to_rad((Rng.randf() * 2.0 - 1.0) * float(_rules["ahead_spread"])))
+		# Where that way leaves the rectangle.
+		var reach := minf(half.x / maxf(absf(way.x), 0.001), half.y / maxf(absf(way.y), 0.001))
+		offset = way * reach
+		return _outside_walls(_hero.position + offset)
+	# Walk a random distance along the rectangle's four sides.
+	var along: float = Rng.randf() * (half.x + half.y) * 4.0
+	if along < half.x * 2.0:
+		offset = Vector2(along - half.x, -half.y)
+	elif along < half.x * 4.0:
+		offset = Vector2(along - half.x * 3.0, half.y)
+	elif along < half.x * 4.0 + half.y * 2.0:
+		offset = Vector2(-half.x, along - half.x * 4.0 - half.y)
+	else:
+		offset = Vector2(half.x, along - half.x * 4.0 - half.y * 3.0)
+	return _outside_walls(_hero.position + offset)
+
+
+# Never inside the castle's walls: pushed out away from its middle.
+func _outside_walls(at: Vector2) -> Vector2:
+	if map != null:
+		at = map.mirror_inside(at, _hero.position)
+	var ground := map.siege_ground if map != null else null
+	return ground.outside_point(at) if ground != null else at
+
+
+# Sends each wave that is due, and now and then brings back enemies left far behind.
+func _process(_delta: float) -> void:
+	# Tactics holds waves back only while the Hero stands still; riding, they
+	# keep coming, frozen like the rest.
+	var now := GameClock.now()
+	if Tactics.frozen() and (_hero == null or _hero.still_for() > Hero.MOVING_GAP):
+		_next_at += maxf(now - _last_now, 0.0)
+	_last_now = now
+	# Waves are timed from the previous wave's due time, so frame rate has no say.
+	while GameClock.now() >= _next_at:
+		_next_at += interval()
+		_wave()
+	if GameClock.now() >= _next_relocate:
+		_next_relocate = GameClock.now() + float(_rules["relocate_interval"])
+		_relocate_left_behind()
+
+
+## Wave enemies the Hero has left far out of view come back in at a new spot
+## just off screen, as new ones enter. The castle's garrison keeps its posts,
+## and a bank's guard stays tied to its bank.
+func _relocate_left_behind() -> void:
+	if _hero == null or not _hero.is_alive():
+		return
+	var half: Vector2 = get_viewport().get_visible_rect().size / 2.0 + Vector2.ONE * float(_rules["relocate_margin"])
+	for creature in SpatialGrid.all():
+		if not creature.is_alive() or creature.behavior == null or creature.behavior is GarrisonBehavior \
+				or creature.behavior is BankGuardBehavior:
+			continue
+		var away := (creature.position - _hero.position).abs()
+		if away.x > half.x or away.y > half.y:
+			creature.move_to(edge_position())
+
+
+## Weeks into overtime: past the end of Month overtime.after_month (a game set
+## to last longer than that), 0 before. Waves come more often and bigger each.
+func overtime_weeks() -> int:
+	var overtime: Dictionary = _rules.get("overtime", {})
+	if overtime.is_empty():
+		return 0
+	return maxi(Calendar.week - int(overtime["after_month"]) * Calendar.WEEKS_PER_MONTH, 0)
+
+
+## Seconds between waves, shorter each Week of overtime.
+func interval() -> float:
+	if pandora:
+		return float(_rules["pandora"]["interval"])
+	var weeks := overtime_weeks()
+	if weeks == 0:
+		return float(_rules["interval"])
+	var overtime: Dictionary = _rules["overtime"]
+	return maxf(float(_rules["interval"]) * pow(float(overtime["interval_mult_per_week"]), weeks),
+			float(overtime["min_interval"]))
+
+
+## How many enemies may be out at once, more in overtime.
+func max_alive() -> int:
+	if pandora:
+		return int(_rules["pandora"]["max_alive"])
+	var weeks := overtime_weeks()
+	if weeks == 0:
+		return int(_rules["max_alive"])
+	var overtime: Dictionary = _rules["overtime"]
+	return mini(int(_rules["max_alive"]) + int(overtime["max_alive_per_week"]) * weeks, int(overtime["max_alive_cap"]))
+
+
+## The AI value a wave may spend in a Week (spawner.wave_budget), on the run's
+## difficulty: it moves along the list as the Weeks' aims do (week_pace), and
+## past its end grows by wave_budget_after of the last entry each step.
+func wave_budget(week: int) -> float:
+	var budgets: Array = _rules.get("wave_budget", [])
+	if budgets.is_empty():
+		return 0.0
+	var pace := float(_rules.get("week_pace", {}).get(Settings.difficulty, 1.0))
+	var step := floori((week - 1) * pace + 0.0001)
+	var last := budgets.size() - 1
+	if step <= last:
+		return float(budgets[maxi(step, 0)])
+	return float(budgets[last]) * (1.0 + float(_rules.get("wave_budget_after", 0.0)) * (step - last))
+
+
+# One wave: Pandora's horde if the Box is open, then creatures bought with the
+# Week's budget (scaled by overtime, the difficulty and the castle's share).
+func _wave() -> void:
+	if week_creature.is_empty():
+		return
+	var overtime := 1.0
+	if overtime_weeks() > 0:
+		overtime += float(_rules["overtime"]["count_per_week"]) * overtime_weeks()
+	if pandora:
+		_horde(map.terrain_of(map.cell_at(_hero.position)))
+	_buy(wave_budget(Calendar.week) * overtime * Settings.difficulty_multipliers().get("spawn_rate", 1.0)
+			* float(share.call()), map.terrain_of(map.cell_at(_hero.position)))
+
+
+# Pandora's Box's horde: per_wave creatures of the terrain, up to max_alive,
+# some as stacks. They cost no budget.
+func _horde(terrain: String) -> void:
+	for i in int(_rules["pandora"]["per_wave"]):
+		if SpatialGrid.count() >= max_alive():
+			return
+		var stack := _stack_of(horde_stack_tier())
+		if not stack.is_empty():
+			_spawn.call(stack["stats"], edge_position())
+			continue
+		var raw := pick(terrain)
+		if raw.is_empty():
+			return
+		_spawn.call(EnemyFactory.create(raw), edge_position())
+
+
+# Spends a wave's budget on creatures for a terrain: each costs its AI value.
+# The last one may be bought on credit, which later waves pay off before more
+# come.
+func _buy(budget: float, terrain: String) -> void:
+	_owed += budget
+	while _owed > 0.0:
+		if SpatialGrid.count() >= max_alive():
+			_owed = 0.0
+			return
+		if _buy_stack():
+			continue
+		var raw := pick(terrain)
+		if raw.is_empty():
+			return
+		_owed -= maxf(float(raw["ai_value"]), 1.0)
+		_spawn.call(EnemyFactory.create(raw), edge_position())
+
+
+# Buys a stack in place of a single creature when the roll says so and there is
+# a creature weak enough. A red stack too dear for this Week comes smaller,
+# made of the weakest creature. False when none was bought.
+func _buy_stack() -> bool:
+	var stack := _stack_of(stack_tier())
+	if stack.is_empty():
+		return false
+	_owed -= float(stack["cost"])
+	_spawn.call(stack["stats"], edge_position())
+	return true
+
+
+## Which stack the horde's next creature is (pandora.stacks): "red", "blue" or
+## "" for a single creature, by horde_stack_chance().
+func horde_stack_tier() -> String:
+	var roll := Rng.randf()
+	for tier: String in ["red", "blue"]:
+		roll -= horde_stack_chance(tier)
+		if roll < 0.0:
+			return tier
+	return ""
+
+
+## The chance that the horde's next creature is a stack of the tier: from its
+## "slow" value with no enemy defeated lately to its "fast" one at pace_full
+## defeats a second (pandora.stacks).
+func horde_stack_chance(tier: String) -> float:
+	var stacks: Dictionary = _rules.get("pandora", {}).get("stacks", {})
+	if stacks.is_empty():
+		return 0.0
+	var chance: Dictionary = stacks.get(tier, {})
+	var share := clampf(defeat_pace() / maxf(float(stacks["pace_full"]), 0.1), 0.0, 1.0)
+	return lerpf(float(chance.get("slow", 0.0)), float(chance.get("fast", 0.0)), share)
+
+
+## Enemies the Hero has defeated a second, over pandora.stacks.pace_seconds.
+func defeat_pace() -> float:
+	var seconds := float(_rules.get("pandora", {}).get("stacks", {}).get("pace_seconds", 10.0))
+	var since := GameClock.now() - seconds
+	while not _defeats.is_empty() and _defeats[0] < since:
+		_defeats.pop_front()
+	return _defeats.size() / maxf(seconds, 0.1)
+
+
+# Notes each defeat for the Hero's pace (Pandora's stacks).
+func _on_creature_died(_creature_id: String, _at: Vector2, _xp: int) -> void:
+	_defeats.append(GameClock.now())
+	defeat_pace()  # Drops the old ones, so the list stays short.
+
+
+# A stack of the tier as {stats, cost}, or {} for none ("" or no creature weak
+# enough).
+func _stack_of(tier: String) -> Dictionary:
+	if tier.is_empty():
+		return {}
+	var count := stack_count(tier)
+	var weaker := stack_creatures(tier, count)
+	if weaker.is_empty() and tier == "red":
+		var weakest := 0.0
+		for creature: Dictionary in _creatures:
+			if creature["id"] != week_creature["id"]:
+				var worth := maxf(float(creature["ai_value"]), 1.0)
+				weakest = worth if weakest == 0.0 else minf(weakest, worth)
+		var least := int(EnemyFactory.stack_rules().get(tier, {}).get("count", [1, 1])[0])
+		count = floori(_stack_worth(tier) / maxf(weakest, 1.0))
+		if count < least:
+			return {}
+		weaker = stack_creatures(tier, count)
+	if weaker.is_empty():
+		return {}
+	var raw: Dictionary = weaker[Rng.randi_range(0, weaker.size() - 1)]
+	var stats := EnemyFactory.create_stack(raw, tier, count, week_creature)
+	if stats.is_empty():
+		return {}
+	return {"stats": stats, "cost": EnemyFactory.stack_cost(raw, count)}

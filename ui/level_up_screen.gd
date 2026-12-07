@@ -1,0 +1,416 @@
+extends Control
+## One level-up, laid out as HoMM3's window: the Hero, the primary skill gained
+## and the choices as pictures. Left and right move between them, and Space, Enter,
+## E or F takes one; with the mouse, click one and then the check mark. A choice
+## must be made, so it can't be cancelled. Set it up before adding it, with one
+## offer at least: with none, the run shows no window.
+##
+## With research from the Hero's Town's Mage Guild it also has Reroll and Banish
+## (their keys: level_up_reroll and level_up_banish), which ask the run for other
+## skills in place of those shown; the run answers with show_offers().
+
+signal chosen(offer: Dictionary)
+## The selected card's index: the run draws all the skills again, or only that one.
+signal reroll_requested(index: int)
+signal banish_requested(index: int)
+
+const PRIMARY_NAMES := {
+	"attack": "Attack", "defense": "Defense", "spell_power": "Spell Power", "knowledge": "Knowledge",
+}
+const BACKGROUND := "ui/level_up_bg"
+const WINDOW := Vector2(385, 470)
+## Its places are in data/window_layouts.json (WindowLayout), window "level_up".
+const LAYOUT := "level_up"
+
+## Where things are on the window's art.
+static var TITLE: Rect2:
+	get: return WindowLayout.rect(LAYOUT, "title")
+static var PORTRAIT: Rect2:
+	get: return WindowLayout.rect(LAYOUT, "portrait")
+static var LEVEL_LINE: Rect2:
+	get: return WindowLayout.rect(LAYOUT, "level_line")
+static var PRIMARY_ICON: Rect2:
+	get: return WindowLayout.rect(LAYOUT, "primary_icon")
+static var PRIMARY_LINE: Rect2:
+	get: return WindowLayout.rect(LAYOUT, "primary_line")
+static var PROMPT: Rect2:
+	get: return WindowLayout.rect(LAYOUT, "prompt")
+const CHOICES_TOP := 311.0
+static var CHOICE_BOX: Vector2:
+	get: return WindowLayout.size(LAYOUT, "choice_box")
+const CHOICE_SPACING := 116.0
+const CHOICE_NAME_HEIGHT := 34.0
+const OR_WIDTH := 24.0
+static var OK: Rect2:
+	get: return WindowLayout.rect(LAYOUT, "ok")
+static var REROLL_BUTTON: Rect2:
+	get: return WindowLayout.rect(LAYOUT, "reroll_button")
+static var BANISH_BUTTON: Rect2:
+	get: return WindowLayout.rect(LAYOUT, "banish_button")
+## The check mark button's art, whose leather Reroll and Banish are cut from:
+## the columns left of the check, laid side by side, between its two ends.
+const OK_ART := "ui/ok_"
+const OK_LEATHER := Rect2i(4, 0, 14, 30)
+const OK_END := 4
+## show_offers' effects, and what each sounds like.
+const REROLL := "reroll"
+const BANISH := "banish"
+const EFFECT_SOUNDS := {REROLL: "sfx/scroll", BANISH: "sfx/magic_resist"}
+## How far outside its picture an Ultimate choice's golden frame stands.
+const ULTIMATE_FRAME := 3.0
+
+var _hero: Hero
+var _level := 1
+var _primary := ""
+var _offers: Array = []
+var _armed := false
+var _selected := 0
+var _cards: Array[ChoiceIcon] = []
+var _ok: HommButton
+## Shown only with the research; greyed with none left or no skill selected.
+var reroll_button: HommButton
+var banish_button: HommButton
+## From the run: {rerolls, banishes, can_reroll, can_banish, single}.
+var _charges: Dictionary = {}
+var _window_art: Control
+## The pictures of cards rerolled or banished, while they are still going.
+var leaving_cards: Array[TextureRect] = []
+## The golden frames round the choices that reach Ultimate, by card index.
+var ultimate_frames: Dictionary[int, ReferenceRect] = {}
+## The cards and their words, rebuilt by show_offers().
+var _choices: Control
+
+
+## Who levelled, to which level, the primary skill gained ("" for none) and the choices.
+func setup(hero: Hero, level: int, primary: String, offers: Array) -> void:
+	_hero = hero
+	_level = level
+	_primary = primary
+	_offers = offers
+
+
+## The choice now selected.
+func selected() -> Dictionary:
+	return _offers[_selected]
+
+
+## How many rerolls and banishes are left, and whether the Town has them at all
+## (Run._level_charges()).
+func set_charges(charges: Dictionary) -> void:
+	_charges = charges
+	if is_node_ready():
+		_show_charges()
+
+
+## Other choices in place of those shown, after a reroll or banish. effect
+## (REROLL or BANISH) shows the cards at the indexes in which going: a
+## rerolled one turns over into the new one, a banished one burns away.
+func show_offers(offers: Array, effect := "", which: Array = []) -> void:
+	var leaving: Array = []
+	for i: int in which:
+		if i >= 0 and i < _cards.size() and i < _offers.size():
+			leaving.append([i, AssetDB.get_texture(_offers[i]["icon"]), _cards[i].position])
+	_offers = offers
+	_build_choices()
+	if effect.is_empty() or leaving.is_empty():
+		return
+	AudioDB.play_sfx(EFFECT_SOUNDS.get(effect, "sfx/button"))
+	for entry: Array in leaving:
+		_play_leaving(effect, entry[0], entry[1], entry[2])
+
+
+# The old card's picture goes its way over the new card, which comes in after.
+func _play_leaving(effect: String, index: int, picture: Texture2D, at: Vector2) -> void:
+	var feel: Dictionary = JsonFile.feel("level_up")
+	var ghost := TextureRect.new()
+	ghost.texture = picture
+	ghost.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	ghost.position = at
+	ghost.size = CHOICE_BOX
+	ghost.pivot_offset = CHOICE_BOX / 2.0
+	ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_window_art.add_child(ghost)
+	leaving_cards.append(ghost)
+	var card: ChoiceIcon = _cards[index] if index < _cards.size() else null
+	if card != null:
+		card.pivot_offset = CHOICE_BOX / 2.0
+	var out := ghost.create_tween().set_parallel()
+	var seconds: float
+	if effect == BANISH:
+		seconds = float(feel["banish_seconds"])
+		var burnt: Color = theme.get_color("town_unaffordable", "UIKit")
+		burnt.a = 0.0
+		out.tween_property(ghost, "modulate", burnt, seconds).set_ease(Tween.EASE_IN)
+		out.tween_property(ghost, "scale", Vector2.ONE * float(feel["banish_scale"]), seconds).set_ease(Tween.EASE_IN)
+		out.tween_property(ghost, "rotation", float(feel["banish_turn"]), seconds).set_ease(Tween.EASE_IN)
+		out.tween_property(ghost, "position:y", at.y - float(feel["banish_rise"]), seconds)
+		if card != null:
+			card.modulate.a = 0.0
+			card.create_tween().tween_property(card, "modulate:a", 1.0, seconds / 2.0).set_delay(seconds / 2.0)
+	else:
+		seconds = float(feel["reroll_seconds"])
+		out.tween_property(ghost, "scale:x", 0.0, seconds / 2.0).set_ease(Tween.EASE_IN)
+		if card != null:
+			card.scale.x = 0.0
+			card.create_tween().tween_property(card, "scale:x", 1.0, seconds / 2.0).set_delay(seconds / 2.0) \
+					.set_ease(Tween.EASE_OUT)
+	out.chain().tween_callback(func() -> void:
+		leaving_cards.erase(ghost)
+		ghost.queue_free())
+
+
+# Lays out the window: the Hero, the level and primary skill, OK, Reroll and
+# Banish, and the choices; a key held from play can't pick at once.
+func _ready() -> void:
+	var center := UIKit.center_window(self)
+	var window := _window()
+	center.add_child(window)
+
+	var data := HeroData.find(_hero.hero_id)
+	var hero_name: String = data.get("name", _hero.hero_id.capitalize())
+	var class_title: String = LevelUpPool.class_of(_hero).get("name", "")
+	_label(window, TITLE, GameText.line(GameText.GENERAL, "level_up_title", "%s rises a level.") % hero_name)
+	_picture(window, PORTRAIT, "hero/%s/portrait" % _hero.hero_id)
+	_label(window, LEVEL_LINE, GameText.line(GameText.GENERAL, "level_up_line", "%s: level %d %s.") % [hero_name, _level, class_title])
+	if not _primary.is_empty():
+		_picture(window, PRIMARY_ICON, "ui/primary/" + _primary)
+		_label(window, PRIMARY_LINE, "%s +1" % PRIMARY_NAMES.get(_primary, _primary))
+
+	_label(window, PROMPT, UIText.t("Your hero may learn the following:"), &"HommOutlinedLabel", true)
+	_window_art = window
+
+	_ok = _ok_button()
+	# For the mouse only: keys take a choice from its picture.
+	_ok.focus_mode = Control.FOCUS_NONE
+	_ok.position = OK.position
+	_ok.size = OK.size
+	_ok.pressed.connect(func() -> void: _choose(_offers[_selected]))
+	window.add_child(_ok)
+	reroll_button = _charge_button(REROLL_BUTTON)
+	reroll_button.pressed.connect(func() -> void: reroll_requested.emit(_selected))
+	banish_button = _charge_button(BANISH_BUTTON)
+	banish_button.pressed.connect(func() -> void: banish_requested.emit(_selected))
+
+	_build_choices()
+	# A key still held from play mustn't pick one.
+	get_tree().create_timer(JsonFile.feel("level_up")["arm_seconds"], true).timeout.connect(func() -> void: _armed = true)
+
+
+# The cards, their names and the "or" between them, for the offers as they are now.
+func _build_choices() -> void:
+	if _choices != null:
+		_window_art.remove_child(_choices)
+		_choices.queue_free()
+	_choices = Control.new()
+	_choices.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_choices.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_window_art.add_child(_choices)
+	_cards.clear()
+	ultimate_frames.clear()
+	for i in _offers.size():
+		var offer: Dictionary = _offers[i]
+		var middle := WINDOW.x / 2.0 + (i - (_offers.size() - 1) / 2.0) * CHOICE_SPACING
+		var card := ChoiceIcon.new(AssetDB.get_texture(offer["icon"]), CHOICE_BOX)
+		card.position = Vector2(roundf(middle - CHOICE_BOX.x / 2.0), CHOICES_TOP)
+		card.focus_entered.connect(_select.bind(i))
+		card.pressed.connect(_select.bind(i))
+		card.gui_input.connect(_on_card_input.bind(card, i))
+		InfoPopup.attach(card, InfoCards.offer.bind(offer, _hero))
+		_choices.add_child(card)
+		_cards.append(card)
+		var level_name := _level_name(offer)
+		var name_line: String = offer["name"] if level_name.is_empty() else "%s\n%s" % [level_name, offer["name"]]
+		var name_top := CHOICES_TOP + CHOICE_BOX.y + 2.0
+		var words := _label(_choices, Rect2(middle - CHOICE_SPACING / 2.0, name_top, CHOICE_SPACING, CHOICE_NAME_HEIGHT),
+				name_line, &"HommOutlinedLabel")
+		if int(offer.get("to", 0)) > Ultimate.BASE_LEVELS:
+			words.add_theme_color_override("font_color", theme.get_color("font_color", "HommHeading"))
+			ultimate_frames[i] = _ultimate_frame(card)
+		if i > 0:
+			_label(_choices, Rect2(middle - CHOICE_SPACING / 2.0 - OR_WIDTH / 2.0, CHOICES_TOP, OR_WIDTH,
+					CHOICE_BOX.y), "or")
+	_link_focus()
+	_selected = clampi(_selected, 0, _cards.size() - 1)
+	_cards[_selected].grab_focus()
+	_select(_selected)
+
+
+# A choice that reaches Ultimate stands out: a golden frame round its picture
+# that glows and dims, and its words in gold.
+func _ultimate_frame(card: ChoiceIcon) -> ReferenceRect:
+	var frame := ReferenceRect.new()
+	frame.editor_only = false
+	frame.border_width = 2.0
+	frame.border_color = theme.get_color("font_color", "HommHeading")
+	frame.position = card.position - Vector2.ONE * ULTIMATE_FRAME
+	frame.size = CHOICE_BOX + Vector2.ONE * ULTIMATE_FRAME * 2.0
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_choices.add_child(frame)
+	var feel: Dictionary = JsonFile.feel("level_up")
+	var glow := frame.create_tween().set_loops()
+	glow.tween_property(frame, "modulate:a", float(feel["ultimate_dim"]), float(feel["ultimate_pulse_seconds"]) / 2.0)
+	glow.tween_property(frame, "modulate:a", 1.0, float(feel["ultimate_pulse_seconds"]) / 2.0)
+	return frame
+
+
+# For the mouse only, like OK: keys reroll and banish from a card.
+func _charge_button(rect: Rect2) -> HommButton:
+	var button := HommButton.new()
+	button.focus_mode = Control.FOCUS_NONE
+	var normal := _leather("normal", int(rect.size.x))
+	if normal != null:
+		var pressed_box := _leather("pressed", int(rect.size.x))
+		button.add_theme_stylebox_override("normal", normal)
+		button.add_theme_stylebox_override("disabled", normal)
+		button.add_theme_stylebox_override("hover", _leather("hover", int(rect.size.x)))
+		button.add_theme_stylebox_override("pressed", pressed_box)
+		button.add_theme_stylebox_override("hover_pressed", pressed_box)
+		button.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+		for color: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+			button.add_theme_color_override(color, theme.get_color("font_color", "HommHeading"))
+	button.custom_minimum_size = rect.size
+	button.position = rect.position
+	button.size = rect.size
+	_window_art.add_child(button)
+	return button
+
+
+# The check mark button's picture for a state, without its check, at a width;
+# null without the art (or without a renderer to read it from).
+func _leather(state: String, width: int) -> StyleBoxTexture:
+	if not AssetDB.has_texture(OK_ART + state):
+		return null
+	var source := AssetDB.get_texture(OK_ART + state).get_image()
+	if source == null or source.is_empty():
+		return null
+	if source.is_compressed():
+		source.decompress()
+	source.convert(Image.FORMAT_RGBA8)
+	var image := Image.create(width, source.get_height(), false, Image.FORMAT_RGBA8)
+	for x in range(0, width, OK_LEATHER.size.x):
+		image.blit_rect(source, OK_LEATHER, Vector2i(x, 0))
+	var ends := Vector2i(OK_END, source.get_height())
+	image.blit_rect(source, Rect2i(Vector2i.ZERO, ends), Vector2i.ZERO)
+	image.blit_rect(source, Rect2i(Vector2i(source.get_width() - OK_END, 0), ends), Vector2i(width - OK_END, 0))
+	var box := StyleBoxTexture.new()
+	box.texture = ImageTexture.create_from_image(image)
+	return box
+
+
+# Reroll and Banish: shown with the research, with what is left, greyed when
+# they can't be used on the card selected.
+func _show_charges() -> void:
+	var skill: bool = _selected < _offers.size() and _offers[_selected]["kind"] == "skill"
+	var any_skill := _offers.any(func(offer: Dictionary) -> bool: return offer["kind"] == "skill")
+	var rerolls := int(_charges.get("rerolls", 0))
+	var banishes := int(_charges.get("banishes", 0))
+	reroll_button.visible = _charges.get("can_reroll", false)
+	reroll_button.text = "Reroll (%d)" % rerolls
+	reroll_button.disabled = rerolls <= 0 or not (skill if _charges.get("single", false) else any_skill)
+	banish_button.visible = _charges.get("can_banish", false)
+	banish_button.text = "Banish (%d)" % banishes
+	banish_button.disabled = banishes <= 0 or not skill
+
+
+# The level an offer would reach, or "" for one without levels.
+func _level_name(offer: Dictionary) -> String:
+	var to := int(offer.get("to", 0))
+	return LevelUpPool.LEVEL_NAMES[to - 1] if to > 0 and not offer.get("name_only", false) else ""
+
+
+# Swallowed so the run's leave prompt doesn't open over the choice.
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel") or event.is_action_pressed("pause"):
+		get_viewport().set_input_as_handled()
+
+
+# Frames that card; Reroll and Banish follow it.
+func _select(index: int) -> void:
+	_selected = index
+	for i in _cards.size():
+		_cards[i].set_chosen(i == index)
+	_show_charges()
+
+
+# Handled here, before the button would take Space or Enter as a click.
+func _on_card_input(event: InputEvent, card: ChoiceIcon, index: int) -> void:
+	if event.is_action_pressed("ui_accept") or event.is_action_pressed("level_up_pick"):
+		card.accept_event()
+		_select(index)
+		if _armed:
+			AudioDB.play_sfx("sfx/button")
+		_choose(_offers[index])
+	elif event.is_action_pressed("level_up_reroll") or event.is_action_pressed("level_up_banish"):
+		card.accept_event()
+		_select(index)
+		var button := reroll_button if event.is_action_pressed("level_up_reroll") else banish_button
+		if _armed and button.visible and not button.disabled:
+			button.pressed.emit()
+
+
+# Answers once, after the short wait.
+func _choose(offer: Dictionary) -> void:
+	if _armed:
+		_armed = false
+		chosen.emit(offer)
+
+
+# The window's art, or a plain panel without it.
+func _window() -> Control:
+	var window: Control
+	if AssetDB.has_texture(BACKGROUND):
+		var art := TextureRect.new()
+		art.texture = AssetDB.get_texture(BACKGROUND)
+		window = art
+	else:
+		window = Panel.new()
+		window.theme_type_variation = &"HommWindow"
+		window.add_theme_stylebox_override("panel", theme.get_stylebox("panel", "HommWindow"))
+	window.custom_minimum_size = WINDOW
+	return window
+
+
+# A centred label in a rect.
+func _label(parent: Control, rect: Rect2, text: String, variation := &"", wrap := false) -> Label:
+	var label := Label.new()
+	# Before the size, or a long line widens the label.
+	if wrap:
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.text = text
+	label.theme_type_variation = variation
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.position = rect.position
+	label.size = rect.size
+	parent.add_child(label)
+	return label
+
+
+# A picture fitted into a rect.
+func _picture(parent: Control, rect: Rect2, id: String) -> void:
+	var picture := TextureRect.new()
+	picture.texture = AssetDB.get_texture(id)
+	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	picture.position = rect.position
+	picture.size = rect.size
+	parent.add_child(picture)
+
+
+# The check mark button, or OK without its art.
+func _ok_button() -> HommButton:
+	if AssetDB.has_texture("ui/ok_normal"):
+		return HommImageButton.new("ui/ok")
+	var button := HommButton.new("OK")
+	button.custom_minimum_size = OK.size
+	return button
+
+
+# Left and right step along the cards; up and down stay put.
+func _link_focus() -> void:
+	for i in _cards.size():
+		var card := _cards[i]
+		card.focus_neighbor_left = card.get_path_to(_cards[maxi(i - 1, 0)])
+		card.focus_neighbor_right = card.get_path_to(_cards[mini(i + 1, _cards.size() - 1)])
+		card.focus_neighbor_top = NodePath(".")
+		card.focus_neighbor_bottom = NodePath(".")

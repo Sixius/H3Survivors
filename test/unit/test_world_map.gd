@@ -1,0 +1,225 @@
+extends GutTest
+## What a run's map is made of.
+
+var map: WorldMap
+
+
+func before_all() -> void:
+	map = WorldMap.new()
+	map.generate(5, "dirt")
+
+
+func test_the_same_seed_makes_the_same_map() -> void:
+	var again := WorldMap.new()
+	again.generate(5, "dirt")
+	assert_eq(again.scenery, map.scenery)
+	var different := 0
+	for cell in _cells():
+		if again.terrain_of(cell) != map.terrain_of(cell) or again.road_of(cell) != map.road_of(cell):
+			different += 1
+	assert_eq(different, 0)
+
+
+func test_the_hero_starts_on_their_own_ground_clear_of_scenery() -> void:
+	var middle := map.cell_at(Vector2.ZERO)
+	assert_eq(map.terrain_of(middle), "dirt")
+	assert_eq(map.cover_of(middle), "")
+	assert_eq(map.road_of(middle), "cobble")
+
+
+func test_roads_are_one_network_and_stay_clear() -> void:
+	var roads: Array[Vector2i] = []
+	for cell in _cells():
+		if not map.road_of(cell).is_empty():
+			roads.append(cell)
+			assert_eq(map.cover_of(cell), "", "scenery on the road at %s" % cell)
+	var reached := {map.cell_at(Vector2.ZERO): true}
+	var waiting: Array = reached.keys()
+	while not waiting.is_empty():
+		var cell: Vector2i = waiting.pop_back()
+		for side: Vector2i in [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]:
+			if not reached.has(cell + side) and not map.road_of(cell + side).is_empty():
+				reached[cell + side] = true
+				waiting.append(cell + side)
+	assert_gt(roads.size(), map.size)
+	assert_eq(reached.size(), roads.size())
+
+
+func test_roads_speed_and_scenery_slows() -> void:
+	var found: Dictionary = {}
+	for cell in _cells():
+		var factor := map.speed_factor(map.middle_of(cell))
+		var kind := "road" if not map.road_of(cell).is_empty() else map.cover_of(cell)
+		found[kind] = found.get(kind, 0) + 1
+		match kind:
+			"road": assert_gt(factor, 1.0)
+			"": assert_eq(factor, 1.0)
+			_: assert_between(factor, 0.1, 0.99)
+	assert_gt(found.get("forest", 0), 2000)
+	assert_gt(found.get("mountain", 0), 1000)
+
+
+func test_scenery_pieces_cover_their_own_kind() -> void:
+	var rules: Dictionary = JsonFile.load_field(WorldMap.BALANCE_PATH, "map")
+	assert_gt(map.scenery.size(), 500)
+	for piece: Dictionary in map.scenery:
+		var rect: Rect2i = piece["rect"]
+		assert_true(rules["scenery"]["speed"].has(piece["kind"]), "kind %s" % piece["kind"])
+		var covered := 0
+		for y in range(rect.position.y, rect.end.y):
+			for x in range(rect.position.x, rect.end.x):
+				if map.cover_of(Vector2i(x, y)) == piece["kind"]:
+					covered += 1
+		assert_gt(covered, 0, "%s at %s covers nothing of its own" % [piece["id"], rect])
+
+
+func test_mountains_surround_the_map_and_slow_by_nine_tenths() -> void:
+	var rules: Dictionary = JsonFile.load_field(WorldMap.BALANCE_PATH, "map")
+	var outside := map.bounds.position - Vector2.ONE * map.tile
+	assert_almost_eq(map.speed_factor(outside), 0.1, 0.001)
+	var farthest := map.clamp_to_edge(map.bounds.position - Vector2.ONE * 10000.0)
+	assert_eq(farthest, map.bounds.position - Vector2.ONE * float(rules["edge"]["depth"]) * map.tile)
+	map.lay_edge(8)
+	assert_gt(map.edge_scenery.size(), map.size)
+	var on_the_map := 0
+	for piece: Dictionary in map.edge_scenery:
+		var rect: Rect2i = piece["rect"]
+		assert_eq(piece["kind"], "mountain")
+		# A picture's bottom right corner is its tiles', so none lies wholly inside.
+		if Rect2i(Vector2i.ZERO, Vector2i.ONE * map.size).encloses(rect):
+			on_the_map += 1
+	assert_eq(on_the_map, 0)
+
+
+func test_points_are_kept_on_the_map() -> void:
+	var beyond := map.bounds.end + Vector2.ONE * 100.0
+	assert_true(map.bounds.has_point(map.clamp_inside(beyond, 8.0)))
+	assert_true(map.bounds.has_point(map.mirror_inside(beyond, map.bounds.end - Vector2.ONE * 200.0)))
+
+
+func test_the_castle_lies_far_out_on_cleared_grass_with_a_road_to_each_gate() -> void:
+	assert_true(map.has_siege())
+	var rules := JsonFile.load_dict(WorldMap.SIEGE_PATH)
+	var start := map.cell_at(Vector2.ZERO)
+	var distance: Array = rules["distance"]
+	var far := Vector2(map.siege.get_center() - start).length() / (map.size / 2.0)
+	assert_between(far, distance[0] - 0.1, distance[1] + 0.1)
+	var gates := map.siege_gates()
+	assert_eq(gates.size(), 2)
+	assert_lt(gates[0].x, map.siege.get_center().x, "a gate on the west")
+	assert_gt(gates[1].x, map.siege.get_center().x, "a gate on the east")
+	for gate in gates:
+		assert_true(map.siege.grow(1).has_point(gate), "the gate is at the castle")
+		assert_eq(map.road_of(gate), rules["road"])
+	var rows := gates.map(func(gate: Vector2i) -> int: return gate.y)
+	for cell in _cells():
+		if not map.in_siege(cell):
+			continue
+		assert_eq(map.cover_of(cell), "", "scenery in the castle's patch at %s" % cell)
+		assert_eq(map.terrain_of(cell), "grass")
+		# Only the roads to the gates run into the patch, and not through the castle.
+		if not map.road_of(cell).is_empty():
+			assert_true(cell.y in rows and (cell.x <= gates[0].x or cell.x >= gates[1].x),
+					"a road through the castle at %s" % cell)
+
+
+func test_catapult_sites_lie_on_cleared_grass_three_a_side() -> void:
+	var sites := map.catapult_sites()
+	assert_eq(sites.size(), 6)
+	var middle := map.siege_point(Vector2(JsonFile.load_dict(WorldMap.SIEGE_PATH)["mirror_x"], 0.0)).x
+	for i in sites.size():
+		var cell := map.cell_at(sites[i])
+		assert_true(map.in_siege(cell), "site %d on the cleared patch" % i)
+		assert_eq(map.cover_of(cell), "", "no scenery on site %d" % i)
+		assert_eq(sites[i].x < middle, i < 3, "sites 0 to 2 west, 3 to 5 east")
+
+
+func test_the_castle_spot_is_the_same_for_the_same_seed_and_differs_by_seed() -> void:
+	var again := WorldMap.new()
+	again.generate(5, "dirt")
+	assert_eq(again.siege, map.siege)
+	var other := WorldMap.new()
+	other.generate(6, "dirt")
+	assert_ne(other.siege, map.siege)
+
+
+# Every tile of the map, row by row.
+func _cells() -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	for y in map.size:
+		for x in map.size:
+			cells.append(Vector2i(x, y))
+	return cells
+
+
+func test_every_tile_has_a_homm3_edge_tile_outside_the_castle() -> void:
+	var keep := map.siege.grow(1) if map.has_siege() else Rect2i()
+	var left := 0
+	for cell in _cells():
+		if not keep.has_point(cell) and TerrainEdges.shape(map.foreign_around(cell))[0] == TerrainEdges.INVALID:
+			left += 1
+	assert_eq(left, 0)
+
+
+func test_edge_shapes_and_their_mirrors() -> void:
+	var edges := TerrainEdges
+	assert_eq(edges.shape(0), [edges.PLAIN, false, false])
+	assert_eq(edges.shape(edges.L | edges.TL | edges.BL), [edges.LEFT, false, false])
+	assert_eq(edges.shape(edges.R), [edges.LEFT, true, false])
+	assert_eq(edges.shape(edges.B | edges.BR), [edges.TOP, false, true])
+	assert_eq(edges.shape(edges.T | edges.L | edges.TL), [edges.OUTER, false, false])
+	assert_eq(edges.shape(edges.B | edges.R | edges.BR), [edges.OUTER, true, true])
+	assert_eq(edges.shape(edges.TL), [edges.INNER, true, true])
+	assert_eq(edges.shape(edges.TR | edges.BL), [edges.OPPOSITE, true, false])
+	# A strip one tile wide, and an edge with a notch beside it.
+	assert_eq(edges.shape(edges.L | edges.R)[0], edges.INVALID)
+	assert_eq(edges.shape(edges.T | edges.BR)[0], edges.INVALID)
+
+
+func test_sand_has_no_edges_and_dirt_frays_only_into_sand() -> void:
+	var seen: Dictionary = {}
+	for cell in _cells():
+		var terrain := map.terrain_of(cell)
+		if terrain == TerrainEdges.SAND:
+			seen[terrain] = true
+			assert_eq(map.foreign_around(cell), 0, "sand at %s" % cell)
+		elif terrain == TerrainEdges.DIRT:
+			seen[terrain] = true
+			var sandy := 0
+			for i in TerrainEdges.AROUND.size():
+				if map.terrain_of(cell + TerrainEdges.AROUND[i]) == TerrainEdges.SAND:
+					sandy |= 1 << i
+			assert_eq(map.foreign_around(cell), sandy, "dirt at %s" % cell)
+			assert_true(map.edges_on_sand(cell))
+	assert_true(seen.has(TerrainEdges.DIRT), "dirt on the map")
+
+
+func test_edges_fray_into_sand_only_where_sand_is_all_they_meet() -> void:
+	var checked := 0
+	for cell in _cells():
+		var terrain := map.terrain_of(cell)
+		if terrain in [TerrainEdges.SAND, TerrainEdges.DIRT] or map.foreign_around(cell) == 0:
+			continue
+		var only_sand := true
+		for side in TerrainEdges.AROUND:
+			var other := map.terrain_of(cell + side)
+			if other != terrain and other != TerrainEdges.SAND:
+				only_sand = false
+		assert_eq(map.edges_on_sand(cell), only_sand, "%s at %s" % [terrain, cell])
+		checked += 1
+	assert_gt(checked, 0)
+
+
+func test_things_are_laid_beside_a_road_never_on_it() -> void:
+	var tried := 0
+	for cell in _cells():
+		if map.road_of(cell).is_empty():
+			continue
+		tried += 1
+		var spot := map.open_spot(map.middle_of(cell))
+		var landed := map.cell_at(spot)
+		assert_eq(map.road_of(landed), "", "laid on the road at %s" % cell)
+		assert_eq(map.cover_of(landed), "", "laid on scenery by the road at %s" % cell)
+		if tried >= 60:
+			break
+	assert_gt(tried, 0)

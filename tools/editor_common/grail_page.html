@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Grail & Ultimate</title>
+<link rel="stylesheet" href="../common/base.css">
+<script src="../common/panels.js"></script>
+<style>
+  body { display: flex; height: 100vh; }
+  #left { flex: 1; overflow: auto; padding: 12px 16px 40px; }
+  #right { width: 430px; overflow: auto; background: #26221c; border-left: 2px solid #8a6a2a; }
+  #right .pane { padding: 8px 12px 40px; }
+  .tools { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin: 8px 0; }
+  #stage { position: relative; width: 800px; height: 600px; transform-origin: 0 0; background: #111; overflow: hidden; user-select: none; image-rendering: pixelated; }
+  #stage .town { position: absolute; left: 0; top: 0; }
+  #stage .dim { position: absolute; inset: 0; background: rgba(0, 0, 0, .45); }
+  #win { position: absolute; left: 202px; top: 40px; width: 395px; height: 520px; background: #3a2c1a; }
+  #win > * { position: absolute; }
+  #win .title { left: 20px; top: 20px; width: 355px; height: 22px; text-align: center; color: #f0d878; font: 16px/22px Georgia, serif; }
+  #win .pic { left: 125px; top: 50px; width: 150px; height: 70px; object-fit: contain; }
+  #win .desc { left: 33px; top: 135px; width: 329px; height: 67px; color: #f4ecd2; font: 13px/1.3 Georgia, serif; text-align: center; display: flex; align-items: center; justify-content: center; }
+  #win .state { left: 33px; top: 216px; width: 329px; height: 67px; color: #f4ecd2; font: 13px/1.3 Georgia, serif; text-align: center; display: flex; align-items: center; justify-content: center; }
+  .k { color: #f0c040; }
+  .scroll { position: absolute; cursor: grab; touch-action: none; }
+  .scroll img { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .scroll .words { position: absolute; display: flex; align-items: center; justify-content: center; text-align: center; color: #3a2410; font-weight: bold; font-family: Georgia, serif; white-space: pre-wrap; line-height: 1.05; pointer-events: none; overflow: hidden; }
+  .scroll.sel { outline: 2px solid #ffd040; }
+  .scroll .n { position: absolute; left: -8px; top: -8px; background: #8a6a2a; color: #fff; font: 11px sans-serif; border-radius: 8px; padding: 0 5px; }
+  #sheet { position: absolute; inset: 0; background: rgba(0, 0, 0, .75); display: none; }
+  .reading #sheet { display: block; }
+  .reading .scroll { cursor: default; }
+  .u { border: 1px solid #3e372b; border-radius: 4px; padding: 6px 8px; margin: 6px 0; background: #221f1a; }
+  .u.sel { border-color: #ffd040; }
+  .u.off { opacity: .6; }
+  .u .head { display: flex; gap: 8px; align-items: center; font-size: calc(12px * var(--text, 1)); color: #b8b09a; }
+  .u .head b { color: #f0d878; font-weight: normal; font-size: calc(14px * var(--text, 1)); flex: 1; }
+  .u textarea { width: 100%; height: 48px; font-family: monospace; text-transform: none; margin-top: 4px; }
+  .u input[type=number] { width: 54px; }
+  .grid { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; align-items: center; font-size: calc(12px * var(--text, 1)); color: #b8b09a; }
+  .grid input[type=number] { width: 80px; } .grid input[type=text], .grid textarea { width: 100%; }
+  .grid textarea { height: 64px; }
+  .spots { font-size: calc(12px * var(--text, 1)); color: #b8b09a; }
+  .spots div { display: flex; gap: 6px; align-items: center; margin: 2px 0; }
+  .spots input { width: 56px; }
+  .note { font-size: calc(12px * var(--text, 1)); color: #8a8474; }
+</style>
+<div id="left">
+  <h1>Grail &amp; Ultimate</h1>
+  <p>The Grail building's window once the Grail is built, with Ultimate's scrolls round it, first unlock first (more scrolls than spots start over at the first spot). Drag a scroll to move its spot; arrow keys move the picked one a pixel, Shift for 10. Tick "Read them" to see the scrolls that open at that many Grails, as they are shown to read when the Grail building goes up.</p>
+  <div class="tools">
+    <label>Town <select id="town"></select></label>
+    <label>Zoom <select id="zoom"><option>1</option><option selected>1.25</option><option>1.5</option></select></label>
+    <label>Grails built <select id="grails"></select></label>
+    <label><input type="checkbox" id="reading"> Read them</label>
+  </div>
+  <div id="wrap"><div id="stage"></div></div>
+</div>
+<div id="right">
+  <div class="bar"><button id="save">Save</button><button id="revert">Revert</button><span class="state" id="state"></span></div>
+  <div class="pane">
+    <div class="notes" id="notes"></div>
+    <h2>Grail building</h2>
+    <div class="grid" id="grail"></div>
+    <h2>Ultimate's unlocks and their scrolls</h2>
+    <p class="note">The words on each scroll (a line break is a new line). An unlock opens once that many Towns have their Grail building. Unbuilt ones are never unlocked and have no scroll.</p>
+    <div id="unlocks"></div>
+    <h2>The scrolls' look</h2>
+    <div class="grid" id="look"></div>
+    <h3 style="font-size:13px;margin:10px 0 2px">Spots <button class="small" id="addspot">+ spot</button></h3>
+    <div class="spots" id="spots"></div>
+  </div>
+</div>
+<script src="../common/page.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => { const n = document.createElement(tag); Object.assign(n, props); n.append(...kids); return n; };
+const art = id => 'art/' + id + '.png';
+const SCROLL = [83, 61], WORDS = [12, 9, 59, 43], WINDOW_AT = [202, 40], GAP = 16;
+let D = null, town = null, grail = null, picked = -1, saved = '', drag = null;
+const U = () => D.ultimate;
+// gold_per_day as the game uses it: scaled as it loads (balance.json, gold_rewards; Godot's roundf).
+const gold = v => { const x = Number(v) * D.gold_scale; return Math.sign(x) * Math.round(Math.abs(x)); };
+
+
+async function load() {
+  const keep = town ? town.id : null;
+  D = await (await fetch('data')).json();
+  if (!Page.restoring) saved = JSON.stringify([D.ultimate, D.towns]);
+  $('town').replaceChildren(...D.towns.map(t => el('option', {value: t.id, textContent: t.id})));
+  town = D.towns.find(t => t.id === keep) || D.towns[0];
+  $('town').value = town.id;
+  const most = Math.max(...U().unlocks.map(u => u.grails));
+  const keepGrails = $('grails').value;
+  $('grails').replaceChildren(...Array.from({length: most + 1}, (_, i) => el('option', {value: i, textContent: i})));
+  $('grails').value = keepGrails || most;
+  picked = -1;
+  all();
+  Page.clean();
+}
+function touched() { JSON.stringify([D.ultimate, D.towns]) === saved ? Page.clean() : Page.dirty(); }
+function all() { grail = town.buildings.find(b => b.id === 'grail'); stage(); side(); }
+
+function words(node, text) {
+  String(text).split(/(\{[^}]*\})/).forEach(part => node.append(part.startsWith('{') ? el('span', {className: 'k', textContent: part.slice(1, -1)}) : part));
+  return node;
+}
+// As BuildWindow for the Grail building.
+function grailWords() {
+  if (!grail) return '';
+  if (grail.description) return grail.description;
+  if (grail.growth_percent) return fmt(T('%s: %s. {+%d Gold each Day} of a run. Its Heroes go on the {Artifact hunt}.'),
+    T('{Weekly growth} of your creatures'), `+${grail.growth_percent}%`, gold(grail.gold_per_day || 0));
+  return D.heroes3[town.id] || '';
+}
+// The scrolls shown: unlocks open at this many Grails, in order.
+const shown = () => U().unlocks.map((u, i) => [u, i]).filter(([u]) => u.status === 'enabled' && u.grails <= Number($('grails').value));
+
+function scroll(u, scale) {
+  const node = el('div', {className: 'scroll'});
+  node.style.width = SCROLL[0] * scale + 'px'; node.style.height = SCROLL[1] * scale + 'px';
+  const text = el('div', {className: 'words', textContent: u.scroll || ''});
+  Object.assign(text.style, {left: WORDS[0] * scale + 'px', top: WORDS[1] * scale + 'px', width: WORDS[2] * scale + 'px', height: WORDS[3] * scale + 'px',
+    fontSize: (scale >= 2.5 ? 9 : 7) * scale + 'px'});
+  node.append(el('img', {src: art('ui/mage_guild/scroll')}), text);
+  return node;
+}
+function stage() {
+  const s = $('stage');
+  s.style.transform = `scale(${$('zoom').value})`;
+  $('wrap').style.width = 800 * $('zoom').value + 'px'; $('wrap').style.height = 600 * $('zoom').value + 'px';
+  s.classList.toggle('reading', $('reading').checked);
+  s.replaceChildren(el('img', {className: 'town', src: art('town/' + town.id + '/background')}), el('div', {className: 'dim'}));
+  const look = U().scroll_look;
+  if (!$('reading').checked) {
+    const win = el('div', {id: 'win'});
+    const bg = el('img', {src: art('ui/town/build_bg'), style: 'left:0;top:0'});
+    const pic = el('img', {className: 'pic', src: art(`town/${town.id}/icon/grail`)});
+    pic.onerror = () => pic.remove();
+    win.append(bg, el('div', {className: 'title', textContent: grail ? grail.name : '(no Grail building)'}), pic,
+      el('div', {className: 'desc'}, words(el('span'), grailWords())), el('div', {className: 'state', textContent: T('Already built.')}));
+    s.append(win);
+    const spots = look.spots || [];
+    shown().forEach(([u, i], n) => {
+      if (!spots.length) return;
+      const spotIndex = n % spots.length, spot = spots[spotIndex];
+      const node = scroll(u, look.scale);
+      node.style.left = spot.x + 'px'; node.style.top = spot.y + 'px';
+      node.style.transform = `rotate(${spot.turn}deg)`;
+      node.classList.toggle('sel', spotIndex === picked);
+      node.append(el('span', {className: 'n', textContent: spotIndex + 1}));
+      node.onpointerdown = e => {
+        picked = spotIndex; side(); stage();
+        drag = {spot, x: e.clientX, y: e.clientY, from: [spot.x, spot.y]};
+        e.preventDefault();
+      };
+      s.append(node);
+    });
+  } else {
+    s.append(el('div', {id: 'sheet'}));
+    // As when a Grail building is built: the scrolls it opens now, to read.
+    const list = shown().filter(([u]) => u.grails === Number($('grails').value)), w = SCROLL[0] * look.read_scale, h = SCROLL[1] * look.read_scale;
+    if (!list.length) s.append(el('p', {textContent: 'Nothing opens at this many Grails.', style: 'position:absolute;left:0;right:0;top:280px;text-align:center;color:#e8e0c8;font-size:18px'}));
+    const left = (800 - w * list.length - GAP * (list.length - 1)) / 2;
+    list.forEach(([u], n) => {
+      const node = scroll(u, look.read_scale);
+      node.style.left = Math.round(left + n * (w + GAP)) + 'px'; node.style.top = Math.round((600 - h) / 2) + 'px';
+      s.append(node);
+    });
+  }
+}
+addEventListener('pointermove', e => {
+  if (!drag) return;
+  const z = Number($('zoom').value);
+  drag.spot.x = Math.round(drag.from[0] + (e.clientX - drag.x) / (z * uiScale()));
+  drag.spot.y = Math.round(drag.from[1] + (e.clientY - drag.y) / (z * uiScale()));
+  touched(); stage();
+});
+addEventListener('pointerup', () => { if (drag) { drag = null; side(); } });
+addEventListener('keydown', e => {
+  const spot = (U().scroll_look.spots || [])[picked];
+  const step = e.shiftKey ? 10 : 1;
+  const move = {ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step]}[e.key];
+  if (!spot || !move || ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+  e.preventDefault();
+  spot.x += move[0]; spot.y += move[1];
+  touched(); stage(); side();
+});
+
+function num(obj, key, opts = {}) {
+  const box = el('input', {type: 'number', value: obj[key] ?? '', step: opts.step || 1, placeholder: opts.blank ? '-' : ''});
+  box.oninput = () => {
+    if (box.value === '' && opts.blank) delete obj[key];
+    else if (Number.isFinite(Number(box.value))) obj[key] = Number(box.value);
+    touched(); stage();
+  };
+  return box;
+}
+function side() {
+  const g = $('grail');
+  g.replaceChildren();
+  if (grail) {
+    const name = el('input', {type: 'text', value: grail.name});
+    name.oninput = () => { grail.name = name.value; touched(); stage(); };
+    const tip = el('textarea', {value: grail.description ?? '', placeholder: grailWords()});
+    tip.oninput = () => { if (tip.value.trim()) grail.description = tip.value; else delete grail.description; touched(); stage(); };
+    const goldNote = el('span', {className: 'note'});
+    const goldIn = num(grail, 'gold_per_day', {blank: true});
+    const showGold = () => { goldNote.textContent = 'gold_per_day' in grail ? ` = ${gold(grail.gold_per_day)} in the game` : ''; };
+    goldIn.addEventListener('input', showGold); showGold();
+    g.append('Name', name, 'Tooltip', tip, 'Gold a Day (file)', el('span', {}, goldIn, goldNote), 'Growth %', num(grail, 'growth_percent', {blank: true}));
+    g.append(el('span'), el('span', {className: 'note', textContent: 'Tooltip empty: the window and card say the growth and Gold above.'}));
+  } else g.append(el('span', {className: 'note', textContent: 'This Town has no Grail building.'}));
+
+  $('unlocks').replaceChildren(...U().unlocks.map((u, i) => {
+    const status = el('select', {}, ...['enabled', 'unbuilt'].map(v => el('option', {value: v, textContent: v})));
+    status.value = u.status;
+    status.onchange = () => { u.status = status.value; touched(); stage(); side(); };
+    const text = el('textarea', {value: u.scroll || ''});
+    text.oninput = () => { u.scroll = text.value; touched(); stage(); };
+    const at = shown().findIndex(([, j]) => j === i);
+    const spots = (U().scroll_look.spots || []).length;
+    const box = el('div', {className: 'u' + (u.status === 'enabled' ? '' : ' off') + (at >= 0 && spots && at % spots === picked ? ' sel' : '')},
+      el('div', {className: 'head'}, el('b', {textContent: u.id}), 'Grails', num(u, 'grails'), status), text);
+    return box;
+  }));
+
+  const look = U().scroll_look;
+  $('look').replaceChildren('Size round the window', num(look, 'scale', {step: 0.1}), 'Size to read', num(look, 'read_scale', {step: 0.1}),
+    'Floating scroll: rise (pixels)', num(look, 'bob_height'), 'Floating scroll: seconds', num(look, 'bob_seconds', {step: 0.1}));
+  $('spots').replaceChildren(...(look.spots || []).map((spot, i) => {
+    const del = el('button', {className: 'small', textContent: '✕', title: 'Delete this spot'});
+    del.onclick = () => { look.spots.splice(i, 1); picked = -1; touched(); stage(); side(); };
+    const row = el('div', {}, el('b', {textContent: i + 1, style: i === picked ? 'color:#ffd040' : ''}), 'x', num(spot, 'x'), 'y', num(spot, 'y'), 'turn', num(spot, 'turn'), del);
+    row.onclick = e => { if (e.target.tagName !== 'INPUT') { picked = i; stage(); side(); } };
+    return row;
+  }));
+}
+$('addspot').onclick = () => { U().scroll_look.spots.push({x: 300, y: 250, turn: 0}); picked = U().scroll_look.spots.length - 1; touched(); stage(); side(); };
+$('town').onchange = () => { town = D.towns.find(t => t.id === $('town').value); all(); };
+$('zoom').onchange = stage;
+$('grails').onchange = () => { stage(); side(); };
+$('reading').onchange = stage;
+Page.init({tool: 'grail', load, body: () => ({ultimate: D.ultimate, ustamp: D.ustamp, towns: D.towns, stamp: D.stamp})});
+</script>

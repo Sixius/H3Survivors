@@ -1,0 +1,72 @@
+# Ultimate (endgame) plan
+
+Codename **Ultimate**, planned for 0.5. Four parts: Ultimate Skills, Ultimate Spells, Ultimate Artifacts, Ultimate Heroes. Status: in main since beta 0.5.0 (see [What is built](#what-is-built)). Lines marked **Decided** are decided; lines marked **Proposal** or **Open** are not.
+
+## What is built
+
+In main since beta 0.5.0.
+
+| Part | Unlock | State |
+|---|---|---|
+| Unlock count, reset, scrolls | 1 | Built |
+| Artifact Forge, Twinfacts, Trash Artifact | 2 | Built |
+| Ultimate Skills | 3 | Built |
+| Ultimate Spells | 4 | Built for all 37 spells with levels; Town Portal has none and is Ultimate once this is unlocked |
+| Quarterfacts | 5 | Built |
+| Ultimate Heroes: a Secondary Hero on New Game, see [Ultimate Heroes](#ultimate-heroes) | 6 | Built |
+| Ultimate Upgrades | 7 | Built |
+| Market of Wishes: a place on the map that becomes the shop wished for (Weaponsmith, Shrines of Magic, University, Cartographer, Pandora's Box, Black Market, Forest of Knowledge, Trading Post, Freelancer's Guild), each once a run | 8 | Built |
+| Ultimate Prestige: a button in the main menu's Options gives up every unlock (high scores, recent runs and settings stay) for a count on a badge in the main menu; hidden until unlocked | 9 | Built |
+
+Each spell's Ultimate level, as built (numbers are made up; damage is never raised):
+
+| Spell | At Ultimate |
+|---|---|
+| Magic Arrow | Flies through every enemy in its path |
+| Lightning Bolt | Forks to 2 more enemies near the first struck, for half |
+| Ice Bolt | Shatters on its target into 3 shards flying on, for half each |
+| Chain Lightning | Strikes 15 enemies, one chain (was two chains from the first enemy struck) |
+| Fireball | The ground burns for 3 seconds after, a quarter of the damage each second |
+| Frost Ring | A second ring closes in on the same spot half a second later, its animation played backwards |
+| Death Ripple | The wave rolls back in 0.6 seconds later and hits again |
+| Fire Shield | When its time is up the flames fly outward through every enemy in their way |
+| Fire Wall | A ring of 10 flames round the Hero |
+| Land Mine | A blast sets off the mines within 80 px, each hurting all near it |
+| Destroy Undead | Strikes the living too (a lean towards Armageddon, to test; the word is not shown to players) |
+| Bless, Fortune, Mirth, Stone Skin | Next tier: +6% damage, luck +3, morale +3, 27% |
+| Haste | For good; stacks that come later get it too |
+| Bloodlust, Precision, Slayer | The Hero's own Attack on top |
+| Prayer | The Hero's own Attack and Defense on top |
+| Shield | 3 in 10 blows are thrown back at the creature |
+| Air Shield | Half the shots are thrown back at the shooter |
+| Cure | As much again over 3 seconds (my design: the Hero's stacks have no Hit Points to heal) |
+| Slow, Curse, Weakness, Misfortune, Sorrow, Forgetfulness, Blind | The two biggest groups |
+| Berserk | Those a berserk enemy strikes go berserk too |
+| Disrupting Ray | Every enemy in the ray's line |
+| Hypnotize | Two enemies |
+| Clone | "Clones": cast once each Day, each copy stays 3 Days |
+| Teleport | Becomes Dimension Door: left click a spot on the map when its mana is full |
+| Quicksand | Catches flyers too |
+| Force Field | Throws back those who touch it |
+| Town Portal | Asks which unlocked Town to ride to, in HoMM3's own Town list window, with no Cancel unless the option Town Portal can be cancelled is on; the Hero belongs to it from then on. The run ends as a Tactical retreat, which the regular Town Portal now is too |
+
+
+To try it: the console's `grail_buildings <0 to 9>` sets how many Grail buildings stand, `ultimate` lists what is unlocked, `crumble_grails` does the reset; `secondary_hero <hero> <hero|none|list>` and `secondary_joins <on|off>` choose a Secondary Hero.
+
+## Ultimate Heroes
+
+Built as decided (2026-12-04):
+
+- New Game gets a second row under the player's, for the **Secondary Hero**: of the other kind than the Hero (Might or Magic, whatever the Town names its classes), never the same class, from the Hero's own Town, and only one already freed. Chosen freely: the arrows step through them and None, the box opens the Town's pick window. Each Hero remembers their own Secondary Hero (save field `secondary_heroes`).
+- The run gets everything of both: primary skills added up; both Heroes' starting skills, a skill both have one level above the better of the two (to Ultimate once Ultimate Skills is unlocked); both spells; both specialties. The Hero's class still sets the level-up odds.
+- The HUD's skill grid always shows its third row then, the Secondary Hero's picture in its 9th box (a Hero has at most 8 secondary skills); boxes not researched in the Mage Guild stand dimmed. Right-clicking the picture, here or on New Game, shows how the two Heroes add up.
+- With the random Hero (the Tavern's, or Random in the Hero pick window), the choice is Random or None: Random when the last run had a Secondary Hero (the run stats' `secondary_hero`), else None. Random draws one who may join the drawn Hero. A restart keeps the run's Secondary Hero.
+- The Secondary row has one tall box where the player row has three (name, who plays, handicap).
+- The tick box "This hero joins the run (cosmetic choice)", off by default and remembered (`secondary_hero_joins`): ticked, the Secondary Hero rides beside the Hero, only for show (`feel.json` `secondary_hero`).
+- Nothing of it shows before the 6th Grail building.
+
+Parked ideas, not proposals yet: a second specialty; the specialty scaling past its cap; starting with a skill at Ultimate; an Ultimate form earned per Hero by a Victory with that Hero.
+
+## Wisdom
+
+**Decided** (2026-12-04): Ultimate Wisdom raises every spell two levels (Expert Wisdom one, never past Expert), up to the spell's Ultimate level once Ultimate Spells are unlocked.

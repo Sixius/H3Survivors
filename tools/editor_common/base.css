@@ -1,0 +1,47 @@
+/* The editing pages' shared look (tools/page_server.py). */
+* { box-sizing: border-box; }
+body { background: #1d1d1d; color: #e8e0c8; font: calc(14px * var(--text, 1))/1.4 sans-serif; margin: 0; }
+h1 { font-size: calc(19px * var(--text, 1)); margin: 0 0 4px; }
+h2 { font-size: calc(15px * var(--text, 1)); margin: 18px 0 6px; }
+p { margin: 0 0 8px; max-width: 90ch; color: #b8b09a; }
+code { color: #e0c070; }
+input, select, textarea, button { font: inherit; background: #141414; color: #e8e0c8; border: 1px solid #555; padding: 3px 6px; border-radius: 3px; }
+textarea { width: 100%; height: 70px; resize: vertical; }
+button { cursor: pointer; background: #3a3226; } button:hover { background: #4a3d24; }
+button.small { padding: 0 6px; font-size: calc(12px * var(--text, 1)); }
+button:disabled { opacity: .45; cursor: default; }
+#save:not(:disabled) { background: #8a6a2a; border-color: #c09a4a; color: #fff; }
+#save:not(:disabled):hover { background: #a07a30; }
+#state.dirty { color: #ffd040; }
+.bar { position: sticky; top: 0; background: #26221c; padding: 8px 12px; display: flex; gap: 8px; align-items: center; z-index: 5; border-bottom: 1px solid #554a36; }
+.bar .state { color: #b8b09a; font-size: calc(12px * var(--text, 1)); }
+.notes div { color: #ff9a6a; font-size: calc(13px * var(--text, 1)); } .notes div.ok { color: #8fd08f; }
+
+/* The schema-driven form (form.js). */
+.f-obj { display: grid; grid-template-columns: minmax(90px, max-content) 1fr; gap: 4px 10px; align-items: start; }
+.f-key { color: #b8b09a; font-size: calc(12px * var(--text, 1)); padding-top: 5px; display: flex; gap: 4px; align-items: center; white-space: nowrap; }
+.f-key[title] { text-decoration: underline dotted #6a6252; cursor: help; }
+.f-key .x { visibility: hidden; color: #ff9a6a; background: none; border: none; padding: 0 2px; }
+.f-key:hover .x { visibility: visible; }
+.f-val { min-width: 0; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.f-val > input:not([type=checkbox]) { flex: 1; min-width: 60px; }
+.f-val > input[type=number] { flex: 0 1 110px; }
+.f-val > textarea { flex: 1 1 100%; }
+.f-val img.preview { height: 32px; max-width: 64px; object-fit: contain; background: #000; }
+.f-null { color: #8a8474; font: calc(12px * var(--text, 1)) monospace; }
+.f-hint { color: #8fd08f; font-size: calc(12px * var(--text, 1)); }
+.f-add { grid-column: 1 / -1; display: flex; gap: 6px; }
+.f-add select, .f-add input { font-size: calc(12px * var(--text, 1)); }
+.f-val > .f-obj { flex: 1 1 100%; }
+.f-help { flex: 1 1 100%; color: #8a8474; font-size: calc(11px * var(--text, 1)); white-space: normal; margin-top: -2px; }
+.f-list { flex: 1 1 100%; display: flex; flex-direction: column; gap: 4px; }
+.f-item { border: 1px solid #3e372b; border-radius: 4px; background: #221f1a; }
+.f-item > .f-head { display: flex; gap: 6px; align-items: center; padding: 3px 6px; cursor: pointer; }
+.f-item > .f-head:hover { background: #2c271f; }
+.f-item > .f-head .sum { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.f-item > .f-head .sum b { color: #f0d878; font-weight: normal; }
+.f-item > .f-head .sum i { color: #8a8474; font-style: normal; font-size: calc(12px * var(--text, 1)); margin-left: 6px; }
+.f-item > .f-body { padding: 4px 8px 8px; border-top: 1px solid #3e372b; }
+.f-item.shut > .f-body { display: none; }
+.f-bad { outline: 1px solid #ff7a6a; }
+[hidden] { display: none !important; }

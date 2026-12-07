@@ -1,0 +1,218 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "artifacts.json",
+  "type": "object",
+  "required": [
+    "_meta",
+    "slots",
+    "chest_class",
+    "boss_classes",
+    "hunt_find",
+    "artifacts"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "_meta": {
+      "type": "object"
+    },
+    "slots": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 1
+      }
+    },
+    "chest_class": {
+      "enum": [
+        "treasure",
+        "minor",
+        "major",
+        "relic"
+      ]
+    },
+    "hunt_find": {
+      "type": "object",
+      "description": "The Artifact hunt's dig, in a Town with its Grail building: how many artifacts spawn (min to max), the classes counted as rare (at least one is), and the class weights for the rest.",
+      "required": ["min", "max", "rare", "weights"],
+      "additionalProperties": false,
+      "properties": {
+        "min": {"type": "integer", "minimum": 1},
+        "max": {"type": "integer", "minimum": 1},
+        "rare": {"type": "array", "minItems": 1, "items": {"enum": ["treasure", "minor", "major", "relic"]}},
+        "weights": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "treasure": {"type": "number", "minimum": 0},
+            "minor": {"type": "number", "minimum": 0},
+            "major": {"type": "number", "minimum": 0},
+            "relic": {"type": "number", "minimum": 0}
+          }
+        }
+      }
+    },
+    "boss_classes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "enum": [
+          "treasure",
+          "minor",
+          "major",
+          "relic"
+        ]
+      }
+    },
+    "artifacts": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "slot",
+          "class",
+          "status"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "name": {
+            "type": "string"
+          },
+          "slot": {
+            "enum": [
+              "head",
+              "shoulders",
+              "neck",
+              "right_hand",
+              "left_hand",
+              "torso",
+              "ring",
+              "feet",
+              "misc"
+            ]
+          },
+          "class": {
+            "enum": [
+              "treasure",
+              "minor",
+              "major",
+              "relic"
+            ]
+          },
+          "cost": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "bonuses": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "attack": {
+                "type": "integer"
+              },
+              "defense": {
+                "type": "integer"
+              },
+              "spell_power": {
+                "type": "integer"
+              },
+              "knowledge": {
+                "type": "integer"
+              }
+            }
+          },
+          "status": {
+            "enum": [
+              "working",
+              "planned"
+            ]
+          },
+          "effects": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "stat",
+                "kind",
+                "value"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "stat": {
+                  "type": "string"
+                },
+                "kind": {
+                  "enum": [
+                    "flat",
+                    "percent"
+                  ]
+                },
+                "value": {
+                  "type": "number"
+                },
+                "filter": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "school": {
+                      "type": "string"
+                    },
+                    "behavior": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "income_per_day": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "parts": {
+            "type": "array",
+            "minItems": 2,
+            "items": {
+              "type": "string"
+            }
+          },
+          "income_per_week": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "growth": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "growth_percent": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "specials": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "full_mana_each_day"
+              ]
+            }
+          }
+        }
+      }
+    }
+  }
+}

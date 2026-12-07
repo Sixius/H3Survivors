@@ -1,0 +1,119 @@
+extends GutTest
+## Updating an install keeps the save of the version it replaces; a copied game
+## counts only when it matches; the downloaded game is offered for deleting only
+## from Downloads. Everything happens in a test folder; no .exe is copied, and
+## the real user folder is never written.
+
+var _base := GameFolder.clean(ProjectSettings.globalize_path("user://unit_test/%s/game_updates/" % \
+		ProjectSettings.globalize_path("res://").md5_text().left(8)))
+var _install := _base.path_join("Install")
+
+
+func before_each() -> void:
+	_clear(_base)
+	DirAccess.make_dir_recursive_absolute(_install)
+	GameFolder.outside = _base.path_join("Outside") + "/"
+	DirAccess.make_dir_recursive_absolute(GameFolder.outside)
+
+
+func after_each() -> void:
+	GameFolder._root = ""
+	GameFolder.outside = "user://"
+
+
+func after_all() -> void:
+	_clear(_base)
+
+
+func test_an_update_keeps_the_replaced_versions_save() -> void:
+	var this := GameUpdates.this_version()
+	_write(_install.path_join(GameFolder.MARKER), JSON.stringify({"version": "0.0.1", "installed": "then"}))
+	_write(_install.path_join("save/save-0.4.json"), "old save")
+	_write(_install.path_join("save/settings.json"), "old settings")
+	assert_eq(GameFolder.begin_install(_install), "")
+	var kept := _install.path_join("save/versions/0.0.1/")
+	assert_eq(FileAccess.get_file_as_string(kept + "save-0.4.json"), "old save")
+	assert_eq(FileAccess.get_file_as_string(kept + "settings.json"), "old settings")
+	assert_eq(GameFolder.install_version(_install), this)
+	# The same version copied again keeps no save of its own.
+	assert_eq(GameFolder.begin_install(_install), "")
+	assert_eq(GameFolder.version_saves(_install + "/save/"), ["0.0.1"] as Array[String])
+
+
+func test_a_new_install_keeps_no_version_save() -> void:
+	assert_eq(GameFolder.begin_install(_install), "")
+	assert_false(DirAccess.dir_exists_absolute(_install.path_join("save/versions")))
+
+
+func test_only_the_newest_version_saves_are_kept() -> void:
+	var saves := _install + "/save/"
+	_write(saves + "save-0.4.json", "save")
+	for version: String in ["0.5.9", "0.5.10", "0.5.2", "0.5.11"]:
+		assert_true(GameFolder.keep_version_save(saves, version))
+	assert_eq(GameFolder.version_saves(saves), ["0.5.11", "0.5.10", "0.5.9"] as Array[String], "0.5.10 is newer than 0.5.9")
+	assert_eq(FileAccess.get_file_as_string(saves + "versions/0.5.11/save-0.4.json"), "save")
+
+
+func test_a_copy_counts_only_when_its_size_and_end_match() -> void:
+	var a := _base.path_join("a.bin")
+	var b := _base.path_join("b.bin")
+	var bytes := PackedByteArray()
+	bytes.resize(GameFolder.COPY_CHECK_TAIL + 10)
+	bytes.fill(7)
+	_write_bytes(a, bytes)
+	_write_bytes(b, bytes)
+	assert_true(GameFolder.same_file_end(a, b))
+	bytes[bytes.size() - 1] = 8
+	_write_bytes(b, bytes)
+	assert_false(GameFolder.same_file_end(a, b), "a different end")
+	_write_bytes(b, bytes.slice(0, 100))
+	assert_false(GameFolder.same_file_end(a, b), "cut short")
+	assert_false(GameFolder.same_file_end(a, _base.path_join("none.bin")))
+
+
+func test_an_installed_game_not_running_is_not_in_use() -> void:
+	_write(_install.path_join(GameFolder.EXE_NAME), "game")
+	assert_false(GameFolder.exe_in_use(_install))
+	assert_false(GameFolder.exe_in_use(_base.path_join("Nowhere")))
+
+
+func test_build_versions_come_from_file_names() -> void:
+	assert_eq(GameUpdates.build_version("H3Survivors-beta-0.5.15.exe"), "0.5.15")
+	assert_eq(GameUpdates.build_version("C:/Downloads/H3Survivors-beta-0.5.15 (1).exe"), "0.5.15")
+	assert_eq(GameUpdates.build_version("H3Survivors-beta-0.5.15.zip"), "")
+	assert_eq(GameUpdates.build_version("H3Survivors-beta-new.exe"), "")
+	assert_eq(GameUpdates.build_version("Heroes3.exe"), "")
+
+
+func test_the_downloaded_game_is_offered_for_deleting_once_installed() -> void:
+	var downloads := _base.path_join("Downloads")
+	var file := downloads.path_join("H3Survivors-beta-0.5.15.exe")
+	_write(file, "x")
+	assert_eq(GameUpdates.leftover_download(file, downloads, "0.5.15"), file)
+	assert_eq(GameUpdates.leftover_download(file, downloads, "0.5.14"), "", "a newer game than this one is kept")
+	assert_eq(GameUpdates.leftover_download(file, _base.path_join("Elsewhere"), "0.5.15"), "", "only in Downloads")
+	assert_eq(GameUpdates.leftover_download("", downloads, "0.5.15"), "")
+
+
+func _write(file_path: String, text: String) -> void:
+	DirAccess.make_dir_recursive_absolute(file_path.get_base_dir())
+	var file := FileAccess.open(file_path, FileAccess.WRITE)
+	file.store_string(text)
+	file.close()
+
+
+func _write_bytes(file_path: String, bytes: PackedByteArray) -> void:
+	var file := FileAccess.open(file_path, FileAccess.WRITE)
+	file.store_buffer(bytes)
+	file.close()
+
+
+# Deletes a folder and everything in it.
+func _clear(folder: String) -> void:
+	if not DirAccess.dir_exists_absolute(folder):
+		return
+	for file in DirAccess.get_files_at(folder):
+		DirAccess.remove_absolute(folder.path_join(file))
+	for sub in DirAccess.get_directories_at(folder):
+		_clear(folder.path_join(sub))
+	DirAccess.remove_absolute(folder)

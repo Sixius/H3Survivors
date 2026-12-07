@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Buildings</title>
+<link rel="stylesheet" href="../common/base.css">
+<script src="../common/panels.js"></script>
+<style>
+  body { display: flex; height: 100vh; }
+  #main { flex: 1; overflow: auto; }
+  #side { width: 520px; overflow: auto; background: #26221c; border-left: 2px solid #8a6a2a; padding: 12px; }
+  .pane { padding: 10px 16px 60px; }
+  .tools { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin: 8px 0; }
+  table { border-collapse: collapse; font-size: calc(13px * var(--text, 1)); width: 100%; }
+  th { text-align: left; color: #b8b09a; font-weight: normal; font-size: calc(12px * var(--text, 1)); padding: 4px; position: sticky; top: 45px; background: #1d1d1d; z-index: 1; }
+  td { padding: 3px 4px; border-top: 1px solid #2e2a22; vertical-align: top; }
+  tr.sel td { background: #2e2719; }
+  tr:hover td { background: #262119; }
+  td img { width: 40px; height: 32px; object-fit: contain; background: #000; }
+  td .id { color: #8a8474; font: calc(11px * var(--text, 1)) monospace; display: block; }
+  th:nth-child(2) { width: 14%; } th:nth-child(3) { width: 40%; } th:nth-child(7) { width: 16%; }
+  td input[type=text] { width: 100%; min-width: 170px; }
+  td input[type=number] { width: 58px; }
+  td textarea { width: 100%; min-width: 300px; min-height: 34px; height: auto; font-size: calc(12px * var(--text, 1)); }
+  td textarea::placeholder { color: #6e6858; }
+  .changed { border-color: #ffd040 !important; }
+  .res { display: grid; grid-template-columns: repeat(7, auto); gap: 2px 4px; font-size: calc(11px * var(--text, 1)); color: #8a8474; }
+  .res input { width: 54px !important; font-size: calc(12px * var(--text, 1)); padding: 1px 3px; }
+  .card { background: #2a2116; border: 3px solid #b08a3a; box-shadow: 0 0 0 1px #000, 0 6px 18px #000; padding: 10px 14px 14px; text-align: center; color: #f4ecd2; font: 14px/1.35 Georgia, serif; margin: 8px 0 16px; }
+  .card h3 { margin: 0 0 6px; color: #f0d878; font-size: 16px; font-weight: normal; }
+  .card img { max-height: 70px; display: block; margin: 0 auto 6px; }
+  .card p { margin: 0 0 5px; color: #f4ecd2; white-space: pre-wrap; max-width: none; }
+  .card .k, .bw .k { color: #f0c040; }
+  /* The build window (left click), as BuildWindow draws it before the building is bought. */
+  .bw { background: #3a2c1a; border: 3px solid #b08a3a; box-shadow: 0 0 0 1px #000, 0 6px 18px #000; padding: 10px 14px 14px; text-align: center; color: #f4ecd2; font: 13px/1.35 Georgia, serif; }
+  .bw h3 { margin: 0 0 6px; color: #f0d878; font-size: 15px; font-weight: normal; }
+  .bw img.icon { max-height: 70px; display: block; margin: 0 auto 6px; }
+  .bw .box { border: 1px solid #6a5a3a; background: rgba(0,0,0,.25); padding: 6px; min-height: 52px; margin: 6px 0; display: flex; flex-direction: column; justify-content: center; }
+  .bw .box p { margin: 0; color: #f4ecd2; max-width: none; }
+  .bw .costs { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 0; margin-top: 8px; }
+  .bw .costs div { width: 80px; font-size: 13px; }
+  .bw .costs img { width: 32px; height: 32px; object-fit: contain; display: block; margin: 0 auto 2px; }
+  #side h2 { margin-top: 4px; }
+  #side .note { font-size: calc(12px * var(--text, 1)); color: #8a8474; }
+</style>
+<div id="main">
+  <div class="bar"><button id="save">Save</button><button id="revert">Revert</button><span class="state" id="state"></span></div>
+  <div class="pane">
+    <h1>Buildings</h1>
+    <p>A Town's buildings in a table: names, tooltips, costs, income and what they need. The <b>tooltip</b> is the building's own words (<code>description</code>): left empty, the card says what it says now (shown faintly inside the box). Written, it stands in for HoMM3's text and this game's fixed sentence, in the card and the build window; <code>{braces}</code> mark keywords in gold. Places on the Town picture are moved in the Town tab.</p>
+    <div class="notes" id="notes"></div>
+    <div class="tools">
+      <label>Town <select id="town"></select></label>
+      <input id="find" placeholder="Search">
+      <label><input type="checkbox" id="upgrades" checked> Show upgrades</label>
+    </div>
+    <table><thead><tr><th></th><th>Name</th><th>Tooltip</th><th>Cost</th><th title="Written as Heroes III's number; the game scales it as it loads (balance.json, gold_rewards)">Gold a Day<br>file &rarr; game</th><th>Mana a second</th><th>Requires</th></tr></thead><tbody id="rows"></tbody></table>
+  </div>
+</div>
+<div id="side"><h2>Card (right click)</h2><p class="note">The building's right-click card, roughly as the game draws it. As in HoMM3 it has no cost: that is in the build window below. Growth rows are worked out by the game and only named here.</p><div id="card"></div>
+  <h2>Build window (left click)</h2><p class="note">As the game shows it before the building is bought: its words, what it needs and its cost. Whether there are resources enough depends on the save.</p><div id="build"></div></div>
+<script src="../common/page.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => { const n = document.createElement(tag); Object.assign(n, props); n.append(...kids); return n; };
+const RESOURCES = ['wood', 'mercury', 'ore', 'sulfur', 'crystal', 'gems', 'gold'];
+let D = null, town = null, sel = null, saved = '';
+// gold_per_day as the game uses it: scaled as it loads (balance.json, gold_rewards; Godot's roundf).
+const gold = v => { const x = Number(v) * D.gold_scale; return Math.sign(x) * Math.round(Math.abs(x)); };
+
+
+async function load() {
+  const keep = town ? town.id : null;
+  D = await (await fetch('data')).json();
+  if (!Page.restoring) saved = JSON.stringify(D.towns);
+  $('town').replaceChildren(...D.towns.map(t => el('option', {value: t.id, textContent: t.id})));
+  town = D.towns.find(t => t.id === keep) || D.towns[0];
+  $('town').value = town.id;
+  if (!Page.restoring) sel = null;
+  rows();
+  Page.clean();
+}
+function touched(input, on) {
+  if (input) input.classList.add('changed');
+  JSON.stringify(D.towns) === saved ? Page.clean() : Page.dirty();
+  card();
+}
+
+// What the card says without a description of its own, as InfoCards.building.
+function fixedSentence(b) {
+  if (b.market) return D.fixed.market;
+  if (b.war_machines) return D.fixed.war_machines;
+  if (b.id === 'tavern') return D.fixed.tavern;
+  if (b.id === 'mage_guild' || b.id.startsWith('mage_guild_')) return D.fixed.mage_guild;
+  return '';
+}
+// As AllyGrowth.building_rows: only keeps, hordes and the Grail building add growth.
+const hasGrowth = b => !!(b.growth_percent || 'horde' in b || b.keep);
+const GROWTH_KEYWORDS = '{Weekly growth} of your creatures';
+// As Godot's String.capitalize, which the card uses for the creature's id.
+const capitalized = id => id.split('_').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+// As InfoCards.building_notes: the building's own words or the fixed sentence, then Mana and Gold.
+function notes(b) {
+  const out = [];
+  if ('description' in b) out.push(b.description);
+  else if (fixedSentence(b)) out.push(T(fixedSentence(b)));
+  if ('mana_regen' in b) out.push(fmt(T('{+%s Mana} each second.'), b.mana_regen));
+  if ('gold_per_day' in b) out.push(fmt(T("Earns your kingdom {%d Gold each Day} of a run with this Town's Hero."), gold(b.gold_per_day)));
+  return out;
+}
+function heroes3(b) { return (D.heroes3[town.id] || {})[b.id] || ''; }
+function nowSays(b) {
+  const replaced = 'gold_per_day' in b || hasGrowth(b) || fixedSentence(b);
+  return [replaced ? '' : heroes3(b), fixedSentence(b)].filter(Boolean).join('\n');
+}
+function words(text, cls = '') {
+  const p = el('p', {className: cls});
+  String(text).split(/(\{[^}]*\})/).forEach(part => p.append(part.startsWith('{') ? el('span', {className: 'k', textContent: part.slice(1, -1)}) : part));
+  return p;
+}
+function card() {
+  const box = $('card');
+  box.replaceChildren();
+  if (!sel) { box.append(el('p', {className: 'note', textContent: 'Pick a row.'})); return; }
+  const b = sel, kids = [];
+  const icon = el('img', {src: `art/town/${town.id}/icon/${b.id}.png`});
+  icon.onerror = () => icon.remove();
+  kids.push(icon);
+  // In InfoCards.building's order: HoMM3's words (where this game does as they say), growth, the creature, the notes.
+  const replaced = 'gold_per_day' in b || hasGrowth(b) || fixedSentence(b) || 'description' in b;
+  if (!replaced && heroes3(b)) kids.push(words(heroes3(b)));
+  // As the card: each line looked up as the game does (UIText.t).
+  if (hasGrowth(b)) kids.push(words(T(T(GROWTH_KEYWORDS) + ':')), words('(the rows the game works out)'));
+  if (b.creature) kids.push(words(T(fmt(T('%s {joins you in every run}.'), capitalized(b.creature)))));
+  for (const line of notes(b)) kids.push(words(T(line)));
+  box.append(el('div', {className: 'card'}, el('h3', {textContent: b.name}), ...kids));
+  buildWindow(b);
+  const h3 = heroes3(b);
+  if (h3) box.append(el('h2', {textContent: 'Heroes III\'s words'}), el('p', {className: 'note', textContent: h3 + ('description' in b || nowSays(b) !== h3 ? '  (not shown in this game now)' : '')}));
+}
+
+// As BuildWindow before the building is bought.
+function buildWindow(b) {
+  let desc = heroes3(b);
+  const n = notes(b);
+  if (n.length) desc = n.join(' ');
+  if (hasGrowth(b)) desc = T(GROWTH_KEYWORDS);
+  if (b.growth_percent) desc = fmt(T('%s: %s. {+%d Gold each Day} of a run. Its Heroes go on the {Artifact hunt}.'), T(GROWTH_KEYWORDS), `+${b.growth_percent}%`, gold(b.gold_per_day || 0));
+  if ('description' in b) desc = b.description;
+  const state = [];
+  if (b.creature) state.push(words(fmt(T('%s {joins you in every run}.'), D.creature_names[b.creature] || capitalized(b.creature))));
+  const needs = [...(b.upgrades ? [b.upgrades] : []), ...(b.requires || [])]
+    .map(id => (town.buildings.find(x => x.id === id) || {name: id}).name);
+  state.push(words(needs.length ? 'Requires: ' + needs.join(', ') + ' (unless built)' : T('All requirements are met.')));
+  const costs = el('div', {className: 'costs'});
+  for (const r of RESOURCES) {
+    if (!(r in b.cost)) continue;
+    const img = el('img', {src: 'art/ui/resource/' + r + '.png', title: r});
+    img.onerror = () => img.replaceWith(el('div', {textContent: r}));
+    costs.append(el('div', {}, img, String(b.cost[r])));
+  }
+  const icon = el('img', {className: 'icon', src: `art/town/${town.id}/icon/${b.id}.png`});
+  icon.onerror = () => icon.remove();
+  $('build').replaceChildren(el('div', {className: 'bw'}, el('h3', {textContent: 'Build ' + b.name}), icon,
+    el('div', {className: 'box'}, words(desc)), el('div', {className: 'box'}, ...state),
+    Object.keys(b.cost).length ? costs : words('Free.')));
+}
+
+function number(b, field, opts = {}) {
+  const box = el('input', {type: 'number', value: b[field] ?? '', min: 0, step: opts.step || 1, placeholder: '-'});
+  box.oninput = () => {
+    if (box.value === '') delete b[field];
+    else if (Number.isFinite(Number(box.value))) b[field] = Number(box.value);
+    touched(box);
+  };
+  return box;
+}
+// Gold a Day as written, with what the game makes of it below.
+function goldBox(b) {
+  const box = number(b, 'gold_per_day');
+  const note = el('div', {className: 'id', style: 'color:#8fd08f', textContent: 'gold_per_day' in b ? '= ' + gold(b.gold_per_day) : ''});
+  box.addEventListener('input', () => { note.textContent = 'gold_per_day' in b ? '= ' + gold(b.gold_per_day) : ''; });
+  return el('span', {}, box, note);
+}
+function rows() {
+  const find = $('find').value.toLowerCase();
+  const body = $('rows');
+  body.replaceChildren();
+  for (const b of town.buildings) {
+    if (!$('upgrades').checked && b.upgrades) continue;
+    if (find && !(b.name + ' ' + b.id + ' ' + (b.description || '') + ' ' + nowSays(b)).toLowerCase().includes(find)) continue;
+    const tr = el('tr', {className: b === sel ? 'sel' : ''});
+    tr.onclick = () => { sel = b; for (const r of body.children) r.classList.remove('sel'); tr.classList.add('sel'); card(); };
+    const icon = el('img', {src: `art/town/${town.id}/icon/${b.id}.png`});
+    icon.onerror = () => { icon.style.visibility = 'hidden'; };
+    const name = el('input', {type: 'text', value: b.name});
+    name.oninput = () => { b.name = name.value; touched(name); };
+    const tip = el('textarea', {value: b.description ?? '', placeholder: nowSays(b) || '(nothing)'});
+    const fit = () => { tip.style.height = 'auto'; tip.style.height = tip.scrollHeight + 2 + 'px'; };
+    tip.oninput = () => { if (tip.value.trim() === '') delete b.description; else b.description = tip.value; fit(); touched(tip); };
+    requestAnimationFrame(fit);
+    const cost = el('div', {className: 'res'});
+    for (const r of RESOURCES) {
+      const box = el('input', {type: 'number', min: 0, value: b.cost[r] ?? '', placeholder: '0', title: r});
+      box.oninput = () => { if (box.value === '' || box.value === '0') delete b.cost[r]; else b.cost[r] = Math.max(0, Math.round(Number(box.value))); touched(box); };
+      cost.append(el('label', {}, r.slice(0, 4), el('br'), box));
+    }
+    const needs = el('input', {type: 'text', value: (b.requires || []).join(', '), title: 'Building ids, separated by commas' + (b.upgrades ? '; it also needs ' + b.upgrades + ', which it upgrades' : '')});
+    needs.oninput = () => { b.requires = needs.value.split(',').map(s => s.trim()).filter(Boolean); touched(needs); };
+    tr.append(el('td', {}, icon), el('td', {}, name, el('span', {className: 'id', textContent: b.id + (b.upgrades ? ' (upgrades ' + b.upgrades + ')' : '')})),
+      el('td', {}, tip), el('td', {}, cost), el('td', {}, goldBox(b)), el('td', {}, number(b, 'mana_regen', {step: 'any'})), el('td', {}, needs));
+    body.append(tr);
+  }
+  card();
+}
+$('town').onchange = () => { town = D.towns.find(t => t.id === $('town').value); sel = null; rows(); };
+$('find').oninput = rows;
+$('upgrades').onchange = rows;
+Page.init({tool: 'buildings', load, body: () => ({towns: D.towns, stamp: D.stamp})});
+</script>

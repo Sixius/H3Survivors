@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Sounds</title>
+<link rel="stylesheet" href="../common/base.css">
+<script src="../common/panels.js"></script>
+<link rel="stylesheet" href="../common/entries.css">
+<style>
+  #left { width: 400px; }
+  #side { width: 460px; overflow: auto; background: #26221c; border-left: 2px solid #8a6a2a; padding: 10px; display: flex; flex-direction: column; }
+  .mode { display: flex; gap: 4px; margin-bottom: 6px; }
+  .mode button.on { background: #8a6a2a; color: #fff; }
+  .group { color: #f0d878; font-size: calc(12px * var(--text, 1)); margin: 10px 0 2px; border-bottom: 1px solid #554a36; }
+  .row .tag.changed { color: #ffd040; }
+  .row .mono, td .mono { font: calc(11px * var(--text, 1)) monospace; color: #8a8474; }
+  #body { padding: 10px 16px 60px; }
+  .where { font: calc(11px * var(--text, 1)) monospace; color: #8a8474; margin-bottom: 8px; }
+  table { border-collapse: collapse; width: 100%; max-width: 1400px; }
+  th { text-align: left; color: #b8b09a; font-weight: normal; font-size: calc(12px * var(--text, 1)); border-bottom: 1px solid #554a36; padding: 3px 6px; }
+  td { padding: 3px 6px; border-bottom: 1px solid #2e2a22; vertical-align: middle; }
+  tr.picking td { background: #3a3020; }
+  tr.pending td { background: #2e2a18; }
+  td.src { white-space: nowrap; }
+  .new { color: #ffd040; }
+  .none { color: #8a8474; font-style: italic; }
+  .shared { color: #e0b070; font-size: calc(11px * var(--text, 1)); }
+  button.play { width: 30px; padding: 0; }
+  button.play.on { background: #8a6a2a; color: #fff; }
+  #pick h2 { margin: 2px 0 4px; }
+  #pick .now { font-size: calc(12px * var(--text, 1)); color: #b8b09a; margin-bottom: 6px; }
+  #files { flex: 1; overflow: auto; margin-top: 6px; border-top: 1px solid #554a36; }
+  #files .row { padding: 1px 6px; }
+  #files .row.cur .name { color: #8fd08f; }
+  #files .row.chosen .name { color: #ffd040; }
+  #starred { max-height: 40vh; overflow: auto; margin-bottom: 10px; padding-bottom: 6px; border-bottom: 2px solid #554a36; flex: none; }
+  #starred h2 { margin: 2px 0 4px; }
+  #starred .row { padding: 1px 6px; }
+  .star { background: none; border: none; padding: 0 3px; color: #6e6858; font-size: calc(15px * var(--text, 1)); }
+  .star.on { color: #ffd040; }
+  .links a { color: #e0c070; cursor: pointer; text-decoration: underline dotted; margin-right: 10px; }
+  #find, #pfind { width: 100%; }
+</style>
+<div id="left">
+  <div class="mode"><button id="m-ev" class="on">By moment</button><button id="m-id">By sound</button></div>
+  <input id="find" placeholder="Search: moment, sound id, place, creature, file">
+  <div class="listtools"><label><input type="checkbox" id="onlych"> Only changed</label></div>
+  <div id="list"></div>
+</div>
+<div id="main">
+  <div class="bar"><button id="save">Save</button><button id="revert">Revert</button><span class="state" id="state"></span></div>
+  <div id="body">
+    <h1>Sounds</h1>
+    <p>Every sound and music by the moment the game plays it, found in the code's AudioDB calls and the data fields they read. ▶ plays it as the game has it now; <b>Change</b> picks another sound or music of the HoMM3 install, heard with ▶ before choosing.</p>
+    <p>Save puts the choice in <code>tools/importer/asset_map.json</code> (its version raised) and writes the new files into <code>assets/imported/</code>, as the importer does. The game hears them at its next start, or at once after <code>sounds_reload</code> in the debug console. A sound id often plays at more than one moment: changing it changes it everywhere (the moments are listed with it).</p>
+    <div class="notes" id="notes"></div>
+    <div id="view"></div>
+  </div>
+</div>
+<div id="side">
+  <div id="starred"></div>
+  <div id="pick"><p class="none">Press Change beside a sound to choose another for it. Up and Down move through the list and play each; Enter chooses.</p></div>
+</div>
+<script src="../common/page.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => { const n = document.createElement(tag); Object.assign(n, props); n.append(...kids); return n; };
+let D = null, changes = {}, mode = 'event', sel = null, picking = null, cursor = -1;
+const audio = new Audio();
+let playingUrl = '';
+
+// ---------------------------------------------------------------- playing
+const nowUrl = id => 'now/' + id + '?v=' + D.version;
+const installUrl = name => 'install/' + encodeURIComponent(name);
+function play(url) {
+  if (playingUrl === url && !audio.paused) { audio.pause(); playingUrl = ''; }
+  else { audio.src = url; audio.currentTime = 0; audio.play().catch(() => {}); playingUrl = url; }
+  marks();
+}
+audio.onended = audio.onpause = () => { if (audio.ended || audio.paused) { playingUrl = audio.ended ? '' : playingUrl; marks(); } };
+function marks() {
+  for (const b of document.querySelectorAll('button.play')) {
+    const on = b.dataset.url === playingUrl && !audio.paused;
+    b.classList.toggle('on', on); b.textContent = on ? '■' : '▶';
+  }
+}
+function playButton(url, title, disabled = false) {
+  const b = el('button', {className: 'play small', textContent: '▶', title, disabled});
+  b.dataset.url = url;
+  b.onclick = e => { e.stopPropagation(); play(url); };
+  return b;
+}
+
+// ---------------------------------------------------------------- the stars
+// The Assets tab's stars (kept in this browser): an imported file by its id
+// ("sfx/button"), an install file by where it is and its name
+// ("Data/Heroes3.snd/chest.wav"). A star set here shows there too.
+const STARS = 'assets.flags';
+const stars = () => { try { return new Set(JSON.parse(localStorage.getItem(STARS) || '[]')); } catch (e) { return new Set(); } };
+function setStar(key, on) {
+  const all = stars();
+  on ? all.add(key) : all.delete(key);
+  try { localStorage.setItem(STARS, JSON.stringify([...all])); } catch (e) { /* private window */ }
+  starred();
+  if (picking) files();
+}
+// The key an install file is starred by.
+const starKey = name => (D.install.where[name.toLowerCase()] || '') + '/' + name.toLowerCase();
+function starButton(key) {
+  const on = stars().has(key);
+  const b = el('button', {className: 'star' + (on ? ' on' : ''), textContent: on ? '★' : '☆', title: on ? 'Unstar' : 'Star it (shown in the Assets tab too)'});
+  b.onclick = e => { e.stopPropagation(); setStar(key, !on); };
+  return b;
+}
+// The starred sounds and music: {key, id?, name?} (name: the install file, if any).
+function starredSounds() {
+  const files = new Map([...D.install.sounds, ...D.install.music].map(n => [starKey(n).toLowerCase(), n]));
+  const found = [];
+  for (const key of [...stars()].sort()) {
+    if (D.ids[key]) found.push({key, id: key, name: D.ids[key].name});
+    else if (files.has(key.toLowerCase())) found.push({key, name: files.get(key.toLowerCase())});
+  }
+  return found;
+}
+function starred() {
+  const box = $('starred');
+  if (!D) return;
+  const found = starredSounds();
+  box.replaceChildren(el('h2', {textContent: `★ Starred (${found.length})`}));
+  if (!found.length) {
+    box.append(el('p', {className: 'none', textContent: 'Star sounds and music with ☆ here or in the Assets tab.'}));
+    return;
+  }
+  for (const star of found) {
+    const fits = picking && star.name && isMusic(picking) === /\.mp3$/i.test(star.name);
+    const use = el('button', {className: 'small', textContent: 'Use', disabled: !fits,
+      title: !picking ? 'Press Change beside a sound first' : fits ? 'Use it for ' + picking : isMusic(picking) ? 'Music takes an MP3' : 'A sound takes a WAV'});
+    use.onclick = e => { e.stopPropagation(); choose(star.name); };
+    const words = star.id ? [el('span', {className: 'name mono', textContent: star.id, title: star.name || ''}),
+      el('span', {className: 'tag', textContent: star.name || ''})] : [el('span', {className: 'name mono', textContent: star.name, title: star.key})];
+    const r = el('div', {className: 'row'}, starButton(star.key),
+      playButton(star.id ? nowUrl(star.id) : installUrl(star.name), 'Hear it', star.id && !info(star.id).now), ...words, use);
+    r.onclick = () => { if (star.id) { mode = 'id'; sel = star.id; modeButtons(); list(); show(); } };
+    box.append(r);
+  }
+  marks();
+}
+addEventListener('storage', e => { if (e.key === STARS) { starred(); if (picking) files(); } });
+
+// ---------------------------------------------------------------- what a sound is
+const info = id => D.ids[id] || {kind: 'none'};
+const isMusic = id => id.startsWith('music/');
+// Music names differ in case between the map and the install (COMBAT01.mp3, COMBAT01.MP3).
+const same = (a, b) => !!a && !!b && a.toLowerCase() === b.toLowerCase();
+const changeable = id => !['mix', 'own'].includes(info(id).kind);
+function source(id) {
+  const i = info(id);
+  if (i.kind === 'mix') return el('span', {className: 'none', textContent: 'built from ' + i.layers.join(', ')});
+  if (i.kind === 'own') return el('span', {className: 'none', textContent: "the game's own: " + i.file});
+  if (i.kind === 'none') return el('span', {className: 'none', textContent: 'no sound yet'});
+  const span = el('span', {className: 'mono', textContent: i.name});
+  if (i.default && i.default !== i.name) span.title = "HoMM3's own: " + i.default;
+  return span;
+}
+// The other ids that play the same install file.
+function sameFile(id) {
+  const name = changes[id] || info(id).name;
+  if (!name) return [];
+  return Object.keys(D.ids).filter(o => o !== id && same(changes[o] || D.ids[o].name, name));
+}
+const momentsOf = id => D.events.filter(e => e.rows.some(r => r.id === id));
+const seconds = id => info(id).seconds ? info(id).seconds.toFixed(2) + ' s' : '';
+
+// ---------------------------------------------------------------- the list
+function matches(text) {
+  const find = $('find').value.toLowerCase().trim();
+  return !find || find.split(/\s+/).every(w => text.toLowerCase().includes(w));
+}
+function eventText(e) { return [e.when, e.group, ...e.where, ...e.rows.map(r => r.id + ' ' + r.label + ' ' + (info(r.id).name || ''))].join(' '); }
+function list() {
+  const box = $('list');
+  box.replaceChildren();
+  const only = $('onlych').checked;
+  if (mode === 'event') {
+    let group = '';
+    D.events.forEach((e, n) => {
+      const changed = e.rows.filter(r => changes[r.id]).length;
+      if (only && !changed || !matches(eventText(e))) return;
+      if (e.group !== group) { group = e.group; box.append(el('div', {className: 'group', textContent: group})); }
+      const tag = el('span', {className: 'tag' + (changed ? ' changed' : ''), textContent: changed ? `${changed} changed` : `${e.rows.length}`});
+      const r = el('div', {className: 'row' + (sel === n ? ' sel' : '')}, el('span', {className: 'name', textContent: e.when}), tag);
+      r.onclick = () => { sel = n; list(); show(); };
+      box.append(r);
+    });
+    return;
+  }
+  // By folder (every creature's sounds under sfx/creature), then by id.
+  const folderOf = id => id.startsWith('sfx/creature/') ? 'sfx/creature' : id.slice(0, id.lastIndexOf('/'));
+  let folder = '';
+  const ids = Object.keys(D.ids).sort((a, b) => folderOf(a).localeCompare(folderOf(b)) || a.localeCompare(b));
+  for (const id of ids) {
+    if (only && !changes[id] || !matches(id + ' ' + (info(id).name || '') + ' ' + momentsOf(id).map(e => e.when).join(' '))) continue;
+    const top = folderOf(id);
+    if (top !== folder) { folder = top; box.append(el('div', {className: 'group', textContent: folder})); }
+    const r = el('div', {className: 'row' + (sel === id ? ' sel' : '')}, playButton(nowUrl(id), 'Now', !info(id).now),
+      el('span', {className: 'name mono', textContent: id}),
+      el('span', {className: 'tag' + (changes[id] ? ' changed' : ''), textContent: changes[id] ? '→ ' + changes[id] : info(id).name || ''}));
+    r.onclick = () => { sel = id; list(); show(); };
+    box.append(r);
+  }
+  marks();
+  const chosen = box.querySelector('.row.sel');
+  if (chosen) chosen.scrollIntoView({block: 'nearest'});
+}
+
+// ---------------------------------------------------------------- the moment or sound shown
+function rowsTable(rows) {
+  const table = el('table', {}, el('tr', {}, ...['', 'What', 'Sound id', 'File', 'Length', ''].map(t => el('th', {textContent: t}))));
+  for (const row of rows) {
+    const id = row.id;
+    const tr = el('tr', {className: (picking === id ? 'picking ' : '') + (changes[id] ? 'pending' : '')});
+    const src = el('td', {className: 'src'}, source(id));
+    if (changes[id]) {
+      const undo = el('button', {className: 'small', textContent: '×', title: 'Keep the sound it has'});
+      undo.onclick = () => { delete changes[id]; touched(); };
+      src.append(' → ', el('span', {className: 'new mono', textContent: changes[id]}), ' ', playButton(installUrl(changes[id]), 'The new one'), ' ', undo);
+    }
+    const others = sameFile(id);
+    if (others.length) src.append(el('div', {className: 'shared', textContent: `same file as ${others.length} other id(s)`, title: others.join('\n')}));
+    const moments = momentsOf(id);
+    const what = el('td', {}, row.label || '');
+    if (moments.length > 1) what.append(el('div', {className: 'shared', textContent: `plays at ${moments.length} moments`, title: moments.map(e => e.when).join('\n')}));
+    const change = el('button', {className: 'small', textContent: 'Change', disabled: !changeable(id),
+      title: changeable(id) ? 'Choose another sound of the install' : 'Not one of the install’s sounds'});
+    change.onclick = () => { picking = id; cursor = -1; show(); picker(); };
+    tr.append(el('td', {}, playButton(nowUrl(id), 'As the game has it now', !info(id).now)), what,
+      el('td', {}, el('span', {className: 'mono', textContent: id})), src, el('td', {className: 'mono', textContent: seconds(id)}),
+      el('td', {}, change));
+    table.append(tr);
+  }
+  return table;
+}
+function show() {
+  const view = $('view');
+  view.replaceChildren();
+  if (sel === null) return;
+  if (mode === 'event') {
+    const e = D.events[sel];
+    if (!e) return;
+    const find = $('find').value;
+    const rows = e.rows.length > 30 && find ? e.rows.filter(r => matches(r.id + ' ' + r.label + ' ' + (info(r.id).name || ''))) : e.rows;
+    view.append(el('h2', {textContent: e.when}), el('div', {className: 'where', textContent: e.where.join('   ')}));
+    if (!e.rows.length) view.append(el('p', {className: 'none', textContent: 'No sound id found for it.'}));
+    else view.append(rowsTable(rows));
+    if (rows.length < e.rows.length) view.append(el('p', {className: 'none', textContent: `${rows.length} of ${e.rows.length} shown: those the search fits.`}));
+  } else {
+    const id = sel;
+    view.append(el('h2', {textContent: id}), rowsTable([{id, label: ''}]));
+    const links = el('div', {className: 'links'});
+    for (const e of momentsOf(id)) {
+      const a = el('a', {textContent: e.when});
+      a.onclick = () => { mode = 'event'; sel = D.events.indexOf(e); modeButtons(); list(); show(); };
+      links.append(a);
+    }
+    view.append(el('h2', {textContent: 'Plays at'}), momentsOf(id).length ? links : el('p', {className: 'none', textContent: 'Nothing found in the code or data plays it.'}));
+    const others = sameFile(id);
+    if (others.length) view.append(el('h2', {textContent: 'The same file plays for'}), el('div', {className: 'mono', textContent: others.join(', ')}));
+  }
+  marks();
+}
+
+// ---------------------------------------------------------------- choosing another
+function choices() {
+  const names = isMusic(picking) ? D.install.music : D.install.sounds;
+  const find = $('pfind') ? $('pfind').value.toLowerCase().trim() : '';
+  const like = $('plike') && $('plike').checked && info(picking).name ? info(picking).name.slice(0, 4).toLowerCase() : '';
+  return names.filter(n => (!find || find.split(/\s+/).every(w => n.toLowerCase().includes(w))) && (!like || n.toLowerCase().startsWith(like)));
+}
+function picker() {
+  const box = $('pick');
+  if (!picking) return;
+  const id = picking, i = info(id);
+  box.replaceChildren(
+    el('h2', {textContent: 'A sound for ' + id}),
+    el('div', {className: 'now'}, 'Now: ', source(id), ' ', playButton(nowUrl(id), 'Now', !i.now),
+      i.default && i.default !== i.name ? el('span', {}, `  (HoMM3's own: ${i.default})`) : ''),
+    el('input', {id: 'pfind', placeholder: isMusic(id) ? 'Search the install’s music' : 'Search the install’s sounds (e.g. attk, kill, spell names)'}),
+    el('div', {className: 'listtools'}, el('label', {}, el('input', {type: 'checkbox', id: 'plike'}), ' Only names like the one it has')));
+  if (i.default && !same(i.default, changes[id] || i.name)) {
+    const back = el('button', {className: 'small', textContent: 'Back to HoMM3’s own: ' + i.default});
+    back.onclick = () => choose(i.default);
+    box.append(back);
+  }
+  box.append(el('div', {id: 'files'}));
+  starred();
+  $('pfind').oninput = () => { cursor = -1; files(); };
+  $('plike').onchange = () => { cursor = -1; files(); };
+  files();
+  $('pfind').focus();
+}
+function files() {
+  const box = $('files');
+  box.replaceChildren();
+  const names = choices();
+  const shown = names.slice(0, 600);
+  shown.forEach((name, n) => {
+    const use = el('button', {className: 'small', textContent: 'Use'});
+    use.onclick = e => { e.stopPropagation(); choose(name); };
+    const r = el('div', {className: 'row' + (n === cursor ? ' sel' : '') + (same(name, info(picking).name) ? ' cur' : '') + (same(name, changes[picking]) ? ' chosen' : '')},
+      starButton(starKey(name)), playButton(installUrl(name), 'Hear it'), el('span', {className: 'name mono', textContent: name}), use);
+    r.onclick = () => { cursor = n; play(installUrl(name)); files(); };
+    r.ondblclick = () => choose(name);
+    box.append(r);
+  });
+  if (names.length > shown.length) box.append(el('p', {className: 'none', textContent: `${names.length - shown.length} more: search to narrow it.`}));
+  if (!names.length) box.append(el('p', {className: 'none', textContent: 'None fits.'}));
+  marks();
+}
+function choose(name) {
+  if (same(name, info(picking).name)) delete changes[picking]; else changes[picking] = name;
+  touched();
+  picker();
+}
+addEventListener('keydown', e => {
+  if (!picking || !$('files') || !['ArrowDown', 'ArrowUp', 'Enter'].includes(e.key)) return;
+  if (document.activeElement && document.activeElement.id !== 'pfind' && document.activeElement !== document.body) return;
+  const names = choices().slice(0, 600);
+  if (!names.length) return;
+  e.preventDefault();
+  if (e.key === 'Enter') { if (cursor >= 0) choose(names[cursor]); return; }
+  cursor = Math.max(0, Math.min(names.length - 1, cursor + (e.key === 'ArrowDown' ? 1 : -1)));
+  play(installUrl(names[cursor]));
+  files();
+  const row = $('files').children[cursor];
+  if (row) row.scrollIntoView({block: 'nearest'});
+});
+
+// ---------------------------------------------------------------- loading and saving
+function touched() { Object.keys(changes).length ? Page.dirty() : Page.clean(); list(); show(); }
+function modeButtons() { $('m-ev').classList.toggle('on', mode === 'event'); $('m-id').classList.toggle('on', mode === 'id'); }
+async function load() {
+  D = await (await fetch('data')).json();
+  changes = {};
+  // A link straight to one sound's choice: #pick=sfx/button (&find=chest).
+  const hash = new URLSearchParams(location.hash.slice(1));
+  if (!picking && hash.get('pick') && D.ids[hash.get('pick')]) {
+    picking = hash.get('pick'); mode = 'id'; sel = picking; modeButtons();
+  }
+  if (sel === null || mode === 'event' && !D.events[sel]) sel = mode === 'event' ? 0 : null;
+  list(); show(); starred();
+  if (picking) {
+    picker();
+    if (hash.get('find')) { $('pfind').value = hash.get('find'); files(); }
+  }
+  Page.clean();
+}
+$('m-ev').onclick = () => { mode = 'event'; sel = 0; modeButtons(); list(); show(); };
+$('m-id').onclick = () => { mode = 'id'; sel = null; modeButtons(); list(); show(); };
+$('find').oninput = () => { list(); show(); };
+$('onlych').onchange = list;
+Page.init({
+  tool: 'sounds', load,
+  body: () => ({stamp: D.stamp, changes}),
+  snap: () => JSON.parse(JSON.stringify(changes)),
+  put: value => { changes = value || {}; list(); show(); if (picking) picker(); },
+  describe: (before, after) => {
+    const ids = [...new Set([...Object.keys(before || {}), ...Object.keys(after || {})])].filter(id => (before || {})[id] !== (after || {})[id]);
+    return ids.length === 1 ? `${ids[0]} → ${(after || {})[ids[0]] || 'as it was'}` : `${ids.length} sounds`;
+  },
+});
+</script>

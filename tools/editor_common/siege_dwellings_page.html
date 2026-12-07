@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Siege dwellings</title>
+<link rel="stylesheet" href="../common/base.css">
+<script src="../common/panels.js"></script>
+<style>
+  body { display: flex; height: 100vh; }
+  #left { flex: 1; overflow: auto; padding: 12px 16px 40px; }
+  #right { width: 420px; overflow: auto; background: #26221c; border-left: 2px solid #8a6a2a; }
+  #right .pane { padding: 10px 12px 40px; }
+  .tools { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin: 8px 0 10px; }
+  #wrap { position: relative; overflow: hidden; background: #111; border: 1px solid #554a36; }
+  #yard { position: absolute; left: 0; top: 0; transform-origin: 0 0; image-rendering: pixelated; user-select: none; }
+  #yard img.base { position: absolute; left: 0; top: 0; }
+  #yard img.d { position: absolute; cursor: grab; }
+  #yard img.d:hover { filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 1px #fff); }
+  #yard img.d.changed { filter: drop-shadow(0 0 2px #ffd040) drop-shadow(0 0 1px #ffd040); }
+  #yard img.d.sel { filter: drop-shadow(0 0 2px #3fe0c0) drop-shadow(0 0 2px #3fe0c0); }
+  #yard img.d.dragging { cursor: grabbing; }
+  #yard .tag { position: absolute; font: bold 11px sans-serif; color: #fff; background: #000a; border: 1px solid #c09a4a; border-radius: 8px; padding: 0 5px;
+    pointer-events: none; transform: translate(-50%, 0); }
+  #yard .tag.sel { border-color: #3fe0c0; color: #3fe0c0; }
+  #wait { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #b8b09a; }
+  .row { display: grid; grid-template-columns: 28px 1fr auto; gap: 6px; align-items: center; padding: 4px 6px; border-radius: 4px; cursor: pointer; border: 1px solid transparent; }
+  .row:hover { background: #332d24; }
+  .row.sel { background: #3a3226; border-color: #3fe0c0; }
+  .row .lv { background: #3a3226; border: 1px solid #8a6a2a; border-radius: 10px; text-align: center; font-size: calc(12px * var(--text, 1)); }
+  .row .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row.changed .name::after { content: " \2022"; color: #ffd040; }
+  .row .nums { display: flex; gap: 4px; align-items: center; font-size: calc(12px * var(--text, 1)); color: #8a8474; }
+  .row input[type=number] { width: 62px; padding: 1px 4px; }
+  .note { font-size: calc(12px * var(--text, 1)); color: #8a8474; }
+  #shared { color: #e0c070; font-size: calc(12px * var(--text, 1)); margin: 6px 0; }
+</style>
+<div id="left">
+  <h1>Siege dwellings</h1>
+  <p>Each creature level's dwelling in the enemy castle's courtyard, as the game stands it. <b>Drag</b> a dwelling to move it; arrow keys nudge the picked one a pixel (Shift for 10). <b>Double-click</b> it, or press M, to mirror it: its foot stays where it is. Yellow: changed since the file. Pick a town above the picture.</p>
+  <div class="tools">
+    <label>Town <select id="town"></select></label>
+    <label>Zoom <select id="zoom"><option>1</option><option selected>1.5</option><option>2</option></select></label>
+    <label><input type="checkbox" id="tags" checked> Level numbers</label>
+  </div>
+  <div id="wrap"><div id="yard"></div><div id="wait">Drawing the castle...</div></div>
+</div>
+<div id="right">
+  <div class="bar"><button id="save">Save</button><button id="revert">Revert</button><span class="state" id="state"></span></div>
+  <div class="pane">
+    <div class="notes" id="notes"></div>
+    <h2 id="townname"></h2>
+    <div id="shared"></div>
+    <div id="rows"></div>
+    <p class="note">x and y: the picture's top-left corner on the battlefield (siege.json spots). Mirrored: the importer's mirrored picture, or the picture turned round when there is none.</p>
+    <div class="tools"><button id="mirror" title="Mirror the picked dwelling (M)">Mirror the picked one</button><button id="fromfile" title="Put the picked dwelling back where the file has it">Back as in the file</button></div>
+  </div>
+</div>
+<script src="../common/page.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => { const n = document.createElement(tag); Object.assign(n, props); n.append(...kids); return n; };
+let D = null, saved = '', town = null, picked = null, drag = null;
+const zoom = () => Number($('zoom').value);
+const here = () => D.towns.find(t => t.id === town) || D.towns[0];
+const savedTown = id => JSON.parse(saved).find(t => t.id === id);
+const isFlipped = (t, level) => t.flipped.includes(level);
+const changed = (t, level) => {
+  const was = savedTown(t.id);
+  return !was || JSON.stringify(was.spots[level - 1]) !== JSON.stringify(t.spots[level - 1]) || was.flipped.includes(level) !== isFlipped(t, level);
+};
+
+async function load() {
+  D = await (await fetch('data')).json();
+  if (!Page.restoring) saved = JSON.stringify(D.towns.map(t => ({id: t.id, spots: t.spots, flipped: t.flipped})));
+  const keep = town;
+  $('town').replaceChildren(...D.towns.map(t => el('option', {value: t.id, textContent: t.id})));
+  town = D.towns.some(t => t.id === keep) ? keep : D.towns[0].id;
+  $('town').value = town;
+  draw(); side();
+  Page.clean();
+}
+function touched() {
+  JSON.stringify(D.towns.map(t => ({id: t.id, spots: t.spots, flipped: t.flipped}))) === saved ? Page.clean() : Page.dirty();
+  draw(); side();
+}
+let shownBase = '';
+function draw() {
+  const t = here(), [bx, by, bw, bh] = D.box, z = zoom();
+  $('wrap').style.width = bw * z + 'px'; $('wrap').style.height = bh * z + 'px';
+  const yard = $('yard');
+  yard.style.width = bw + 'px'; yard.style.height = bh + 'px'; yard.style.transform = `scale(${z})`;
+  let base = yard.querySelector('img.base');
+  if (!base) { base = el('img', {className: 'base'}); base.onload = () => { $('wait').hidden = true; }; yard.append(base); }
+  if (shownBase !== t.id) { shownBase = t.id; $('wait').hidden = false; base.src = 'base/' + t.id + '.png'; }
+  yard.querySelectorAll('img.d, .tag').forEach(n => n.remove());
+  // Drawn back to front by the picture's bottom edge, as the game sorts them.
+  const items = [...t.items].sort((a, b) => (t.spots[a.level - 1][1] + a.h) - (t.spots[b.level - 1][1] + b.h));
+  for (const item of items) {
+    const [x, y] = t.spots[item.level - 1], flipped = isFlipped(t, item.level);
+    const img = el('img', {className: 'd' + (changed(t, item.level) ? ' changed' : '') + (picked === item.level ? ' sel' : ''),
+      src: 'art/ui/map_object/dwelling/' + item.art + (flipped && item.mirrored_art ? '_mirrored' : '') + '.png', draggable: false,
+      title: `Level ${item.level}: ${item.name}'s dwelling${flipped ? ' (mirrored)' : ''}`});
+    img.style.left = (x - bx) + 'px'; img.style.top = (y - by) + 'px';
+    if (flipped && !item.mirrored_art) img.style.transform = 'scaleX(-1)';
+    img.onpointerdown = e => start(e, item, img);
+    img.ondblclick = () => mirror(item.level);
+    yard.append(img);
+    if ($('tags').checked) {
+      const middle = flipped ? item.w - item.middle : item.middle;
+      const tag = el('div', {className: 'tag' + (picked === item.level ? ' sel' : ''), textContent: item.level});
+      tag.style.left = (x - bx + middle) + 'px'; tag.style.top = (y - by + item.h - 8) + 'px';
+      yard.append(tag);
+    }
+  }
+}
+function side() {
+  const t = here();
+  $('townname').textContent = t.id[0].toUpperCase() + t.id.slice(1);
+  $('shared').textContent = t.id === D.main ? 'The main castle: towns without spots of their own use these.'
+    : t.own ? '' : 'No spots of its own yet: it uses the main castle\'s (' + D.main + '). Saving a change gives it its own.';
+  $('rows').replaceChildren(...t.items.map(item => {
+    const spot = t.spots[item.level - 1];
+    const num = i => {
+      const input = el('input', {type: 'number', value: spot[i], step: 1});
+      input.onclick = e => e.stopPropagation();
+      input.onchange = () => { spot[i] = Math.round(Number(input.value) || 0); touched(); };
+      return input;
+    };
+    const box = el('input', {type: 'checkbox', checked: isFlipped(t, item.level), title: 'Mirrored'});
+    box.onclick = e => e.stopPropagation();
+    box.onchange = () => mirror(item.level);
+    const row = el('div', {className: 'row' + (picked === item.level ? ' sel' : '') + (changed(t, item.level) ? ' changed' : '')},
+      el('span', {className: 'lv', textContent: item.level}), el('span', {className: 'name', textContent: item.name}),
+      el('span', {className: 'nums'}, 'x', num(0), 'y', num(1), el('label', {}, box, ' mirrored')));
+    row.onclick = () => { picked = item.level; draw(); side(); };
+    return row;
+  }));
+}
+// Mirrored about its foot: the picture's left edge moves so the foot stays put.
+function mirror(level) {
+  const t = here(), item = t.items.find(i => i.level === level);
+  if (!item) return;
+  const spot = t.spots[level - 1], was = isFlipped(t, level);
+  const footBefore = spot[0] + (was ? item.w - item.middle : item.middle);
+  t.flipped = was ? t.flipped.filter(l => l !== level) : [...t.flipped, level].sort((a, b) => a - b);
+  spot[0] = Math.round(footBefore - (!was ? item.w - item.middle : item.middle));
+  picked = level;
+  touched();
+}
+function start(e, item, img) {
+  e.preventDefault();
+  picked = item.level;
+  const spot = here().spots[item.level - 1];
+  drag = {item, x: e.clientX, y: e.clientY, from: [...spot], moved: false};
+  img.setPointerCapture(e.pointerId);
+  img.classList.add('dragging');
+  img.onpointermove = m => {
+    const s = zoom() * uiScale();
+    const dx = Math.round((m.clientX - drag.x) / s), dy = Math.round((m.clientY - drag.y) / s);
+    if (!drag.moved && Math.abs(dx) + Math.abs(dy) < 2) return;
+    drag.moved = true;
+    spot[0] = drag.from[0] + dx; spot[1] = drag.from[1] + dy;
+    img.style.left = (spot[0] - D.box[0]) + 'px'; img.style.top = (spot[1] - D.box[1]) + 'px';
+  };
+  img.onpointerup = () => {
+    img.onpointermove = img.onpointerup = null;
+    const moved = drag.moved; drag = null;
+    moved ? touched() : (draw(), side());
+  };
+}
+addEventListener('keydown', e => {
+  if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) || e.ctrlKey || e.altKey || !picked) return;
+  const spot = here().spots[picked - 1];
+  const step = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]}[e.key];
+  if (step) { e.preventDefault(); const by = e.shiftKey ? 10 : 1; spot[0] += step[0] * by; spot[1] += step[1] * by; touched(); }
+  if (e.key.toLowerCase() === 'm') mirror(picked);
+});
+$('town').onchange = () => { town = $('town').value; picked = null; draw(); side(); };
+$('zoom').onchange = draw;
+$('tags').onchange = draw;
+$('mirror').onclick = () => picked && mirror(picked);
+$('fromfile').onclick = () => {
+  if (!picked) return;
+  const t = here(), was = savedTown(t.id);
+  t.spots[picked - 1] = [...was.spots[picked - 1]];
+  t.flipped = was.flipped.includes(picked) ? [...new Set([...t.flipped, picked])].sort((a, b) => a - b) : t.flipped.filter(l => l !== picked);
+  touched();
+};
+Page.init({tool: 'siege', load, body: () => ({stamp: D.stamp, towns: Object.fromEntries(D.towns.map(t => [t.id, {spots: t.spots, flipped: t.flipped}]))})});
+</script>

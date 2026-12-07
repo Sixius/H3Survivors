@@ -1,0 +1,643 @@
+extends Control
+## The run's frame, like HoMM3's adventure map: a panel down the right side with
+## the minimap, the puzzle map's and dig buttons, spells, secondary
+## skills, Experience, Hit Points and, at the foot, the Hero and their allies;
+## and a bar along the bottom with the resources owned and the date.
+
+## The portrait was clicked.
+signal hero_requested
+## The puzzle button was clicked.
+signal puzzle_requested
+## The dig button was clicked.
+signal dig_requested
+## The Seer's map button was clicked.
+signal seer_requested
+
+const ART := "ui/adventure/"
+const PRIMARY: Array[String] = ["attack", "defense", "spell_power", "knowledge"]
+const SLOTS_PER_ROW := 3
+## With a Secondary Hero the skill grid has all its rows, the picture in the last box.
+const SECONDARY_ROWS := 3
+## Loaded when needed: the Secondary Hero's card (pair_card).
+const HERO_PICK_PATH := "res://ui/hero_pick.gd"
+## Where things are on the Hero's box art.
+const HERO_BOX := Vector2(194, 186)
+const PORTRAIT := Rect2(12, 12, 58, 64)
+const NAME := Rect2(75, 13, 106, 19)
+## The left edges of the four boxes painted under the primary skill icons; the
+## gaps between them differ by a pixel or so, measured on the art.
+const VALUE_LEFTS: Array[float] = [74, 101, 130, 158]
+const VALUE_SIZE := Vector2(23, 15)
+const VALUES_TOP := 61.0
+const PRIMARY_TOP := 36.0
+## The army slots, where the allies show: three above, four below.
+const ARMY: Array[Vector2] = [Vector2(46, 85), Vector2(82, 85), Vector2(118, 85),
+		Vector2(28, 132), Vector2(64, 132), Vector2(100, 132), Vector2(136, 132)]
+const ARMY_SIZE := Vector2(32, 32)
+## The two small boxes left of the army, morale over luck, for HoMM3's small
+## morale and luck icons; and the box under the spell points scroll.
+const MORALE_BOX := Rect2(14, 85, 23, 14)
+const LUCK_BOX := Rect2(14, 102, 23, 15)
+const MANA_BOX := Rect2(154, 103, 27, 13)
+## Border widths of the pieces cut from the adventure screen.
+const FRAME_MARGIN := 50
+const PANEL_MARGIN := 22
+const CELL_MARGIN := 4
+## The resource bar's gap from the screen's sides, as on HoMM3's screen.
+const BAR_INSET := 3.0
+## The puzzle button under the minimap: the Obelisk's picture, shrunk.
+const PUZZLE_ART := "ui/map_object/obelisk"
+const PUZZLE_BUTTON := Vector2(26, 28)
+## The dig button beside it: Adventure Options' shovel, shrunk; and the Grail
+## carried.
+const DIG_ART := "ui/dig_"
+const GRAIL_ART := "artifact/the_grail"
+## A piece of the Grail puzzle, shrunk, before the Obelisk and their count.
+const PUZZLE_PIECE_ART := "ui/puzzle/castle/24"
+const PUZZLE_PIECE := Vector2(20, 18)
+## The "dig" action's key in project.godot, shown beside the button and in its hint.
+const DIG_KEY := "Space"
+## The keys as the hints name them.
+const DIG_KEYS := "Space"
+const DIG_HINT := "Dig for the Grail (" + DIG_KEYS + "): stand still a moment. One dig a Day"
+const DUG_HINT := "You have dug today. Dig again tomorrow"
+## The Artifact hunt's hints, in a Town with its Grail building.
+const ARTIFACT_DIG_HINT := "Dig for the buried artifacts (" + DIG_KEYS + "): stand still a moment. One dig a Day"
+const ARTIFACT_PUZZLE_HINT := "Puzzle Map (G): the Artifact hunt. The land around the buried artifacts"
+## While a Seer's treasure is buried: the Seer's Hut's picture, shrunk, opens
+## its map again, and the dig button digs for it.
+const SEER_ART := "ui/map_object/seers_hut"
+const SEER_HINT := "Seer's map: where the Seer's treasure is buried"
+const SEER_DIG_HINT := "Dig for the Seer's treasure (" + DIG_KEYS + "): stand on the X and stand still a moment"
+const MINIMAP_FRAME := Vector2(194, 194)
+## HoMM3's gems in the map frame's corners, in the player's colour (agemul.def
+## and the others, a frame per player): where its 800x600 screen has them, from
+## the frame's top left, or from its right or bottom edge where negative.
+const GEMS := {"top_left": Vector2(6, 6), "top_right": Vector2(-50, 6), "bottom_left": Vector2(6, -48),
+		"bottom_right": Vector2(-50, -48)}
+
+var experience_bar := HommBar.new("ui/bar_xp")
+var health_bar := HommBar.new("ui/bar_hp")
+var spell_row := GridContainer.new()
+var skill_row := GridContainer.new()
+## The Secondary Hero's picture, the skill grid's last box (Ultimate Heroes); null without one.
+var secondary_box: SpellSlot
+## The resources owned and the date, along the bottom.
+var resource_bar := ResourceDateBar.new(ResourceDateBar.Style.WIDE, false, true)
+var date_label: Label = resource_bar.date_label
+## Shown only in runs with Obelisks.
+var puzzle_button: ChoiceIcon
+var obelisk_label := Label.new()
+## Shown in runs with Obelisks until the Grail is found.
+var dig_button: ChoiceIcon
+var grail_icon := TextureRect.new()
+## The dig key beside the dig button (DIG_KEY).
+var dig_key_label := Label.new()
+var _dig_picture := TextureRect.new()
+var _dig_hint := DIG_HINT
+## Shown while a Seer's treasure is buried.
+var seer_button: ChoiceIcon
+var minimap := Minimap.new()
+var _puzzle_row := HBoxContainer.new()
+var _puzzle_piece := TextureRect.new()
+var _obelisks_laid := 0
+var _obelisks_visited := 0
+var _seer_open := false
+
+## Whether a window holds the run now (set by the run): right-clicks on the
+## HUD behind it are handed on to the HUD's cards.
+var window_open: Callable = func() -> bool: return false
+var _hero: Hero
+var _experience: ExperienceManager
+var _values: Dictionary[String, Label] = {}
+var _allies: AllyManager
+## Set by the run, for the raised creature's card.
+var necromancy: Necromancy
+## Of TextureRect, one per army slot.
+var _army: Array[TextureRect] = []
+var _shown_allies := ""
+var _morale_icon := TextureRect.new()
+var _luck_icon := TextureRect.new()
+var _mana_label := Label.new()
+## The morale, luck and mana rate shown, to redraw only on a change.
+var _shown_morale_luck := ""
+
+## The creature in each filled army slot.
+var _army_ids: Array = []
+var _amounts: Dictionary[String, Label] = resource_bar.amounts
+## What the icon boxes and amounts were last filled from.
+var _shown := ""
+## What the boxes hold, as [id, level], for their information windows.
+var _spells: Array = []
+var _skills: Array = []
+## How many of the skill grid's boxes are the Hero's skill boxes, with a
+## Secondary Hero; -1 without one (then every box is).
+var _skill_boxes := -1
+
+
+## The run's Hero, levels and army.
+func setup(hero: Hero, experience: ExperienceManager, allies: AllyManager) -> void:
+	_hero = hero
+	_experience = experience
+	_allies = allies
+
+
+## How much of the screen the panel and the bar take from the map.
+static func covered() -> Vector2:
+	return Vector2(UIKit.size("hud_panel_width"), UIKit.size("hud_bar_height"))
+
+
+# Builds the map's frame, the panel and the bar.
+func _ready() -> void:
+	theme = UIKit.theme()
+	# Stays truthful behind level-up, options and end screens, which pause the game.
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_build_map_frame()
+	_build_panel()
+	_build_bar()
+	_refresh()
+
+
+# Right-clicking the HUD still shows its cards (a skill, a spell, a stack)
+# while a window is up in front of it, the Victory and Defeat screens included
+# (owner, 2026-12-02 and 2026-12-06): the window's dim takes the mouse, so the
+# click is handed on here. Over the window itself it is the window's own. Here
+# rather than in the run, which stops while the window pauses the game.
+func _input(event: InputEvent) -> void:
+	if not event is InputEventMouseButton or not event.is_action_pressed("info") or not window_open.call():
+		return
+	var hovered := get_viewport().gui_get_hovered_control()
+	if hovered != null and not hovered.size.is_equal_approx(get_viewport().get_visible_rect().size):
+		return
+	if InfoPopup.open_under(self, (event as InputEventMouseButton).position) != null:
+		get_viewport().set_input_as_handled()
+
+
+# Everything shown follows the run by itself.
+func _process(_delta: float) -> void:
+	_refresh()
+
+
+# The bars, date, primary skills, morale, luck, mana, army, spells and skills;
+# what is costly to redraw is redrawn only when it changed.
+func _refresh() -> void:
+	if _hero == null:
+		return
+	var level := _experience.level
+	var from := _experience.threshold(level)
+	var to := _experience.threshold(level + 1)
+	experience_bar.set_value(_experience.experience - from, to - from,
+			"Level %d" % level)
+	health_bar.set_value(_hero.hp, _hero.max_hp(), "%d / %d" % [ceili(_hero.hp), roundi(_hero.max_hp())])
+	date_label.text = ResourceDateBar.run_date()
+	var primary := _hero.stats.primary_skills()
+	for id: String in _values:
+		_values[id].text = str(int(primary.get(id, 0)))
+
+	var morale := MoraleLuck.army_morale(_hero.stats, _allies.army_creatures())
+	var luck := MoraleLuck.luck_of(_hero.stats)
+	var rate := _hero.spellbook.mana_per_second()
+	var morale_luck := "%d %d %.1f" % [morale, luck, rate]
+	if morale_luck != _shown_morale_luck:
+		_shown_morale_luck = morale_luck
+		_morale_icon.texture = AssetDB.get_texture(MoraleLuck.icon("morale_small", morale))
+		_luck_icon.texture = AssetDB.get_texture(MoraleLuck.icon("luck_small", luck))
+		_luck_icon.modulate = MoraleLuck.icon_tint("luck_small", luck)
+		_mana_label.text = "%.1f" % rate
+
+	var army: Array = _allies.all().map(func(a: Ally) -> String: return a.creature_id)
+	if str(army) != _shown_allies:
+		_shown_allies = str(army)
+		_army_ids = army
+		for i in _army.size():
+			_army[i].texture = AssetDB.get_texture("ui/creature_small/" + army[i]) if i < army.size() else null
+
+	# A spell known by its name only (Town Portal) has no level letter.
+	var spells: Array = _hero.spellbook.ids().map(func(id: String) -> Array:
+		var spell := _hero.spellbook.get_spell(id)
+		return [id, 0 if SpellData.is_name_only(spell.data) else spell.level])
+	var skills: Array = _hero.skills.ids().map(func(id: String) -> Array: return [id, _hero.skills.level(id)])
+	var current := str(spells) + str(skills)
+	if current != _shown:
+		_shown = current
+		_spells = spells
+		_skills = skills
+		_fill(spell_row, spells, func(id: String, _level: int) -> String: return "spell/" + id)
+		# The box's own letter says Ultimate, so the picture is the Expert one
+		# without the U drawn on it.
+		_fill(skill_row, skills, func(id: String, skill_level: int) -> String:
+			return "skill/" + id + LevelUpPool.SKILL_ICON_SUFFIXES[mini(skill_level, Ultimate.BASE_LEVELS) - 1])
+	for i in spells.size():
+		if i < spell_row.get_child_count():
+			(spell_row.get_child(i) as SpellSlot).set_charge(_hero.spellbook.charge(spells[i][0]))
+
+
+# Shows entries in the boxes, adding boxes if there are more than there is room for.
+# The skill grid's boxes after the Hero's own (the Secondary Hero's) stay as they are.
+func _fill(grid: GridContainer, entries: Array, icon_id: Callable) -> void:
+	var boxes := _skill_boxes if grid == skill_row and _skill_boxes >= 0 else grid.get_child_count()
+	while boxes < entries.size():
+		var slot := _slot(grid)
+		grid.add_child(slot)
+		grid.move_child(slot, boxes)
+		boxes += 1
+		if grid == skill_row and _skill_boxes >= 0:
+			_skill_boxes = boxes
+	for i in boxes:
+		var slot := grid.get_child(i) as SpellSlot
+		if i < entries.size():
+			slot.show_picture(AssetDB.get_texture(icon_id.call(entries[i][0], entries[i][1])), entries[i][1])
+		else:
+			slot.show_picture(null)
+
+
+# An empty box of the spells' or skills' grid, with its right-click card.
+func _slot(grid: GridContainer) -> SpellSlot:
+	var slot := SpellSlot.new(Vector2(UIKit.size("hud_slot_width"), UIKit.size("hud_slot_height")))
+	InfoPopup.attach(slot, func() -> Control: return _slot_info(grid, slot.get_index()), true)
+	return slot
+
+
+# Ultimate Heroes: the skill grid always has its third row, the Secondary Hero's
+# picture in its last box (the 9th); boxes not researched in the Mage Guild
+# between stand dimmed.
+func _add_secondary_box(skill_slots: int) -> void:
+	_skill_boxes = skill_slots
+	var last := SLOTS_PER_ROW * SECONDARY_ROWS - 1
+	for i in range(skill_slots, last):
+		var unused := SpellSlot.new(Vector2(UIKit.size("hud_slot_width"), UIKit.size("hud_slot_height")))
+		unused.modulate = SpellSlot.DIMMED
+		skill_row.add_child(unused)
+	secondary_box = SpellSlot.new(Vector2(UIKit.size("hud_slot_width"), UIKit.size("hud_slot_height")))
+	secondary_box.show_picture(AssetDB.get_texture("hero/%s/portrait_small" % _hero.secondary_id))
+	secondary_box.tooltip_text = UIText.t("Secondary Hero: %s (right-click)") \
+			% HeroData.find(_hero.secondary_id).get("name", "")
+	InfoPopup.attach(secondary_box, func() -> Control:
+		return load(HERO_PICK_PATH).pair_card(_hero.hero_id, _hero.secondary_id), true)
+	skill_row.add_child(secondary_box)
+
+
+# The card of what a box holds, null for an empty one.
+func _slot_info(grid: GridContainer, index: int) -> Control:
+	var entries := _spells if grid == spell_row else _skills
+	if index >= entries.size():
+		return null
+	if grid == spell_row:
+		return InfoCards.spell(entries[index][0], entries[index][1], _hero)
+	return InfoCards.skill(entries[index][0], entries[index][1])
+
+
+# A piece of the adventure screen stretched to size, or a plain panel without it.
+func _backing(id: String, margin: int, tiled := true) -> Control:
+	if not AssetDB.has_texture(ART + id):
+		var panel := Panel.new()
+		panel.add_theme_stylebox_override("panel", theme.get_stylebox("panel", "HommPanel"))
+		panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		return panel
+	var patch := NinePatchRect.new()
+	patch.texture = AssetDB.get_texture(ART + id)
+	patch.set_patch_margin(SIDE_LEFT, margin)
+	patch.set_patch_margin(SIDE_RIGHT, margin)
+	patch.set_patch_margin(SIDE_TOP, margin)
+	patch.set_patch_margin(SIDE_BOTTOM, margin)
+	if tiled:
+		patch.axis_stretch_horizontal = NinePatchRect.AXIS_STRETCH_MODE_TILE_FIT
+		patch.axis_stretch_vertical = NinePatchRect.AXIS_STRETCH_MODE_TILE_FIT
+	patch.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return patch
+
+
+# The golden border around the map. Without the art there is none.
+func _build_map_frame() -> void:
+	if not AssetDB.has_texture(ART + "frame"):
+		return
+	var frame := _backing("frame", FRAME_MARGIN) as NinePatchRect
+	frame.draw_center = false
+	frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	frame.offset_right = -covered().x
+	frame.offset_bottom = -covered().y
+	add_child(frame)
+	_add_gems(frame)
+
+
+# The four gems, each kept at its corner as the frame grows with the window.
+func _add_gems(frame: Control) -> void:
+	for corner: String in GEMS:
+		if not AssetDB.has_texture(ART + "gem_" + corner):
+			continue
+		var gem := TextureRect.new()
+		gem.texture = AssetDB.get_texture(ART + "gem_" + corner)
+		gem.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var at: Vector2 = GEMS[corner]
+		var side := Vector2(1.0 if at.x < 0.0 else 0.0, 1.0 if at.y < 0.0 else 0.0)
+		gem.anchor_left = side.x
+		gem.anchor_right = side.x
+		gem.anchor_top = side.y
+		gem.anchor_bottom = side.y
+		gem.offset_left = at.x
+		gem.offset_top = at.y
+		gem.offset_right = at.x + gem.texture.get_width()
+		gem.offset_bottom = at.y + gem.texture.get_height()
+		frame.add_child(gem)
+
+
+# The panel down the right: minimap, puzzle row, spells, skills, the two bars
+# and the Hero's box at its foot.
+func _build_panel() -> void:
+	var width := covered().x
+	var panel := _backing("panel", PANEL_MARGIN)
+	add_child(panel)
+	panel.set_anchors_and_offsets_preset(Control.PRESET_RIGHT_WIDE)
+	panel.offset_left = -width
+	# The panel closes above the Hero's box, its bottom border on the box's top
+	# one, as the box's bottom border sits on the bar below.
+	panel.offset_bottom = -covered().y - HERO_BOX.y
+
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", UIKit.size("hud_gap"))
+	panel.add_child(column)
+	column.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	column.add_child(_minimap_frame())
+	_build_puzzle_button()
+	column.add_child(_puzzle_row)
+	for part: Array in [["Spells", spell_row], [UIText.t("Secondary skills"), skill_row]]:
+		var heading := Label.new()
+		heading.text = part[0]
+		heading.theme_type_variation = &"HommHeading"
+		heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		column.add_child(heading)
+		var grid: GridContainer = part[1]
+		var slots := int(JsonFile.load_dict(LevelUpPool.PATH).get("spell_cap", 0))
+		if grid == skill_row and _hero != null:
+			slots = LevelUpPool.skill_cap(_hero)
+		grid.columns = SLOTS_PER_ROW
+		# Close rows leave the Hit Points clear of the Hero's box below.
+		grid.add_theme_constant_override("v_separation", 1)
+		grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		# Room for as many as a Hero can have, empty boxes and all.
+		for i in slots:
+			grid.add_child(_slot(grid))
+		if grid == skill_row and _hero != null and not _hero.secondary_id.is_empty():
+			_add_secondary_box(slots)
+		column.add_child(grid)
+	# A seventh or eighth skill box (researched in the Mage Guild) starts a third
+	# row. To leave it room above the Hero's box, the column closes up and
+	# Experience and Hit Points share a row.
+	var third_row := skill_row.get_child_count() > SLOTS_PER_ROW * 2
+	var bars: Container = column
+	var bar_width := float(UIKit.size("hud_bar_width"))
+	if third_row:
+		column.add_theme_constant_override("separation", 0)
+		bars = HBoxContainer.new()
+		bars.add_theme_constant_override("separation", UIKit.size("hud_gap"))
+		bars.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		column.add_child(bars)
+		bar_width = floorf((bar_width - UIKit.size("hud_gap")) / 2.0)
+	for bar: HommBar in [experience_bar, health_bar]:
+		bar.custom_minimum_size = Vector2(bar_width, UIKit.size("hud_stat_bar_height"))
+		bar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		bars.add_child(bar)
+
+	var box := _hero_box()
+	panel.add_child(box)
+	box.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	box.offset_top = 0.0
+	box.offset_bottom = HERO_BOX.y
+	box.offset_right = HERO_BOX.x
+
+
+# The frame art with the minimap in its box. Without the art, the box alone.
+func _minimap_frame() -> Control:
+	var frame := Control.new()
+	frame.custom_minimum_size = MINIMAP_FRAME
+	frame.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if AssetDB.has_texture(ART + "minimap"):
+		var art := TextureRect.new()
+		art.texture = AssetDB.get_texture(ART + "minimap")
+		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		frame.add_child(art)
+	var area: Array = JsonFile.feel("minimap").get("area", [24, 26, 144, 144])
+	minimap.position = Vector2(area[0], area[1])
+	minimap.size = Vector2(area[2], area[3])
+	frame.add_child(minimap)
+	InfoPopup.attach(minimap, func() -> Control:
+		return InfoCards.card("Minimap", null, [UIText.t("The land you have seen. Hold the left button ")
+				+ UIText.t("over it to look at that spot while the game waits.")], "", 300), true)
+	return frame
+
+
+## Shows a run's map on the minimap. chests() gives PackedVector2Array,
+## sites() an Array of MapSite.
+func show_map(map: WorldMap, camera: Camera2D, chests: Callable, sites: Callable) -> void:
+	minimap.setup(map, _hero, camera, covered(), chests, sites)
+
+
+# The Obelisk's picture under the minimap, with the Obelisks visited right after it.
+# Clicking it opens the puzzle map, as the "puzzle" key does.
+func _build_puzzle_button() -> void:
+	var frames := AssetDB.get_frames(PUZZLE_ART)
+	var picture: Texture2D = frames.get_frame_texture("idle", 0) if frames.has_animation("idle") else null
+	puzzle_button = ChoiceIcon.new(picture, PUZZLE_BUTTON, UIText.t("Puzzle Map (G): the land around the buried Grail"))
+	puzzle_button.focus_mode = Control.FOCUS_NONE
+	puzzle_button.pressed.connect(func() -> void: puzzle_requested.emit())
+	_puzzle_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	var piece := _puzzle_piece
+	piece.texture = AssetDB.get_texture(PUZZLE_PIECE_ART) if AssetDB.has_texture(PUZZLE_PIECE_ART) else null
+	piece.custom_minimum_size = PUZZLE_PIECE
+	piece.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	piece.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	piece.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_puzzle_row.add_child(piece)
+	# The Obelisk right before the count of them, which needs no word.
+	_puzzle_row.add_child(puzzle_button)
+	obelisk_label.theme_type_variation = &"HommOutlinedLabel"
+	obelisk_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_puzzle_row.add_child(obelisk_label)
+	dig_button = ChoiceIcon.new(null, PUZZLE_BUTTON, DIG_HINT)
+	dig_button.focus_mode = Control.FOCUS_NONE
+	dig_button.pressed.connect(func() -> void: dig_requested.emit())
+	for shown: TextureRect in [_dig_picture, grail_icon]:
+		shown.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		shown.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		shown.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dig_picture.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	dig_button.add_child(_dig_picture)
+	_puzzle_row.add_child(dig_button)
+	dig_key_label.text = DIG_KEY
+	dig_key_label.theme_type_variation = &"HommOutlinedLabel"
+	dig_key_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	dig_key_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_puzzle_row.add_child(dig_key_label)
+	grail_icon.texture = AssetDB.get_texture(GRAIL_ART)
+	grail_icon.custom_minimum_size = PUZZLE_BUTTON
+	grail_icon.mouse_filter = Control.MOUSE_FILTER_STOP
+	grail_icon.tooltip_text = UIText.t("The Grail: win the run to take it home")
+	_puzzle_row.add_child(grail_icon)
+	var seer_frames := AssetDB.get_frames(SEER_ART)
+	seer_button = ChoiceIcon.new(seer_frames.get_frame_texture("idle", 0) if seer_frames.has_animation("idle") else null,
+			PUZZLE_BUTTON, UIText.t(SEER_HINT))
+	seer_button.focus_mode = Control.FOCUS_NONE
+	seer_button.pressed.connect(func() -> void: seer_requested.emit())
+	_puzzle_row.add_child(seer_button)
+	show_obelisks(0, 0)
+	show_grail(false, false, false)
+
+
+## The Obelisks visited of those laid; with none laid the row hides.
+func show_obelisks(visited: int, total: int) -> void:
+	if puzzle_button == null:
+		return
+	_obelisks_laid = total
+	_obelisks_visited = visited
+	_show_row()
+
+
+# The row shows with Obelisks laid or a Seer's treasure buried; the puzzle's
+# part of it only with Obelisks. The Seer's map button takes the room of the
+# puzzle piece.
+func _show_row() -> void:
+	_puzzle_row.visible = _obelisks_laid > 0 or _seer_open
+	for part: Control in [puzzle_button, _puzzle_piece, obelisk_label]:
+		part.visible = _obelisks_laid > 0
+	_puzzle_piece.visible = _obelisks_laid > 0 and not _seer_open
+	obelisk_label.text = "%d / %d" % [_obelisks_visited, _obelisks_laid]
+	seer_button.visible = _seer_open
+
+
+## The dig button, its shovel greyed once the Day's dig is used; the Grail in
+## its place once found. With no hunt both hide. seer: a Seer's treasure is
+## buried, so the dig button shows, ready, and so does the Seer's map button.
+func show_grail(hunt: bool, can_dig: bool, carried: bool, seer := false) -> void:
+	if dig_button == null:
+		return
+	_seer_open = seer
+	_show_row()
+	var for_grail := hunt and not carried
+	dig_button.visible = for_grail or seer
+	dig_key_label.visible = dig_button.visible
+	_dig_picture.texture = AssetDB.get_texture(DIG_ART + ("normal" if can_dig or seer else "used"))
+	if for_grail and can_dig:
+		dig_button.hint = _dig_hint
+	else:
+		dig_button.hint = SEER_DIG_HINT if seer else UIText.t(DUG_HINT)
+	grail_icon.visible = carried
+
+
+## The puzzle and dig buttons speak of the Artifact hunt, not the Grail.
+func name_artifact_hunt() -> void:
+	if puzzle_button == null:
+		return
+	_dig_hint = ARTIFACT_DIG_HINT
+	puzzle_button.hint = UIText.t(ARTIFACT_PUZZLE_HINT)
+	if dig_button.hint == DIG_HINT:
+		dig_button.hint = _dig_hint
+
+
+# The Hero's box: portrait, name, primary skills, morale, luck, mana and the army.
+func _hero_box() -> Control:
+	var box := Control.new()
+	box.custom_minimum_size = HERO_BOX
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if AssetDB.has_texture(ART + "hero"):
+		var art := TextureRect.new()
+		art.texture = AssetDB.get_texture(ART + "hero")
+		box.add_child(art)
+
+	var data := HeroData.find(_hero.hero_id) if _hero != null else {}
+	var portrait := TextureRect.new()
+	portrait.texture = AssetDB.get_texture("hero/%s/portrait" % data.get("id", ""))
+	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	portrait.position = PORTRAIT.position
+	portrait.size = PORTRAIT.size
+	box.add_child(portrait)
+	# Clicking the portrait opens the hero screen; the "hero_screen" action does too.
+	var open_hero := ChoiceIcon.new(null, PORTRAIT.size)
+	open_hero.position = PORTRAIT.position
+	open_hero.focus_mode = Control.FOCUS_NONE
+	open_hero.pressed.connect(func() -> void: hero_requested.emit())
+	box.add_child(open_hero)
+	_placed_label(box, NAME, Label.new()).text = data.get("name", "")
+	for i in PRIMARY.size():
+		var value := Label.new()
+		value.theme_type_variation = &"HommOutlinedLabel"
+		_values[PRIMARY[i]] = _placed_label(box,
+				Rect2(Vector2(VALUE_LEFTS[i], VALUES_TOP), VALUE_SIZE), value)
+		# The icon painted above each value belongs to it.
+		var area := Control.new()
+		area.position = Vector2(VALUE_LEFTS[i], PRIMARY_TOP)
+		area.size = Vector2(VALUE_SIZE.x, VALUES_TOP + VALUE_SIZE.y - PRIMARY_TOP)
+		box.add_child(area)
+		var skill := PRIMARY[i]
+		InfoPopup.attach(area, func() -> Control:
+			return InfoCards.primary(skill, int(_hero.stats.primary_skills().get(skill, 0)), _hero), true)
+	# Morale and luck, shown at 0 too; right-click tells what makes them up.
+	for pair: Array in [[_morale_icon, MORALE_BOX, "morale"], [_luck_icon, LUCK_BOX, "luck"]]:
+		var icon: TextureRect = pair[0]
+		var rect: Rect2 = pair[1]
+		icon.position = rect.position
+		icon.size = rect.size
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+		box.add_child(icon)
+		var kind: String = pair[2]
+		InfoPopup.attach(icon, func() -> Control: return InfoCards.morale_luck(kind, _hero, _allies), true)
+	# Mana a second, under the spell points scroll.
+	_mana_label.theme_type_variation = &"HommOutlinedLabel"
+	_placed_label(box, MANA_BOX, _mana_label)
+	InfoPopup.attach(_mana_label, func() -> Control:
+		var rate := "%.1f a second" % _hero.spellbook.mana_per_second()
+		return InfoCards.card("Mana", AssetDB.get_texture("ui/primary/spell_points"),
+				[UIText.t("Comes in at %s.") % rate, UIText.t("A spell is cast once its cost has come in.")]), true)
+	for at in ARMY:
+		var slot := TextureRect.new()
+		slot.position = at
+		slot.size = ARMY_SIZE
+		slot.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		slot.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		box.add_child(slot)
+		_army.append(slot)
+		InfoPopup.attach(slot, _army_info.bind(_army.size() - 1), true)
+	return box
+
+
+# The card of the creature in an army slot, with Necromancy's tally on the raised one.
+func _army_info(index: int) -> Control:
+	if index >= _army_ids.size():
+		return null
+	var card := CreatureCard.new(_hero.town, _army_ids[index], _hero.stats,
+			_allies.army_ally(_army_ids[index]) if _allies != null else null)
+	card.add_note(InfoCards.morale_luck_line(CreatureCard.find(_hero.town, _army_ids[index]), _hero, _allies))
+	if necromancy != null and _army_ids[index] == necromancy.raised_creature().get("id", ""):
+		card.add_note(necromancy.tally_text())
+	return card
+
+
+# As on HoMM3's adventure map, the bar runs under the panel too, its date box
+# below the panel; the resources spread across the rest of the width.
+func _build_bar() -> void:
+	var strip := _backing("cell", CELL_MARGIN)
+	add_child(strip)
+	strip.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	strip.offset_top = -covered().y
+	add_child(resource_bar)
+	var height := resource_bar.size.y
+	resource_bar.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	resource_bar.offset_left = BAR_INSET
+	resource_bar.offset_right = -BAR_INSET
+	resource_bar.offset_bottom = -floorf((covered().y - height) / 2.0)
+	resource_bar.offset_top = resource_bar.offset_bottom - height
+
+
+# Puts a label, centred, in a rect.
+func _placed_label(parent: Control, rect: Rect2, label: Label) -> Label:
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.clip_text = true
+	label.position = rect.position
+	label.size = rect.size
+	parent.add_child(label)
+	return label

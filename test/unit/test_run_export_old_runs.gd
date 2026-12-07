@@ -1,0 +1,82 @@
+extends GutTest
+## Runs saved by every earlier game version (test/fixtures/runs/old-runs.json:
+## each RunLog format, a run given up, a run from before the log existed, and
+## older High Scores) all go into Export Runs, each log as it was saved: a run
+## without the later keys, such as Pandora's Box, is still exported whole.
+
+const OLD_RUNS := "res://test/fixtures/runs/old-runs.json"
+const SAVES := "res://test/fixtures/saves/"
+
+var _path := ""
+var _folder := ProjectSettings.globalize_path("user://unit_test/%s/old_runs/" % \
+		ProjectSettings.globalize_path("res://").md5_text().left(8))
+var _written := ""
+
+
+func before_each() -> void:
+	_path = SaveData.path
+	DirAccess.make_dir_recursive_absolute(_folder)
+
+
+func after_each() -> void:
+	SaveData.path = _path
+	SaveData.load_save()
+	if not _written.is_empty():
+		DirAccess.remove_absolute(_written)
+		_written = ""
+	for file in DirAccess.get_files_at(_folder):
+		DirAccess.remove_absolute(_folder.path_join(file))
+
+
+func test_every_old_run_is_exported_as_saved() -> void:
+	var old: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(OLD_RUNS))
+	# In every real save version, carried over to this one.
+	for save in DirAccess.get_files_at(SAVES):
+		if not (save.begins_with("save-v") and save.get_extension() == "json"):
+			continue
+		_load_with(old, SAVES + save)
+		var exported: Dictionary = _same(RunExport.data())
+		assert_eq(exported["runs"].size(), old["runs"].size(), "%s: every saved run is exported" % save)
+		assert_eq(exported["high_scores"].size(), old["high_scores"].size(), "%s: every High Score is exported" % save)
+		if exported["runs"].size() != old["runs"].size():
+			continue
+		for i: int in old["runs"].size():
+			var saved: Dictionary = _same(old["runs"][i])
+			assert_eq(exported["runs"][i], saved, "%s: %s's run (log format %s) is exported as it was saved" % [
+					save, saved["hero"], saved.get("log", {}).get("format", "none")])
+		var with_pandora: Array = exported["runs"].filter(func(run: Dictionary) -> bool:
+			return run.get("log", {}).has("pandora"))
+		assert_eq(with_pandora.size(), 2, "%s: only the runs of format 6 and later tell of Pandora's Box" % save)
+
+
+func test_export_runs_writes_the_old_runs() -> void:
+	var old: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(OLD_RUNS))
+	_load_with(old, SAVES + "save-v%d.json" % SaveData.VERSION)
+	var board: Control = autofree(load("res://ui/high_scores.tscn").instantiate())
+	add_child(board)
+	_written = board.export_runs()
+	assert_false(_written.is_empty(), "the file is written")
+	var file: Variant = JSON.parse_string(FileAccess.get_file_as_string(_written))
+	assert_true(file is Dictionary, "and reads back as JSON")
+	if file is Dictionary:
+		assert_eq(file["runs"].size(), old["runs"].size(), "with every run")
+
+
+# A real save, with the old runs and High Scores in it, read by SaveData.
+func _load_with(old: Dictionary, save: String) -> void:
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(save))
+	data["recent_runs"] = old["runs"]
+	data["high_scores"] = old["high_scores"]
+	var copy := _folder.path_join(SaveData.SAVE_FILE)
+	var file := FileAccess.open(copy, FileAccess.WRITE)
+	file.store_string(JSON.stringify(data))
+	file.close()
+	DirAccess.remove_absolute(copy + SaveData.RESET_BACKUP)
+	SaveData.path = copy
+	SaveData.load_save()
+	assert_false(FileAccess.file_exists(copy + SaveData.RESET_BACKUP), "%s with old runs is not reset" % save.get_file())
+
+
+# Through JSON, as the export file holds it: whole numbers and floats alike.
+func _same(value: Variant) -> Variant:
+	return JSON.parse_string(JSON.stringify(value))

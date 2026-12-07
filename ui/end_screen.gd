@@ -1,0 +1,465 @@
+extends Control
+## Shared by the Defeat and Victory screens: how the run went, and where to next.
+## Set stats before adding it.
+
+signal new_game_requested
+signal main_menu_requested
+signal towns_requested
+## Only when reviewing: Back was pressed.
+signal closed
+
+const STATISTICS := preload("res://ui/statistics.gd")
+const CREATURES_PATH := "res://data/creatures_h3.json"
+## Rows the Damage dealt table shows before it scrolls.
+const DAMAGE_ROWS := 6
+## Bar colours in the damage table: the Hero's creatures, spells, the rest.
+const CREATURE_BAR := Color(0.85, 0.68, 0.28)
+const SPELL_BAR := Color(0.38, 0.55, 0.95)
+const OTHER_BAR := Color(0.6, 0.6, 0.6)
+## The excess damage beside a row's damage, dimmer than it.
+const EXCESS_TINT := Color(0.75, 0.75, 0.75)
+
+## The tick or cross in front of the Tavern's goal: the Town Hall's marks.
+const GOAL_MARKS := {true: "ui/town/mark_built", false: "ui/town/mark_locked"}
+
+## The title of a run ended by Town Portal: neither Victory nor Defeat.
+const RETREAT_TITLE := "Tactical Retreat"
+
+## {days, creatures_defeated, level, resources: {resource: amount}, history: Array,
+## mines_captured, mine_bonus: {resource: amount}, mines_held: {resource: {mines, share,
+## found}}, scrolls_read, won_over, raised, grail: "kept", "lost" or "", goal: {name,
+## text, mode, met, won, mult, gold, progress, count} or {} (the Tavern's), damage: {source: damage}
+## (DamageTally's totals), excess_damage: {source: damage} (DamageTally's excess), secondary_hero: the Secondary Hero's id or ""}
+var stats: Dictionary = {}
+## Looking back at a past run (the High Scores' Recent Runs): only Statistics and
+## Back, and Escape closes it. Set before adding it.
+var review := false
+
+var _title := ""
+var _new_game := HommButton.new(UIText.t("New Game"))
+var _main_menu := HommButton.new(UIText.t("Main Menu"))
+var statistics_button := HommButton.new("Statistics")
+var _towns := HommButton.new("Towns")
+var back_button := HommButton.new("Back")
+
+
+# The results with the damage table beside them, the mine bonus, the resources
+# and the buttons.
+func _ready() -> void:
+	# Town Portal's ending, neither Victory nor Defeat.
+	if stats.get("retreat", false):
+		_title = UIText.t(RETREAT_TITLE)
+	# A run left from System Options, seen again from the Recent Runs.
+	if stats.has("left"):
+		_title = "Restarted" if stats["left"] == "restart" else "Quit"
+	var center := UIKit.center_window(self)
+	# In the run, the window stays over the map, clear of the HUD's panel and
+	# bar, so their skills and spells can still be right-clicked.
+	if not review:
+		center.offset_right = -UIKit.size("hud_panel_width")
+		center.offset_bottom = -UIKit.size("hud_bar_height")
+	var window := HommWindow.new(_title)
+	center.add_child(window)
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", UIKit.size("separation") * 2)
+	top.add_child(_results_panel())
+	var damage := damage_table()
+	if damage != null:
+		top.add_child(damage)
+	window.add_content(top)
+	var mine_bonus := mine_bonus_table()
+	if mine_bonus != null:
+		window.add_content(mine_bonus)
+	_add_resources(window)
+	window.add_content(_button_row())
+	_link_buttons()
+	(back_button if review else _new_game).grab_focus()
+
+
+# How the run went: a name and what it came to on each row.
+func _results_panel() -> PanelContainer:
+	var table := GridContainer.new()
+	table.columns = 2
+	table.add_theme_constant_override("h_separation", UIKit.size("separation") * 4)
+	var rows: Array = [[UIText.t("Days survived"), "days"], [UIText.t("Creatures defeated"), "creatures_defeated"],
+			[UIText.t("Hero level"), "level"]]
+	# Only for a Hero whose skills brought some.
+	for row: Array in [[UIText.t("Spell Scrolls read"), "scrolls_read"], [UIText.t("Creatures won over"), "won_over"], [UIText.t("Raised by Necromancy"), "raised"]]:
+		if int(stats.get(row[1], 0)) > 0:
+			rows.append(row)
+	# The Hero, then the Secondary Hero only when the run had one (Ultimate Heroes).
+	var hero := str(stats.get("hero", ""))
+	if not hero.is_empty():
+		_add_row(table, UIText.t("Hero"), str(HeroData.find(hero).get("name", hero.capitalize())))
+		_add_portrait(table, hero)
+	var secondary := str(stats.get("secondary_hero", ""))
+	if not secondary.is_empty():
+		_add_row(table, UIText.t("Secondary Hero"), str(HeroData.find(secondary).get("name", secondary.capitalize())))
+		_add_portrait(table, secondary)
+	# The difficulty the run was played on, "Impossible+3" and all.
+	if str(stats.get("difficulty", "")) != "":
+		_add_row(table, "Difficulty", str(stats["difficulty"]))
+	for row: Array in rows:
+		_add_row(table, row[0], str(stats.get(row[1], 0)))
+	# Mines held, and what they added to the run's resources.
+	_add_row(table, UIText.t("Mines captured"), str(stats.get("mines_captured", 0)))
+	# A Grail dug up: taken home on Victory, lost on Defeat.
+	if stats.get("grail", "") != "":
+		var town_id: String = HeroData.find(str(stats.get("hero", ""))).get("town", "")
+		_add_row(table, UIText.t("The Grail"), UIText.t("Taken home to %s") % TownRules.town(town_id).get("name", UIText.t("the Town"))
+				if stats["grail"] == "kept" else UIText.t("Lost with the run"))
+	# The Tavern's goal: met or not, and what it paid.
+	var goal: Dictionary = stats.get("goal", {})
+	if not goal.is_empty():
+		_add_row(table, UIText.t("Victory goal"), goal_text(goal))
+		_mark_goal(table, goal.get("met", false))
+	var panel := PanelContainer.new()
+	panel.theme_type_variation = &"HommPanel"
+	panel.add_child(table)
+	return panel
+
+
+# A heading and its value, as a row of the table.
+func _add_row(table: GridContainer, heading: String, value: String) -> void:
+	var title := Label.new()
+	title.text = heading
+	title.theme_type_variation = &"HommHeading"
+	table.add_child(title)
+	var number := Label.new()
+	number.text = value
+	table.add_child(number)
+
+
+# The Hero's small portrait in front of the name in the table's last row.
+func _add_portrait(table: GridContainer, hero_id: String) -> void:
+	var art := "hero/%s/portrait_small" % hero_id
+	if not AssetDB.has_texture(art):
+		return
+	var name_label: Label = table.get_child(table.get_child_count() - 1)
+	(table.get_child(table.get_child_count() - 2) as Label).vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var cell := HBoxContainer.new()
+	cell.add_theme_constant_override("separation", UIKit.size("separation"))
+	table.remove_child(name_label)
+	table.add_child(cell)
+	var picture := TextureRect.new()
+	picture.texture = AssetDB.get_texture(art)
+	picture.stretch_mode = TextureRect.STRETCH_KEEP
+	cell.add_child(picture)
+	name_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	cell.add_child(name_label)
+
+
+# What was picked up is already saved, in victory and defeat alike.
+func _add_resources(window: HommWindow) -> void:
+	var gathered: Dictionary = stats.get("resources", {})
+	var heading := Label.new()
+	heading.text = UIText.t("Resources gathered") if not gathered.is_empty() else UIText.t("No resources gathered")
+	if not stats.get("mines_held", {}).is_empty() and not gathered.is_empty():
+		heading.text += UIText.t(", with the mine bonus")
+	heading.theme_type_variation = &"HommHeading"
+	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	window.add_content(heading)
+	if not gathered.is_empty():
+		var bar := ResourceBar.new()
+		bar.show_amounts(gathered, true)
+		window.add_content(bar)
+
+
+# New Game, Statistics, Towns and Main Menu; looking back, Statistics and Back.
+func _button_row() -> HBoxContainer:
+	var buttons := HBoxContainer.new()
+	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
+	if review:
+		statistics_button.pressed.connect(show_statistics)
+		buttons.add_child(statistics_button)
+		back_button.hint = UIText.t("Return to the runs")
+		back_button.pressed.connect(func() -> void: closed.emit())
+		buttons.add_child(back_button)
+		return buttons
+	_new_game.pressed.connect(func() -> void: new_game_requested.emit())
+	_main_menu.pressed.connect(func() -> void: main_menu_requested.emit())
+	buttons.add_child(_new_game)
+	statistics_button.pressed.connect(show_statistics)
+	buttons.add_child(statistics_button)
+	_towns.hint = UIText.t("Build and upgrade your towns")
+	_towns.pressed.connect(func() -> void: towns_requested.emit())
+	buttons.add_child(_towns)
+	buttons.add_child(_main_menu)
+	return buttons
+
+
+# Left and right step along the row; up and down stay put.
+func _link_buttons() -> void:
+	var row: Array[HommButton] = [_new_game, statistics_button, _towns, _main_menu]
+	if review:
+		row = [statistics_button, back_button]
+	for i in row.size():
+		var button := row[i]
+		button.custom_minimum_size.x = UIKit.size("button_min_width") * 0.7
+		button.focus_neighbor_left = button.get_path_to(row[maxi(i - 1, 0)])
+		button.focus_neighbor_right = button.get_path_to(row[mini(i + 1, row.size() - 1)])
+		button.focus_neighbor_top = NodePath(".")
+		button.focus_neighbor_bottom = NodePath(".")
+
+
+## "Slayer 2500/2500, +1,200 Gold (x1.25)", "Slayer 640/2500"; the tick or
+## cross in front says met or not (_mark_goal). Runs kept from before progress
+## was kept show no numbers.
+static func goal_text(goal: Dictionary) -> String:
+	var text: String = goal["name"]
+	if goal.has("progress") and goal.has("count"):
+		text += " %d/%d" % [mini(int(goal["progress"]), int(goal["count"])), int(goal["count"])]
+	if not goal.get("met", false):
+		return text
+	if not goal.get("won", false):
+		return UIText.t("%s, but the run was lost") % text
+	return UIText.t("%s, +%d Gold (x%s)") % [text, int(goal.get("gold", 0)),
+			String.num(float(goal.get("mult", 1.0)), 2)]
+
+
+# A tick (met) or red cross (not met) in front of the table's last value.
+func _mark_goal(table: GridContainer, met: bool) -> void:
+	var value: Label = table.get_child(table.get_child_count() - 1)
+	var cell := HBoxContainer.new()
+	cell.add_theme_constant_override("separation", UIKit.size("separation"))
+	table.remove_child(value)
+	table.add_child(cell)
+	var mark := TextureRect.new()
+	mark.texture = AssetDB.get_texture(GOAL_MARKS[met])
+	mark.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	mark.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	cell.add_child(mark)
+	cell.add_child(value)
+
+
+## How the mines held added to the run's resources, one line per resource:
+## "Ore  40 found + 20% from 2 mines = 48". Null when no mine was held.
+func mine_bonus_table() -> PanelContainer:
+	var held: Dictionary = stats.get("mines_held", {})
+	if held.is_empty():
+		return null
+	var bonus: Dictionary = stats.get("mine_bonus", {})
+	var table := GridContainer.new()
+	table.columns = 2
+	table.add_theme_constant_override("h_separation", UIKit.size("separation") * 4)
+	var title := Label.new()
+	title.text = UIText.t("Mine bonus")
+	title.theme_type_variation = &"HommHeading"
+	table.add_child(title)
+	table.add_child(Control.new())
+	for resource: String in held:
+		var row: Dictionary = held[resource]
+		var label := Label.new()
+		label.text = resource.capitalize()
+		label.theme_type_variation = &"HommHeading"
+		table.add_child(label)
+		var sum := Label.new()
+		var mines := int(row["mines"])
+		var found := int(row.get("found", 0))
+		sum.text = UIText.t("%d found + %d%% from %d %s = %d") % [found,
+				roundi(float(row["share"]) * 100.0), mines, "mine" if mines == 1 else "mines",
+				found + int(bonus.get(resource, 0))]
+		table.add_child(sum)
+	var panel := PanelContainer.new()
+	panel.theme_type_variation = &"HommPanel"
+	panel.add_child(table)
+	return panel
+
+
+## Damage dealt to enemies, one row per creature of the Hero's (its upgrade on
+## the same row) and per spell, most first: picture, name, a bar for its share,
+## the damage, its excess (with Settings.excess_damage_shown, when the stats
+## have it) and its share. Past DAMAGE_ROWS rows the table scrolls. Null when
+## nothing was dealt.
+func damage_table() -> PanelContainer:
+	var damage := merge_upgrades(stats.get("damage", {}))
+	var excess := excess_by_row(stats.get("excess_damage", {}), damage) \
+			if Settings.excess_damage_shown else {}
+	var total := 0.0
+	for source: String in damage:
+		total += float(damage[source])
+	if total <= 0.0:
+		return null
+	var sources := damage.keys()
+	sources.sort_custom(func(a: String, b: String) -> bool: return float(damage[a]) > float(damage[b]))
+	var table := GridContainer.new()
+	table.columns = 6 if not excess.is_empty() else 5
+	table.add_theme_constant_override("h_separation", UIKit.size("separation"))
+	table.add_theme_constant_override("v_separation", UIKit.size("separation"))
+	var title := Label.new()
+	title.text = UIText.t("Damage dealt")
+	title.theme_type_variation = &"HommHeading"
+	var row_height := UIKit.size("separation") * 3
+	for source: String in sources:
+		var share := float(damage[source]) / total
+		var picture := TextureRect.new()
+		picture.custom_minimum_size = Vector2(row_height, row_height)
+		picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		var art := source_art(source)
+		if not art.is_empty() and AssetDB.has_texture(art):
+			picture.texture = AssetDB.get_texture(art)
+		table.add_child(picture)
+		var name_label := Label.new()
+		name_label.text = source_name(source)
+		name_label.theme_type_variation = &"HommHeading"
+		table.add_child(name_label)
+		# A spell's or war machine's card while right-clicked.
+		var card := source_card(source)
+		if card.is_valid():
+			InfoPopup.attach(picture, card)
+			name_label.mouse_filter = Control.MOUSE_FILTER_STOP
+			InfoPopup.attach(name_label, card)
+		var track := Control.new()
+		track.custom_minimum_size = Vector2(UIKit.size("separation") * 12, row_height)
+		var bar := ColorRect.new()
+		bar.color = OTHER_BAR
+		if source.begins_with("creature/"):
+			bar.color = CREATURE_BAR
+		elif source.begins_with("spell/"):
+			bar.color = SPELL_BAR
+		bar.anchor_top = 0.25
+		bar.anchor_bottom = 0.75
+		bar.anchor_right = maxf(share, 0.01)
+		track.add_child(bar)
+		table.add_child(track)
+		var amount := Label.new()
+		amount.text = str(roundi(float(damage[source])))
+		amount.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		table.add_child(amount)
+		if not excess.is_empty():
+			var past := Label.new()
+			var extra := roundi(float(excess.get(source, 0.0)))
+			past.text = "+%d" % extra if extra > 0 else ""
+			past.modulate = EXCESS_TINT
+			past.tooltip_text = UIText.t("Excess: dealt past the last Hit Point")
+			past.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			past.mouse_filter = Control.MOUSE_FILTER_PASS
+			table.add_child(past)
+		var percent := Label.new()
+		percent.text = "%d%%" % roundi(share * 100.0)
+		percent.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		table.add_child(percent)
+	var scroll := ScrollContainer.new()
+	scroll.name = "Scroll"
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	if sources.size() > DAMAGE_ROWS:
+		scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_ALWAYS
+		scroll.custom_minimum_size.y = DAMAGE_ROWS * row_height + (DAMAGE_ROWS - 1) * UIKit.size("separation")
+	scroll.add_child(table)
+	var column := VBoxContainer.new()
+	column.add_child(title)
+	column.add_child(scroll)
+	var panel := PanelContainer.new()
+	panel.theme_type_variation = &"HommPanel"
+	panel.add_child(column)
+	return panel
+
+
+## The excess (excess_damage) on the rows merge_upgrades made: each source's
+## added to the row its damage went to. {} when there is none.
+static func excess_by_row(excess: Dictionary, rows: Dictionary) -> Dictionary:
+	var result: Dictionary = {}
+	for source: String in excess:
+		var row := source
+		if source.begins_with("creature/"):
+			var plain := plain_form(source.get_slice("/", 1))
+			for shown: String in rows:
+				if shown.begins_with("creature/") and plain_form(shown.get_slice("/", 1)) == plain:
+					row = shown
+		if rows.has(row):
+			result[row] = float(result.get(row, 0.0)) + float(excess[source])
+	return result
+
+
+## The run's damage with each upgraded creature's added to its plain form's, as
+## one source: the form that dealt more names the row. Spells and the rest are
+## kept as they are.
+static func merge_upgrades(damage: Dictionary) -> Dictionary:
+	var groups: Dictionary = {}
+	for source: String in damage:
+		var key := source
+		if source.begins_with("creature/"):
+			key = "creature/" + plain_form(source.get_slice("/", 1))
+		groups.get_or_add(key, {})[source] = float(damage[source])
+	var result: Dictionary = {}
+	for key: String in groups:
+		var group: Dictionary = groups[key]
+		var shown: String = group.keys()[0]
+		var sum := 0.0
+		for source: String in group:
+			sum += group[source]
+			if group[source] > group[shown]:
+				shown = source
+		result[shown] = sum
+	return result
+
+
+## The plain form of an upgraded creature (same Town and level), else its own id.
+static func plain_form(creature_id: String) -> String:
+	var creatures: Variant = JsonFile.cached_field(CREATURES_PATH, "creatures")
+	if not creatures is Array:
+		return creature_id
+	var upgraded: Dictionary = {}
+	for creature: Dictionary in creatures:
+		if creature["id"] == creature_id:
+			upgraded = creature
+			break
+	if upgraded.is_empty() or not upgraded["upgraded"]:
+		return creature_id
+	for creature: Dictionary in creatures:
+		if not creature["upgraded"] and creature["town"] == upgraded["town"] \
+				and int(creature["level"]) == int(upgraded["level"]):
+			return creature["id"]
+	return creature_id
+
+
+## A damage source's name: the spell's or creature's, or "Ballista".
+static func source_name(source: String) -> String:
+	var id := source.get_slice("/", 1)
+	if source.begins_with("spell/"):
+		return String(SpellData.find(id).get("name", id.capitalize()))
+	if source.begins_with("creature/"):
+		var creatures: Variant = JsonFile.cached_field(CREATURES_PATH, "creatures")
+		for creature: Dictionary in (creatures if creatures is Array else []):
+			if creature["id"] == id:
+				return creature["name"]
+		return id.capitalize()
+	return source.capitalize()
+
+
+## What right-clicking a damage source shows: a spell's card, or the Ballista's
+## or Catapult's. Not valid for the rest.
+static func source_card(source: String) -> Callable:
+	var id := source.get_slice("/", 1)
+	if source.begins_with("spell/"):
+		return func() -> Control: return InfoCards.spell_reference(id)
+	if source in ["ballista", "catapult"]:
+		return func() -> Control: return InfoCards.war_machine(source)
+	return Callable()
+
+
+## The picture beside a damage source, or "" for none.
+static func source_art(source: String) -> String:
+	var id := source.get_slice("/", 1)
+	if source.begins_with("spell/"):
+		return "spell/" + id
+	if source.begins_with("creature/"):
+		return "ui/creature_small/" + id
+	return ""
+
+
+## The graphs of the run, over this screen.
+func show_statistics() -> STATISTICS:
+	var window := STATISTICS.new(stats.get("history", []))
+	add_child(window)
+	return window
+
+
+# Nothing to go back to, and the run's System Options must not open over this.
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel") or event.is_action_pressed("pause"):
+		get_viewport().set_input_as_handled()
+		if review:
+			closed.emit()

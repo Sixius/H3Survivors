@@ -1,0 +1,1172 @@
+{
+  "_meta": {
+    "sources": "Names: OBJNAMES.TXT, MINENAME.TXT. Creature banks' levels, chances, guards, upgrade chances, gold, artifacts and reward creatures: CRBANKS.TXT. Object settings (the Windmill, the Morale and Luck places' points, the Hill Fort's rarity, the Wagon's odds, the Water Wheel's 500 Gold, the Witch Hut, the Campfire, the primary skill places' gains, the Trading Post's and Freelancer's Guild's rates and the Black Market's stock and price, from VCMI's market formulas), sounds and colours: VCMI's config (a development reference); art: the game's objects.txt. Gold is written as HoMM3 numbers and scaled by balance.json's gold_rewards.",
+    "homm3": "The Cartographer's 1000 Gold; the Trading Post's rate (effectiveness 0.3, as five Marketplaces); the creatures' prices at the Freelancer's Guild (creature_costs.json) and their counts (a Week's growth); the Black Market's 3 Treasure, 3 Minor and 1 Major artifact, restocked each Month (and 2 Relics of this game's). The Temple, Fountains, Oasis, Faerie Ring, Swan Pond and Rally Flag's Morale and Luck points (the Temple's +2 on Day 7, the Fountain of Fortune's -1, +1, +2 or +3, the Swan Pond's +2); the banks' figures (but at most 2 reward creatures: Angels 1/2/2/2, Wyverns 1/1/2/2, this game's); the primary skill places' gains and the Schools' 1000 Gold; the Wagon's odds; the Water Wheel's 500 Gold; the Campfire's 4-6 and 100 Gold each; the Witch Hut's one skill at Basic.",
+    "design": "The place rules of 2026-11-29; one bank towards each corner; every place laid, none dropped for room; the Prison (one a run, jingle odds 60/30/10); 8 Obelisks always; the Learning Stone pulling all Experience; the banks' design (one guard stack, leashed, guests until the Week ends, drawn at scale 1.2; the Utopia's guard_scale 5, tight_leash 380 px held 3 s after a hurt); ships off (count 0); the Hill Fort's upgrades for 7 Days, ready again 3-6 Weeks later; the Sanctuary, Magic Well and Stables for 3 Days, 1-3 a run, the Sanctuary's warning; the Gold Mine's ambush of 4-6 Troglodytes; the Seer's dig quest (3 a run, the treasure in the hole, gold 2000-6000, two resources, piles 3-5, amounts 2-7, purse_bottom 4, the minimap outline off by default); Scholars every 2 Weeks raising a known spell, staying until used, and day_one_research; one each of the Witch Hut, University, Idol of Fortune, Mystical Garden, Campfire, Skeleton and Warrior's Tomb; the Idol refilling each Week; touching a place visits it; the Market of Wishes (Ultimate unlock market; art AVXmktt0.def) and its wishes: the Cartographer, Pandora's Box (a horde for the rest of the run, as many enemies as the game can hold; each Day after counting more in the score), Black Market (with 2 Relics), Forest of Knowledge (10 levels, free), Trading Post, Freelancer's Guild (restocked each Week) and Weaponsmith (a second of each war machine), only wished for (count 0); each wish once a run; the Shrines of Magic, one of each, around the Hero; a new Market of Wishes elsewhere a Week after a wish; the Black Market at 2 times an artifact's cost; the Freelancer's Guild selling creatures of other Towns, 3 kinds rolled once, the tiers rising with the Weeks; the Cartographer showing the puzzle map too; the War Machine Factory opening the Blacksmith; the Temple, Fountain of Youth, Oasis, Faerie Ring, Swan Pond, Fountain of Fortune and Rally Flag (one each, ready again 1-4 Weeks after a visit; the Fountain of Youth, Oasis and Rally Flag healing 1 HP a second for 10 seconds, the Swan Pond slowing); plain window text during a run; the Hero's touch box less its top 20% (hero_top_cut).",
+    "made_up": "Every other number: the red Obelisk's chance; the Morale and Luck places' 3 Days and the Swan Pond's slow; Pandora's Box's score_mult 3, the Freelancer's Guild's offers, top_tier_by_week and tiers_below, the rules, counts, distances, weights, reaches, capture times, the mines' counts and run bonus, the Windmill's amounts, the banks' guard growth, damage and burst guard, the dig distances, the fourth shrine.",
+    "history": "Why a number is what it is: git log of this file."
+  },
+  "rules": {
+    "reach": 0,
+    "hero_top_cut": 0.2,
+    "spacing": 12,
+    "start_clear": 14,
+    "tries": 60,
+    "closer": [0.5, 0.25],
+    "bank_corners": {"cone_degrees": 50, "fallback_distance": [0.2, 1.0]},
+    "ambient": {
+      "volume": 0.2,
+      "distances": [1.0, 0.9, 0.6, 0.3]
+    },
+    "visited_tint": [0.5, 0.5, 0.55],
+    "drift": {"first_delay": 60, "interval": 120, "max": 2, "margin": 60, "directions": 12},
+    "flag": {"ring_color": [1.0, 0.85, 0.35], "ring_trim": 0.03,
+      "neutral_color": [0.518, 0.518, 0.518],
+      "player_colors": [[1, 0, 0], [0.192, 0.322, 1], [0.612, 0.451, 0.322], [0.259, 0.58, 0.161], [1, 0.518, 0], [0.549, 0.161, 0.647], [0.0353, 0.612, 0.647], [0.776, 0.482, 0.549]]},
+    "bank": {"show": 1100, "wake": 220, "leash": 560, "home_slack": 10, "post": [84, 24], "scale": 1.2, "guard_scale": 0.3, "guard_growth_per_week": 0.35, "damage_per_guard": 0.1, "damage_max_mult": 3, "guest_leave_seconds": 3, "guest_spread": 30, "post_gap": 24, "tight_leash_hold": 3,
+      "by_difficulty": {"easy": {"growth": 0.75, "reach": 0.9, "damage": 0.9}, "hard": {"growth": 1.3, "reach": 1.15, "damage": 1.15},
+        "expert": {"growth": 1.6, "reach": 1.3, "damage": 1.3}, "impossible": {"growth": 2.0, "reach": 1.45, "damage": 1.5}},
+      "burst_guard": {"window": 1.0, "share": [0.5, 0.45, 0.4, 0.35, 0.3, 0.25, 0.2], "bank_level_cut": 0.03, "least": 0.1}}
+  },
+  "objects": [
+    {
+      "id": "windmill",
+      "name": "Windmill",
+      "art": "ui/map_object/windmill",
+      "terrain_art": {"snow": "ui/map_object/windmill_snow"},
+      "placement": "drift",
+      "weight": 1,
+      "sound": "sfx/windmill", "ambient": "sfx/ambient/wind",
+      "effect": {
+        "type": "give_resources",
+        "resources": ["ore", "mercury", "gems", "sulfur", "crystal"],
+        "amount": [2, 4],
+        "refresh": "week",
+        "text": "The keeper of the mill has ground a good store this Week, and it is yours."
+      }
+    },
+    {
+      "id": "water_wheel",
+      "name": "Water Wheel",
+      "art": "ui/map_object/water_wheel",
+      "terrain_art": {"snow": "ui/map_object/water_wheel_snow"},
+      "placement": "drift",
+      "weight": 4,
+      "per_run": 1,
+      "gold_weight": [1500, 5000],
+      "size": [3, 2],
+      "sound": "sfx/water_wheel", "ambient": "sfx/ambient/mill",
+      "effect": {
+        "type": "give_resources",
+        "gold": [500, 500],
+        "text": "The miller shares the wheel's takings with you."
+      }
+    },
+    {
+      "id": "scholar",
+      "name": "Scholar",
+      "art": "ui/map_object/scholar",
+      "placement": "drift",
+      "every_weeks": 2,
+      "day_one_research": "day_one_scholar",
+      "leaves": true,
+      "sound": "sfx/scholar",
+      "removal_sounds": ["sfx/pickup_1", "sfx/pickup_2", "sfx/pickup_3", "sfx/pickup_4", "sfx/pickup_5", "sfx/pickup_6", "sfx/pickup_7"],
+      "effect": {
+        "type": "raise_spell",
+        "nothing_text": "The Scholar has nothing to teach you: none of your spells can rise."
+      }
+    },
+    {"id": "witch_hut", "name": "Witch Hut", "art": "ui/map_object/witch_hut", "placement": "map", "count": 1, "distance": [0.2, 0.6], "size": [3, 2], "sound": "sfx/witch_hut", "effect": {"type": "learn_skill", "choices": 1, "ask": true, "text": "The witch offers to teach you {skill}.", "nothing_text": "The witch has nothing to teach you.", "full_text": "No room for skills."}},
+    {"id": "university", "name": "University", "art": "ui/map_object/university", "placement": "map", "count": 1, "distance": [0.4, 0.8], "size": [5, 3], "sound": "sfx/university", "effect": {"type": "learn_skill", "choices": 4, "cost": {"gold": 2000}, "text": "Learn a secondary skill for a fee.", "poor_text": "Not enough Gold: {gold} needed.", "nothing_text": "The University has nothing left to teach you.", "full_text": "You have no room for another secondary skill."}},
+    {"id": "idol_of_fortune", "name": "Idol of Fortune", "art": "ui/map_object/idol_of_fortune", "placement": "map", "count": 1, "distance": [0.2, 0.7], "size": [2, 1], "sound": "sfx/idol_of_fortune", "effect": {"type": "timed_boost", "stats_by_weekday": [["luck"], ["morale"], ["luck"], ["morale"], ["luck"], ["morale"], ["luck", "morale"]], "points": 1, "days": 3, "refresh": "week", "text": "+1 {stats} for %d Days.", "fade_text": "Idol of Fortune ended."}},
+    {"id": "temple", "name": "Temple", "art": "ui/map_object/temple", "placement": "map", "count": 1, "distance": [0.25, 0.8], "size": [3, 2], "sound": "sfx/temple", "ambient": "sfx/ambient/sanc", "effect": {"type": "timed_boost", "stat": "morale", "points_by_weekday": [1, 1, 1, 1, 1, 1, 2], "days": 3, "refresh_weeks": [1, 4], "text": "A prayer at the temple: {points} Morale for %d Days.", "fade_text": "Temple ended."}},
+    {"id": "fountain_of_youth", "name": "Fountain of Youth", "art": "ui/map_object/fountain_of_youth", "placement": "map", "count": 1, "distance": [0.3, 0.85], "size": [3, 2], "sound": "sfx/morale", "ambient": "sfx/ambient/fall", "effect": {"type": "timed_boost", "stat": "morale", "points": 1, "regen": {"per_second": 1, "seconds": 10}, "days": 3, "refresh_weeks": [1, 4], "text": "You feel young again: healing a while, and +1 Morale for %d Days.", "fade_text": "Fountain of Youth ended."}},
+    {"id": "oasis", "name": "Oasis", "art": "ui/map_object/oasis", "placement": "map", "count": 1, "distance": [0.2, 0.75], "size": [3, 2], "sound": "sfx/morale", "effect": {"type": "timed_boost", "stat": "morale", "points": 1, "regen": {"per_second": 1, "seconds": 10}, "days": 3, "refresh_weeks": [1, 4], "text": "A refreshing drink: healing a while, and +1 Morale for %d Days.", "fade_text": "Oasis ended."}},
+    {"id": "faerie_ring", "name": "Faerie Ring", "art": "ui/map_object/faerie_ring", "placement": "map", "count": 1, "distance": [0.2, 0.75], "size": [3, 1], "sound": "sfx/luck", "ambient": "sfx/ambient/faer", "effect": {"type": "timed_boost", "stat": "luck", "points": 1, "days": 3, "refresh_weeks": [1, 4], "text": "You enter a faerie ring: +1 Luck for %d Days.", "fade_text": "Faerie Ring ended."}},
+    {"id": "swan_pond", "name": "Swan Pond", "art": "ui/map_object/swan_pond", "terrain_art": {"dirt": "ui/map_object/swan_pond_dirt"}, "placement": "map", "count": 1, "distance": [0.3, 0.85], "size": [3, 1], "sound": "sfx/luck", "effect": {"type": "timed_boost", "stat": "luck", "points": 2, "slow": {"percent": 0.6, "seconds": 4}, "days": 3, "refresh_weeks": [1, 4], "text": "You rest by the pond a while: +2 Luck for %d Days.", "fade_text": "Swan Pond ended."}},
+    {"id": "fountain_of_fortune", "name": "Fountain of Fortune", "art": "ui/map_object/fountain_of_fortune", "placement": "map", "count": 1, "distance": [0.2, 0.8], "size": [2, 1], "sound": "sfx/luck", "ambient": "sfx/ambient/foun", "effect": {"type": "timed_boost", "stat": "luck", "points_choices": [-1, 1, 2, 3], "days": 3, "refresh_weeks": [1, 4], "text": "You feel your luck changing: {points} Luck for %d Days.", "fade_text": "Fountain of Fortune ended."}},
+    {"id": "rally_flag", "name": "Rally Flag", "art": "ui/map_object/rally_flag", "placement": "map", "count": 1, "distance": [0.35, 0.9], "size": [3, 1], "sound": "sfx/morale", "ambient": "sfx/ambient/flag", "effect": {"type": "timed_boost", "stats": ["morale", "luck"], "points": 1, "regen": {"per_second": 1, "seconds": 10}, "days": 3, "refresh_weeks": [1, 4], "text": "You rally your troops: healing a while, and +1 Morale and Luck for %d Days.", "fade_text": "Rally Flag ended."}},
+    {"id": "mystical_garden", "name": "Mystical Garden", "art": "ui/map_object/mystical_garden", "placement": "map", "count": 1, "distance": [0.25, 0.75], "size": [3, 2], "sound": "sfx/mystical_garden", "ambient": "sfx/ambient/lepr", "effect": {"type": "loot", "refresh": "week", "outcomes": [{"chance": 0.5, "resources": ["gems"], "amount": [5, 5]}, {"chance": 0.5, "gold": [500, 500]}], "empty_text": "The garden is empty."}},
+    {"id": "campfire", "name": "Campfire", "art": "ui/map_object/campfire", "terrain_art": {"snow": "ui/map_object/campfire_snow", "lava": "ui/map_object/campfire_lava", "sand": "ui/map_object/campfire_sand"}, "placement": "map", "count": 1, "distance": [0.1, 0.5], "size": [1, 1], "leaves": true, "sound": "sfx/campfire", "ambient": "sfx/ambient/camp", "removal_sounds": ["sfx/pickup_1", "sfx/pickup_2", "sfx/pickup_3", "sfx/pickup_4", "sfx/pickup_5", "sfx/pickup_6", "sfx/pickup_7"], "effect": {"type": "loot", "outcomes": [{"chance": 1, "resources": ["wood", "ore", "mercury", "gems", "sulfur", "crystal"], "amount": [4, 6], "gold": [400, 600]}], "empty_text": "The camp is empty."}},
+    {"id": "skeleton", "name": "Skeleton", "art": "ui/map_object/skeleton", "placement": "map", "count": 1, "distance": [0.15, 0.8], "size": [2, 1], "sound": "sfx/skeleton", "effect": {"type": "loot", "outcomes": [{"chance": 0.1, "artifact": "treasure"}, {"chance": 0.1, "artifact": "minor"}, {"chance": 0.8}], "empty_text": "You find nothing among the bones."}},
+    {"id": "warriors_tomb", "name": "Warrior's Tomb", "art": "ui/map_object/warriors_tomb", "placement": "map", "count": 1, "distance": [0.5, 0.9], "size": [3, 1], "sound": "sfx/warriors_tomb", "effect": {"type": "loot", "outcomes": [{"chance": 0.3, "artifact": "treasure"}, {"chance": 0.5, "artifact": "minor"}, {"chance": 0.15, "artifact": "major"}, {"chance": 0.05, "artifact": "relic"}], "boost": {"stat": "morale", "amount": -3, "days": 3, "text": "You rob the tomb: -3 Morale for %d Days.", "fade_text": "Warrior's Tomb ended."}, "empty_text": "The tomb is empty."}},
+    {
+      "id": "hill_fort",
+      "name": "Hill Fort",
+      "art": "ui/map_object/hill_fort",
+      "terrain_art": {"dirt": "ui/map_object/hill_fort_dirt"},
+      "placement": "map",
+      "count": 1,
+      "distance": [0.45, 0.9],
+      "size": [4, 3],
+      "sound": "sfx/hill_fort", "ambient": "sfx/ambient/swar",
+      "effect": {
+        "type": "upgrade_allies",
+        "text": "Your creatures are upgraded for 7 Days. Ready again in %d Weeks.",
+        "refresh_weeks": [3, 6],
+        "nothing_text": "No creatures to upgrade"
+      }
+    },
+    {
+      "id": "griffin_conservatory",
+      "name": "Griffin Conservatory",
+      "art": "ui/map_object/griffin_conservatory",
+      "placement": "map",
+      "count": 1,
+      "distance": [0.3, 0.8],
+      "size": [3, 2],
+      "sound": "sfx/creature_bank_visit", "ambient": "sfx/ambient/grif",
+      "effect": {
+        "type": "creature_bank",
+        "guard": "griffin",
+        "upgraded_guard": "royal_griffin",
+        "upgrade_chance": 0.5,
+        "levels": [
+          {"chance": 0.3, "guards": 50, "reward": 1},
+          {"chance": 0.3, "guards": 100, "reward": 2},
+          {"chance": 0.3, "guards": 150, "reward": 2},
+          {"chance": 0.1, "guards": 200, "reward": 2}
+        ],
+        "reward_creature": "angel",
+        "reward_plural": "Angels",
+        "guarded_text": "Guarded by Griffins. Defeat them to enter.",
+        "beaten_text": "Griffins defeated. The Conservatory is open.",
+        "text": "Angels join you for a Week."
+      }
+    },
+    {
+      "id": "cyclops_stockpile",
+      "name": "Cyclops Stockpile",
+      "art": "ui/map_object/cyclops_stockpile",
+      "placement": "map",
+      "count": 1,
+      "distance": [
+        0.5,
+        0.95
+      ],
+      "size": [
+        3,
+        2
+      ],
+      "sound": "sfx/creature_bank_visit", "ambient": "sfx/ambient/cave",
+      "effect": {
+        "type": "creature_bank",
+        "guard": "cyclops",
+        "upgraded_guard": "cyclops_king",
+        "upgrade_chance": 0.5,
+        "levels": [
+          {
+            "chance": 0.3,
+            "guards": 20,
+            "resources": {
+              "wood": 4,
+              "mercury": 4,
+              "ore": 4,
+              "sulfur": 4,
+              "crystal": 4,
+              "gems": 4
+            }
+          },
+          {
+            "chance": 0.3,
+            "guards": 30,
+            "resources": {
+              "wood": 6,
+              "mercury": 6,
+              "ore": 6,
+              "sulfur": 6,
+              "crystal": 6,
+              "gems": 6
+            }
+          },
+          {
+            "chance": 0.3,
+            "guards": 40,
+            "resources": {
+              "wood": 8,
+              "mercury": 8,
+              "ore": 8,
+              "sulfur": 8,
+              "crystal": 8,
+              "gems": 8
+            }
+          },
+          {
+            "chance": 0.1,
+            "guards": 50,
+            "resources": {
+              "wood": 10,
+              "mercury": 10,
+              "ore": 10,
+              "sulfur": 10,
+              "crystal": 10,
+              "gems": 10
+            }
+          }
+        ],
+        "guarded_text": "Guarded by Cyclopes. Defeat them to enter.",
+        "beaten_text": "Cyclopes defeated. The Stockpile is open.",
+        "text": "Resources gained."
+      }
+    },
+    {
+      "id": "dwarven_treasury",
+      "name": "Dwarven Treasury",
+      "art": "ui/map_object/dwarven_treasury",
+      "placement": "map",
+      "count": 1,
+      "distance": [
+        0.35,
+        0.7
+      ],
+      "size": [
+        3,
+        2
+      ],
+      "sound": "sfx/creature_bank_visit", "ambient": "sfx/ambient/dwar",
+      "effect": {
+        "type": "creature_bank",
+        "guard": "dwarf",
+        "upgraded_guard": "battle_dwarf",
+        "upgrade_chance": 0.5,
+        "levels": [
+          {
+            "chance": 0.3,
+            "guards": 50,
+            "resources": {
+              "crystal": 2,
+              "gold": 2500
+            }
+          },
+          {
+            "chance": 0.3,
+            "guards": 75,
+            "resources": {
+              "crystal": 3,
+              "gold": 4000
+            }
+          },
+          {
+            "chance": 0.3,
+            "guards": 100,
+            "resources": {
+              "crystal": 5,
+              "gold": 5000
+            }
+          },
+          {
+            "chance": 0.1,
+            "guards": 150,
+            "resources": {
+              "crystal": 10,
+              "gold": 7500
+            }
+          }
+        ],
+        "guarded_text": "Guarded by Dwarves. Defeat them to enter.",
+        "beaten_text": "Dwarves defeated. The Treasury is open.",
+        "text": "Resources gained."
+      }
+    },
+    {
+      "id": "dragon_fly_hive",
+      "name": "Dragon Fly Hive",
+      "art": "ui/map_object/dragon_fly_hive",
+      "placement": "map",
+      "count": 1,
+      "distance": [
+        0.3,
+        0.8
+      ],
+      "size": [
+        4,
+        2
+      ],
+      "sound": "sfx/creature_bank_visit", "ambient": "sfx/ambient/lear",
+      "effect": {
+        "type": "creature_bank",
+        "guard": "serpent_fly",
+        "upgraded_guard": "dragon_fly",
+        "upgrade_chance": 0.5,
+        "levels": [
+          {
+            "chance": 0.3,
+            "guards": 30,
+            "reward": 1
+          },
+          {
+            "chance": 0.3,
+            "guards": 45,
+            "reward": 1
+          },
+          {
+            "chance": 0.3,
+            "guards": 60,
+            "reward": 2
+          },
+          {
+            "chance": 0.1,
+            "guards": 90,
+            "reward": 2
+          }
+        ],
+        "reward_creature": "wyvern",
+        "reward_plural": "Wyverns",
+        "guarded_text": "Guarded by Dragon Flies. Defeat them to enter.",
+        "beaten_text": "Dragon Flies defeated. The Hive is open.",
+        "text": "Wyverns join you for a Week."
+      }
+    },
+    {
+      "id": "imp_cache",
+      "name": "Imp Cache",
+      "art": "ui/map_object/imp_cache",
+      "placement": "map",
+      "count": 1,
+      "distance": [
+        0.35,
+        0.7
+      ],
+      "size": [
+        3,
+        2
+      ],
+      "sound": "sfx/creature_bank_visit", "ambient": "sfx/ambient/fire",
+      "effect": {
+        "type": "creature_bank",
+        "guard": "imp",
+        "upgraded_guard": "familiar",
+        "upgrade_chance": 0.5,
+        "levels": [
+          {
+            "chance": 0.3,
+            "guards": 100,
+            "resources": {
+              "mercury": 2,
+              "gold": 1000
+            }
+          },
+          {
+            "chance": 0.3,
+            "guards": 150,
+            "resources": {
+              "mercury": 3,
+              "gold": 1500
+            }
+          },
+          {
+            "chance": 0.3,
+            "guards": 200,
+            "resources": {
+              "mercury": 4,
+              "gold": 2000
+            }
+          },
+          {
+            "chance": 0.1,
+            "guards": 300,
+            "resources": {
+              "mercury": 6,
+              "gold": 3000
+            }
+          }
+        ],
+        "guarded_text": "Guarded by Imps. Defeat them to enter.",
+        "beaten_text": "Imps defeated. The Cache is open.",
+        "text": "Resources gained."
+      }
+    },
+    {
+      "id": "medusa_stores",
+      "name": "Medusa Stores",
+      "art": "ui/map_object/medusa_stores",
+      "placement": "map",
+      "count": 1,
+      "distance": [
+        0.4,
+        0.85
+      ],
+      "size": [
+        2,
+        2
+      ],
+      "sound": "sfx/creature_bank_visit", "ambient": "sfx/ambient/medu",
+      "effect": {
+        "type": "creature_bank",
+        "guard": "medusa",
+        "upgraded_guard": "medusa_queen",
+        "upgrade_chance": 0.5,
+        "levels": [
+          {
+            "chance": 0.3,
+            "guards": 20,
+            "resources": {
+              "sulfur": 5,
+              "gold": 2000
+            }
+          },
+          {
+            "chance": 0.3,
+            "guards": 30,
+            "resources": {
+              "sulfur": 6,
+              "gold": 3000
+            }
+          },
+          {
+            "chance": 0.3,
+            "guards": 40,
+            "resources": {
+              "sulfur": 8,
+              "gold": 4000
+            }
+          },
+          {
+            "chance": 0.1,
+            "guards": 50,
+            "resources": {
+              "sulfur": 10,
+              "gold": 5000
+            }
+          }
+        ],
+        "guarded_text": "Guarded by Medusae. Defeat them to enter.",
+        "beaten_text": "Medusae defeated. The Stores are open.",
+        "text": "Resources gained."
+      }
+    },
+    {
+      "id": "naga_bank",
+      "name": "Naga Bank",
+      "art": "ui/map_object/naga_bank",
+      "placement": "map",
+      "count": 1,
+      "distance": [
+        0.5,
+        0.95
+      ],
+      "size": [
+        3,
+        2
+      ],
+      "sound": "sfx/creature_bank_visit", "ambient": "sfx/ambient/naga",
+      "effect": {
+        "type": "creature_bank",
+        "guard": "naga",
+        "upgraded_guard": "naga_queen",
+        "upgrade_chance": 0.5,
+        "levels": [
+          {
+            "chance": 0.3,
+            "guards": 10,
+            "resources": {
+              "gems": 8,
+              "gold": 4000
+            }
+          },
+          {
+            "chance": 0.3,
+            "guards": 15,
+            "resources": {
+              "gems": 12,
+              "gold": 6000
+            }
+          },
+          {
+            "chance": 0.3,
+            "guards": 20,
+            "resources": {
+              "gems": 16,
+              "gold": 8000
+            }
+          },
+          {
+            "chance": 0.1,
+            "guards": 30,
+            "resources": {
+              "gems": 24,
+              "gold": 12000
+            }
+          }
+        ],
+        "guarded_text": "Guarded by Nagas. Defeat them to enter.",
+        "beaten_text": "Nagas defeated. The Bank is open.",
+        "text": "Resources gained."
+      }
+    },
+    {
+      "id": "crypt",
+      "name": "Crypt",
+      "art": "ui/map_object/crypt",
+      "terrain_art": {"snow": "ui/map_object/crypt_snow", "sand": "ui/map_object/crypt_sand"},
+      "placement": "map",
+      "count": 1,
+      "distance": [0.3, 0.7],
+      "size": [3, 2],
+      "sound": "sfx/crypt", "ambient": "sfx/ambient/dead",
+      "effect": {
+        "type": "creature_bank",
+        "levels": [
+          {"chance": 0.3, "stacks": {"skeleton": 30, "walking_dead": 20}, "resources": {"gold": 1500}},
+          {"chance": 0.3, "stacks": {"skeleton": 25, "walking_dead": 20, "wight": 5}, "resources": {"gold": 2000}},
+          {"chance": 0.3, "stacks": {"skeleton": 20, "walking_dead": 20, "wight": 10, "vampire": 5}, "resources": {"gold": 2500}, "artifacts": {"treasure": 1}},
+          {"chance": 0.1, "stacks": {"skeleton": 20, "walking_dead": 20, "wight": 10, "vampire": 10}, "resources": {"gold": 5000}, "artifacts": {"treasure": 1}}
+        ],
+        "guarded_text": "Guarded by the dead. Defeat them all to enter.",
+        "beaten_text": "The dead are defeated. The Crypt is open.",
+        "text": "Treasure gained."
+      }
+    },
+    {
+      "id": "shipwreck",
+      "name": "Shipwreck",
+      "art": "ui/map_object/shipwreck",
+      "placement": "map",
+      "count": 0,
+      "distance": [0.3, 0.7],
+      "size": [3, 2],
+      "sound": "sfx/creature_bank_visit",
+      "effect": {
+        "type": "creature_bank",
+        "guard": "wight",
+        "levels": [
+          {"chance": 0.3, "guards": 10, "resources": {"gold": 2000}},
+          {"chance": 0.3, "guards": 15, "resources": {"gold": 3000}},
+          {"chance": 0.3, "guards": 25, "resources": {"gold": 4000}, "artifacts": {"treasure": 1}},
+          {"chance": 0.1, "guards": 50, "resources": {"gold": 5000}, "artifacts": {"minor": 1}}
+        ],
+        "guarded_text": "Guarded by Wights. Defeat them to enter.",
+        "beaten_text": "Wights defeated. The Shipwreck is open.",
+        "text": "Treasure gained."
+      }
+    },
+    {
+      "id": "derelict_ship",
+      "name": "Derelict Ship",
+      "art": "ui/map_object/derelict_ship",
+      "placement": "map",
+      "count": 0,
+      "distance": [0.4, 0.85],
+      "size": [3, 2],
+      "sound": "sfx/creature_bank_visit",
+      "effect": {
+        "type": "creature_bank",
+        "guard": "water_elemental",
+        "levels": [
+          {"chance": 0.3, "guards": 20, "resources": {"gold": 3000}},
+          {"chance": 0.3, "guards": 30, "resources": {"gold": 3000}, "artifacts": {"treasure": 1}},
+          {"chance": 0.3, "guards": 40, "resources": {"gold": 4000}, "artifacts": {"treasure": 1}},
+          {"chance": 0.1, "guards": 60, "resources": {"gold": 6000}, "artifacts": {"minor": 1}}
+        ],
+        "guarded_text": "Guarded by Water Elementals. Defeat them to enter.",
+        "beaten_text": "Water Elementals defeated. The Derelict Ship is open.",
+        "text": "Treasure gained."
+      }
+    },
+    {
+      "id": "dragon_utopia",
+      "name": "Dragon Utopia",
+      "art": "ui/map_object/dragon_utopia",
+      "difficulties": ["impossible"],
+      "placement": "map",
+      "count": 1,
+      "distance": [0.7, 1.0],
+      "size": [5, 3],
+      "sound": "sfx/dragon_utopia", "ambient": "sfx/ambient/drag",
+      "effect": {
+        "type": "creature_bank",
+        "guard_scale": 5,
+        "tight_leash": 380,
+        "hurt_leash": 950,
+        "tight_leash_hold": 5,
+        "slow_resist": 0.75,
+        "slow_resist_per_plus": 0.015,
+        "slow_resist_max": 0.95,
+        "levels": [
+          {"chance": 0.3, "stacks": {"green_dragon": 8, "red_dragon": 5, "gold_dragon": 2, "black_dragon": 1}, "resources": {"gold": 20000}, "artifacts": {"treasure": 1, "minor": 1, "major": 1, "relic": 1}},
+          {"chance": 0.3, "stacks": {"green_dragon": 8, "red_dragon": 6, "gold_dragon": 3, "black_dragon": 2}, "resources": {"gold": 30000}, "artifacts": {"minor": 1, "major": 1, "relic": 2}},
+          {"chance": 0.3, "stacks": {"green_dragon": 8, "red_dragon": 6, "gold_dragon": 4, "black_dragon": 3}, "resources": {"gold": 40000}, "artifacts": {"major": 1, "relic": 3}},
+          {"chance": 0.1, "stacks": {"green_dragon": 8, "red_dragon": 7, "gold_dragon": 6, "black_dragon": 5}, "resources": {"gold": 50000}, "artifacts": {"relic": 4}}
+        ],
+        "guarded_text": "Guarded by Dragons. Defeat them all to enter.",
+        "beaten_text": "Dragons defeated. The Utopia is open.",
+        "text": "Treasure gained."
+      }
+    },
+    {
+      "id": "prison",
+      "name": "Prison",
+      "art": "ui/map_object/prison",
+      "placement": "map",
+      "count": 1,
+      "distance": [0.3, 0.8],
+      "size": [3, 2],
+      "leaves": true,
+      "effect": {
+        "type": "free_hero",
+        "text": "Pick them for your next run on the New Game screen.",
+        "jingles": [
+          {"music": "music/prison/jingle_a", "weight": 60, "show": "base", "heroes": 1},
+          {"music": "music/prison/jingle_a", "weight": 30, "show": "rare", "heroes": 2},
+          {"music": "music/prison/jingle_a", "weight": 10, "show": "jackpot", "heroes": 3}
+        ],
+        "line": ""
+      }
+    },
+    {
+      "id": "learning_stone",
+      "name": "Learning Stone",
+      "art": "ui/map_object/learning_stone",
+      "placement": "map",
+      "count": 4,
+      "distance": [0.15, 0.9],
+      "size": [1, 1],
+      "sound": "sfx/learning_stone", "ambient": "sfx/ambient/lear",
+      "effect": {
+        "type": "pull_experience",
+        "text": "All Experience on the map flies to you.",
+        "nothing_text": "No Experience on the map to gather."
+      }
+    },
+    {
+      "id": "sanctuary",
+      "name": "Sanctuary",
+      "art": "ui/map_object/sanctuary",
+      "placement": "map",
+      "count": 3,
+      "count_min": 1,
+      "distance": [0.15, 0.9],
+      "size": [3, 2],
+      "sound": "sfx/sanctuary", "ambient": "sfx/ambient/sanc",
+      "effect": {
+        "type": "timed_boost",
+        "stat": "invulnerable",
+        "days": 3,
+        "text": "No damage taken for %d Days.",
+        "warn_text": "Sanctuary ends in %d seconds!",
+        "warn_seconds": 4,
+        "fade_text": "Sanctuary ended."
+      }
+    },
+    {
+      "id": "magic_well",
+      "name": "Magic Well",
+      "art": "ui/map_object/magic_well",
+      "terrain_art": {
+        "rough": "ui/map_object/magic_well_rough",
+        "subterranean": "ui/map_object/magic_well_rough",
+        "lava": "ui/map_object/magic_well_rough",
+        "snow": "ui/map_object/magic_well_snow",
+        "sand": "ui/map_object/magic_well_rough"
+      },
+      "placement": "map",
+      "count": 3,
+      "count_min": 1,
+      "distance": [0.15, 0.9],
+      "size": [2, 1],
+      "sound": "sfx/magic_well",
+      "effect": {
+        "type": "timed_boost",
+        "stat": "mana_regen",
+        "percent": 0.25,
+        "days": 3,
+        "text": "Mana returns 25%% faster for %d Days.",
+        "fade_text": "Magic Well ended."
+      }
+    },
+    {
+      "id": "market_of_wishes",
+      "name": "Market of Wishes",
+      "art": "ui/map_object/market_of_wishes",
+      "placement": "map",
+      "count": 1,
+      "distance": [0.3, 0.8],
+      "size": [5, 3],
+      "effect": {"type": "wish_shop", "return_days": 7, "text": "Wish for a shop, and the market becomes it for the rest of your venture.",
+        "empty_text": "You have wished for everything the market has.",
+        "around_tiles": [4, 8],
+        "wishes": [
+          {"becomes": "weaponsmith", "name": "Weaponsmith", "icon": "ui/map_object/war_machine_factory", "description": "Sells war machines that ride with you at once, and a second of each."},
+          {"id": "shrine", "becomes": ["shrine_of_magic_incantation", "shrine_of_magic_gesture", "shrine_of_magic_thought", "shrine_of_magic_mastery"], "name": "Shrines of Magic", "icon": "ui/map_object/shrine_2", "description": "One Shrine of Magic of each level, here and around you."},
+          {"becomes": "university", "name": "University", "icon": "ui/map_object/university", "description": "Sells secondary skills, a choice of its own."},
+          {"becomes": "cartographer", "name": "Cartographer", "icon": "ui/map_object/cartographer", "description": "Draws the whole land and the puzzle map."},
+          {"becomes": "pandoras_box", "name": "Pandora's Box", "icon": "ui/map_object/pandoras_box", "description": "Lets out a horde without end. Each Day you last after counts more in the score."},
+          {"becomes": "black_market", "name": "Black Market", "icon": "ui/map_object/black_market", "description": "Sells artifacts for Gold, new stock each Month."},
+          {"becomes": "forest_of_knowledge", "name": "Forest of Knowledge", "icon": "ui/map_object/tree_of_knowledge", "description": "Teaches ten Hero levels."},
+          {"becomes": "trading_post", "name": "Trading Post", "icon": "ui/map_object/trading_post", "description": "Trades resources at better rates than a Marketplace."},
+          {"becomes": "freelancers_guild", "name": "Freelancer's Guild", "icon": "ui/map_object/freelancers_guild", "description": "Hires out creatures of other Towns for the rest of your venture, stronger later on."}
+        ]}
+    },
+    {"id": "cartographer", "name": "Cartographer", "art": "ui/map_object/cartographer", "placement": "map", "count": 0, "distance": [0.3, 0.8], "size": [3, 2], "sound": "sfx/cartographer",
+      "effect": {"type": "reveal_map", "cost": {"gold": 1000}, "card_name": "Map of the land",
+        "text": "The cartographer will draw the whole land on your map, and the puzzle map with it.",
+        "poor_text": "The cartographer asks {gold} Gold for the map. You have too little.",
+        "done_text": "The whole land and the puzzle map are drawn."}},
+    {"id": "pandoras_box", "name": "Pandora's Box", "art": "ui/map_object/pandoras_box", "placement": "map", "count": 0, "distance": [0.3, 0.8], "size": [1, 1], "sound": "sfx/pandoras_box",
+      "effect": {"type": "open_pandora", "score_mult": 3, "card_name": "Open the box",
+        "text": "A box sealed with old runes. Open it, and what is inside will hunt you for the rest of your venture, more than the land can hold. Each Day you last from then on counts {mult} times in the score.",
+        "open_text": "Pandora's Box is open! Each Day now counts {mult} times."}},
+    {"id": "black_market", "name": "Black Market", "art": "ui/map_object/black_market", "placement": "map", "count": 0, "distance": [0.3, 0.8], "size": [3, 2], "sound": "sfx/black_market", "ambient": "sfx/ambient/mark",
+      "effect": {"type": "sell_artifacts", "classes": ["treasure", "treasure", "treasure", "minor", "minor", "minor", "major", "relic", "relic"], "price_mult": 2,
+        "empty_text": "Everything is sold. New stock comes with the Month."}},
+    {"id": "forest_of_knowledge", "name": "Forest of Knowledge", "art": "ui/map_object/tree_of_knowledge", "placement": "map", "count": 0, "distance": [0.3, 0.8], "size": [3, 2], "sound": "sfx/tree_of_knowledge",
+      "effect": {"type": "buy_level", "costs": [{}], "gives_levels": 10, "card_name": "Ten levels", "free_word": "nothing",
+        "text": "The forest will teach you ten levels of experience for {price}.",
+        "poor_text": "The forest asks {price} for its lessons. You have too little."}},
+    {"id": "weaponsmith", "name": "Weaponsmith", "art": "ui/map_object/war_machine_factory", "placement": "map", "count": 0, "distance": [0.3, 0.8], "size": [3, 2], "sound": "sfx/war_machine_factory", "ambient": "sfx/ambient/fact",
+      "effect": {"type": "open_shop", "shop": "blacksmith", "copies": 2}},
+    {"id": "trading_post", "name": "Trading Post", "art": "ui/map_object/trading_post", "terrain_art": {"snow": "ui/map_object/trading_post_snow"}, "placement": "map", "count": 0, "distance": [0.3, 0.8], "size": [3, 2], "sound": "sfx/trading_post", "ambient": "sfx/ambient/mark",
+      "effect": {"type": "open_shop", "shop": "market", "effectiveness": 0.3}},
+    {"id": "freelancers_guild", "name": "Freelancer's Guild", "art": "ui/map_object/freelancers_guild", "placement": "map", "count": 0, "distance": [0.3, 0.8], "size": [3, 2], "sound": "sfx/freelancers_guild", "ambient": "sfx/ambient/mark",
+      "effect": {"type": "hire_creatures", "offers": 3, "top_tier_by_week": [2, 3, 3, 4, 4, 5, 5, 6, 6, 7], "tiers_below": 2,
+        "empty_text": "Every freelancer here has been hired."}},
+    {
+      "id": "war_machine_factory",
+      "name": "War Machine Factory",
+      "art": "ui/map_object/war_machine_factory",
+      "placement": "map",
+      "count": 1,
+      "distance": [0.3, 0.8],
+      "size": [3, 2],
+      "sound": "sfx/war_machine_factory", "ambient": "sfx/ambient/fact",
+      "effect": {"type": "open_shop", "shop": "blacksmith"}
+    },
+    {
+      "id": "stables",
+      "name": "Stables",
+      "art": "ui/map_object/stables",
+      "placement": "map",
+      "count": 3,
+      "count_min": 1,
+      "distance": [0.15, 0.9],
+      "size": [3, 2],
+      "sound": "sfx/stables", "ambient": "sfx/ambient/hors",
+      "effect": {
+        "type": "timed_boost",
+        "stat": "move_speed",
+        "percent": 0.1,
+        "days": 3,
+        "text": "You ride faster for %d Days.",
+        "fade_text": "Stables ended."
+      }
+    },
+    {
+      "id": "wagon",
+      "name": "Wagon",
+      "art": "ui/map_object/wagon",
+      "placement": "map",
+      "count": 4,
+      "count_min": 1,
+      "distance": [0.1, 0.9],
+      "size": [2, 1],
+      "sound": "sfx/wagon",
+      "effect": {
+        "type": "loot",
+        "outcomes": [
+          {"chance": 0.2, "artifact": "treasure"},
+          {"chance": 0.2, "artifact": "minor"},
+          {"chance": 0.5, "resources": ["wood", "ore", "mercury", "gems", "sulfur", "crystal"], "amount": [2, 5]},
+          {"chance": 0.1}
+        ],
+        "empty_text": "The wagon is empty."
+      }
+    },
+    {
+      "id": "seers_hut",
+      "name": "Seer's Hut",
+      "art": "ui/map_object/seers_hut",
+      "placement": "map",
+      "count": 3,
+      "distance": [0.12, 0.8],
+      "size": [2, 1],
+      "sound": "sfx/seers_hut",
+      "effect": {
+        "type": "dig_quest",
+        "dig_distance": [15, 35],
+        "dig_reach": 1,
+        "gold": [2000, 6000],
+        "resources": ["wood", "ore", "mercury", "sulfur", "crystal", "gems"],
+        "kinds": 2,
+        "purse_bottom": 4,
+        "amount": [2, 7],
+        "gold_by_difficulty": {"hard": 1.15, "expert": 1.3, "impossible": 1.5},
+        "gold_per_plus": 0.05,
+        "piles_of_gold": [3, 5],
+        "pile_size": 2,
+        "glint": {"art": "ui/effect/good_luck", "every": 5, "within": 9, "scale": 0.6},
+        "trail": {"share": 0.25, "keep": 0.7, "spacing": 4, "start": 3, "stop": 5, "sway": 1},
+        "text": "Treasure lies buried to the %s of the hut. Dig where the X is.",
+        "again_text": "Treasure not found yet. It lies to the %s of the hut, where the X is.",
+        "trail_text": " Follow the golden trail.",
+        "found_text": "You dig up the Seer's treasure!"
+      }
+    },
+    {
+      "id": "obelisk",
+      "name": "Obelisk",
+      "art": "ui/map_object/obelisk",
+      "terrain_art": {
+        "dirt": "ui/map_object/obelisk_dirt",
+        "rough": "ui/map_object/obelisk_rough",
+        "swamp": "ui/map_object/obelisk_swamp",
+        "snow": "ui/map_object/obelisk_snow",
+        "lava": "ui/map_object/obelisk_lava",
+        "subterranean": "ui/map_object/obelisk_subterranean",
+        "sand": "ui/map_object/obelisk_subterranean"
+      },
+      "rare_art": {"art": "ui/map_object/obelisk_red", "chance": 0.25},
+      "placement": "map",
+      "count": 8,
+      "distance": [0.15, 0.95],
+      "size": [1, 1],
+      "effect": {
+        "type": "reveal_puzzle",
+        "text": "A piece of the puzzle map is revealed.",
+        "caption": "%d of %d Obelisks"
+      }
+    },
+    {
+      "id": "ore_pit",
+      "name": "Ore Pit",
+      "art": "ui/map_object/ore_pit",
+      "terrain_art": {
+        "dirt": "ui/map_object/ore_pit_dirt",
+        "lava": "ui/map_object/ore_pit_lava",
+        "rough": "ui/map_object/ore_pit_rough",
+        "subterranean": "ui/map_object/ore_pit_subterranean",
+        "snow": "ui/map_object/ore_pit_snow",
+        "swamp": "ui/map_object/ore_pit_swamp",
+        "sand": "ui/map_object/ore_pit_sand"
+      },
+      "placement": "map",
+      "count": 6,
+      "distance": [0.12, 0.85],
+      "size": [3, 2],
+      "sound": "sfx/flag_mine", "ambient": "sfx/ambient/sulf",
+      "reach": 40,
+      "effect": {
+        "type": "capture",
+        "seconds": 6,
+        "drain": 0.5,
+        "resource": "ore",
+        "run_bonus": 0.1,
+        "text": "Ore Pit captured! 10% more ore this run"
+      }
+    },
+    {
+      "id": "sawmill",
+      "name": "Sawmill",
+      "art": "ui/map_object/sawmill",
+      "terrain_art": {
+        "dirt": "ui/map_object/sawmill_dirt",
+        "lava": "ui/map_object/sawmill_lava",
+        "rough": "ui/map_object/sawmill_rough",
+        "snow": "ui/map_object/sawmill_snow",
+        "sand": "ui/map_object/sawmill_sand"
+      },
+      "placement": "map",
+      "count": 6,
+      "distance": [0.12, 0.85],
+      "size": [5, 2],
+      "sound": "sfx/flag_mine", "ambient": "sfx/ambient/lumb",
+      "reach": 40,
+      "effect": {
+        "type": "capture",
+        "seconds": 6,
+        "drain": 0.5,
+        "resource": "wood",
+        "run_bonus": 0.1,
+        "text": "Sawmill captured! 10% more wood this run"
+      }
+    },
+    {
+      "id": "alchemists_lab",
+      "name": "Alchemist's Lab",
+      "art": "ui/map_object/alchemists_lab",
+      "terrain_art": {
+        "snow": "ui/map_object/alchemists_lab_snow"
+      },
+      "placement": "map",
+      "count": 3,
+      "distance": [0.2, 0.9],
+      "size": [3, 3],
+      "sound": "sfx/flag_mine", "ambient": "sfx/ambient/star",
+      "reach": 40,
+      "effect": {
+        "type": "capture",
+        "seconds": 6,
+        "drain": 0.5,
+        "resource": "mercury",
+        "run_bonus": 0.1,
+        "text": "Alchemist's Lab captured! 10% more mercury this run"
+      }
+    },
+    {
+      "id": "sulfur_dune",
+      "name": "Sulfur Dune",
+      "art": "ui/map_object/sulfur_dune",
+      "placement": "map",
+      "count": 3,
+      "distance": [0.2, 0.9],
+      "size": [3, 2],
+      "sound": "sfx/flag_mine", "ambient": "sfx/ambient/sulf",
+      "reach": 40,
+      "effect": {
+        "type": "capture",
+        "seconds": 6,
+        "drain": 0.5,
+        "resource": "sulfur",
+        "run_bonus": 0.1,
+        "text": "Sulfur Dune captured! 10% more sulfur this run"
+      }
+    },
+    {
+      "id": "crystal_cavern",
+      "name": "Crystal Cavern",
+      "art": "ui/map_object/crystal_cavern",
+      "terrain_art": {
+        "grass": "ui/map_object/crystal_cavern_grass",
+        "dirt": "ui/map_object/crystal_cavern_dirt",
+        "lava": "ui/map_object/crystal_cavern_lava",
+        "rough": "ui/map_object/crystal_cavern_rough",
+        "subterranean": "ui/map_object/crystal_cavern_subterranean",
+        "snow": "ui/map_object/crystal_cavern_snow",
+        "swamp": "ui/map_object/crystal_cavern_swamp",
+        "sand": "ui/map_object/crystal_cavern_sand"
+      },
+      "placement": "map",
+      "count": 3,
+      "distance": [0.2, 0.9],
+      "size": [4, 2],
+      "sound": "sfx/flag_mine", "ambient": "sfx/ambient/crys",
+      "reach": 40,
+      "effect": {
+        "type": "capture",
+        "seconds": 6,
+        "drain": 0.5,
+        "resource": "crystal",
+        "run_bonus": 0.1,
+        "text": "Crystal Cavern captured! 10% more crystal this run"
+      }
+    },
+    {
+      "id": "gem_pond",
+      "name": "Gem Pond",
+      "art": "ui/map_object/gem_pond",
+      "terrain_art": {
+        "dirt": "ui/map_object/gem_pond_dirt",
+        "lava": "ui/map_object/gem_pond_lava",
+        "rough": "ui/map_object/gem_pond_rough",
+        "subterranean": "ui/map_object/gem_pond_subterranean",
+        "snow": "ui/map_object/gem_pond_snow",
+        "swamp": "ui/map_object/gem_pond_swamp",
+        "sand": "ui/map_object/gem_pond_sand"
+      },
+      "placement": "map",
+      "count": 3,
+      "distance": [0.2, 0.9],
+      "size": [3, 2],
+      "sound": "sfx/flag_mine", "ambient": "sfx/ambient/gemp",
+      "reach": 40,
+      "effect": {
+        "type": "capture",
+        "seconds": 6,
+        "drain": 0.5,
+        "resource": "gems",
+        "run_bonus": 0.1,
+        "text": "Gem Pond captured! 10% more gems this run"
+      }
+    },
+    {
+      "id": "gold_mine",
+      "name": "Gold Mine",
+      "art": "ui/map_object/gold_mine",
+      "terrain_art": {
+        "grass": "ui/map_object/gold_mine_grass",
+        "dirt": "ui/map_object/gold_mine_dirt",
+        "lava": "ui/map_object/gold_mine_lava",
+        "rough": "ui/map_object/gold_mine_rough",
+        "subterranean": "ui/map_object/gold_mine_subterranean",
+        "snow": "ui/map_object/gold_mine_snow",
+        "swamp": "ui/map_object/gold_mine_swamp",
+        "sand": "ui/map_object/gold_mine_sand"
+      },
+      "placement": "map",
+      "count": 2,
+      "distance": [0.4, 0.9],
+      "size": [4, 2],
+      "sound": "sfx/flag_mine", "ambient": "sfx/ambient/mine",
+      "reach": 40,
+      "effect": {
+        "type": "capture",
+        "seconds": 6,
+        "drain": 0.5,
+        "resource": "gold",
+        "run_bonus": 0.05,
+        "text": "Gold Mine captured! 5% more gold this run",
+        "ambush": {"creature": "troglodyte", "count": [4, 6], "spread": 80, "hero_gap": 70, "hop_height": 30, "hop_seconds": 0.5,
+          "text": "Gold Mine captured! Its Troglodytes leap out! 5% more gold this run"}
+      }
+    },
+    {
+      "id": "shrine_of_magic_incantation",
+      "name": "Shrine of Magic Incantation",
+      "art": "ui/map_object/shrine_1",
+      "placement": "map",
+      "count": 6,
+      "distance": [0.1, 0.6],
+      "size": [2, 2],
+      "sound": "sfx/shrine", "ambient": "sfx/ambient/shrin",
+      "effect": {"type": "learn_spell", "spell_level": 1, "choices": 3,
+        "text": "Learn one 1st level spell.",
+        "nothing_text": "No 1st level spell to learn now.",
+        "full_text": "Spell book full (6 spells)."}
+    },
+    {
+      "id": "shrine_of_magic_gesture",
+      "name": "Shrine of Magic Gesture",
+      "art": "ui/map_object/shrine_2",
+      "placement": "map",
+      "count": 4,
+      "distance": [0.25, 0.75],
+      "size": [2, 2],
+      "sound": "sfx/shrine", "ambient": "sfx/ambient/shrin",
+      "effect": {"type": "learn_spell", "spell_level": 2, "choices": 3,
+        "text": "Learn one 2nd level spell.",
+        "nothing_text": "No 2nd level spell to learn now.",
+        "full_text": "Spell book full (6 spells)."}
+    },
+    {
+      "id": "shrine_of_magic_thought",
+      "name": "Shrine of Magic Thought",
+      "art": "ui/map_object/shrine_3",
+      "placement": "map",
+      "count": 3,
+      "distance": [0.4, 0.9],
+      "size": [2, 2],
+      "sound": "sfx/shrine", "ambient": "sfx/ambient/shrin",
+      "effect": {"type": "learn_spell", "spell_level": 3, "choices": 3,
+        "text": "Learn one 3rd level spell.",
+        "nothing_text": "No 3rd level spell to learn now.",
+        "wisdom_text": "Needs Wisdom.",
+        "full_text": "Spell book full (6 spells)."}
+    },
+    {
+      "id": "shrine_of_magic_mastery",
+      "name": "Shrine of Magic Mastery",
+      "art": "ui/map_object/shrine_3",
+      "tint": [0.75, 0.85, 1.3],
+      "placement": "map",
+      "count": 2,
+      "distance": [0.55, 0.95],
+      "size": [2, 2],
+      "sound": "sfx/shrine", "ambient": "sfx/ambient/shrin",
+      "effect": {"type": "learn_spell", "spell_level": 4, "choices": 3,
+        "text": "Learn one 4th level spell.",
+        "nothing_text": "No 4th level spell to learn now.",
+        "wisdom_text": "Needs Advanced Wisdom.",
+        "full_text": "Spell book full (6 spells)."}
+    },
+    {
+      "id": "mercenary_camp",
+      "name": "Mercenary Camp",
+      "art": "ui/map_object/mercenary_camp",
+      "placement": "map",
+      "count": 1,
+      "distance": [0.15, 0.35],
+      "size": [3, 2],
+      "sound": "sfx/mercenary_camp", "ambient": "sfx/ambient/merc",
+      "effect": {"type": "raise_primary", "primary": {"attack": 1},
+        "text": "You gain Attack."}
+    },
+    {
+      "id": "marletto_tower",
+      "name": "Marletto Tower",
+      "art": "ui/map_object/marletto_tower",
+      "placement": "map",
+      "count": 1,
+      "distance": [0.15, 0.35],
+      "size": [3, 2],
+      "sound": "sfx/marletto_tower", "ambient": "sfx/ambient/swar",
+      "effect": {"type": "raise_primary", "primary": {"defense": 1},
+        "text": "You gain Defense."}
+    },
+    {
+      "id": "star_axis",
+      "name": "Star Axis",
+      "art": "ui/map_object/star_axis",
+      "placement": "map",
+      "count": 1,
+      "distance": [0.15, 0.35],
+      "size": [2, 2],
+      "sound": "sfx/star_axis", "ambient": "sfx/ambient/star",
+      "effect": {"type": "raise_primary", "primary": {"spell_power": 1},
+        "text": "You gain Spell Power."}
+    },
+    {
+      "id": "garden_of_revelation",
+      "name": "Garden of Revelation",
+      "art": "ui/map_object/garden_of_revelation",
+      "placement": "map",
+      "count": 1,
+      "distance": [0.15, 0.35],
+      "size": [2, 2],
+      "sound": "sfx/garden_of_revelation", "ambient": "sfx/ambient/gard",
+      "effect": {"type": "raise_primary", "primary": {"knowledge": 1},
+        "text": "You gain Knowledge."}
+    },
+    {
+      "id": "school_of_war",
+      "name": "School of War",
+      "art": "ui/map_object/school_of_war",
+      "placement": "map",
+      "count": 1,
+      "distance": [0.3, 0.6],
+      "size": [4, 3],
+      "sound": "sfx/school_of_war", "ambient": "sfx/ambient/swar",
+      "effect": {"type": "raise_primary", "choose": [{"attack": 1}, {"defense": 1}], "cost": {"gold": 1000},
+        "text": "Train Attack or Defense for a fee.",
+        "poor_text": "Not enough Gold: {gold} needed."}
+    },
+    {
+      "id": "school_of_magic",
+      "name": "School of Magic",
+      "art": "ui/map_object/school_of_magic",
+      "placement": "map",
+      "count": 1,
+      "distance": [0.3, 0.6],
+      "size": [2, 3],
+      "sound": "sfx/school_of_magic", "ambient": "sfx/ambient/magi",
+      "effect": {"type": "raise_primary", "choose": [{"spell_power": 1}, {"knowledge": 1}], "cost": {"gold": 1000},
+        "text": "Train Spell Power or Knowledge for a fee.",
+        "poor_text": "Not enough Gold: {gold} needed."}
+    },
+    {
+      "id": "arena",
+      "name": "Arena",
+      "art": "ui/map_object/arena",
+      "placement": "map",
+      "count": 1,
+      "distance": [0.5, 0.8],
+      "size": [3, 3],
+      "sound": "sfx/arena", "ambient": "sfx/ambient/aren",
+      "effect": {"type": "raise_primary", "choose": [{"attack": 2}, {"defense": 2}],
+        "text": "Train Attack or Defense."}
+    },
+    {
+      "id": "library_of_enlightenment",
+      "name": "Library of Enlightenment",
+      "art": "ui/map_object/library_of_enlightenment",
+      "placement": "map",
+      "count": 1,
+      "distance": [0.75, 0.95],
+      "size": [5, 2],
+      "sound": "sfx/library_of_enlightenment",
+      "effect": {"type": "raise_primary", "primary": {"attack": 2, "defense": 2, "spell_power": 2, "knowledge": 2},
+        "min_level": 10, "level_skill": {"skill": "diplomacy", "levels": [8, 6, 4]},
+        "text": "You gain every primary skill.",
+        "level_text": "Come back at Hero level %d."}
+    }
+  ]
+}

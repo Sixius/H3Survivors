@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>__TITLE__</title>
+<link rel="stylesheet" href="../common/base.css">
+<script src="../common/panels.js"></script>
+<style>
+  main { padding: 10px 16px 60px; max-width: 1400px; }
+  section { margin-bottom: 16px; }
+  section > h2 { border-bottom: 1px solid #554a36; padding-bottom: 2px; }
+</style>
+<div class="bar"><button id="save">Save</button><button id="revert">Revert</button><span class="state" id="state"></span></div>
+<main>
+  <h1 id="title"></h1>
+  <p id="intro"></p>
+  <div class="notes" id="notes"></div>
+  <div id="parts"></div>
+</main>
+<script src="../common/form.js"></script>
+<script src="../common/page.js"></script>
+<script>
+let D = null;
+async function load() {
+  D = await (await fetch('data')).json();
+  document.getElementById('title').textContent = D.title;
+  document.getElementById('intro').innerHTML = D.intro + ' Saving writes <code>' + D.file + '</code>, checked against its schema; <code>_meta</code> and the other parts are kept as they are.';
+  const parts = document.getElementById('parts');
+  parts.replaceChildren();
+  for (const key of D.keys) {
+    if (!(key in D.data)) continue;
+    const props = D.schema.properties || {};
+    const section = document.createElement('section');
+    const head = document.createElement('h2');
+    head.textContent = key;
+    section.append(head);
+    if (D.notes[key]) { const p = document.createElement('p'); p.textContent = D.notes[key]; section.append(p); }
+    section.append(Form.build(D.schema, props[key] || {}, D.data[key], v => { D.data[key] = v; }, key));
+    parts.append(section);
+  }
+  Page.clean();
+}
+Form.changed = () => Page.dirty();
+Page.init({tool: location.pathname.split('/')[1], load, body: () => ({data: D.data, stamp: D.stamp})});
+</script>

@@ -1,0 +1,57 @@
+# H3 Survivors
+
+A Survivors-like built on Heroes of Might and Magic III (HoMM3): its Heroes, Towns, creatures, Spells and skills, in a run where the land throws ever more creatures at you.
+
+> Unofficial fan project, not affiliated with or endorsed by Ubisoft. Heroes of Might and Magic is a trademark of Ubisoft Entertainment. No game files are included: the game converts art and sound from your own copy of HoMM3 Complete.
+
+## The game
+
+Pick a Town and a Hero, and survive 90 Days (about 16 minutes) as the Weeks bring stronger creatures. Your Spells strike on their own; you move, pick up what the fallen leave and choose at each level-up, with HoMM3's odds for skills and Spells.
+
+- **9 Towns and 119 Heroes,** each with their specialty and starting Spell
+- **All 141 creatures** as enemies, in Weeks, waves and as bosses, and your own creatures fighting beside you
+- **Spells and skills** at Basic, Advanced and Expert; artifacts, morale and luck, war machines
+- **Map places** to visit: mines, shrines, creature banks, the Prison and the Grail
+- **Between runs,** spend what you found on your Town: buildings, dwellings, the Mage Guild and more
+- **5 difficulty levels**
+
+It is in beta: a run plays from start to finish, and parts are still to come. What is built and what is next: [docs/PROJECT-STATUS.md](docs/PROJECT-STATUS.md).
+
+## Playing
+
+You need Windows and your own copy of **Heroes of Might and Magic III Complete** (for example from GOG). Nothing else: the game carries what it needs.
+
+1. Download the latest build from [Releases](https://github.com/Sixius/H3Survivors/releases) and start it.
+2. On first start it offers to install itself, then asks for your HoMM3 folder and converts its art, sound and music. This takes a few minutes; you can look round the main menu meanwhile.
+3. Updates: the game can check for a new version once a session, if you let it. When an update changes the art, it imports again by itself, redoing only what changed.
+
+## Controls
+
+| Action | Keyboard | Gamepad |
+| --- | --- | --- |
+| Move and navigate menus | WASD or arrows | Left stick or D-pad |
+| Confirm | Enter or Space | A |
+| Cancel | Escape | B |
+| Information on what is pointed at (hold) | Right mouse button or I | Y |
+| Hero screen (in a run; or click the portrait) | H | Back |
+| Spell book (in a run) | B | X |
+| Puzzle map (in a run; or click the Obelisk on the panel) | O | |
+| System Options (pause) | Escape or P | Start |
+| Fullscreen | F11 | |
+| Hero riding directions on/off | F2 | |
+| Debug overlay | F3 | |
+| Debug console (type `help`) | F4 or the key left of 1 | |
+
+## Running from source
+
+Open `project.godot` in [Godot](https://godotengine.org/) 4.7 and press F5; the importer needs Python 3.8 or newer there. Checks, tools, the data formats and how to add content: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
+
+## HoMM3 content and copyright
+
+No HoMM3 game files, or anything extracted from them, belong in this repo. Only placeholder art will ship. Real art and sound are converted locally from your own copy into `assets/imported/`, which is gitignored. Only stats and names, entered by hand, may come from HoMM3 sources.
+
+This is an unofficial fan project, not affiliated with or endorsed by Ubisoft. Heroes of Might and Magic and Might and Magic are trademarks of Ubisoft Entertainment; all other names belong to their owners.
+
+## Licence
+
+The code is free software under the [GNU General Public License, version 3](LICENSE) or (at your option) any later version. That covers this repository only: HoMM3's art, sound, music and text are not part of it and stay the property of their owners; the game reads them from your own install. Godot (MIT) and GUT (MIT, [addons/gut/LICENSE.md](addons/gut/LICENSE.md)) keep their own licences; the game's Credits show Godot's notices and those of its parts.

@@ -1,0 +1,436 @@
+{
+  "_meta": {
+    "note": "The Options window: its tabs, the rows of each in order (a yellow group title, or a setting), and every setting's words. kind: switch (a tick box, on or off), cycle (a box naming one of several values; a click steps to the next), choice (a title over two boxes). info: the paragraphs of a switch's right-click card. state: shown; hidden (not in the window, the player's choice still holds); disabled (shown greyed, can't be changed, holds value); deleted (not in the window, holds value). value: what a disabled or deleted setting holds; left out, the game's default. sound is Mute under the volumes, on every tab. The editor's Options tab edits this file."
+  },
+  "tabs": [
+    {
+      "id": "general",
+      "title": "General",
+      "hint": "The game, sound and the minimap",
+      "rows": [
+        {"group": "Game"},
+        {"setting": "pause_on_focus_loss"},
+        {"setting": "check_updates"},
+        {"group": "Sound"},
+        {"setting": "rapid_sounds_quieter"},
+        {"setting": "new_week_sound"},
+        {"setting": "run_music"},
+        {"group": "Minimap"},
+        {"setting": "minimap_look"},
+        {"setting": "minimap_look_pauses"},
+        {"setting": "minimap_seer_area"}
+      ]
+    },
+    {
+      "id": "adventure",
+      "title": "Adventure",
+      "hint": "The Hero, creatures and the Obelisks",
+      "rows": [
+        {"group": "Hero"},
+        {"setting": "hero_directions"},
+        {"setting": "hero_hp_bar"},
+        {"setting": "skill_place_windows"},
+        {"group": "Creatures"},
+        {"setting": "spread_animations"},
+        {"setting": "attacks_hold_still"},
+        {"setting": "mountain_hop"},
+        {"setting": "enemy_morale_luck"},
+        {"setting": "collision_damage"},
+        {"group": "Obelisks"},
+        {"setting": "grail_hunt"}
+      ]
+    },
+    {
+      "id": "spells",
+      "title": "Spells",
+      "hint": "How the Hero's spells are cast",
+      "rows": [
+        {"group": "Casting"},
+        {"setting": "cast_when_full"},
+        {"setting": "spell_circles"},
+        {"setting": "spell_charge_percent"},
+        {"setting": "town_portal_cancel"},
+        {"group": "Level-up"},
+        {"setting": "level_up_spells"},
+        {"setting": "town_spell_bans"},
+        {"group": "Targets"},
+        {"setting": "one_stack_target"},
+        {"setting": "protection_on_creatures"},
+        {"setting": "mass_spells_at"}
+      ]
+    },
+    {
+      "id": "video",
+      "title": "Video",
+      "hint": "The window, the frame rate and the look",
+      "rows": [
+        {"group": "Screen"},
+        {"setting": "screen_mode"},
+        {"setting": "max_fps"},
+        {"setting": "vsync"},
+        {"setting": "scaling"},
+        {"group": "Look"},
+        {"setting": "camera_shake"},
+        {"setting": "damage_numbers"},
+        {"setting": "castle_courtyard"},
+        {"setting": "rivers"},
+        {"setting": "excess_damage_shown"}
+      ]
+    }
+  ],
+  "settings": {
+    "pause_on_focus_loss": {
+      "kind": "switch",
+      "title": "Pause when away",
+      "state": "shown",
+      "info": [
+        "On: when you switch to another program during a run, the game pauses and System Options opens.",
+        "Off: the battle goes on while the game's window is in the background.",
+        "A window already open, such as a level-up, keeps the game paused either way."
+      ]
+    },
+    "check_updates": {
+      "kind": "switch",
+      "title": "Check for updates",
+      "state": "shown",
+      "info": [
+        "On: when the game starts, it looks online once whether a newer version is out, and tells you. Nothing is downloaded.",
+        "Off: the game never goes online."
+      ]
+    },
+    "rapid_sounds_quieter": {
+      "kind": "switch",
+      "title": "Quieter in a crowd",
+      "state": "shown",
+      "info": [
+        "On: battle sounds (spells, attacks, shots and hits) that come thick and fast turn down a little each, to no less than 60% of their volume, and slowly come back up once the fighting thins out.",
+        "Off: every battle sound plays at full volume, however many come at once.",
+        "Music and other sounds are not affected."
+      ]
+    },
+    "new_week_sound": {
+      "kind": "switch",
+      "title": "New Week sound",
+      "state": "shown",
+      "info": [
+        "On: each Monday of a run, as a new Week starts, the new day sound plays.",
+        "Off: Weeks start without it."
+      ]
+    },
+    "run_music": {
+      "kind": "choice",
+      "title": "Run music",
+      "state": "shown",
+      "choices": [
+        {"value": "combat", "word": "Combat", "hint": "Heroes III's combat tracks, shuffled"},
+        {"value": "terrain", "word": "Terrain", "hint": "The music of the ground under the Hero, as on Heroes III's adventure map"}
+      ]
+    },
+    "minimap_look": {
+      "kind": "switch",
+      "title": "Click to look",
+      "state": "shown",
+      "info": [
+        "On: holding the left button on the minimap shows that spot of the land the Hero has seen; letting go goes back to the Hero.",
+        "Off: clicking the minimap does nothing; it only shows the map."
+      ]
+    },
+    "minimap_look_pauses": {
+      "kind": "switch",
+      "title": "Pause while looking",
+      "state": "shown",
+      "info": [
+        "On: the game pauses while you look around on the minimap.",
+        "Off: the battle goes on while you look, so keep an eye on the Hero.",
+        "Only matters while Click to look is on."
+      ]
+    },
+    "minimap_seer_area": {
+      "kind": "switch",
+      "title": "Show Seer's treasure area",
+      "state": "shown",
+      "info": [
+        "On: after a Seer's Hut gives its map, the minimap outlines in red the land that map shows, until the treasure is dug up.",
+        "Off: the minimap shows nothing of it. The Seer's map, the gold lying along the way and the glint on the spot lead there."
+      ]
+    },
+    "hero_directions": {
+      "kind": "switch",
+      "title": "Ride in all directions",
+      "state": "shown",
+      "info": [
+        "On: the Hero faces the way they ride, drawn from above, from below and at slants as well as from the side.",
+        "Off: the Hero is only drawn from the side, facing left or right.",
+        "F2 switches it at any time, also during a run."
+      ]
+    },
+    "hero_hp_bar": {
+      "kind": "switch",
+      "title": "Hit Points bar",
+      "state": "shown",
+      "info": [
+        "On: a small green bar under the Hero shows the Hit Points left, with no numbers.",
+        "Off: no bar; the Hit Points show only on the screen's panel."
+      ]
+    },
+    "skill_place_windows": {
+      "kind": "switch",
+      "title": "Skill place windows",
+      "state": "shown",
+      "info": [
+        "On: a place that only gives primary skill points, such as the Mercenary Camp or the Star Axis, stops the run with a window saying what you gained.",
+        "Off: it says so in a line at the top of the screen and the run goes on. Ticking \"Don't show again\" in such a window switches this off.",
+        "Places that ask you to choose or to pay always show their window."
+      ]
+    },
+    "spread_animations": {
+      "kind": "switch",
+      "title": "Uneven strides",
+      "state": "shown",
+      "info": [
+        "On: each creature starts its walk and idle animations at a different point, so a crowd moves unevenly, like separate creatures.",
+        "Off: creatures that appear together stay in step, walking and standing as one block.",
+        "Only the look changes: speed and attacks are the same either way."
+      ]
+    },
+    "attacks_hold_still": {
+      "kind": "switch",
+      "title": "Stand still to attack",
+      "state": "shown",
+      "info": [
+        "On: your creatures and the enemy's stop moving while they strike or shoot, and move on once the attack has played.",
+        "Off: they keep sliding along while they attack, so they never pause in a chase.",
+        "This changes play a little: with it on, an enemy that strikes loses a moment, which lets the Hero get away after a blow."
+      ]
+    },
+    "mountain_hop": {
+      "kind": "switch",
+      "title": "Far enemies hop mountains",
+      "state": "shown",
+      "info": [
+        "On: enemies far off screen hop over a mountain in their way, so they don't lose time walking round it.",
+        "Off: every enemy on foot turns aside and walks round mountains and lakes.",
+        "Enemies near the Hero always walk round, so the change is only seen in how soon they arrive."
+      ]
+    },
+    "enemy_morale_luck": {
+      "kind": "switch",
+      "title": "Enemy luck and morale",
+      "state": "shown",
+      "info": [
+        "On: an enemy's luck and morale may rise above 0 when something raises them. A lucky blow or shot then lands at double damage, and high morale now and then wins a quick extra blow or shot.",
+        "Off: an enemy's luck and morale never rise above 0.",
+        "Either way enemies start at 0, and Misfortune and Sorrow lower them, so unlucky enemies' blows may land weak and disheartened ones may let one go by."
+      ]
+    },
+    "collision_damage": {
+      "kind": "switch",
+      "title": "Collision damage",
+      "state": "shown",
+      "info": [
+        "On: enemies pressing against your Hero hurt them a little all the while, on top of their blows. The more that press, the more it hurts.",
+        "Off: only blows and shots hurt the Hero.",
+        "It is small below Impossible, and grows with each step of Impossible+."
+      ]
+    },
+    "grail_hunt": {
+      "kind": "switch",
+      "title": "Grail hunt",
+      "state": "shown",
+      "info": [
+        "On: runs have Obelisks. Each one visited uncovers more of a puzzle map of where the Grail is buried; dig there (Space) and win the run to take the Grail home. A Town that has already built its Grail building hunts for a buried hoard of artifacts instead.",
+        "Off: runs have no Obelisks and nothing to dig for.",
+        "The Hero selection screen says which hunt the chosen Town has."
+      ]
+    },
+    "cast_when_full": {
+      "kind": "switch",
+      "title": "Cast when full",
+      "state": "shown",
+      "info": [
+        "On: each spell is cast the moment there is mana enough for it, even with no enemy in reach (a bolt then flies the way the Hero faces) and even while its last cast is still working. Spells that strengthen you or your creatures, such as Haste or Bless, always wait for their last cast to wear off.",
+        "Off: a spell waits until an enemy is in reach and its last cast has ended, such as objects still circling the Hero or an effect still lasting. Other spells take their turn meanwhile, and no mana is spent on casts that hit nothing.",
+        "On keeps spells going all the time; off casts less often but wastes nothing."
+      ]
+    },
+    "spell_circles": {
+      "kind": "switch",
+      "title": "Show spell circles",
+      "state": "shown",
+      "info": [
+        "On: spells draw the circles they cover: where a blast is about to land, how far an aura reaches, and the area an effect spell lands on.",
+        "Off: no circles are drawn; the spells' own animations still play.",
+        "Only the look changes: the spells hit the same either way."
+      ]
+    },
+    "town_portal_cancel": {
+      "kind": "switch",
+      "title": "Town Portal can be cancelled",
+      "state": "shown",
+      "info": [
+        "On: the Town Portal's choice of Town has a Cancel button, which stays in the run.",
+        "Off: once the choice opens, your Hero must Town Portal to one of the Towns.",
+        "This only matters once Town Portal lets you choose a Town."
+      ]
+    },
+    "level_up_spells": {
+      "kind": "switch",
+      "title": "Raise a spell on level-up",
+      "state": "shown",
+      "info": [
+        "On: besides the secondary skills, a level-up may offer to raise a spell the Hero already knows to its next level. The card is left out when no spell can rise.",
+        "Off: a level-up offers secondary skills only.",
+        "Level-ups never teach new spells either way; those come from elsewhere, such as shrines."
+      ]
+    },
+    "town_spell_bans": {
+      "kind": "switch",
+      "title": "Town spell bans",
+      "state": "shown",
+      "info": [
+        "On: as in Heroes III, a spell the Hero's Town's Mage Guild can never hold is never offered to its Heroes, at shrines or level-ups (Necropolis has no Bless, Castle no Animate Dead).",
+        "Off: those spells can turn up too, as seldom as the rarest.",
+        "Which spells each Town bans is in towns.json."
+      ]
+    },
+    "one_stack_target": {
+      "kind": "choice",
+      "title": "Spells on one stack",
+      "state": "shown",
+      "choices": [
+        {"value": "strongest", "word": "Strongest", "hint": "Spells on one stack go to your highest tier"},
+        {"value": "fighting", "word": "Fighting", "hint": "Spells on one stack go to the one closest to its enemy"}
+      ]
+    },
+    "protection_on_creatures": {
+      "kind": "choice",
+      "title": "Protection spells",
+      "state": "shown",
+      "choices": [
+        {"value": false, "word": "On you", "hint": "Stone Skin, Shield and Air Shield protect you"},
+        {"value": true, "word": "On creatures", "hint": "Stone Skin, Shield and Air Shield go on your creatures"}
+      ]
+    },
+    "mass_spells_at": {
+      "kind": "choice",
+      "title": "All targets at",
+      "state": "shown",
+      "choices": [
+        {"value": "expert", "word": "Expert", "hint": "As in Heroes III: Advanced is stronger, Expert reaches every target"},
+        {"value": "advanced", "word": "Advanced", "hint": "Advanced reaches every target, Expert is stronger"}
+      ]
+    },
+    "screen_mode": {
+      "kind": "cycle",
+      "title": "Screen",
+      "state": "shown",
+      "choices": [
+        {"value": "window", "word": "Window", "hint": "The game runs in a window that can be moved and resized. F11 switches to the whole screen"},
+        {"value": "borderless", "word": "Borderless", "hint": "A window with no border that covers the whole screen: switching to other programs is quick. F11 switches back"},
+        {"value": "full_screen", "word": "Full screen", "hint": "The game takes the screen for itself: may run a little smoother, but switching away is slower. F11 switches back"}
+      ]
+    },
+    "max_fps": {
+      "kind": "cycle",
+      "title": "Frame limit",
+      "state": "shown",
+      "choices": [
+        {"value": 0, "word": "None", "hint": "As many pictures a second as the computer can draw"},
+        {"value": 30, "word": "30", "hint": "At most 30 pictures a second: the least work for the computer"},
+        {"value": 60, "word": "60", "hint": "At most 60 pictures a second"},
+        {"value": 120, "word": "120", "hint": "At most 120 pictures a second"},
+        {"value": 144, "word": "144", "hint": "At most 144 pictures a second"}
+      ]
+    },
+    "vsync": {
+      "kind": "switch",
+      "title": "Vertical sync",
+      "state": "shown",
+      "info": [
+        "On: each picture waits for the screen to be ready for it, so the picture never tears in two.",
+        "Off: pictures are shown the moment they are drawn, a little sooner, but a fast turn may show a tear.",
+        "The frame limit above still holds either way."
+      ]
+    },
+    "scaling": {
+      "kind": "cycle",
+      "title": "Scaling",
+      "state": "shown",
+      "choices": [
+        {"value": "sharp", "word": "Sharp", "hint": "Every pixel of the art the same size, with a soft seam where two meet"},
+        {"value": "xbr", "word": "HD", "hint": "Edges and curves redrawn smooth (Hyllian's xBR)"},
+        {"value": "smooth", "word": "Smooth", "hint": "The picture is blurred to fit the window"},
+        {"value": "nearest", "word": "Nearest", "hint": "Hard edges, but at most window sizes some pixels are wider than others"}
+      ]
+    },
+    "camera_shake": {
+      "kind": "switch",
+      "title": "Camera shake",
+      "state": "shown",
+      "info": [
+        "On: the view jolts for a moment each time the Hero is hit, so every blow is felt.",
+        "Off: the view stays steady when the Hero takes damage. The red flash still shows.",
+        "Only the look changes: the damage taken is the same either way."
+      ]
+    },
+    "damage_numbers": {
+      "kind": "switch",
+      "title": "Damage numbers",
+      "state": "shown",
+      "info": [
+        "On: the damage of each blow, shot and spell rises in numbers over the one hit, yellow on enemies and red on your Hero.",
+        "Off: no numbers; the hit's flash still shows.",
+        "Only the look changes: the damage is the same either way."
+      ]
+    },
+    "castle_courtyard": {
+      "kind": "switch",
+      "title": "Courtyard texture",
+      "state": "shown",
+      "info": [
+        "On: in a siege, the ground inside the enemy castle's walls is drawn with the siege battle's own ground.",
+        "Off: the map's grass carries on inside the walls, the same as outside.",
+        "Only the look changes: walls, gates and towers work the same either way."
+      ]
+    },
+    "rivers": {
+      "kind": "switch",
+      "title": "Rivers",
+      "state": "shown",
+      "info": [
+        "On: the map shows its rivers, each of its land's own kind: clear, muddy, icy or lava, as in Heroes III.",
+        "Off: no rivers are drawn, on the map or the minimap.",
+        "Only the look changes: rivers slow no one, and the map is the same either way."
+      ]
+    },
+    "spell_charge_percent": {
+      "kind": "switch",
+      "title": "Spell charge in numbers",
+      "state": "shown",
+      "info": [
+        "On: each spell box shows how charged its spell is, from 0 to 100.",
+        "Off: no numbers; the spell's picture fills with light from the bottom as it charges."
+      ]
+    },
+    "excess_damage_shown": {
+      "kind": "switch",
+      "title": "Excess damage at the end",
+      "state": "shown",
+      "info": [
+        "On: the damage table on the Victory and Defeat screens shows, beside each creature's and spell's damage, the excess: what its killing blows dealt past the enemy's last Hit Point.",
+        "Off: only the damage that took Hit Points.",
+        "The shares are of the damage that took Hit Points either way."
+      ]
+    },
+    "sound": {
+      "kind": "switch",
+      "title": "Mute",
+      "state": "shown",
+      "info": [
+        "On: every sound is silent, music and effects alike.",
+        "Off: sound plays at the volumes above.",
+        "The volumes are kept while muted, so switching it off brings them back as they were."
+      ]
+    }
+  }
+}

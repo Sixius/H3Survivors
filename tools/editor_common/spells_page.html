@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Spells</title>
+<link rel="stylesheet" href="../common/base.css">
+<script src="../common/panels.js"></script>
+<link rel="stylesheet" href="../common/entries.css">
+<div id="left">
+  <input id="find" placeholder="Search" style="width:100%">
+  <div class="listtools"><label><input type="checkbox" id="ingame" checked> Only spells in the game</label></div>
+  <div class="listtools"><button class="small" id="add">+ new</button><button class="small" id="copy">Copy</button><button class="small" id="del">Delete</button><span id="count"></span></div>
+  <div id="list"></div>
+</div>
+<div id="main">
+  <div class="bar"><button id="save">Save</button><button id="revert">Revert</button><span class="state" id="state"></span></div>
+  <div class="pane">
+    <div id="edit">
+     <div id="wordscol">
+      <div class="notes" id="notes"></div>
+      <h1 id="title"></h1><p id="sub"></p>
+      <div id="words"></div>
+     </div>
+     <div id="allcol">
+      <h2>Every field <button class="small" id="toggle">Show every field</button></h2>
+      <p>Numbers, levels, chances by Town and the rest, as data/spells.json has them. Saving writes only what changed.</p>
+      <div id="all"></div>
+     </div>
+    </div>
+    <div>
+      <div class="opts">
+        <label><input type="checkbox" id="mass"> Option: every-target spells at Advanced</label>
+        <label><input type="checkbox" id="protect"> Option: protection on creatures</label>
+        <label>Level card <select id="level"></select></label>
+      </div>
+      <div id="cards"></div>
+    </div>
+  </div>
+</div>
+<script src="../common/form.js"></script>
+<script src="../common/page.js"></script>
+<script src="../common/notes.js"></script>
+<script src="../common/entries.js"></script>
+<script>
+const LEVELS = ['Basic', 'Advanced', 'Expert', 'Ultimate'];
+const D = () => Entries.D;
+// The mana cost the game shows: the file's times balance.json's mana.cost_mult (SpellManager.cost_mult).
+const mana = s => Math.round(s.mana_cost * D().cost_mult);
+// As SpellData.side: the on_creatures block when that option is on.
+const side = s => ($('protect').checked && s.on_creatures) ? s.on_creatures : s;
+// As SpellData.level_texts: Advanced takes advanced_one_target while every target waits for Expert.
+function levelTexts(s) {
+  const b = side(s);
+  const texts = [...(b.level_descriptions || [])];
+  const swaps = b.levels && b.levels.advanced && 'all' in b.levels.advanced;
+  if (!$('mass').checked && swaps && b.advanced_one_target != null && texts.length > 1) texts[1] = b.advanced_one_target;
+  return texts;
+}
+function $(id) { return document.getElementById(id); }
+$('level').replaceChildren(...LEVELS.map((n, i) => Object.assign(document.createElement('option'), {value: i, textContent: n})));
+Entries.init({
+  tool: 'spells',
+  notes: {kind: 'spell', label: 'Change notes'},
+  icon: s => 'art/spell/' + s.id + '.png',
+  tag: s => `${s.school || ''} ${s.spell_level ?? ''}`,
+  inGame: s => s.status === 'enabled',
+  sub: s => `${s.id} · ${s.status} · level ${s.spell_level} · ${s.school} · mana_cost ${s.mana_cost} in the file, ${mana(s)} in the game (× ${D().cost_mult})`,
+  blank: id => ({name: id.replace(/_/g, ' '), status: 'unbuilt'}),
+  texts: s => {
+    const out = [{label: 'name', help: 'the Heroes III name', path: ['name']},
+      {label: 'description', help: 'shown when there are no level lines', path: ['description']}];
+    (s.level_descriptions || []).forEach((t, i) => out.push({label: LEVELS[i], help: i === 3 ? 'shown once Ultimate Spells are unlocked' : '', path: ['level_descriptions', i]}));
+    out.push({label: 'advanced_one_target', help: 'Advanced\'s line by default, while every target waits for Expert', path: ['advanced_one_target']});
+    if (s.on_creatures) {
+      out.push({label: 'on_creatures: description', help: 'with the option "protection on creatures"', path: ['on_creatures', 'description']});
+      (s.on_creatures.level_descriptions || []).forEach((t, i) => out.push({label: 'on_creatures: ' + LEVELS[i], path: ['on_creatures', 'level_descriptions', i]}));
+      out.push({label: 'on_creatures: advanced_one_target', path: ['on_creatures', 'advanced_one_target']});
+    }
+    return out;
+  },
+  cards: s => {
+    const school = s.school === 'all' ? T('all schools of magic') : (s.school || '').charAt(0).toUpperCase() + (s.school || '').slice(1) + ' Magic';
+    const icon = 'art/spell/' + s.id + '.png';
+    if (s.name_only) return [{title: 'The card', node: Entries.card(s.name, icon, [])}];
+    const texts = levelTexts(s), desc = side(s).description || '';
+    const ref = [`Level ${s.spell_level}, ${school}`, fmt(T('Mana cost: %d'), mana(s))];
+    let shown = texts;
+    if (s.status !== 'enabled') { shown = D().heroes3[s.id] || []; if (shown.length) ref.push(T('In Heroes III:')); }
+    if (!shown.length) ref.push(desc);
+    else shown.slice(0, s.status === 'enabled' ? 4 : 3).forEach((t, i) => ref.push(`${LEVELS[i]}: ${t}`));
+    const level = Number($('level').value);
+    return [{title: 'The spell browser\'s card', node: Entries.card(s.name, icon, ref, true)},
+      {title: 'The card of one level (level-up, spell book)', node: Entries.card(s.name, icon, [`${LEVELS[level]}, ${school}`, texts[level] ?? desc, fmt(T('Mana cost: %d'), mana(s))])}];
+  },
+});
+for (const id of ['mass', 'protect', 'level']) $(id).onchange = () => Form.changed();
+</script>

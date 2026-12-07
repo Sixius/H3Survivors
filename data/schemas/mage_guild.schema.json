@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "mage_guild.json",
+  "type": "object",
+  "required": ["tiers", "texts", "researches"],
+  "additionalProperties": false,
+  "properties": {
+    "_meta": { "type": "object" },
+    "tiers": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 5,
+      "items": {
+        "type": "object",
+        "required": ["tier", "cost"],
+        "additionalProperties": false,
+        "properties": {
+          "tier": { "type": "integer", "minimum": 1, "maximum": 5, "description": "The Mage Guild level that opens it." },
+          "cost": {
+            "type": "object",
+            "description": "What each research of the tier costs.",
+            "additionalProperties": { "type": "integer", "minimum": 0 }
+          }
+        }
+      }
+    },
+    "texts": {
+      "type": "object",
+      "description": "The Mage Guild window's own words, besides each research's.",
+      "required": [
+        "research_more",
+        "rolled_name",
+        "upgrade_text",
+        "mana_name",
+        "mana_plate",
+        "mana_text",
+        "mana_more",
+        "spells_list",
+        "skills_list",
+        "list_more"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "research_more": {
+          "type": "string",
+          "description": "The line under every research's own text in its right-click card."
+        },
+        "rolled_name": {
+          "type": "string",
+          "description": "What a scroll of a tier not open yet is called: its card's heading and the status bar."
+        },
+        "upgrade_text": {
+          "type": "string",
+          "description": "An Ultimate Upgrade's card; %s is the primary skill's name.",
+          "pattern": "^[^%]*%s[^%]*$"
+        },
+        "mana_name": {
+          "type": "string",
+          "description": "The heading of the Mana's card and the window it opens."
+        },
+        "mana_plate": {
+          "type": "string",
+          "description": "Under the Mana's globe on the shelf; %s is the amount.",
+          "pattern": "^[^%]*%s[^%]*$"
+        },
+        "mana_text": {
+          "type": "string",
+          "description": "The Mana's card and window; %s is the amount.",
+          "pattern": "^[^%]*%s[^%]*$"
+        },
+        "mana_more": {"type": "string", "description": "The second line of the Mana's card and window."},
+        "spells_list": {"type": "string", "description": "The spell list's card."},
+        "skills_list": {"type": "string", "description": "The skill list's card."},
+        "list_more": {"type": "string", "description": "The second line of both lists' cards."}
+      }
+    },
+    "researches": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "icon", "name", "tier", "text"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9_]+$" },
+          "icon": { "type": "string", "description": "Asset id of the picture on its scroll." },
+          "name": { "type": "string" },
+          "tier": { "type": "integer", "minimum": 1, "maximum": 5 },
+          "requires": { "type": "string", "pattern": "^[a-z0-9_]+$", "description": "A research to buy first." },
+          "unlock": { "type": "string", "pattern": "^[a-z0-9_]+$", "description": "An Ultimate unlock (ultimate.json) that must be open before the research is shown or counts." },
+          "text": { "type": "string" },
+          "rerolls": { "type": "integer", "minimum": 1, "description": "Level-up rerolls for each run." },
+          "banishes": { "type": "integer", "minimum": 1, "description": "Skill banishes for each run." },
+          "skill_slots": { "type": "integer", "minimum": 1, "description": "Added to progression.json's skill_cap." },
+          "full_start": { "type": "integer", "minimum": 1, "maximum": 1 },
+          "single_reroll": { "type": "integer", "minimum": 1, "maximum": 1 },
+          "mana_on_level_up": { "type": "number", "minimum": 0, "description": "Mana for every spell at each level-up." },
+          "favored_weight": { "type": "number", "minimum": 1 },
+          "sure_upgrade": { "type": "integer", "minimum": 1, "maximum": 1 },
+          "day_one_scholar": { "type": "integer", "minimum": 1, "maximum": 1, "description": "One more Scholar turns up as the run starts." },
+          "spot": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "number" }, "description": "Where its scroll lies in the guild's window, in place of one of its tier's places." }
+        }
+      }
+    }
+  }
+}

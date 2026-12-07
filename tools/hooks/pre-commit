@@ -1,0 +1,10 @@
+#!/bin/sh
+# Blocks commits that break project rules. Do not bypass with --no-verify.
+for py in python3 python py; do
+  if "$py" -c "" >/dev/null 2>&1; then
+    "$py" tools/check_rules.py || exit 1
+    exec "$py" tools/check_names.py
+  fi
+done
+echo "pre-commit: Python not found, cannot run tools/check_rules.py" >&2
+exit 1

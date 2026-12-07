@@ -1,0 +1,297 @@
+extends Node
+## Entry point of the game. Shows one screen at a time.
+
+const MAIN_MENU := preload("res://ui/main_menu.tscn")
+const HERO_SELECT := preload("res://ui/hero_select.tscn")
+const TOWN_PICK := preload("res://ui/town_pick.gd")
+const HERO_PICK := preload("res://ui/hero_pick.gd")
+const RUN := preload("res://scenes/run.tscn")
+const FIRST_RUN := preload("res://ui/first_run.tscn")
+const INSTALL_PLACE := preload("res://ui/install_place.gd")
+const LOADING := preload("res://ui/loading_screen.gd")
+
+var _screen: Node
+## Kept across screens, so the player can use the menus while it runs.
+var _importer := BackgroundImport.new()
+## Kept across screens, so the player can go on while the game is installed.
+var _installer := BackgroundInstall.new()
+
+
+func _ready() -> void:
+	if OS.is_debug_build():
+		var validator := DataValidator.new()
+		validator.validate_all()
+		validator.report()
+	if OS.is_debug_build() and AutoplayBot.requested():
+		add_child(AutoplayBot.new())
+		return
+	# Before anything reads the settings: claiming reads the save again.
+	var claimed := SaveData.claim_save()
+	UIKit.apply_cursor()
+	if not claimed:
+		_show_already_running()
+		return
+	if _save_unusable():
+		return
+	add_child(_importer)
+	add_child(_installer)
+	_importer.finished.connect(_on_import_finished)
+	_importer.failed.connect(_on_import_failed)
+	_register_commands()
+	if GameFolder.should_offer():
+		_show_install_place()
+	else:
+		_start()
+
+
+# At the start, and again once an install has moved the save: true when another
+# copy of the game holds the save or a newer game wrote it. Then this copy says so
+# and closes, having written nothing.
+func _save_unusable() -> bool:
+	if SaveData.held_elsewhere():
+		_show_already_running()
+		return true
+	if SaveData.newer_save_version() > 0:
+		_show_closing(UIText.t("Your savegame is from a newer version of H3 Survivors, which this version can't read. " +
+				"It is left as it is: start the newer version to go on. This copy will close."))
+		return true
+	return false
+
+
+# A second copy of the game: it says so and closes on OK, having written nothing.
+func _show_already_running() -> void:
+	_show_closing(UIText.t("H3 Survivors is already open. Only one copy can run at a time, " +
+			"so your progress is never overwritten. This copy will close."))
+
+
+# A message whose OK closes the game.
+func _show_closing(text: String) -> void:
+	var dialog := HommDialog.new("", text, false)
+	dialog.confirmed.connect(get_tree().quit)
+	add_child(dialog)
+	dialog.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+
+# After the install screen: its install may have moved this session to another save.
+func _after_install_place() -> void:
+	if not _save_unusable():
+		_start()
+
+
+# Imports first when the art is missing or out of date, else the main menu.
+func _start() -> void:
+	if not ImporterRunner.is_needed():
+		_show_main_menu()
+	elif _start_update():
+		_show_main_menu()
+	else:
+		_show_first_run()
+
+
+## After the asset map has changed, imports again from the folder of the last
+## import without asking. False when that can't be done, so the player is asked.
+func _start_update() -> bool:
+	var game_dir: String = AssetDB.import_report().get("game_dir", "")
+	if game_dir.is_empty() or not DirAccess.dir_exists_absolute(game_dir):
+		return false
+	var python := ImporterRunner.find_python()
+	return not python.is_empty() and _importer.start(python, game_dir)
+
+
+# After an update the menu stays as it is, with New Game on again; the new art
+# shows from the next screen on. After a first import it is built again.
+func _on_import_finished() -> void:
+	if _screen == null or not _screen.has_signal("new_game_requested"):
+		return
+	if _screen.has_method("import_finished") and not _screen.needs_import:
+		_screen.import_finished()
+	else:
+		_show_main_menu()
+
+
+# The import window says what went wrong and offers to try again.
+func _on_import_failed(error: String) -> void:
+	if _screen != null and _screen.has_signal("new_game_requested"):
+		_show_first_run(UIText.t("Import failed: %s") % error)
+
+
+# The update_check command: checks online now, whatever Settings.check_updates
+# says; the answer comes in a note.
+func _debug_update_check() -> String:
+	if not UpdateCheck.can_check():
+		return "No https version_url in data/updates.json: nothing to check."
+	var check := UpdateCheck.new()
+	add_child(check)
+	var tell := func(text: String) -> void:
+		add_child(HommDialog.new("", text, false))
+		check.queue_free()
+	check.found.connect(func(version: String, url: String) -> void:
+		tell.call("Newer: %s (%s)" % [version, url if not url.is_empty() else "no page"]))
+	check.nothing_found.connect(func(why: String) -> void:
+		tell.call("Nothing newer than %s%s" % [GameUpdates.this_version(), "" if why.is_empty() else ": " + why]))
+	check.start()
+	return "Checking %s (check_updates %s, asked %s)..." % [UpdateCheck.version_url(),
+			"on" if Settings.check_updates else "off", "yes" if Settings.check_updates_asked else "no"]
+
+
+# Before anything else in a downloaded game: where to install it, if anywhere.
+# Nothing imported here yet but an earlier install found, which the screen offers
+# to update: its window, buttons and fonts come from that install's art.
+func _show_install_place() -> void:
+	var existing := GameFolder.find_install([], "") if AssetDB.import_report().is_empty() else ""
+	var art := ArtPack.art_of(existing) if not existing.is_empty() else ""
+	if not art.is_empty():
+		AssetDB.add_stand_in_root(art)
+		UIKit.reload()
+		UIKit.apply_cursor()
+	# Made after, as its buttons take the theme when made.
+	var screen := INSTALL_PLACE.new()
+	screen.existing = existing
+	screen.installer = _installer
+	screen.can_install = OS.has_feature("template") and not GameFolder.is_installed()
+	_show(screen)
+	_screen.closed.connect(_after_install_place, CONNECT_DEFERRED)
+
+
+# Debug console commands about the install, the save and updates.
+func _register_commands() -> void:
+	DebugConsole.register_command("game_folder", func() -> String:
+		var last := GameFolder.last_install()
+		return "%s (%s); saves in %s; last install: %s" % [ProjectSettings.globalize_path(GameFolder.root()),
+				"installed" if GameFolder.is_installed() else "not installed",
+				ProjectSettings.globalize_path(SaveData.path.get_base_dir()),
+				last if not last.is_empty() else "none"])
+	DebugConsole.register_command("save_version", func() -> String:
+		var newer := SaveData.newer_save_version()
+		return "This game writes save version %d; %s" % [SaveData.VERSION,
+				"the save is from a newer game (version %d): nothing is written" % newer if newer > 0
+				else "the save is read and written"])
+	DebugConsole.register_command("save_files", func() -> String: return SaveData.files_text())
+	DebugConsole.register_command("save_lock", func() -> String: return SaveData.lock_text())
+	DebugConsole.register_command("art_pack", func() -> String:
+		return ArtPack.describe() if ArtPack.is_used() else "Not used: this build reads %s" % AssetDB.PROJECT_IMPORTED)
+	DebugConsole.register_command("updates", func() -> String: return GameUpdates.describe())
+	DebugConsole.register_command("update_check", _debug_update_check)
+	DebugConsole.register_command("install_screen", func() -> String:
+		_show_install_place()
+		return "Install screen shown; Install works only in the exported game")
+
+
+# The import screen, with an error message when the last import failed.
+func _show_first_run(message := "") -> void:
+	var screen := FIRST_RUN.instantiate()
+	screen.importer = _importer
+	screen.message = message
+	_show(screen)
+	_importer.show_progress = false
+	_screen.closed.connect(_show_main_menu, CONNECT_DEFERRED)
+
+
+# The main menu, wired to the screens it can open.
+func _show_main_menu() -> void:
+	var menu := MAIN_MENU.instantiate()
+	menu.importing = _importer.is_running()
+	_show(menu)
+	_screen.new_game_requested.connect(_show_hero_select, CONNECT_DEFERRED)
+	_screen.import_requested.connect(_show_first_run, CONNECT_DEFERRED)
+	_screen.run_requested.connect(_show_new_game_with, CONNECT_DEFERRED)
+	_screen.hero_pick_requested.connect(_show_hero_pick, CONNECT_DEFERRED)
+
+
+# A Town's RUN: the New Game screen with that Town's Hero picked.
+func _show_new_game_with(hero_id: String) -> void:
+	_show_hero_select()
+	if _screen.has_method("select") and _screen.has_signal("begin_requested"):
+		_screen.select(hero_id)
+
+
+# The main menu with Towns open over it, as its own Towns button opens it.
+func _show_towns() -> void:
+	_show_main_menu()
+	_screen.open_towns()
+
+
+# The first New Game asks for the starting Town, then its starting Hero; both
+# are saved once the Hero is chosen. An unlocked Town with no Hero unlocked yet
+# (taken in a siege, or after lock_heroes) asks for its Hero only when it is
+# chosen on the New Game screen, or first when no Town has a Hero to play.
+func _show_hero_select() -> void:
+	var open_towns := SaveData.towns_unlocked().filter(func(id: String) -> bool:
+		return id in HeroData.starting_towns())
+	if open_towns.is_empty() and not HeroData.starting_towns().is_empty():
+		_show_town_pick()
+		return
+	var unlocked := HeroData.unlocked()
+	var heroless := open_towns.filter(func(id: String) -> bool:
+		return not unlocked.any(func(hero: Dictionary) -> bool: return hero["town"] == id))
+	if not heroless.is_empty() and heroless.size() == open_towns.size():
+		_show_hero_pick(heroless[0])
+		return
+	_show_lobby()
+
+
+# The New Game screen itself.
+func _show_lobby() -> void:
+	_show(HERO_SELECT.instantiate())
+	_screen.closed.connect(_show_main_menu, CONNECT_DEFERRED)
+	_screen.begin_requested.connect(_start_run, CONNECT_DEFERRED)
+	_screen.hero_pick_requested.connect(_show_hero_pick, CONNECT_DEFERRED)
+
+
+# The first New Game's choice of starting Town.
+func _show_town_pick() -> void:
+	_show(TOWN_PICK.new())
+	_screen.closed.connect(_show_main_menu, CONNECT_DEFERRED)
+	_screen.town_chosen.connect(_show_hero_pick, CONNECT_DEFERRED)
+
+
+# Back goes to the Town pick while the Town isn't saved yet; else to the New
+# Game screen when another Town has a Hero, or the menu. It asks again next time.
+func _show_hero_pick(town_id: String) -> void:
+	var screen := HERO_PICK.new()
+	screen.town_id = town_id
+	_show(screen)
+	_screen.closed.connect(func() -> void:
+		if not HeroData.is_town_unlocked(town_id):
+			_show_town_pick()
+		elif HeroData.unlocked().any(func(hero: Dictionary) -> bool:
+				return HeroData.is_town_unlocked(hero["town"])):
+			_show_lobby()
+		else:
+			_show_main_menu(), CONNECT_DEFERRED)
+	_screen.hero_chosen.connect(func(hero_id: String) -> void:
+		SaveData.unlock_town(town_id)
+		SaveData.free_hero(hero_id)
+		_show_new_game_with(hero_id), CONNECT_DEFERRED)
+
+
+# The loading screen first, then the run.
+func _start_run(hero_id: String) -> void:
+	var loading := LOADING.new()
+	loading.hero_id = hero_id
+	_show(loading)
+	_screen.finished.connect(_begin_run.bind(hero_id), CONNECT_DEFERRED)
+
+
+# Swaps the loading screen for the run, wired to where its end screen can lead.
+func _begin_run(hero_id: String) -> void:
+	_show(RUN.instantiate())
+	_screen.exit_requested.connect(_show_main_menu, CONNECT_DEFERRED)
+	_screen.towns_requested.connect(_show_towns, CONNECT_DEFERRED)
+	_screen.new_game_requested.connect(_show_hero_select, CONNECT_DEFERRED)
+	_screen.restart_requested.connect(_start_run, CONNECT_DEFERRED)
+	_screen.start(hero_id)
+
+
+# Replaces the screen shown with another.
+func _show(screen: Node) -> void:
+	if _screen != null:
+		_screen.queue_free()
+		remove_child(_screen)
+	_screen = screen
+	_importer.show_progress = true
+	_installer.show_progress = true
+	_installer.screen_changed()
+	# Menus stay usable while the game clock is paused.
+	screen.process_mode = Node.PROCESS_MODE_ALWAYS if screen is Control else Node.PROCESS_MODE_PAUSABLE
+	add_child(screen)

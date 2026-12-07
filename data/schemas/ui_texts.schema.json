@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ui_texts.json",
+  "type": "object",
+  "required": ["texts"],
+  "additionalProperties": false,
+  "properties": {
+    "_meta": { "type": "object" },
+    "texts": {
+      "type": "object",
+      "description": "The code's own words (the key) and what the game shows instead (the value).",
+      "additionalProperties": { "type": "string" }
+    }
+  }
+}

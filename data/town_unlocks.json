@@ -1,0 +1,16 @@
+{
+  "_meta": {
+    "note": "Which Towns the player can win. unlockable: offered as the first game's starting Town (it also needs a Hero with status enabled in heroes.json). siegable: a run may lay its castle, and taking the keep unlocks the Town for New Game (it also needs a castle in siege.json, and must be unlockable). A Town left out, or with a flag false, is neither, even when its Heroes or castle are ready. The validator checks that every flag is backed by Heroes or a castle; test/unit/test_town_unlocks.gd plays both ways for each flagged Town."
+  },
+  "towns": {
+    "castle": {"unlockable": true, "siegable": true},
+    "tower": {"unlockable": true, "siegable": true},
+    "necropolis": {"unlockable": true, "siegable": true},
+    "rampart": {"unlockable": true, "siegable": true},
+    "inferno": {"unlockable": true, "siegable": true},
+    "dungeon": {"unlockable": true, "siegable": true},
+    "stronghold": {"unlockable": true, "siegable": true},
+    "fortress": {"unlockable": true, "siegable": true},
+    "conflux": {"unlockable": true, "siegable": true}
+  }
+}
