@@ -330,15 +330,23 @@ func refresh_roots(keep_loaded := false) -> void:
 
 
 # The window's and taskbar's icon: HoMM3's own, once imported (the importer
-# takes it from Heroes3.exe); until then the project's.
+# takes it from Heroes3.exe); until then the project's. The Desktop shortcut
+# gets it too (GameFolder.refresh_shortcut_icon).
 func _show_window_icon() -> void:
+	var image := window_icon()
+	if image != null:
+		DisplayServer.set_icon(image)
+		GameFolder.refresh_shortcut_icon(image)
+
+
+## HoMM3's icon as imported (WINDOW_ICON), or null before an import.
+func window_icon() -> Image:
 	for root: String in _roots.slice(0, _roots.size() - 1):
 		var path: String = root + WINDOW_ICON + ".png"
 		if FileAccess.file_exists(path):
 			var image := Image.new()
-			if image.load_png_from_buffer(FileAccess.get_file_as_bytes(path)) == OK:
-				DisplayServer.set_icon(image)
-			return
+			return image if image.load_png_from_buffer(FileAccess.get_file_as_bytes(path)) == OK else null
+	return null
 
 
 ## Looks in folder (with a trailing "/") after the player's import and before the

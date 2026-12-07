@@ -512,3 +512,22 @@ func _clear(folder: String) -> void:
 	for sub in DirAccess.get_directories_at(folder):
 		_clear(folder.path_join(sub))
 	DirAccess.remove_absolute(folder)
+
+
+# The Desktop shortcut's icon: an .ico holding PNG pictures in every size, the
+# 64-pixel import enlarged and made smaller.
+func test_the_shortcut_icon_is_an_ico_of_pngs() -> void:
+	var image := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+	image.fill(Color(0.2, 0.3, 0.8))
+	var bytes := GameFolder._ico_bytes(image)
+	var sizes: Array[int] = GameFolder._SHORTCUT_ICON_SIZES
+	assert_eq(bytes.decode_u16(2), 1, "an icon file")
+	assert_eq(bytes.decode_u16(4), sizes.size(), "one picture per size")
+	for i in sizes.size():
+		var entry := 6 + i * 16
+		assert_eq(bytes[entry], sizes[i] % 256, "the size, 256 written as 0")
+		var picture := Image.new()
+		var at := bytes.decode_u32(entry + 12)
+		assert_eq(picture.load_png_from_buffer(bytes.slice(at, at + bytes.decode_u32(entry + 8))), OK, "a PNG")
+		assert_eq(picture.get_width(), sizes[i])
+	assert_eq(GameFolder._ico_bytes(image), bytes, "the same import gives the same file, so it isn't rewritten")

@@ -55,13 +55,19 @@ const _SAVE_COPIES: Array[String] = ["", ".bak", ".reset.bak"]
 const IMPORT_REPORT := "import_report.json"
 const COPY_CHUNK := 1 << 20
 const SHORTCUT_SCRIPT := "user://make_shortcut.ps1"
-const SHORTCUT_PS1 := """param([string]$Exe, [string]$Dir, [string]$Name)
+const SHORTCUT_PS1 := """param([string]$Exe, [string]$Dir, [string]$Name, [string]$Icon = '')
 $shell = New-Object -ComObject WScript.Shell
 $link = $shell.CreateShortcut((Join-Path ([Environment]::GetFolderPath('Desktop')) "$Name.lnk"))
 $link.TargetPath = $Exe
 $link.WorkingDirectory = $Dir
+if ($Icon) { $link.IconLocation = "$Icon,0" }
 $link.Save()
 """
+## HoMM3's icon as imported, beside the installed .exe, for the Desktop shortcut.
+const SHORTCUT_ICON := "H3 Survivors.ico"
+## The sizes in SHORTCUT_ICON. The imported icon is 64 pixels; larger is
+## enlarged by whole pixels, smaller made smooth.
+const _SHORTCUT_ICON_SIZES: Array[int] = [256, 64, 48, 32, 16]
 
 ## In a game run from the editor: the folder in the checkout that holds
 ## SAVE_FOLDER in place of the user folder, so main and each worktree keep a save
@@ -447,13 +453,18 @@ static func version_saves(save_folder: String) -> Array[String]:
 ## After copy_game(): remembers the install, and adds the Desktop shortcut when asked.
 static func finish_install(folder: String, desktop_shortcut: bool) -> void:
 	folder = clean(folder)
-	if desktop_shortcut:
-		make_shortcut(folder.path_join(EXE_NAME))
 	var last := _last()
 	last["folder"] = folder
 	# The game that installed it, so GameUpdates can look beside it for the next one.
 	last[INSTALLED_FROM_KEY] = OS.get_executable_path()
 	_write_json(LAST_INSTALL, last)
+	if desktop_shortcut:
+		# With HoMM3's icon when the art is already imported (an update);
+		# otherwise AssetDB gives it to the shortcut once it is.
+		var icon := AssetDB.window_icon()
+		if icon != null:
+			refresh_shortcut_icon(icon)
+		make_shortcut(folder.path_join(EXE_NAME))
 
 
 ## A key of LAST_INSTALL, or default.
@@ -517,7 +528,61 @@ static func make_shortcut(exe: String) -> bool:
 			"-File", ProjectSettings.globalize_path(SHORTCUT_SCRIPT),
 			"-Exe", exe.replace("/", "\\"), "-Dir", exe.get_base_dir().replace("/", "\\"),
 			"-Name", FOLDER_NAME]
+	var icon := exe.get_base_dir().path_join(SHORTCUT_ICON)
+	if FileAccess.file_exists(icon):
+		args.append_array(["-Icon", icon.replace("/", "\\")])
 	return OS.execute("powershell", args) == 0
+
+
+## Gives the Desktop shortcut HoMM3's icon (image, as imported): writes
+## SHORTCUT_ICON beside the last install's .exe and, when that file is new or
+## changed and the shortcut is there, makes the shortcut again with it. Only in
+## an exported game, so editor runs and tests leave a real install alone.
+static func refresh_shortcut_icon(image: Image) -> void:
+	if not OS.has_feature("template") or OS.get_name() != "Windows":
+		return
+	var folder := last_install()
+	if folder.is_empty():
+		return
+	var icon := folder.path_join(SHORTCUT_ICON)
+	var bytes := _ico_bytes(image)
+	if FileAccess.get_file_as_bytes(icon) == bytes:
+		return
+	var file := FileAccess.open(icon, FileAccess.WRITE)
+	if file == null:
+		return
+	file.store_buffer(bytes)
+	file.close()
+	if FileAccess.file_exists(OS.get_system_dir(OS.SYSTEM_DIR_DESKTOP).path_join(FOLDER_NAME + ".lnk")):
+		make_shortcut(folder.path_join(EXE_NAME))
+
+
+# An .ico of PNG pictures (as Windows reads since Vista), in _SHORTCUT_ICON_SIZES.
+static func _ico_bytes(image: Image) -> PackedByteArray:
+	var pictures: Array[PackedByteArray] = []
+	for size in _SHORTCUT_ICON_SIZES:
+		var copy := image.duplicate() as Image
+		copy.convert(Image.FORMAT_RGBA8)
+		copy.resize(size, size, Image.INTERPOLATE_NEAREST if size >= copy.get_width() else Image.INTERPOLATE_LANCZOS)
+		pictures.append(copy.save_png_to_buffer())
+	var out := StreamPeerBuffer.new()
+	out.put_u16(0)
+	out.put_u16(1)
+	out.put_u16(pictures.size())
+	var offset := 6 + 16 * pictures.size()
+	for i in pictures.size():
+		var size: int = _SHORTCUT_ICON_SIZES[i]
+		out.put_u8(size % 256)
+		out.put_u8(size % 256)
+		out.put_u16(0)
+		out.put_u16(1)
+		out.put_u16(32)
+		out.put_u32(pictures[i].size())
+		out.put_u32(offset)
+		offset += pictures[i].size()
+	for picture in pictures:
+		out.put_data(picture)
+	return out.data_array
 
 
 ## The folder as the game keeps it: trimmed, without the quotes Windows' "Copy as
