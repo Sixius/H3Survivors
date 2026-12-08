@@ -216,7 +216,17 @@ class Button:
             else:
                 strength = 1 - sum(pixel[c] / max(under[c], 1) for c in range(3)) / 3
             found.setdefault(round(far[v][u]), []).append(strength)
-        return {d: max(0.0, sum(v) / len(v)) for d, v in found.items() if len(v) > 20}
+        measured = sorted((d, sum(v) / len(v)) for d, v in found.items() if len(v) > 20)
+        # A halo that fades with distance and then grows again has met the
+        # backdrop's own unevenness, a faint floor that would end in a visible
+        # edge. Keep it up to there, less the floor, so it fades out to nothing.
+        kept = []
+        for d, strength in measured:
+            if kept and strength > kept[-1][1]:
+                break
+            kept.append((d, strength))
+        floor = kept[-1][1] if kept and kept[-1][1] < kept[0][1] / 2 else 0.0
+        return {d: strength - max(floor, 0.0) for d, strength in kept if strength > max(floor, 0.0)}
 
 
     def word_shadow(self, state, word, art, halo):
