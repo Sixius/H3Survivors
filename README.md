@@ -56,7 +56,20 @@ Open `project.godot` in [Godot](https://godotengine.org/) 4.7 and press F5; the 
 
 ## HoMM3 content and copyright
 
-No HoMM3 game files, or anything extracted from them, belong in this repo, apart from the screenshots above (`docs/screenshots/`). Only placeholder art will ship. Real art and sound are converted locally from your own copy into `assets/imported/`, which is gitignored. Only stats and names, entered by hand, may come from HoMM3 sources.
+No HoMM3 game files, or anything extracted from them, belong in this repo, apart from the README's screenshots (`docs/screenshots/`). Only placeholder art will ship. Real art and sound are converted locally from your own copy into `assets/imported/`, which is gitignored. Only stats and names, entered by hand, may come from HoMM3 sources.
+
+## Kitbashed siege castles
+
+HoMM3's siege battle shows only the castle's front, cut off at the battlefield's bottom edge. A castle that stands on the map needs corners and a closing wall that the game never drew. Nothing is drawn by hand or by AI to fill the gaps: the importer kitbashes the missing pieces from each Town's own siege pictures as it converts your copy, so no art is committed. Some examples:
+
+- **Corner towers:** in HoMM3 the bottom tower is only its cap. Rampart, Necropolis and Tower get the top tower's round body stacked under the cap. Castle has no clean round body to use, so it stacks the straight wall's stone courses and shades them so they read as a cylinder.
+- **Walls that reach the ground:** the slanted bottom wall's last rows are laid again where its stones repeat (Castle: every 18 pixels across and 27 down) until the wall meets the tower's foot.
+- **Moats round the corner:** a straight stretch of moat is turned a quarter and laid under the closing wall. Castle's water is refilled from unturned patches so its ripples stay level. Necropolis's bones and Inferno's lava look the same either way round, so they need no refill.
+- **Dungeon's earth mound** stays whole only near the oil and fades into the map's ground beyond it.
+
+![Castle's bottom-left corner: as HoMM3's battle pictures leave it (left) and kitbashed (right)](docs/screenshots/siege_kitbash.png)
+
+Each Town's steps are the `kitbash` jobs in [tools/importer/asset_map.json](tools/importer/asset_map.json), and [the importer's README](tools/importer/README.md#job-types) lists the steps.
 
 ## Thanks
 

@@ -29,7 +29,7 @@ The game can keep using the old art meanwhile: each file is written beside its p
 
 ## Siege castle previews
 
-For kitbashing a new town's castle ([SIEGE-PLAN.md](../../docs/SIEGE-PLAN.md), "Kitbashing missing art") without the game or an import. Both read the install directly; pictures go to `assets/imported/siege_preview/` (gitignored, as they hold game art).
+For kitbashing a new town's castle without the game or an import. Both read the install directly; pictures go to `assets/imported/siege_preview/` (gitignored, as they hold game art).
 
 ```sh
 python tools/importer/import_assets.py preview tower                          # the whole castle, as siege.json lays it
@@ -74,7 +74,7 @@ Raise `version` in `asset_map.json` after a change, so the game imports again on
 | `video` | `items: {id: SMK name}` (Smacker 2, from the video archives; `smacker.py`) | `<id>/sheet.png`, `<id>/meta.json`: every frame as one `idle` group at the video's speed |
 | `keyed` | `key: [r, g, b]`, `items: {id: PCX name}` | `<id>.png` with that color see-through |
 | `sprites` | `items: {id: PCX name}` | `<id>.png` with the sprite marker colors see-through and shadow |
-| `kitbash` | `items: {id: {base: PCX name and/or size: [w, h] (the base sits top left on a larger canvas); steps}}`. Steps, in order: `paste` (`source`, `box`, `at`, optional `turn` quarter turns clockwise and `flip`), `stack` (`source`, `boxes` laid one under another to the bottom, `at`), `shade_round` (`columns`, `rows`, `light` -1 left to 1 right, `dark`), `round_foot` (`columns`, `sag`), `erase` (`boxes`), `retexture` (`source`, `boxes` taken in turn, `blend`, `area`: keeps the shape, refills the colors), `settle` (`area`, `line`, `ramp`, `smooth`: lowers each column onto one line), `fade_away` (`mask`: `base` and/or `steps` built on a canvas of the same size, `full`, `fade`: keeps the picture within `full` pixels of the mask and fades it out over the next `fade`) | `<id>.png` put together from pieces of sprite PCXs, for art the game never drew (see [SIEGE-PLAN.md](../../docs/SIEGE-PLAN.md), Kitbashing missing art) |
+| `kitbash` | `items: {id: {base: PCX name and/or size: [w, h] (the base sits top left on a larger canvas); steps}}`. Steps, in order: `paste` (`source`, `box`, `at`, optional `turn` quarter turns clockwise and `flip`), `stack` (`source`, `boxes` laid one under another to the bottom, `at`), `shade_round` (`columns`, `rows`, `light` -1 left to 1 right, `dark`), `round_foot` (`columns`, `sag`), `erase` (`boxes`), `retexture` (`source`, `boxes` taken in turn, `blend`, `area`: keeps the shape, refills the colors), `settle` (`area`, `line`, `ramp`, `smooth`: lowers each column onto one line), `fade_away` (`mask`: `base` and/or `steps` built on a canvas of the same size, `full`, `fade`: keeps the picture within `full` pixels of the mask and fades it out over the next `fade`) | `<id>.png` put together from pieces of sprite PCXs, for art the game never drew |
 | `texts` | `id`, `tables: {file: {key: row}}` | `<id>.json` with each row's description |
 | `level_texts` | `id`, `source` (a table with Basic, Advanced and Expert text columns), `items: {key: name}` | `<id>.json` with each name's three texts |
 | `program_icon` | `id`, `source` (a program in the install, such as `Heroes3.exe`) | Its largest icon as `<id>.png` (the window's icon) |
