@@ -26,6 +26,16 @@ SMALLEST_PIECE = 40
 SHADOW_REACH = 8
 # Backdrop shaded no darker than this, beside a letter, is not its dark edge.
 PALE = 0.7
+# Picture lighter than the backdrop by less than this in every colour, reached
+# from outside, is glow (such as a candle's light), not solid picture.
+GLOW_LIFT = 60
+# How far the picture's shade may fall from it, and how blurred it may be.
+SHADE_REACH = 6
+SHADE_BLUR = 6
+# Picture thinner than this above the old word (the share of the 5x5 square
+# from the pixel above it upwards), such as a strand of smoke, is not filled in
+# behind it.
+FILL_THICK = 0.5
 # Rounds of smoothing for the picture behind the old word.
 FILL_ROUNDS = 200
 AROUND = ((-1, -1), (0, -1), (1, -1), (-1, 0), (1, 0), (-1, 1), (0, 1), (1, 1))
@@ -109,6 +119,7 @@ class Button:
         self.width = frames[0].width
         self.height = frames[0].height
         self.halo = self._find_halo()
+        self.glow = self._find_glow()
 
     def under(self, x, y):
         """The backdrop pixel under (x, y) of the button."""
@@ -136,6 +147,32 @@ class Button:
                         halo.add((u, v))
                         stack.append((u, v))
         return halo
+
+    def _find_glow(self):
+        """The picture's glow: its faintly lit edge, reached from outside, which
+        the halo fades under instead of starting at."""
+        normal = self.frames[NORMAL]
+
+        def lit(x, y):
+            pixel, under = _pixel(normal, x, y), self.under(x, y)
+            lift = [pixel[c] - under[c] for c in range(3)]
+            return min(lift) >= -8 and max(lift) < GLOW_LIFT
+
+        stack = [(x, y) for y in range(self.height) for x in range(self.width)
+                 if self.is_picture(x, y) and lit(x, y)
+                 and any(not (0 <= x + dx < self.width and 0 <= y + dy < self.height)
+                         or not self.is_picture(x + dx, y + dy)
+                         for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))]
+        glow = set(stack)
+        while stack:
+            x, y = stack.pop()
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                u, v = x + dx, y + dy
+                if (0 <= u < self.width and 0 <= v < self.height and (u, v) not in glow
+                        and self.is_picture(u, v) and lit(u, v)):
+                    glow.add((u, v))
+                    stack.append((u, v))
+        return glow
 
     def is_picture(self, x, y):
         """Whether a pixel is of the button's picture, not its halo."""
@@ -200,7 +237,8 @@ class Button:
         for normal and pressed, light toward white for hover. Pixels in skip,
         such as those the word's shadow falls on, are not measured."""
         s = self.shift[state]
-        outline = [(x + s, y + s) for y in range(self.height) for x in range(self.width) if self.is_picture(x, y)]
+        outline = [(x + s, y + s) for y in range(self.height) for x in range(self.width)
+                   if self.is_picture(x, y) and (x, y) not in self.glow]
         far = distances(self.width, self.height, outline)
         found = {}
         for x, y in self.halo - skip:
@@ -228,6 +266,18 @@ class Button:
         floor = kept[-1][1] if kept and kept[-1][1] < kept[0][1] / 2 else 0.0
         return {d: strength - max(floor, 0.0) for d, strength in kept if strength > max(floor, 0.0)}
 
+
+    def picture_shade(self, skip=frozenset()):
+        """The shade the solid picture casts on the backdrop in the normal frame,
+        as a Shadow: down and right, as the word's. Pixels in skip are not
+        measured."""
+        solid = {(x, y) for y in range(self.height) for x in range(self.width)
+                 if self.is_picture(x, y) and (x, y) not in self.glow}
+        samples = []
+        for x, y in self.halo - skip:
+            pixel, under = _pixel(self.frames[NORMAL], x, y), self.under(x, y)
+            samples.append((x, y, max(0.0, 1 - sum(pixel[c] / max(under[c], 1) for c in range(3)) / 3)))
+        return Shadow.fit(solid, self.width, self.height, samples, SHADE_REACH, SHADE_BLUR)
 
     def word_shadow(self, state, word, art, halo):
         """The shadow word (normal-frame pixels) casts in a state, measured on
@@ -284,13 +334,14 @@ class Shadow:
         return (table[y1][x1] - table[y0][x1] - table[y1][x0] + table[y0][x0]) / (2 * r + 1) ** 2
 
     @classmethod
-    def fit(cls, word, width, height, samples):
-        """The shadow of word that best matches samples [(x, y, darkness)]."""
+    def fit(cls, word, width, height, samples, reach=4, blur=2):
+        """The shadow of word that best matches samples [(x, y, darkness)],
+        moved at most reach each way and blurred at most blur."""
         table = cls._summed(width, height, word)
         best, best_error = cls(), sum(d * d for _, _, d in samples)
-        for dx in range(5):
-            for dy in range(5):
-                for r in range(3):
+        for dx in range(reach + 1):
+            for dy in range(reach + 1):
+                for r in range(blur + 1):
                     shadow = cls(dx, dy, r)
                     cover = [shadow._cover(table, x, y, width, height) for x, y, _ in samples]
                     together = sum(c * c for c in cover)
@@ -366,7 +417,8 @@ def reletter(button, letters, top, gap=3):
     # only adds noise.
     shadows = [button.word_shadow(state, old_word, picture, halos[state]) for state in (NORMAL, HOVER)]
     shadows.insert(PRESSED, shadows[0])
-    margin = max(halos[HOVER] or {0: 0})
+    shade = button.picture_shade(skip)
+    margin = max(max(halos[HOVER] or {0: 0}), shade.dx + shade.r, shade.dy + shade.r)
     pad = max(0, margin - left, left + total + margin - width)
     new_width = width + 2 * pad
     placed = {}
@@ -383,8 +435,14 @@ def reletter(button, letters, top, gap=3):
         for (x, y), colours in filled.items():
             art[(x + pad + s, y + s)] = colours[state]
         word = {(x + s, y + s): pixels[state] for (x, y), pixels in placed.items()}
+        # The glow, as see-through light over whatever backdrop it sits on.
+        glow = {(x + pad + s, y + s): button.under(x + s, y + s) for x, y in picture & button.glow}
         halo = halos[state]
-        from_all = distances(new_width, height, list(art) + list(word))
+        solid = [p for p in art if p not in glow]
+        from_all = distances(new_width, height, solid + list(word))
+        # Normal and pressed: the picture's shade, down and right. Hover: light
+        # all round, by distance.
+        cast = shade.over(set(solid), new_width, height) if state != HOVER else None
         dark = shadows[state].over(set(word), new_width, height)
         out = Image(new_width, height)
         for y in range(height):
@@ -392,6 +450,16 @@ def reletter(button, letters, top, gap=3):
                 at = (y * new_width + x) * 4
                 if (x, y) in word:
                     out.pixels[at:at + 4] = word[(x, y)]
+                elif (x, y) in glow:
+                    # Light a of the way to colour lit, with the letters' shadow over it.
+                    color, under = art[(x, y)], glow[(x, y)]
+                    lift = [color[c] - under[c] for c in range(3)]
+                    a = max(0.0, max(lift[c] / max(255 - under[c], 1) for c in range(3)))
+                    keep = 1 - dark[y][x]
+                    alpha = 1 - (1 - a) * keep
+                    if alpha >= FAINTEST:
+                        lit = [under[c] + lift[c] / a if a else 0 for c in range(3)]
+                        out.pixels[at:at + 4] = bytes(min(255, max(0, int(keep * a * lit[c] / alpha))) for c in range(3))                             + bytes((int(alpha * 255),))
                 elif (x, y) in art:
                     # The letters cast the same shadow on the picture as on the halo.
                     keep = 1 - dark[y][x]
@@ -399,7 +467,7 @@ def reletter(button, letters, top, gap=3):
                     out.pixels[at:at + 4] = bytes(int(color[c] * keep) for c in range(3)) + b"\xff"
                 else:
                     # Halo, then shadow over it, as one see-through grey on the backdrop.
-                    strength = halo.get(round(from_all[y][x]), 0)
+                    strength = cast[y][x] if cast else halo.get(round(from_all[y][x]), 0)
                     keep = 1 - dark[y][x]
                     alpha = 1 - (1 - strength) * keep
                     if alpha >= FAINTEST:
@@ -452,6 +520,12 @@ def _fill_behind(button, picture, taken):
     return filled
 
 
+def _thickness(points, x, y, way):
+    """How much of the 5x5 square from row y on away from the word (way -1 up,
+    1 down), centred on column x, is points, 0 to 1."""
+    return sum((x + dx, y + way * dy) in points for dx in range(-2, 3) for dy in range(5)) / 25
+
+
 def _blend_columns(button, picture, taken):
     """A first guess at the picture behind the old word: each state's colour
     blended from the picture just above and below in the same column."""
@@ -464,6 +538,10 @@ def _blend_columns(button, picture, taken):
         while (x, below) in taken:
             below += 1
         if (x, above) not in picture or (x, below) not in picture:
+            continue
+        # A thin strand rising above the word, such as smoke, is not guessed
+        # on behind it: the blend would make it a block.
+        if _thickness(picture, x, above, -1) < FILL_THICK:
             continue
         t = (y - above) / (below - above)
         colours = []
