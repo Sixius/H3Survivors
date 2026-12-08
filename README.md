@@ -73,6 +73,8 @@ Some art the game needs, HoMM3 never drew. Nothing is drawn by hand or by AI to 
 
 **Main menu.** The Towns and Options buttons are HoMM3's Load Game and Credits buttons, relettered with letters cut from the menu's buttons: N and W from New Game, O from Load Game, I and P from High Score, S and T from Credits.
 
+![HoMM3's Load Game and Credits buttons (left) and the relettered Towns and Options (right)](docs/screenshots/menu_kitbash.png)
+
 The recipes are the `kitbash` and `menu_words` jobs in [tools/importer/asset_map.json](tools/importer/asset_map.json), and [the importer's README](tools/importer/README.md#job-types) explains their steps.
 
 ## Thanks
