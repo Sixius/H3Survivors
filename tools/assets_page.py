@@ -19,6 +19,9 @@ tools/main_editor.py (python tools/main_editor.py assets).
   (scrambled ones) are named on the page. A map picture among them names what
   was imported for the same object (by OBJECTS.TXT's class and subtype), such as
   an artifact's icon or a creature's battle animation.
+- Not in H3 Survivors yet: HoMM3's spells, skills, artifacts, Heroes,
+  specialties, creatures and Town buildings the game doesn't use, from the
+  data files (tools/unused_content.py).
 
 An animation is one entry: its still picture (beside its folder) and its DEF's
 mask are parts of it, not entries of their own.
@@ -38,6 +41,7 @@ from functools import lru_cache
 from pathlib import Path
 from urllib.parse import unquote
 
+import unused_content
 from homm3_names import HOTA_PROGRAMS, Names
 from page_server import ART, COMMON, REPO, Tool, godot
 
@@ -1082,8 +1086,8 @@ def file(path: str):
 
 
 def state() -> dict:
-    """The page's data: the catalog."""
-    return catalog()
+    """The page's data: the catalog, and HoMM3's content the game doesn't use yet."""
+    return {**catalog(), "content": unused_content.content()}
 
 
 def problem() -> str:

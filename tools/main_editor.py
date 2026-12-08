@@ -141,7 +141,7 @@ ABOUT = {
     "feel": "Effects, damage numbers, bars, minimap, camera, music",
     "texts": "Every text the game shows from data/",
     "ui_texts": "The code's sentences, rewritten in ui_texts.json",
-    "assets": "Install art, sound and music; used or not",
+    "assets": "Install art, sound and music; used or not; HoMM3 content not in the game yet",
     "sounds": "Every sound and music by the moment it plays; hear, swap",
     "new_game": "The mini Tavern, difficulty text, Victory and Loss boxes",
     "windows": "Windows drawn by the game: move their places, change their words",

@@ -82,10 +82,27 @@
   #showing { padding: 6px 12px; background: #241f18; border-bottom: 1px solid #3e372b; font-size: calc(13px * var(--text, 1)); display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
   #showing b { color: #f0d878; font-weight: normal; }
   #showing .x { margin-left: auto; }
+  /* Not in H3 Survivors yet: HoMM3's content the game doesn't use (tools/unused_content.py). */
+  #content { padding: 0 0 40px; }
+  #cbar { position: sticky; top: 0; z-index: 3; background: #1d1d1d; padding: 8px 12px; border-bottom: 1px solid #554a36; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: calc(13px * var(--text, 1)); }
+  #cbar b { color: #f0d878; font-weight: normal; }
+  #cfind { width: 260px; }
+  #cgrid { padding: 10px 12px; display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(var(--ctile, 150px), 1fr)); }
+  #cgrid h4 { grid-column: 1 / -1; margin: 10px 0 0; color: #c09a4a; font-size: calc(14px * var(--text, 1)); font-weight: normal; }
+  #cgrid h4 span { color: #8a8474; font-size: calc(12px * var(--text, 1)); margin-left: 8px; }
+  #cgrid .tile .pic { height: calc(var(--ctile, 150px) * .62); }
+  #cgrid .tile .cap { --c: #ff7a6a; }
+  #cgrid .tile .cap span { white-space: normal; }
+  #side ul.whys { margin: 6px 0; padding-left: 18px; font-size: calc(12px * var(--text, 1)); color: #e0c8a0; }
+  .cat .of { grid-column: 1 / -1; font-size: calc(11px * var(--text, 1)); color: #8a8474; }
   details#more-filters > summary { cursor: pointer; color: #b8b09a; font-size: calc(12px * var(--text, 1)); }
 </style>
 <div id="left">
-  <h3>What it is</h3>
+  <h3>Not in H3 Survivors yet</h3>
+  <p class="hint">HoMM3's own spells, skills, artifacts, Heroes, specialties, creatures and Town buildings that the game
+    doesn't use, and why, read from the data files.</p>
+  <div id="ccats"></div>
+  <h3 style="margin-top:16px">What it is</h3>
   <p class="hint">Every tile answers two questions. <b>H3S</b> (solid label, and the tile's left edge): does H3 Survivors use it?
     <b>HoMM3</b> (dashed label): does HoMM3 itself use it? A violet <span class="h-cut" style="color:var(--c)">HoMM3 cut</span> is likely cut content.</p>
   <p class="hint">Click a kind to see all of it, or one of its counts (in H3 Survivors):
@@ -135,6 +152,13 @@
   <div id="wait">Reading the assets, the code, the install and what the importer takes from it. The first time takes about half a minute.</div>
   <div id="grid"></div>
   <button id="more" style="display:none">Show more</button>
+  <div id="content" style="display:none">
+    <div id="cbar"><span id="cshow"></span><input id="cfind" placeholder="Search names, Towns, reasons (space = and)">
+      <label>Tile size <input type="range" id="ctile" min="90" max="320" value="150"></label>
+      <label>Picture <select id="czoom"><option value="1">own size</option><option value="2" selected>2&times;</option><option value="3">3&times;</option></select></label>
+      <span id="ccount" style="margin-left:auto;color:#8a8474"></span></div>
+    <div id="cgrid"></div>
+  </div>
 </div>
 <div id="side"><p class="why">Pick an asset to see it, where the game names it and where it came from. Arrow keys move through the list.</p><div id="info"></div></div>
 <script>
@@ -208,9 +232,15 @@ async function load() {
   $('deftype').replaceChildren(el('option', {value: '', textContent: 'any'}), ...types.map(t => el('option', {value: t, textContent: t})));
   folders();
   quick();
+  CONTENT = data.content.groups;
   cats();
+  contentCats();
   $('wait').style.display = 'none';
   draw();
+  // #content or #content=<group> opens straight on the content view.
+  const asked = location.hash.match(/^#content(?:=(\w+))?$/);
+  if (asked && cgroup === null) pickContent(asked[1] || '');
+  else if (cgroup !== null) drawContent();
 }
 // What an entry is, by its DEF type, where it was imported to, or its kind.
 const CATS = ['Map objects', 'Creatures', 'Heroes', 'Towns', 'Spells & effects', 'Artifacts', 'Skills', 'Terrain', 'Interface',
@@ -257,12 +287,13 @@ function cats() {
     row.onclick = () => pickCat(isOn && on.status.size === Object.keys(STATUS).length ? '' : name, Object.keys(STATUS));
     return row;
   }).filter(Boolean);
-  const all = el('div', {className: 'cat' + (cat ? '' : ' on')}, el('span', {className: 'n', textContent: 'Everything'}), el('span', {className: 'all', textContent: ITEMS.length}));
+  const all = el('div', {className: 'cat' + (cat || cgroup !== null ? '' : ' on')}, el('span', {className: 'n', textContent: 'Everything'}), el('span', {className: 'all', textContent: ITEMS.length}));
   all.onclick = () => pickCat('', Object.keys(STATUS));
   $('cats').replaceChildren(all, ...rows);
 }
 // One category and the statuses to show; the other filters go back to all.
 function pickCat(name, statuses) {
+  leaveContent();
   cat = name;
   on.status = new Set(statuses);
   on.kind = new Set(ITEMS.map(i => i.kind));
@@ -662,6 +693,86 @@ async function animation(item, view, ctl, zoom) {
   group.onchange();
 }
 
+// ---- Not in H3 Survivors yet: one group, or every group ('') under its heading; null = the assets.
+let CONTENT = [], cgroup = null, csel = null;
+function contentCats() {
+  const total = CONTENT.reduce((n, g) => n + g.items.length, 0);
+  const row = (gid, name, n, of, note) => {
+    const r = el('div', {className: 'cat' + (cgroup === gid ? ' on' : ''), title: note},
+      el('span', {className: 'n', textContent: name}), el('span', {className: 'all', textContent: n}));
+    if (of) r.append(el('span', {className: 'of', textContent: `unused, of ${of} in HoMM3`}));
+    r.onclick = () => pickContent(gid);
+    return r;
+  };
+  $('ccats').replaceChildren(row('', 'All of it', total, 0, 'Every group, one under another'),
+    ...CONTENT.map(g => row(g.id, g.name, g.items.length, g.total, g.note)));
+}
+function pickContent(gid) {
+  cgroup = gid; cat = '';
+  for (const id of ['filters', 'showing', 'grid', 'more', 'wait']) $(id).style.display = 'none';
+  $('content').style.display = '';
+  $('main').scrollTop = 0;
+  cats(); contentCats(); drawContent();
+}
+function leaveContent() {
+  if (cgroup === null) return;
+  cgroup = null; csel = null;
+  for (const id of ['filters', 'showing', 'grid']) $(id).style.display = '';
+  $('content').style.display = 'none';
+  contentCats();
+}
+const contentText = item => [item.name, item.id, item.sub, ...item.tags, ...item.why, ...item.facts.map(f => String(f[1]))].join(' ').toLowerCase();
+function drawContent() {
+  const words = $('cfind').value.toLowerCase().split(/\s+/).filter(Boolean);
+  const groups = CONTENT.filter(g => !cgroup || g.id === cgroup);
+  const kids = [];
+  let n = 0;
+  for (const g of groups) {
+    const items = g.items.filter(i => { const t = contentText(i); return words.every(w => t.includes(w)); });
+    n += items.length;
+    if (!cgroup && items.length) kids.push(el('h4', {textContent: g.name}, el('span', {textContent: `${items.length} — ${g.note}`})));
+    for (const item of items) kids.push(contentTile(g, item));
+  }
+  if (!n) kids.push(el('p', {className: 'why', textContent: 'Nothing unused here.'}));
+  $('cgrid').replaceChildren(...kids);
+  const g = CONTENT.find(x => x.id === cgroup);
+  $('cshow').replaceChildren('Not in H3 Survivors yet › ', el('b', {textContent: g ? g.name : 'All of it'}));
+  $('ccount').textContent = `${n} shown`;
+}
+function contentPic(item, zoom) {
+  if (!item.pic) return el('span', {className: 'sym', textContent: '?'});
+  const img = el('img', {src: 'file/' + item.pic, loading: 'lazy'});
+  img.onload = () => { img.style.width = img.naturalWidth * zoom + 'px'; };
+  return img;
+}
+function contentTile(group, item) {
+  const tile = el('div', {className: 'tile' + (csel === item ? ' sel' : ''), title: item.why.join('\n')},
+    el('div', {className: 'pic'}, contentPic(item, Number($('czoom').value))),
+    el('div', {className: 'cap'}, el('b', {textContent: item.name}), el('span', {textContent: item.sub}),
+      el('div', {className: 'tags'}, ...item.tags.map(t => el('span', {className: 'tag s-unused', textContent: t})))));
+  tile.onclick = () => {
+    csel = item;
+    document.querySelectorAll('#cgrid .tile.sel').forEach(t => t.classList.remove('sel'));
+    tile.classList.add('sel');
+    showContent(group, item);
+  };
+  return tile;
+}
+function showContent(group, item) {
+  stopAnim(); sel = null;
+  const dl = el('dl');
+  for (const [k, v] of item.facts) dl.append(el('dt', {textContent: k}), el('dd', {textContent: v}));
+  const art = el('dl');
+  if (item.assets.length) art.append(el('dt', {textContent: 'Imported art'}), el('dd', {}, ...item.assets.map(a => el('div', {}, link(a)))));
+  $('info').replaceChildren(el('h2', {textContent: item.name}), el('p', {className: 'why', textContent: item.sub}),
+    el('div', {id: 'view'}, contentPic(item, 3)),
+    el('p', {className: 'answer'}, el('b', {textContent: group.name + ': '}), 'why it is unused'),
+    el('ul', {className: 'whys'}, ...item.why.map(w => el('li', {textContent: w}))), dl, art);
+}
+$('cfind').oninput = () => { clearTimeout(typing); typing = setTimeout(drawContent, 150); };
+$('ctile').oninput = () => $('cgrid').style.setProperty('--ctile', $('ctile').value + 'px');
+$('czoom').onchange = drawContent;
+
 let typing = null;
 $('find').oninput = () => { clearTimeout(typing); typing = setTimeout(draw, 150); };
 for (const id of ['sort', 'sort2', 'folder', 'minw', 'minh', 'minf', 'deftype', 'flagged']) $(id).onchange = draw;
@@ -685,7 +796,7 @@ $('clearflags').onclick = () => { if (flags.size && confirm(`Clear ${flags.size}
 $('more').onclick = () => { limit += 300; tiles(); };
 $('rescan').onclick = async () => { $('rescan').disabled = true; $('rescan').textContent = 'Rescanning...'; sheets.clear(); await fetch('rescan'); await load(); $('rescan').disabled = false; $('rescan').textContent = 'Rescan'; };
 addEventListener('keydown', e => {
-  if (!sel || !['ArrowDown', 'ArrowUp'].includes(e.key) || ['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
+  if (cgroup !== null || !sel || !['ArrowDown', 'ArrowUp'].includes(e.key) || ['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
   const at = shown.indexOf(sel) + (e.key === 'ArrowDown' ? 1 : -1);
   if (at < 0 || at >= shown.length) return;
   e.preventDefault();
