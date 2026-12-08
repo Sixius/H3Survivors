@@ -58,9 +58,11 @@ Open `project.godot` in [Godot](https://godotengine.org/) 4.7 and press F5; the 
 
 No HoMM3 game files, or anything extracted from them, belong in this repo, apart from the README's screenshots (`docs/screenshots/`). Only placeholder art will ship. Real art and sound are converted locally from your own copy into `assets/imported/`, which is gitignored. Only stats and names, entered by hand, may come from HoMM3 sources.
 
-## Kitbashed siege castles
+## Kitbashed art
 
-HoMM3's siege battle shows only the castle's front, cut off at the battlefield's bottom edge. A castle that stands on the map needs corners and a closing wall that the game never drew. Nothing is drawn by hand or by AI to fill the gaps: the importer kitbashes the missing pieces from each Town's own siege pictures as it converts your copy, so no art is committed. Some examples:
+Some art the game needs, HoMM3 never drew. Nothing is drawn by hand or by AI to fill the gaps: the importer kitbashes it from HoMM3's own pictures as it converts your copy, so no art is committed.
+
+**Siege castles.** HoMM3's siege battle shows only the castle's front, cut off at the battlefield's bottom edge. A castle that stands on the map needs corners and a closing wall, which are built from each Town's own siege pictures. Some examples:
 
 - **Corner towers:** in HoMM3 the bottom tower is only its cap. Rampart, Necropolis and Tower get the top tower's round body stacked under the cap. Castle has no clean round body to use, so it stacks the straight wall's stone courses and shades them so they read as a cylinder.
 - **Walls that reach the ground:** the slanted bottom wall's last rows are laid again where its stones repeat (Castle: every 18 pixels across and 27 down) until the wall meets the tower's foot.
@@ -69,7 +71,9 @@ HoMM3's siege battle shows only the castle's front, cut off at the battlefield's
 
 ![Castle's bottom-left corner: as HoMM3's battle pictures leave it (left) and kitbashed (right)](docs/screenshots/siege_kitbash.png)
 
-Each Town's steps are the `kitbash` jobs in [tools/importer/asset_map.json](tools/importer/asset_map.json), and [the importer's README](tools/importer/README.md#job-types) lists the steps.
+**Main menu.** The Towns and Options buttons are HoMM3's Load Game and Credits buttons, relettered with letters cut from the menu's buttons: N and W from New Game, O from Load Game, I and P from High Score, S and T from Credits.
+
+The recipes are the `kitbash` and `menu_words` jobs in [tools/importer/asset_map.json](tools/importer/asset_map.json), and [the importer's README](tools/importer/README.md#job-types) explains their steps.
 
 ## Thanks
 
