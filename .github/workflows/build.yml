@@ -23,9 +23,9 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
@@ -46,7 +46,7 @@ jobs:
       # Outside the checkout, so Godot's import never scans it.
       - name: Cache Godot
         id: godot-cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/godot
           key: godot-${{ env.GODOT_VERSION }}-win64
@@ -57,9 +57,11 @@ jobs:
           BASE="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
           mkdir -p ~/godot/templates
           curl -fsSL -o ~/godot.zip "$BASE/Godot_v${GODOT_VERSION}-stable_win64.exe.zip"
-          unzip -q ~/godot.zip -d ~/godot
+          python -m zipfile -e ~/godot.zip ~/godot
           curl -fsSL -o ~/templates.tpz "$BASE/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
-          unzip -q -j ~/templates.tpz templates/version.txt templates/windows_release_x86_64.exe -d ~/godot/templates
+          # Only the two files the export needs (the runner has no unzip).
+          python -c "import os, sys, zipfile; z = zipfile.ZipFile(sys.argv[1]); [open(os.path.join(sys.argv[2], os.path.basename(n)), 'wb').write(z.read(n)) for n in sys.argv[3:]]" \
+            ~/templates.tpz ~/godot/templates templates/version.txt templates/windows_release_x86_64.exe
           rm ~/godot.zip ~/templates.tpz
 
       - name: Install the export template
@@ -79,7 +81,7 @@ jobs:
           (cd builds && sha256sum "H3Survivors-beta-$VERSION.exe" > "H3Survivors-beta-$VERSION.exe.sha256")
           cat "$OUT.sha256"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: H3Survivors-beta-${{ env.VERSION }}
           path: |
