@@ -29,6 +29,13 @@ func _init(title_text := "") -> void:
 	title = title_text
 
 
+## Lets a title longer than width wrap onto more lines, so it never makes the
+## window wider than width.
+func wrap_title(width: float) -> void:
+	_title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_title_label.custom_minimum_size.x = width
+
+
 ## Adds a widget under the title, below those added before.
 func add_content(node: Control) -> void:
 	_content.add_child(node)

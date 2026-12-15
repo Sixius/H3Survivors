@@ -26,6 +26,8 @@ func test_compared_artifacts_never_leave_the_screen() -> void:
 		for window: Control in content.find_children("*", "HommWindow", true, false):
 			assert_true(screen.encloses(window.get_global_rect()),
 					"%s's card at %s within %s" % [window.title, window.get_global_rect(), screen])
+		var center: Control = popup.get_child(0)
+		assert_eq(center.scale, Vector2.ONE, "%s: drawn at full size, worn ones left out instead" % case[0])
 		popup.close()
 
 

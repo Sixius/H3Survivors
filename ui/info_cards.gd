@@ -46,6 +46,7 @@ const PERCENT_STATS: Array[String] = ["raise_percent", "resist_chance", "scroll_
 static func card(title: String, icon: Texture2D, lines: Array, flavor := "", width := 0,
 		mark := "") -> HommWindow:
 	var window := HommWindow.new(title)
+	window.wrap_title(width if width > 0 else UIKit.size("info_width"))
 	if icon != null:
 		var picture := TextureRect.new()
 		picture.texture = icon
@@ -427,7 +428,18 @@ static func artifact(id: String) -> HommWindow:
 	var data := ArtifactManager.find(id)
 	if data.is_empty():
 		return null
-	return card(data["name"], AssetDB.get_texture("artifact/" + id), artifact_lines(id))
+	return card(artifact_title(id), AssetDB.get_texture("artifact/" + id), artifact_lines(id))
+
+
+## An artifact card's title: its name, or for a forged item its kind and then
+## each part on a line of its own, in the order of its picture.
+static func artifact_title(id: String) -> String:
+	if not ArtifactForge.is_forged(id):
+		return String(ArtifactManager.find(id).get("name", id))
+	var lines: Array[String] = [UIText.t(ArtifactForge.NAMES[ArtifactForge.kind(id)])]
+	for part: String in ArtifactForge.layout(id):
+		lines.append(String(ArtifactManager.find(part).get("name", part)))
+	return "\n".join(lines)
 
 
 ## An artifact beside what is worn in its slot, for the Artifacts screen's
@@ -448,7 +460,7 @@ static func artifact_compared(id: String, worn: Array) -> Control:
 			continue
 		var lines: Array = [COMPARED]
 		lines.append_array(artifact_lines(other))
-		others.append(card(other_data["name"], AssetDB.get_texture("artifact/" + other), lines))
+		others.append(card(artifact_title(other), AssetDB.get_texture("artifact/" + other), lines))
 	if others.is_empty():
 		return own
 	var row := HBoxContainer.new()
@@ -457,10 +469,11 @@ static func artifact_compared(id: String, worn: Array) -> Control:
 	own.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(own)
 	# As many worn ones under each other as the screen's height has room for, then
-	# another column. Should the columns be too wide, InfoPopup draws all smaller.
-	# They start in one column and are shared out once laid out, when their heights
-	# are known. Not a VFlowContainer: with cards of wrapping text it can keep
-	# sorting itself again until the game crashes.
+	# another column, as long as the screen's width has room: those left over are
+	# only counted, so the cards keep their full size. They start in one column and
+	# are shared out once laid out, when their sizes are known. Not a
+	# VFlowContainer: with cards of wrapping text it can keep sorting itself again
+	# until the game crashes.
 	var columns := HBoxContainer.new()
 	columns.add_theme_constant_override("separation", COMPARED_GAP)
 	columns.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -468,28 +481,62 @@ static func artifact_compared(id: String, worn: Array) -> Control:
 	for other in others:
 		first.add_child(other)
 	columns.add_child(first)
-	columns.ready.connect(_share_out.bind(columns), CONNECT_DEFERRED | CONNECT_ONE_SHOT)
+	columns.ready.connect(_share_out.bind(own, columns), CONNECT_DEFERRED | CONNECT_ONE_SHOT)
 	row.add_child(columns)
 	return row
 
 
+## The card saying how many worn ones of the slot there was no room for.
+static func more_worn_card(count: int) -> HommWindow:
+	return card("", null, [UIText.t("%d more worn in this slot") % count])
+
+
 # Moves the worn cards of artifact_compared() into as many columns as the
-# screen's height needs, in order.
-static func _share_out(columns: HBoxContainer) -> void:
+# screen's height needs, in order, while the screen's width has room for them
+# beside the artifact's own card; the rest give way to more_worn_card().
+static func _share_out(own: Control, columns: HBoxContainer) -> void:
 	if not is_instance_valid(columns) or not columns.is_inside_tree():
 		return
-	var room := columns.get_viewport_rect().size.y - InfoPopup.MARGIN * 2.0
+	var room := columns.get_viewport_rect().size - Vector2.ONE * InfoPopup.MARGIN * 2.0
 	var column: VBoxContainer = columns.get_child(0)
+	var cards := column.get_children()
 	var height := 0.0
-	for card: Control in column.get_children():
-		var tall := card.get_combined_minimum_size().y
-		if height > 0.0 and height + COMPARED_GAP + tall > room:
-			column = _compared_column()
-			columns.add_child(column)
-			height = 0.0
+	var width := own.get_combined_minimum_size().x + COMPARED_GAP
+	var column_width := 0.0
+	var left_over := 0
+	for i in cards.size():
+		var card: Control = cards[i]
+		var size := card.get_combined_minimum_size()
+		if left_over == 0 and height > 0.0 and height + COMPARED_GAP + size.y > room.y:
+			if width + column_width + COMPARED_GAP + size.x > room.x:
+				left_over = cards.size() - i
+			else:
+				width += column_width + COMPARED_GAP
+				column = _compared_column()
+				columns.add_child(column)
+				height = 0.0
+				column_width = 0.0
+		if left_over > 0:
+			card.get_parent().remove_child(card)
+			card.queue_free()
+			continue
 		if card.get_parent() != column:
 			card.reparent(column, false)
-		height += tall if height == 0.0 else COMPARED_GAP + tall
+		height += size.y if height == 0.0 else COMPARED_GAP + size.y
+		column_width = maxf(column_width, size.x)
+	if left_over == 0:
+		return
+	# Under the last column, in place of as many of its last cards as that needs.
+	column.add_child(more_worn_card(left_over))
+	while column.get_combined_minimum_size().y > room.y and column.get_child_count() > 2:
+		var last := column.get_child(column.get_child_count() - 2)
+		column.remove_child(last)
+		last.queue_free()
+		left_over += 1
+		var note := column.get_child(column.get_child_count() - 1)
+		column.remove_child(note)
+		note.queue_free()
+		column.add_child(more_worn_card(left_over))
 
 
 static func _compared_column() -> VBoxContainer:

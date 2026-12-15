@@ -94,6 +94,7 @@ Names only. Parameters, types and behaviour are in the code: grep the script bef
 - `LevelUpPool`: `school_mark`, `SCHOOLS`, `extra_choices`, `spell_offers`, `redraw`, `skill_cap`, `offers` (takes the banished ids)
 - `MageGuild` (`scripts/mage_guild.gd`): `PATH`, `BUILDING`, `DESCRIPTION`, `path`, `all`, `find`, `tiers`, `of_tier`, `tier_cost`, `cost`, `cost_text`, `is_guild`, `level`, `researched`, `status`, `locked_text`, `research`, `total`, `has`, `favored`, `set_favored`, `class_skills`, `within_reach`
 - `CreatureCard`: `add_note`
+- `HommWindow` (`ui/components/homm_window.gd`): `wrap_title` (used by `InfoCards.card`)
 - `InfoCards`: `morale_luck`, `morale_luck_line`, `primary`, `primary_totals`, `war_machine`, `short_number`, `artifact_compared`, `COMPARED`, `mark_corner`, `CORNER_MARK`, `card` (optional `mark`)
 - Ability ids: `double_shot`, `double_strike`, `jousting`, `morale`, `least_morale`, `hate_devils`, `hate_efreet`, `hate_black_dragons`, `hate_genies`, `hate_angels`, `hate_titans`, `blinding`, `binding`, `paralyze`, `stone_gaze`, `poison`, `weakness`, `death_stare`, `defense_reduction`, `greater_defense_reduction`, `fireball`, `lightning`, `breath`, `three_headed`, `attack_all_around`
 - `SpellData`: `is_name_only`; spells.json `name_only`
