@@ -259,6 +259,7 @@ func _register_commands() -> void:
 	DebugConsole.register_command("art_pack", func() -> String:
 		return ArtPack.describe() if ArtPack.is_used() else "Not used: this build reads %s" % AssetDB.PROJECT_IMPORTED)
 	DebugConsole.register_command("updates", func() -> String: return GameUpdates.describe())
+	DebugConsole.register_command("uninstall_check", func() -> String: return Uninstall.describe())
 	DebugConsole.register_command("update_check", _debug_update_check)
 	DebugConsole.register_command("update_from_file", _debug_update_from_file)
 	DebugConsole.register_command("playtest_handover", _debug_playtest_handover)

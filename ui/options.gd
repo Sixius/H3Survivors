@@ -3,7 +3,8 @@ extends CenterContainer
 ## game's dialog frame, tabs along the top, the settings of the chosen tab on the
 ## left, and on the right the volumes and Mute over HoMM3's six System Options
 ## buttons. On the main menu the buttons offer Reset Progress, the Credits and a way back; in a run they
-## leave it, restart or quit. Both open the spell and skill browsers. Changes
+## leave it, restart or quit. Both open the spell and skill browsers. An installed
+## game's main menu adds Uninstall on the version line (Uninstall). Changes
 ## apply and are saved at once.
 
 ## Return to the game or the menu.
@@ -41,6 +42,9 @@ const ULTIMATE_OPTIONS := {"town_portal_cancel": "spells", "ultimate_procs_recol
 const DISABLED_LOOK := Color(1, 1, 1, 0.45)
 ## The game's version (project.godot's config/version), under the settings column.
 const VERSION_LINE := Rect2(10, 490, 355, 20)
+## Uninstall, on the version line's right, only on the main menu of an installed game.
+const UNINSTALL := "uninstall"
+const UNINSTALL_SPOT := Rect2(245, 484, 120, 30)
 ## The settings column, as VCMI's: titles and boxes at the left, words after the box.
 const LEFT := 10.0
 const TOP := 55.0
@@ -504,6 +508,10 @@ func _build_menu_buttons() -> void:
 	if not buttons.has(PLAYTEST_PROGRESS) or not buttons.has(PRESTIGE):
 		_button("credits", "Credits", UIText.t("Who made this"), SLOTS[4], _show_credits)
 	_button("return", "Back", UIText.t("Return to the main menu"), SLOTS[5], func() -> void: closed.emit())
+	if GameFolder.is_installed():
+		_button(UNINSTALL, "Uninstall", UIText.t("Take the game off this computer"), UNINSTALL_SPOT.position, ask_uninstall)
+		buttons[UNINSTALL].custom_minimum_size = UNINSTALL_SPOT.size
+		buttons[UNINSTALL].size = UNINSTALL_SPOT.size
 
 
 # A plain button in one of the six places.
@@ -570,6 +578,39 @@ func ask_prestige() -> void:
 				buttons[PRESTIGE].queue_free()
 				buttons.erase(PRESTIGE)
 			_ask(UIText.t(PRESTIGE_DONE) % SaveData.prestige(), Callable(), false)))
+
+
+## Uninstall: says what goes, with a choice to keep the save and settings (Yes at
+## first), then closes the game so Uninstall's step can remove it.
+func ask_uninstall() -> void:
+	var why := Uninstall.problem()
+	if not why.is_empty():
+		_ask(why, Callable(), false)
+		return
+	var folder := Uninstall.install_folder()
+	var text := UIText.t("Uninstall H3 Survivors?\n\nWhen the game closes, its folder goes to the Recycle Bin, with the art imported from HoMM3 and the Desktop shortcut:\n%s") \
+			% folder.replace("/", "\\")
+	if not Uninstall.playtest_inside(folder).is_empty():
+		text += "\n" + UIText.t("The playtest installed inside it goes too.")
+	var keep := HommButton.new("", UIText.t("Keep your progress and settings for a later install; No sends them to the Recycle Bin too"))
+	keep.toggle_mode = true
+	keep.custom_minimum_size.x *= 1.5
+	# Read once the dialog has gone, so not from the button.
+	var keeping := [true]
+	var relabel := func(pressed: bool) -> void:
+		keeping[0] = pressed
+		keep.text = UIText.t("Keep My Saves: %s") % ("Yes" if pressed else "No")
+	keep.toggled.connect(relabel)
+	keep.button_pressed = true
+	relabel.call(true)
+	_ask(text, func() -> void:
+		var failed := Uninstall.start(keeping[0])
+		if failed.is_empty():
+			get_tree().quit()
+		else:
+			_ask(failed, Callable(), false))
+	dialog.add_content(keep)
+	dialog.use_words(UIText.t("Uninstall"), UIText.t("Cancel"))
 
 
 # A message box over everything, like the Credits; action runs on OK.

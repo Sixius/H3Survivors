@@ -1,0 +1,136 @@
+extends GutTest
+## Uninstall's checks and its keeping of the save, in test folders. The script that
+## removes the folder never runs here (Uninstall.launch is off outside an export).
+
+var _base := GameFolder.clean(ProjectSettings.globalize_path("user://unit_test/%s/uninstall/" % \
+		ProjectSettings.globalize_path("res://").md5_text().left(8)))
+
+
+func before_each() -> void:
+	_clear(_base)
+	DirAccess.make_dir_recursive_absolute(_base)
+	# The real user folder is never read or written here.
+	GameFolder.outside = _base.path_join("Outside") + "/"
+	DirAccess.make_dir_recursive_absolute(GameFolder.outside)
+
+
+func after_each() -> void:
+	GameFolder._root = ""
+	GameFolder.outside = "user://"
+	GameFolder.playtest = false
+
+
+func test_a_game_not_installed_has_nothing_to_uninstall() -> void:
+	GameFolder._root = "user://"
+	assert_false(Uninstall.launch, "the removing script never runs from tests")
+	assert_ne(Uninstall.problem(), "", "nothing to remove")
+	assert_ne(Uninstall.start(true), "", "and start() says so")
+
+
+func test_an_install_can_be_uninstalled() -> void:
+	GameFolder._root = _fake_install("Game") + "/"
+	assert_eq(Uninstall.problem(), "")
+	assert_eq(Uninstall.install_folder(), _base.path_join("Game"))
+
+
+func test_a_homm3_folder_is_never_uninstalled() -> void:
+	# A HoMM3 folder that somehow holds the marker and the game itself.
+	var folder := _fake_install("HoMM3")
+	_touch(folder.path_join(GameFolder.HOMM_EXE))
+	DirAccess.make_dir_recursive_absolute(folder.path_join(GameFolder.HOMM_DATA))
+	GameFolder._root = folder + "/"
+	assert_ne(Uninstall.problem(), "", "refused")
+
+
+func test_a_folder_without_the_game_is_left_alone() -> void:
+	var folder := _fake_install("Game")
+	DirAccess.remove_absolute(folder.path_join(GameFolder.EXE_NAME))
+	GameFolder._root = folder + "/"
+	assert_ne(Uninstall.problem(), "", "no whole install, nothing removed")
+
+
+func test_kept_saves_go_where_a_new_install_finds_them() -> void:
+	var folder := _fake_install("Game")
+	_write(folder.path_join(GameFolder.SAVE_FOLDER + SaveData.SAVE_FILE), "progress")
+	_write(folder.path_join(GameFolder.SAVE_FOLDER + "settings.json"), "settings")
+	_write(folder.path_join(GameFolder.SAVE_FOLDER + GameFolder.VERSIONS_FOLDER + "0.5.20/" + SaveData.SAVE_FILE), "older")
+	_write(GameFolder.outside + GameFolder.SAVE_FOLDER + SaveData.SAVE_FILE, "from before the install")
+	GameFolder._root = folder + "/"
+	assert_eq(Uninstall.start(true), "")
+	var kept := Uninstall.kept_saves()
+	assert_eq(kept, GameFolder.outside + GameFolder.SAVE_FOLDER)
+	assert_eq(FileAccess.get_file_as_string(kept + SaveData.SAVE_FILE), "progress", "the install's save is kept")
+	assert_eq(FileAccess.get_file_as_string(kept + "settings.json"), "settings", "with its settings")
+	assert_eq(FileAccess.get_file_as_string(kept + GameFolder.VERSIONS_FOLDER + "0.5.20/" + SaveData.SAVE_FILE), "older",
+			"and the saves of earlier versions")
+	assert_eq(FileAccess.get_file_as_string(kept + Uninstall.BEFORE_FOLDER + SaveData.SAVE_FILE), "from before the install",
+			"what was there before is kept apart")
+
+
+func test_no_earlier_save_makes_no_before_folder() -> void:
+	var folder := _fake_install("Game")
+	_write(folder.path_join(GameFolder.SAVE_FOLDER + SaveData.SAVE_FILE), "progress")
+	assert_true(Uninstall.keep_saves(folder))
+	assert_false(DirAccess.dir_exists_absolute(Uninstall.kept_saves() + Uninstall.BEFORE_FOLDER))
+
+
+func test_saves_kept_outside_stay_where_they_are() -> void:
+	var folder := _fake_install("Game", true)
+	_write(GameFolder.outside + GameFolder.SAVE_FOLDER + SaveData.SAVE_FILE, "progress")
+	assert_true(Uninstall.keep_saves(folder))
+	assert_eq(FileAccess.get_file_as_string(GameFolder.outside + GameFolder.SAVE_FOLDER + SaveData.SAVE_FILE), "progress")
+	assert_false(DirAccess.dir_exists_absolute(Uninstall.kept_saves() + Uninstall.BEFORE_FOLDER), "nothing copied")
+
+
+func test_the_playtest_keeps_its_saves_in_its_own_place() -> void:
+	GameFolder.playtest = true
+	assert_eq(Uninstall.kept_saves(), GameFolder.outside + GameFolder.PLAYTEST_FOLDER + "/" + GameFolder.SAVE_FOLDER)
+	assert_true(Uninstall.user_data().ends_with("/" + GameFolder.PLAYTEST_FOLDER), "and removes only its own data")
+
+
+func test_a_playtest_inside_the_install_is_named() -> void:
+	var folder := _fake_install("Game")
+	assert_eq(Uninstall.playtest_inside(folder), "")
+	var inside := _fake_install("Game/" + GameFolder.PLAYTEST_FOLDER)
+	_write(inside.path_join(GameFolder.MARKER), JSON.stringify({"version": "0.6.0.1", GameFolder.PLAYTEST_KEY: true}))
+	assert_eq(Uninstall.playtest_inside(folder), inside)
+
+
+func test_the_script_gets_the_folder_and_the_user_data_only_when_not_kept() -> void:
+	var folder := _fake_install("Game")
+	var kept := Uninstall.arguments("C:/Temp/x.ps1", folder, true)
+	var gone := Uninstall.arguments("C:/Temp/x.ps1", folder, false)
+	assert_eq(kept[kept.find("-Folder") + 1], folder.replace("/", "\\"), "the install folder, with backslashes")
+	assert_eq(kept.find("-UserData"), -1, "kept: the user folder stays")
+	assert_eq(gone[gone.find("-UserData") + 1], Uninstall.user_data().replace("/", "\\"), "not kept: it goes too")
+	assert_eq(kept[kept.find("-Wait") + 1], str(OS.get_process_id()), "it waits for this game to close")
+
+
+# A folder that looks like an install: its marker and exe.
+func _fake_install(folder_name: String, saves_outside := false) -> String:
+	var folder := _base.path_join(folder_name)
+	_write(folder.path_join(GameFolder.MARKER), JSON.stringify({"version": "0.6.0", "installed": "2026-12-15T12:00:00",
+			GameFolder.SAVES_OUTSIDE_KEY: saves_outside}))
+	_touch(folder.path_join(GameFolder.EXE_NAME))
+	return folder
+
+
+func _write(file_path: String, text: String) -> void:
+	DirAccess.make_dir_recursive_absolute(file_path.get_base_dir())
+	var file := FileAccess.open(file_path, FileAccess.WRITE)
+	file.store_string(text)
+	file.close()
+
+
+func _touch(file_path: String) -> void:
+	_write(file_path, "x")
+
+
+func _clear(folder: String) -> void:
+	if not DirAccess.dir_exists_absolute(folder):
+		return
+	for file in DirAccess.get_files_at(folder):
+		DirAccess.remove_absolute(folder.path_join(file))
+	for sub in DirAccess.get_directories_at(folder):
+		_clear(folder.path_join(sub))
+	DirAccess.remove_absolute(folder)
