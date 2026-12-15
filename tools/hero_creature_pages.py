@@ -1,7 +1,8 @@
 """Two tabs of tools/main_editor.py for the supplied data files: Creatures
-(data/creatures_h3.json: each creature's stats, python tools/main_editor.py
-creatures) and Heroes (data/heroes.json: specialty, primary skills, starting
-spell and skills, python tools/main_editor.py heroes).
+(data/creatures_h3.json: each creature's stats, and its blow's reach as the
+game draws it, tools/range_preview.py; python tools/main_editor.py creatures)
+and Heroes (data/heroes.json: specialty, primary skills, starting spell and
+skills, python tools/main_editor.py heroes).
 
 Entries can be changed, not added or removed (each needs its art from the
 install). A null stays null. Save writes only what changed, and refuses a
@@ -9,6 +10,7 @@ specialty that names a skill, spell, creature or war machine the game doesn't
 have, as the game's data check (scripts/data_references.gd) would.
 """
 from page_server import BALANCE, REPO, entries_tool, read
+from range_preview import with_ranges
 
 DATA = REPO / "data"
 CREATURES = DATA / "creatures_h3.json"
@@ -113,6 +115,7 @@ def _with_check(tool, check):
     return tool
 
 
-CREATURES_TOOL = entries_tool("creatures", "Creatures", CREATURES, "creatures", "creatures_page.html", _creature_extra)
+CREATURES_TOOL = with_ranges(entries_tool("creatures", "Creatures", CREATURES, "creatures", "creatures_page.html",
+                                           _creature_extra))
 HEROES_TOOL = _with_check(entries_tool("heroes", "Heroes", HEROES, "heroes", "heroes_page.html", _hero_extra),
                           _hero_errors)

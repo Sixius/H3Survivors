@@ -43,7 +43,7 @@ Names only. Parameters, types and behaviour are in the code: grep the script bef
 - `CreatureBehavior`: `may_climb`, `bump`, `rampage`, `extra_blow_gap`, `holds_first_shot`, `shoot_wait`
 - `SpatialGrid`: `nearest`, `in_radius`, `along_line`, `overlap_circle`, `problems`
 - `Invariants` (`scripts/debug/invariants.gd`): `check`
-- Editor previews: `tools/preview_shot.gd` (modes `cards` and `effect`), run by `tools/previews.py` and shown by tools/editor_common/previews.js (no changes to the data are written)
+- Editor previews: `tools/preview_shot.gd` (modes `cards` and `effect`), run by `tools/previews.py` and shown by tools/editor_common/previews.js (no changes to the data are written); the Creatures tab's attack range: `tools/range_shot.gd` (range.png, stats.json), run by `tools/range_preview.py` (`range/<id>/<changes>/<file>`), using the `hitboxes` debug command
 - `OptionsData` (`scripts/options_data.gd`): `PATH`, `override`, `data`, `tabs`, `setting`, `state`, `in_window`, `locked`, `locked_value`, `apply_locks`, `SHOWN`, `HIDDEN`, `DISABLED`, `DELETED`; `Settings.default_value`, `default_values`; `ui/options.gd` `is_drawn`, `page_bottom`, `VERSION_LINE`, `tab_buttons`; `tools/options_shot.gd` (out, tab, options.json, save, `run`/`menu`); debug commands `option_states`, `option_state`
 - `UIText` (`scripts/ui_text.gd`): `PATH`, `path`, `t`, `install`; `ui_texts.json` `texts`
 - `GameText` (`scripts/game_text.gd`): `line`, `GENERAL`; imported text `text/general` keys `quit`, `dig_not_clear`, `level_up_title`, `level_up_line`; `text/university` key `blocked`

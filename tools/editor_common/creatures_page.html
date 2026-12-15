@@ -100,6 +100,32 @@ function card(c) {
   else lines.push(fmt(T('Slows enemies it touches by %d%%.'), Math.round(slow * 100)));
   return Entries.card(c.name, 'art/ui/creature_big/' + c.id + '.png', lines);
 }
+// How far its blow reaches the Hero, as the game draws it (tools/range_preview.py):
+// kept per creature, level and flags, the only parts of the entry it reads here.
+const ranges = {};
+function range(c) {
+  const key = JSON.stringify([c.id, c.level, c.flags]);
+  if (ranges[key]) return ranges[key];
+  const code = btoa(unescape(encodeURIComponent(JSON.stringify({entry: c})))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const base = `range/${c.id}/${code}/`;
+  const state = el('p', {className: 'pv-state', textContent: 'The game is drawing it…'});
+  const numbers = el('p');
+  const img = el('img', {alt: '', style: 'max-width:100%; image-rendering:pixelated'});
+  img.onload = async () => {
+    state.textContent = 'Beside, below and above the Hero: where its blow just reaches them. Orange: its body; red: how far its blow reaches; white dot: the Hero\'s feet.';
+    try {
+      const n = await (await fetch(base + 'stats.json')).json();
+      const r = v => Math.round(v * 10) / 10;
+      numbers.textContent = `Reach ${r(n.reach)} px = body radius ${r(n.radius)} + Hero's clearance ${r(n.clearance)}`
+        + (n.ability_reach ? ` + ability ${r(n.ability_reach)}` : '')
+        + `, measured from its body's middle to the Hero's (its feet ${r(Math.abs(n.shift))} px ${n.shift >= 0 ? 'below' : 'above'} the Hero's feet when level).`
+        + (n.flying ? ' Flies: it lands to strike.' : '');
+    } catch (e) { /* the numbers are a bonus */ }
+  };
+  img.onerror = () => { state.textContent = 'The game couldn\'t draw it (Godot not found, or it failed).'; };
+  img.src = base + 'range.png';
+  return ranges[key] = el('div', {}, state, img, numbers);
+}
 Entries.init({
   tool: 'creatures',
   notes: {kind: 'creature', label: 'Change notes on its specialty', help: 'any creature, with one or not yet; saved to docs/CHANGE-NOTES.md with Save'},
@@ -114,6 +140,7 @@ Entries.init({
   ],
   cards: c => {
     const out = [{title: 'The creature card (in Town, no Hero\'s bonus)', node: card(c)}];
+    out.push({title: 'Attack range (as an enemy, as the game draws it)', node: range(c)});
     const notes = [];
     if (D().specialists[c.id]) notes.push('Specialty of ' + D().specialists[c.id].join(', ') + ' (and its upgrade\'s).');
     if (D().immune.includes(c.id)) notes.push('Has spell immunities (Creature abilities tab).');

@@ -19,6 +19,7 @@ sys.path.insert(0, str(REPO / "tools"))
 import kept_pictures  # noqa: E402
 import page_server  # noqa: E402
 import previews  # noqa: E402
+import range_preview  # noqa: E402
 
 
 def game_code() -> str:
@@ -153,6 +154,21 @@ class WindowTexts(unittest.TestCase):
             with unittest.mock.patch.object(previews, "_source", lambda *_: "changed"):
                 ask({"entry": {"id": "fireball"}})
             self.assertEqual(len(drawn), 3, "so is one whose data or code changed")
+
+    def test_a_creatures_range_is_drawn_once_and_only_by_its_address(self):
+        drawn = []
+
+        def draw(entry, changes):
+            drawn.append(entry)
+            return {"range.png": b"picture", "stats.json": b"{}"}
+
+        with tempfile.TemporaryDirectory() as folder, unittest.mock.patch.object(kept_pictures, "FOLDER", Path(folder)), \
+                unittest.mock.patch.object(range_preview, "_draw", draw):
+            self.assertEqual(range_preview.file("range/black_dragon//range.png"), (b"picture", "image/png"))
+            self.assertEqual(json.loads(range_preview.file("range/black_dragon//index.json")[0]), ["range.png", "stats.json"])
+            self.assertEqual(drawn, ["black_dragon"], "drawn once, then kept")
+            for wrong in ("range/../x//range.png", "range/black_dragon//other.png", "range/black_dragon/%%/range.png"):
+                self.assertIsNone(range_preview.file(wrong), wrong)
 
     def test_a_tab_keeps_its_last_used_pictures_and_draws_again_when_asked(self):
         with tempfile.TemporaryDirectory() as folder, unittest.mock.patch.object(kept_pictures, "FOLDER", Path(folder)):
