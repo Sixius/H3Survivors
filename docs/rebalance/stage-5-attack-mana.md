@@ -22,9 +22,9 @@ Knowledge (0.5 mana a second a point), Spell Power's damage (0.7 scale, full up 
 
 ### The Ballista
 
-- The owner's runs (`exports/merged/runs-all.json`, 54 runs) show its share of all damage: Pyre 36 to 58%, Torosar 30 to 40%, other Heroes with Artillery 12 to 33%, many runs 0.
+- The author's runs (`exports/merged/runs-all.json`, 54 runs) show its share of all damage: Pyre 36 to 58%, Torosar 30 to 40%, other Heroes with Artillery 12 to 33%, many runs 0.
 - The doubled Attack multiplies it by about 1.8 (Attack + 1 at a typical 10 points: 6 → 11). Creatures gain too (+5% damage a point, 2.5% before).
-- To land a typical Artillery run near a fifth, its output per second at the same Attack comes down to about 0.4. The owner's shape (Advanced and Expert fire waves of 3, `skills.json` `_meta`) is kept. The interval goes from 6 to 9 s (x0.67) and the damage from HoMM3's 2-3 to 1-2 (x0.6), for x0.4 in all. With the doubled Attack that is about 0.73 of today's output.
+- To land a typical Artillery run near a fifth, its output per second at the same Attack comes down to about 0.4. The author's shape (Advanced and Expert fire waves of 3, `skills.json` `_meta`) is kept. The interval goes from 6 to 9 s (x0.67) and the damage from HoMM3's 2-3 to 1-2 (x0.6), for x0.4 in all. With the doubled Attack that is about 0.73 of today's output.
 - Estimate for a run with creatures 47%, spells 27% and Ballista 26 to 30% today: about 21% after. Pyre's 58% run: about 50%. He is the Ballista's specialist.
 - The Artillery and Blacksmith texts say "every 9 seconds".
 
@@ -52,11 +52,11 @@ Knowledge (0.5 mana a second a point), Spell Power's damage (0.7 scale, full up 
 
 | Key | Before | After | Source |
 | --- | --- | --- | --- |
-| `stats.primary_skills.attack.per_point` | 0.5 | 1 | owner (1 for 1) |
+| `stats.primary_skills.attack.per_point` | 0.5 | 1 | author (1 for 1) |
 | `skills.ballista.interval` | 6 | 9 | made up, aim the maintainer's (a fifth) |
 | `skills.ballista.damage_min` / `damage_max` | 2 / 3 (HoMM3) | 1 / 2 | as above |
-| `mana.split` | (none) | 1 | owner (equal shares) |
-| `difficulties.hard/expert/impossible.mana_regen` | -0.5 / -1 / -2 | 0 | owner |
+| `mana.split` | (none) | 1 | author (equal shares) |
+| `difficulties.hard/expert/impossible.mana_regen` | -0.5 / -1 / -2 | 0 | author |
 | `enemies.resist_cut` | (none) | 0.02 a point, most 0.6 | made up |
 
 ## Tests

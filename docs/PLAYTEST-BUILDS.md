@@ -43,7 +43,7 @@ How a playtest build differs from the stable game, so the next playtest is made 
 
 ## When a playtest is over
 
-`PlaytestHandover` (`scripts/playtest_handover.gd`), owner's choices 2026-12-14. No version is written in the code:
+`PlaytestHandover` (`scripts/playtest_handover.gd`), author's choices 2026-12-14. No version is written in the code:
 
 - A playtest `a.b.c.d` previews the stable game `a.b.c`. It is over once a stable `a.b.c` or later is installed (`find_stable`) or released on GitHub: the newest release in `playtest_url`'s list that is no draft, no pre-release and not tagged `playtest-`. A newer playtest always comes first, so a later playtest (`0.7.0.1`, previewing `0.7.0`) starts a new one, and a finished playtest updates to it.
 - **In the playtest**, once a session: "No playtest is currently ongoing." With the stable game installed, OK starts it. With only the release, OK downloads its `H3Survivors-beta-<version>.exe` and installs it over the stable install (`--finish-update`), or with none starts it at its install screen. Before either, both saves (the playtest's and the stable game's, with their settings) are copied into the stable save folder's `handover/<time> <playtest|stable> <version>/`. These copies are never removed. Cancel plays on.

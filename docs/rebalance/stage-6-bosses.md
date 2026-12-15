@@ -6,7 +6,7 @@ Built 2026-12-07 on `preview-0.6.0` in three rounds: Month bosses by AI value fi
 
 ### What
 
-The owner's answer to round 2's open item: on Impossible the group of mini bosses together lives 20 to 30 s (not each one), and Month 1's boss hits softer.
+The author's answer to round 2's open item: on Impossible the group of mini bosses together lives 20 to 30 s (not each one), and Month 1's boss hits softer.
 
 ### How
 
@@ -107,11 +107,11 @@ Rewards of banks and sieges are unchanged. The plan's siege decision "no growth 
 | `enemies.life.week_one` | 0.25 | made up |
 | `enemies.life.boss_seconds` (Month 1, then on) | Normal 30/60, Hard 25/45, Expert 25/45, Impossible 18/60 | Months 2 on: the low end of the plan's targets; Month 1: made up, near round 1's Hit Points ("danger comes later") |
 | `enemies.life.mini_boss_seconds` | 20 on every difficulty listed | the low end of the plan's 20 to 30 |
-| `enemies.boss.escort` | from Month 2; Normal 2, Hard 2, Expert 3, Impossible 4; up to level 3; 70 px | owner (2 to 4, more by difficulty); Normal's count, the level and the spread made up |
-| `enemies.mini_boss.count` | Hard 2, Expert 3, Impossible 4, +1 per 3 Impossible+ tiers | owner; `plus_every` made up |
-| `enemy_behavior.cheaty_oneshot_protection.stacks` | false | owner |
+| `enemies.boss.escort` | from Month 2; Normal 2, Hard 2, Expert 3, Impossible 4; up to level 3; 70 px | author (2 to 4, more by difficulty); Normal's count, the level and the spread made up |
+| `enemies.mini_boss.count` | Hard 2, Expert 3, Impossible 4, +1 per 3 Impossible+ tiers | author; `plus_every` made up |
+| `enemy_behavior.cheaty_oneshot_protection.stacks` | false | author |
 
-`data/map_objects.json`, `least_waves` per bank. The owner gave the ends (about 5 to 30); the rest are made up, in the order of their HoMM3 guards' worth:
+`data/map_objects.json`, `least_waves` per bank. The author gave the ends (about 5 to 30); the rest are made up, in the order of their HoMM3 guards' worth:
 
 | Bank | least_waves |
 | --- | --- |
@@ -163,7 +163,7 @@ What these give, on paper:
 | Expert/built | 39 | 35 | 38 | 4 | 4 | 3 | 10/10, 21 s |
 | Impossible/built_finds | 28 | 24 | 24 | 5 | 10 | 9 | 5/10, 33 s |
 
-- **6d** (one life per difficulty, Normal 60, Hard and Expert 45, Impossible 60 s, Month 1 included): the boss lottery came back. Month 1's boss decided nearly every run above Easy: Normal/new and Impossible slew none of their 10. The owner's damage a second is about twice the bot's, so a 45 s boss lived 90 s or more against the bot.
+- **6d** (one life per difficulty, Normal 60, Hard and Expert 45, Impossible 60 s, Month 1 included): the boss lottery came back. Month 1's boss decided nearly every run above Easy: Normal/new and Impossible slew none of their 10. The author's damage a second is about twice the bot's, so a 45 s boss lived 90 s or more against the bot.
 - **6e** (Month 1 short, Normal 30, Hard and Expert 25, Impossible 18 s): Hard and Expert are back near stage 5, with fewer early losses on Expert.
 - **Normal/new** still loses 3 runs near Day 25 to 30. Its Month 1 bosses have round 1's Hit Points or fewer (195 to 390), but a new Town's army takes 90 to 270 s on them. Round 1's 6c had the same 3 early losses, so most of it is the Month 1 draw and the new Town.
 - **Impossible** loses 9 by Day 28. Its Month 1 bosses have fewer Hit Points than in round 1 (549 for a Red Dragon, 493 before), yet 5 of 10 kill the Hero within 13 to 26 s. The harm is the boss's blows (unchanged) on top of four mini bosses a Week: harm from mini bosses in Weeks 3 and 4 rose from 1 to 123 across the 10 runs.

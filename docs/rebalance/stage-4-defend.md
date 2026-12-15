@@ -38,11 +38,11 @@ The plan's step 4 ("Blocking"), called Defend as in HoMM3's combat: a friendly s
 
 | Key | Value | Source |
 | --- | --- | --- |
-| `per_defense` | 0.05 | owner (5% a point) |
+| `per_defense` | 0.05 | author (5% a point) |
 | `role.defender` | 3 | made up ("rises" from x2) |
-| `role.attacker` | 0.25 | owner (about a quarter) |
-| `role.support` | 0 | owner (shooters hold none) |
-| `levels_above` | 0, then 2, then 3 | made up, then owner (3, 2026-12-07) |
+| `role.attacker` | 0.25 | author (about a quarter) |
+| `role.support` | 0 | author (shooters hold none) |
+| `levels_above` | 0, then 2, then 3 | made up, then author (3, 2026-12-07) |
 | `break` | least 3, power 1.5, most 40 | made up |
 | `free_seconds` | 3 | made up |
 | `held_first` | 80 | made up |
@@ -106,7 +106,7 @@ Week 1 check (the plan's "felt from the start"): one Pikeman defender at Defense
 
 ## Round 4 (2026-12-09): guarding the Hero
 
-Report: [2026-12-09-friendly-guarding.md](../reports/2026-12-09-friendly-guarding.md). The owner found the creatures' choice of enemy random and the defenders rarely in the way of enemies close to the Hero.
+Report: [2026-12-09-friendly-guarding.md](../reports/2026-12-09-friendly-guarding.md). The author found the creatures' choice of enemy random and the defenders rarely in the way of enemies close to the Hero.
 
 - **What was wrong:**
   - A defender walked to the enemy nearest a place 70 px out on the crowd's side, up to 170 px from the Hero. That is past `defender_trail_distance` (105 px), where a riding Hero makes it give up and hurry back, so it went out and back. An enemy coming from another side was not its concern.

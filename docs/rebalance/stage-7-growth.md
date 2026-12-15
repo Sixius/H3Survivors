@@ -34,7 +34,7 @@ Peaks were at most about 1 creature. Only a few enemies touch a stack at once (s
 
 ### Defend about 12 times lighter
 
-- The owner's choice: `allies.defend.role` `defender` 3 → 0.25 and `attacker` 0.25 → 0.02 (support stays 0). Growth (`growth.per_keep_level`) is unchanged.
+- The author's choice: `allies.defend.role` `defender` 3 → 0.25 and `attacker` 0.25 → 0.02 (support stays 0). Growth (`growth.per_keep_level`) is unchanged.
 - After it (`step7b`), a defender stack needs about what Fort-only growth gives, and less than Citadel's:
 
 | Pair | Stack | Week 4 need / count | Week 8 | Fort-only count, Week 4 / 8 |
@@ -47,12 +47,12 @@ Peaks were at most about 1 creature. Only a few enemies touch a stack at once (s
   Fort-only count is 1 + (Week - 1) x `per_keep_level` (tier 2 2/3, tier 3 1/2). So the Week's crowd sits at or just past what a Fort alone grows, and Citadel, Castle and hordes make the wall. Peaks run about twice the averages.
 - Attackers now hold little: Skeletons need 30 to 300 times their count.
 
-### Skills (owner, one at a time)
+### Skills (author, one at a time)
 
 Taken when first offered in the maintainer's 28 exported runs: Diplomacy 0 of 16, Learning 0 of 17, Armorer 0 of 10, Intelligence 2 of 21, Leadership 2 of 9, Luck 3 of 15.
 
 - **Diplomacy:** join chance doubled, 10/20/30/40% (`join_chance` in `data/skills.json`).
-- **Learning:** Basic to Expert unchanged (+10/20/30% Experience). Ultimate keeps +40% and adds `xp_growth_cut` 0.06: each level past the table (12) needs 1.14 times the one before, not 1.2 (`progression.json` `experience.growth_after`). That is about 7 levels more by level 30 than Expert Learning when taken near level 22. The owner chose 1.14 after 1.16 was offered.
+- **Learning:** Basic to Expert unchanged (+10/20/30% Experience). Ultimate keeps +40% and adds `xp_growth_cut` 0.06: each level past the table (12) needs 1.14 times the one before, not 1.2 (`progression.json` `experience.growth_after`). That is about 7 levels more by level 30 than Expert Learning when taken near level 22. The author chose 1.14 after 1.16 was offered.
   - `ExperienceManager.growth()` is `growth_after` less the stat, never below 1. `threshold(level, by)` takes an optional growth.
   - `_keep_progress()` (in `gain` and each frame) moves `experience` when the growth changes, so the share of the present level already done stays the same and taking the skill brings no sudden level-ups.
   - New stat `xp_growth_cut` in `stats.base` (0).
