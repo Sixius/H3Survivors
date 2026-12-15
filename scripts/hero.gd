@@ -71,11 +71,14 @@ var _moved_at := 0.0
 ## When the Hero set off this time; see moving_for().
 var _moving_since := 0.0
 var _navigation: Dictionary = {}
-## enemy_behavior.shove in balance.json, with hero_clearance and fly_height added.
+## enemy_behavior.shove in balance.json, with hero_clearance and _press_lift() added.
 var _shove: Dictionary = {}
-## enemy_behavior.collision in balance.json, with hero_clearance and fly_height
-## added; {} for none.
+## enemy_behavior.collision in balance.json, with hero_clearance and
+## _press_lift() added; {} for none.
 var _collision: Dictionary = {}
+## body_middle() and the frame it was worked out in.
+var _middle := 0.0
+var _middle_frame := -1
 ## Seconds until enemies pressing on the Hero next hurt them.
 var _collision_wait := 0.0
 ## hero_defense in balance.json: the Hero's Defense against a creature's Attack.
@@ -169,12 +172,12 @@ func setup(data: Dictionary, secondary: Dictionary = {}) -> void:
 	if not _shove.is_empty():
 		_shove = _shove.duplicate()
 		_shove["clearance"] = float(behavior["hero_clearance"])
-		_shove["fly_height"] = float(behavior.get("fly_height", 0.0))
+		_shove["fly_height"] = _press_lift(behavior)
 	_collision = behavior.get("collision", {}) if behavior is Dictionary else {}
 	if not _collision.is_empty():
 		_collision = _collision.duplicate()
 		_collision["clearance"] = float(behavior["hero_clearance"])
-		_collision["fly_height"] = float(behavior.get("fly_height", 0.0))
+		_collision["fly_height"] = _press_lift(behavior)
 	var hit: Variant = JsonFile.load_field("res://data/feel.json", "hero_hit")
 	_grace = hit["invulnerable_seconds"] if hit is Dictionary else 0.0
 	_shot_grace = float((hit as Dictionary).get("shot_invulnerable_seconds", 0.0)) if hit is Dictionary else 0.0
@@ -205,6 +208,16 @@ func is_alive() -> bool:
 func body_box(at: Vector2 = position) -> Rect2:
 	var box := sprite.solid_box()
 	return Rect2(at + box.position, box.size)
+
+
+## How far above the feet the middle of the drawn body is (Creature.contact_spot),
+## worked out once a frame.
+func body_middle() -> float:
+	var frame := Engine.get_process_frames()
+	if frame != _middle_frame:
+		_middle_frame = frame
+		_middle = -sprite.solid_box().get_center().y
+	return _middle
 
 
 ## Resistance's roll: true when what is aimed at the Hero slides off. Hits ask
@@ -575,6 +588,15 @@ func crowd_factor(rules: Dictionary) -> float:
 	return 1.0 + growth * near
 
 
+# How much further off a flyer in the air presses: fly_height, or none when
+# contact goes body to body (enemy_behavior.contact_from_body), where a flyer
+# counts as it stands, as its blows do once it lands.
+static func _press_lift(behavior: Dictionary) -> float:
+	if behavior.get("contact_from_body", false):
+		return 0.0
+	return float(behavior.get("fly_height", 0.0))
+
+
 ## The enemies pressing on the Hero now: those within margin pixels of the edge
 ## of the space round the Hero, the nearest first, at most most of them. The
 ## blind, the frozen and the berserk don't press.
@@ -587,7 +609,7 @@ func pressing(margin: float, most: int) -> Array[Creature]:
 	for creature in SpatialGrid.in_radius(position, edge + lift_most + SpatialGrid.max_radius()):
 		var lift := lift_most if creature.airborne else 0.0
 		if creature.is_alive() and creature.behavior != null and not creature.is_blind() and not creature.is_berserk() \
-				and position.distance_to(creature.position) - creature.radius - lift <= edge:
+				and creature.contact_spot(self).distance_to(creature.position) - creature.radius - lift <= edge:
 			found.append(creature)
 	if found.size() > most:
 		found.sort_custom(func(a: Creature, b: Creature) -> bool:
@@ -692,7 +714,7 @@ func molasses() -> float:
 	for creature in SpatialGrid.in_radius(position, edge + float(_shove["fly_height"]) + SpatialGrid.max_radius()):
 		var lift := float(_shove["fly_height"]) if creature.airborne else 0.0
 		if creature.is_alive() and creature.behavior != null \
-				and position.distance_to(creature.position) - creature.radius - lift <= edge:
+				and creature.contact_spot(self).distance_to(creature.position) - creature.radius - lift <= edge:
 			weight += creature.hp
 	if weight <= 0.0:
 		return 0.0

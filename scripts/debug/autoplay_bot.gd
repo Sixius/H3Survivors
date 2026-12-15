@@ -771,7 +771,7 @@ func _on_hero_damaged(amount: float) -> void:
 	var week: Dictionary = _hurt[Calendar.week]
 	var touching := false
 	for creature in SpatialGrid.in_radius(_run.hero.position, 120.0):
-		if creature.position.distance_to(_run.hero.position) <= _reach(creature) + TOUCH_SLACK:
+		if creature.position.distance_to(creature.contact_spot(_run.hero)) <= _reach(creature) + TOUCH_SLACK:
 			touching = true
 			break
 	week["touch" if touching else "shot"] += amount

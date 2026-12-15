@@ -332,9 +332,12 @@ func _draw_hitboxes() -> void:
 		# come for its blow, both round its feet (CreatureBehavior's reach).
 		var rules := CreatureBehavior.rules()
 		for creature: Creature in SpatialGrid.in_radius(run.hero.position, HITBOX_CREATURES):
-			var reach: float = creature.radius + float(rules["hero_clearance"]) + creature.ability_reach \
-					+ (float(rules["fly_height"]) if creature.airborne else 0.0)
-			_hitboxes.draw_arc(creature.position, reach, 0.0, TAU, 48, Color(1.0, 0.2, 0.2, 0.7), 1.0)
+			# A flyer's as it stands: it lands to strike.
+			var reach: float = creature.radius + float(rules["hero_clearance"]) + creature.ability_reach
+			# Round where the creature's feet must be (Creature.contact_spot): drawn
+			# from the Hero, it is round their feet moved the other way.
+			var spot: Vector2 = creature.position + run.hero.position - creature.contact_spot(run.hero)
+			_hitboxes.draw_arc(spot, reach, 0.0, TAU, 48, Color(1.0, 0.2, 0.2, 0.7), 1.0)
 			_hitboxes.draw_arc(creature.position, creature.radius, 0.0, TAU, 32, Color(1.0, 0.6, 0.1), 1.0)
 			_hitboxes.draw_circle(creature.position, 2.0, Color(1.0, 0.6, 0.1))
 

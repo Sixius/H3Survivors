@@ -258,6 +258,16 @@ func launch(stats: Dictionary, hero: Hero, enemy_shots: EnemyShots) -> void:
 	_update_processing()
 
 
+## Where this creature's feet stand when its blows and pressing measure from
+## the Hero: the Hero's position, moved by how much higher this creature's
+## body middle is than the Hero's (enemy_behavior.contact_from_body), so they
+## go body to body, not feet to feet. On the ground: flyers land to strike.
+func contact_spot(hero: Hero) -> Vector2:
+	if not CreatureBehavior.rules().get("contact_from_body", false):
+		return hero.position
+	return hero.position + Vector2(0.0, body_height / 2.0 - hero.body_middle())
+
+
 ## Where a spell flying at body height (spell_effect_height) meets this
 ## creature: the middle of its drawn body, as high as it flies, brought down to
 ## that height. Tall creatures are hit over their whole height, not at the feet.

@@ -74,6 +74,25 @@ func test_enemies_pressing_on_the_hero_wear_them_down() -> void:
 	assert_lt(hero.hp, after_blow)
 
 
+func test_contact_is_measured_between_body_middles() -> void:
+	assert_true(CreatureBehavior.rules().get("contact_from_body", false), "contact goes body to body")
+	var enemy := _enemy(hero.position)
+	assert_gt(enemy.body_height, 0.0)
+	var spot := enemy.contact_spot(hero)
+	assert_almost_eq(spot.x, hero.position.x, 0.0001, "only the height moves")
+	assert_almost_eq(spot.y - enemy.body_height / 2.0, hero.position.y - hero.body_middle(), 0.0001,
+			"standing there, the creature's body middle is level with the Hero's")
+
+
+func test_a_flyer_in_the_air_presses_as_it_stands() -> void:
+	var edge := float(CreatureBehavior.rules()["hero_clearance"])
+	var flyer := _enemy(hero.position)
+	flyer.move_to(hero.position + Vector2(edge + flyer.radius + float(rules["margin"]) + 10.0, 0))
+	flyer.set_airborne(true)
+	assert_eq(hero.pressing(float(rules["margin"]), int(rules["most"])), [] as Array[Creature],
+			"no further off in the air than on the ground")
+
+
 func test_it_names_each_creature_pressing() -> void:
 	var edge := float(JsonFile.load_field("res://data/balance.json", "enemy_behavior")["hero_clearance"])
 	var plain := _enemy(hero.position + Vector2(edge, 0))

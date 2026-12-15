@@ -1563,6 +1563,10 @@
           "type": "number",
           "minimum": 0
         },
+        "contact_from_body": {
+          "type": "boolean",
+          "description": "True: an enemy's blows, its pressing on the Hero and the Hero's space are measured from the middle of its drawn body to the middle of the Hero's (Creature.contact_spot), so a tall creature reaches no farther below its feet than above them; a flyer in the air presses as it stands, not from fly_height further off. False: from feet to feet, flyers in the air pressing from fly_height further off."
+        },
         "hero_slow_limit": {
           "type": "object",
           "description": "Per difficulty id: the most enemies may slow the Hero, molasses (shove) and their abilities' slowing added up; Impossible+ keeps Impossible's. 1 (no limit) for a difficulty not listed.",

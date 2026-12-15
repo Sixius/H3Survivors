@@ -113,7 +113,7 @@ static func forget_rules() -> void:
 
 ## One step: walk toward the Hero, or strike when at the edge of the space round them.
 func update(creature: Creature, delta: float) -> void:
-	var to_hero := creature.target.position - creature.position
+	var to_hero := creature.contact_spot(creature.target) - creature.position
 	var velocity := Vector2.ZERO
 	if GameClock.now() < _retreat_until:
 		# Strike and return: away again, as far as its seconds take it.
@@ -220,7 +220,7 @@ func _start_hop(from: Vector2, to: Vector2, seconds: float, height: float) -> vo
 ## Touching the Hero, any creature strikes by contact, shooters too. True when
 ## it is that close.
 func bump(creature: Creature) -> bool:
-	if creature.position.distance_to(creature.target.position) > _reach(creature) + 1.0:
+	if creature.position.distance_to(creature.contact_spot(creature.target)) > _reach(creature) + 1.0:
 		return false
 	_attack_by_contact(creature)
 	return true
@@ -327,7 +327,7 @@ func _move(creature: Creature, velocity: Vector2, delta: float) -> void:
 		_blink_checked = true
 		_blink = Blink.new(creature.creature_id, creature.serial) if Blink.can(creature.sprite) else null
 	if _blink != null:
-		var limit := creature.position.distance_to(creature.target.position) - _reach(creature)
+		var limit := creature.position.distance_to(creature.contact_spot(creature.target)) - _reach(creature)
 		velocity = _blink.velocity(creature.sprite, velocity * (1.0 - waiting), limit, delta)
 		waiting = 0.0
 		# Not shoved along while fading in or out, or it would be seen to slide.
@@ -428,7 +428,7 @@ func _stop_climbing() -> void:
 
 # The point, pushed out to the edge of the Hero's space when it lies inside it.
 func _outside_hero(creature: Creature, at: Vector2) -> Vector2:
-	var from_hero := at - creature.target.position
+	var from_hero := at - creature.contact_spot(creature.target)
 	var closest := _reach(creature)
 	if from_hero.length() >= closest:
 		return at

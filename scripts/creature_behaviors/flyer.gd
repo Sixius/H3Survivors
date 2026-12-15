@@ -11,7 +11,7 @@ var _waiting := false
 # Lands near the Hero where there is room (else circles), takes off when the
 # Hero gets away, rises or sinks to its height, then moves as any creature.
 func update(creature: Creature, delta: float) -> void:
-	var distance := creature.position.distance_to(creature.target.position)
+	var distance := creature.position.distance_to(creature.contact_spot(creature.target))
 	var near: float = _reach(creature) + rules()["landing_distance"]
 	if GameClock.now() < creature.grounded_until:
 		_waiting = false

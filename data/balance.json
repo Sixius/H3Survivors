@@ -118,6 +118,7 @@
     "mountain_hop": { "from_distance": 700, "most_tiles": 8, "pace": 1.0, "least_seconds": 0.5, "height": 50, "retry_seconds": 0.5 },
     "hero_radius": 12,
     "hero_clearance": 22,
+    "contact_from_body": true,
     "shove": { "half_weight": 45, "per_defense": 0.05, "most_share": 0.6, "margin": 4, "straight": 0.7 },
     "hero_slow_limit": { "easy": 0.55, "normal": 0.55, "hard": 0.65, "expert": 0.72, "impossible": 0.8 },
     "collision": { "tick": 0.5, "share": 0.05, "margin": 3, "most": 8, "by_difficulty": { "easy": 0.1, "normal": 0.15, "hard": 0.6, "expert": 0.8, "impossible": 1.0 }, "per_plus": 0.05,
