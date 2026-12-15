@@ -580,6 +580,11 @@ func ask_prestige() -> void:
 			_ask(UIText.t(PRESTIGE_DONE) % SaveData.prestige(), Callable(), false)))
 
 
+## How many files that aren't the game's the Uninstall question names; the rest
+## are counted.
+const UNINSTALL_FOREIGN_SHOWN := 5
+
+
 ## Uninstall: says what goes, with a choice to keep the save and settings (Yes at
 ## first), then closes the game so Uninstall's step can remove it.
 func ask_uninstall() -> void:
@@ -588,10 +593,17 @@ func ask_uninstall() -> void:
 		_ask(why, Callable(), false)
 		return
 	var folder := Uninstall.install_folder()
-	var text := UIText.t("Uninstall H3 Survivors?\n\nWhen the game closes, its folder goes to the Recycle Bin, with the art imported from HoMM3 and the Desktop shortcut:\n%s") \
+	var text := UIText.t("Uninstall H3 Survivors?\n\nWhen the game closes, its files go to the Recycle Bin, with the art imported from HoMM3 and the Desktop shortcut:\n%s") \
 			% folder.replace("/", "\\")
 	if not Uninstall.playtest_inside(folder).is_empty():
 		text += "\n" + UIText.t("The playtest installed inside it goes too.")
+	var others := Uninstall.foreign(folder)
+	if not others.is_empty():
+		var shown: Array = others.slice(0, UNINSTALL_FOREIGN_SHOWN).map(func(path: String) -> String:
+			return path.trim_prefix(folder + "/").replace("/", "\\"))
+		if others.size() > UNINSTALL_FOREIGN_SHOWN:
+			shown.append(UIText.t("%d more") % (others.size() - UNINSTALL_FOREIGN_SHOWN))
+		text += "\n\n" + UIText.t("These aren't the game's, so they stay, with the folder: %s") % ", ".join(shown)
 	var keep := HommButton.new("", UIText.t("Keep your progress and settings for a later install; No sends them to the Recycle Bin too"))
 	keep.toggle_mode = true
 	keep.custom_minimum_size.x *= 1.5

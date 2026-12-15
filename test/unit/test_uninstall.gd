@@ -106,6 +106,45 @@ func test_the_script_gets_the_folder_and_the_user_data_only_when_not_kept() -> v
 	assert_eq(kept[kept.find("-Wait") + 1], str(OS.get_process_id()), "it waits for this game to close")
 
 
+func test_only_the_games_own_files_are_sent_away() -> void:
+	var folder := _fake_install("Game")
+	for own: String in ["save/save-0.4.json", "logs/godot.log", "imported/import_report.json", "imported-art-3.pck",
+			"LICENSE.txt", "override.cfg", "python/python.exe", "update/x.exe", "exports/runs.json"]:
+		_touch(folder.path_join(own))
+	for other: String in ["My notes.txt", "Screenshots/one.png", "H3 Survivors backup.exe"]:
+		_touch(folder.path_join(other))
+	var own_names: Array = Uninstall.own_paths(folder).map(func(path: String) -> String: return path.get_file())
+	for own: String in [GameFolder.EXE_NAME, GameFolder.MARKER, "save", "logs", "imported", "imported-art-3.pck",
+			"LICENSE.txt", "override.cfg", "python", "update", "exports"]:
+		assert_has(own_names, own, "the game's own")
+	assert_eq(Uninstall.foreign(folder), [folder.path_join("H3 Survivors backup.exe"), folder.path_join("My notes.txt"),
+			folder.path_join("Screenshots")], "the rest stays")
+	var list := Uninstall.list_text(folder).split("\n", false)
+	var cut := list.find(Uninstall.LIST_BREAK)
+	assert_eq(cut, Uninstall.own_paths(folder).size(), "the paths to send away, then the break")
+	assert_false(Array(list).slice(0, cut).has(folder.replace("/", "\\")), "never the install folder itself")
+	assert_eq(Array(list).slice(cut + 1), [folder.replace("/", "\\")], "which goes only once empty")
+
+
+func test_a_playtest_inside_is_gone_through_likewise() -> void:
+	var folder := _fake_install("Game")
+	var inside := _fake_install("Game/" + GameFolder.PLAYTEST_FOLDER)
+	_write(inside.path_join(GameFolder.MARKER), JSON.stringify({"version": "0.6.0.1", GameFolder.PLAYTEST_KEY: true}))
+	_touch(inside.path_join("save/save-0.4.json"))
+	_touch(inside.path_join("keep me.txt"))
+	assert_has(Uninstall.own_paths(folder), inside.path_join("save"))
+	assert_does_not_have(Uninstall.own_paths(folder), inside, "not the playtest's folder as a whole")
+	assert_eq(Uninstall.foreign(folder), [inside.path_join("keep me.txt")])
+	assert_eq(Uninstall.folders_to_empty(folder), [inside, folder], "the playtest's emptied first")
+
+
+func test_a_folder_named_like_the_games_elsewhere_is_not_its_own() -> void:
+	assert_true(Uninstall.is_own("SAVE"), "Windows ignores case")
+	assert_true(Uninstall.is_own("settings.json.bak"))
+	assert_false(Uninstall.is_own("savegames"))
+	assert_false(Uninstall.is_own("Heroes3.exe"))
+
+
 # A folder that looks like an install: its marker and exe.
 func _fake_install(folder_name: String, saves_outside := false) -> String:
 	var folder := _base.path_join(folder_name)

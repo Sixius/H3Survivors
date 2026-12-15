@@ -2,24 +2,45 @@ class_name Uninstall
 extends RefCounted
 ## Takes the installed game off this computer (Options' Uninstall, on the main
 ## menu of an installed game). Once the game has closed, a PowerShell script
-## (SCRIPT_PS1) moves its install folder to the Recycle Bin, with all it holds (the
-## game, the art imported from HoMM3, the importer, the licences, a playtest
-## installed inside it), and deletes the Desktop shortcuts that point into it.
-## The save and settings are kept in the user folder, where a new install finds
-## them, unless the player asks to remove them too; then the user folder goes to
-## the Recycle Bin as well (only its PLAYTEST_FOLDER for the playtest).
-## Nothing else is touched, and never a HoMM3 folder.
+## (SCRIPT_PS1) moves the game's own files and folders in its install folder to
+## the Recycle Bin (OWN_NAMES: the game, the art imported from HoMM3, the importer,
+## the licences, the logs, a playtest installed inside it, likewise), deletes the
+## Desktop shortcuts that point into it, and then removes the install folder only
+## if nothing else is left in it. Anything else found there (foreign()) stays, and
+## the Uninstall question names it. The save and settings are kept in the user
+## folder, where a new install finds them, unless the player asks to remove them
+## too; then the user folder goes to the Recycle Bin as well (only its
+## PLAYTEST_FOLDER for the playtest). Never a HoMM3 folder.
 
 ## Written to the system's temporary folder, since the user folder may go.
 const SCRIPT_NAME := "h3survivors_uninstall.ps1"
-const SCRIPT_PS1 := """param([int]$Wait, [string]$Folder, [string]$UserData = '')
+## Beside SCRIPT_NAME: the paths to send to the Recycle Bin, one a line, then a
+## line "--", then the folders to remove if empty, innermost first.
+const LIST_NAME := "h3survivors_uninstall.txt"
+const LIST_BREAK := "--"
+const SCRIPT_PS1 := """param([int]$Wait, [string]$Folder, [string]$List, [string]$UserData = '')
 Add-Type -AssemblyName Microsoft.VisualBasic
 Wait-Process -Id $Wait -Timeout 120 -ErrorAction SilentlyContinue
 function Send-ToBin([string]$Path) {
 	for ($i = 0; $i -lt 20 -and (Test-Path -LiteralPath $Path); $i++) {
-		try { [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteDirectory($Path, 'OnlyErrorDialogs', 'SendToRecycleBin') }
+		try {
+			if (Test-Path -LiteralPath $Path -PathType Container) {
+				[Microsoft.VisualBasic.FileIO.FileSystem]::DeleteDirectory($Path, 'OnlyErrorDialogs', 'SendToRecycleBin')
+			} else {
+				[Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile($Path, 'OnlyErrorDialogs', 'SendToRecycleBin')
+			}
+		}
 		catch { Start-Sleep -Milliseconds 500 }
 	}
+}
+$recycle = @()
+$empty = @()
+$past = $false
+foreach ($line in @(Get-Content -LiteralPath $List -Encoding UTF8)) {
+	if ($line -eq '""" + LIST_BREAK + """') { $past = $true }
+	elseif (-not $line) { }
+	elseif ($past) { $empty += $line }
+	else { $recycle += $line }
 }
 $shell = New-Object -ComObject WScript.Shell
 foreach ($place in @([Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('CommonDesktopDirectory'))) {
@@ -30,9 +51,31 @@ foreach ($place in @([Environment]::GetFolderPath('Desktop'), [Environment]::Get
 		}
 	}
 }
-Send-ToBin $Folder
+# Only paths inside the install folder; nothing when the list was cut short.
+if ($past) {
+	foreach ($path in $recycle) {
+		if ($path.StartsWith($Folder + '\\', [StringComparison]::OrdinalIgnoreCase)) { Send-ToBin $path }
+	}
+	foreach ($path in $empty) {
+		if ((Test-Path -LiteralPath $path -PathType Container) -and -not (Get-ChildItem -LiteralPath $path -Force)) {
+			Remove-Item -LiteralPath $path -ErrorAction SilentlyContinue
+		}
+	}
+}
+Remove-Item -LiteralPath $List -ErrorAction SilentlyContinue
 if ($UserData) { Send-ToBin $UserData }
 """
+## The game's own files and folders in an install folder, as names to match
+## (case ignored, * for any run of characters). A playtest installed inside
+## (PLAYTEST_FOLDER) is gone through likewise.
+const OWN_NAMES: Array[String] = [
+	GameFolder.EXE_NAME, GameFolder.EXE_NAME + ".part", GameFolder.MARKER, GameFolder.SHORTCUT_ICON,
+	"LICENSE.txt", "THIRD-PARTY.txt", GameLogs.OVERRIDE, "logs", "save", "update", "exports",
+	"importer", "python", "imported", "imported-*", "import_progress.json", "import_previous.json",
+	"import_report.json",
+	# The save's files lay loose here up to game 0.5.7, before SAVE_FOLDER.
+	"save-0.4.json*", "settings.json*", "game.lock", "backups",
+]
 ## In the kept saves' SAVE_FOLDER: what was there before the install's saves were
 ## copied over it, replaced at each uninstall.
 const BEFORE_FOLDER := "before-uninstall/"
@@ -96,12 +139,53 @@ static func user_data() -> String:
 	return data.path_join(GameFolder.PLAYTEST_FOLDER) if GameFolder.playtest else data
 
 
+## Whether a name in an install folder is one of the game's own (OWN_NAMES).
+static func is_own(file_name: String) -> bool:
+	return OWN_NAMES.any(func(own: String) -> bool: return file_name.matchn(own))
+
+
+## The game's own files and folders in the install folder, as whole paths: those
+## the script sends to the Recycle Bin. A playtest inside counts by its own.
+static func own_paths(folder: String) -> Array[String]:
+	return _paths(folder, true)
+
+
+## What else lies in the install folder (and in a playtest inside it), as whole
+## paths: kept by Uninstall, and named before it starts.
+static func foreign(folder: String) -> Array[String]:
+	return _paths(folder, false)
+
+
+## The folders the script removes once emptied, innermost first: a playtest's
+## inside, then the install folder.
+static func folders_to_empty(folder: String) -> Array[String]:
+	var result: Array[String] = []
+	var inside := playtest_inside(folder)
+	if not inside.is_empty():
+		result.append(inside)
+	result.append(GameFolder.clean(folder))
+	return result
+
+
+## The script's list file: own_paths(), LIST_BREAK, folders_to_empty(), with
+## Windows' backslashes.
+static func list_text(folder: String) -> String:
+	var lines: Array[String] = []
+	for path in own_paths(folder):
+		lines.append(path.replace("/", "\\"))
+	lines.append(LIST_BREAK)
+	for path in folders_to_empty(folder):
+		lines.append(path.replace("/", "\\"))
+	return "\n".join(lines) + "\n"
+
+
 ## The script's arguments for the install folder; -UserData only when the saves
 ## aren't kept (PowerShell refuses an empty one).
 static func arguments(script: String, folder: String, keep: bool) -> PackedStringArray:
 	var args := PackedStringArray(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden",
 			"-File", script.replace("/", "\\"), "-Wait", str(OS.get_process_id()),
-			"-Folder", GameFolder.clean(folder).replace("/", "\\")])
+			"-Folder", GameFolder.clean(folder).replace("/", "\\"),
+			"-List", script.get_base_dir().path_join(LIST_NAME).replace("/", "\\")])
 	if not keep:
 		args.append_array(["-UserData", user_data().replace("/", "\\")])
 	return args
@@ -128,6 +212,11 @@ static func start(keep: bool) -> String:
 		return UIText.t("Windows didn't let the game write its uninstall step.")
 	file.store_string(SCRIPT_PS1)
 	file.close()
+	var list := FileAccess.open(temp.path_join(LIST_NAME), FileAccess.WRITE)
+	if list == null:
+		return UIText.t("Windows didn't let the game write its uninstall step.")
+	list.store_string(list_text(folder))
+	list.close()
 	# Forgotten, so the kept user folder never names the removed install.
 	GameFolder.set_last_value("folder", "")
 	if OS.create_process("powershell", arguments(script_path, folder, keep)) <= 0:
@@ -141,13 +230,32 @@ static func describe() -> String:
 	if not why.is_empty():
 		return why
 	var folder := install_folder()
-	var lines: Array[String] = ["Would send to the Recycle Bin: %s" % folder]
-	if not playtest_inside(folder).is_empty():
-		lines.append("  with the playtest inside it: %s" % playtest_inside(folder))
+	var lines: Array[String] = ["Would send to the Recycle Bin, from %s:" % folder]
+	for path in own_paths(folder):
+		lines.append("  " + path.trim_prefix(folder + "/"))
+	var others := foreign(folder)
+	lines.append("Would keep (not the game's): %s" % (", ".join(others.map(func(path: String) -> String:
+			return path.trim_prefix(folder + "/"))) if not others.is_empty() else "nothing; the folder goes too"))
 	lines.append("Saves %s; kept in %s, or with 'remove them' %s goes too" % [
 			"outside the install" if GameFolder.keeps_saves_outside(folder) else "inside the install",
 			ProjectSettings.globalize_path(kept_saves()), user_data()])
 	return "\n".join(lines)
+
+
+# The own (or else the foreign) entries of the folder and of a playtest inside it.
+static func _paths(folder: String, own: bool) -> Array[String]:
+	folder = GameFolder.clean(folder)
+	var inside := playtest_inside(folder)
+	var result: Array[String] = []
+	var names := Array(DirAccess.get_files_at(folder)) + Array(DirAccess.get_directories_at(folder))
+	names.sort()
+	for file_name: String in names:
+		var path := folder.path_join(file_name)
+		if path == inside:
+			result.append_array(_paths(inside, own))
+		elif is_own(file_name) == own:
+			result.append(path)
+	return result
 
 
 # Copies a folder and all below it, replacing files of the same name.
