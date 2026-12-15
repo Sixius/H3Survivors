@@ -28,9 +28,10 @@ extends Node
 ## has shown (New Game's Artifacts button says "(new)" for the rest); 18 the
 ## Secondary Hero chosen for each Hero and whether they join the run (Ultimate
 ## Heroes); 19 the difficulties opened (balance.json's locked ones start shut);
-## 22 the highest Impossible+ tier each Hero has won on.
+## 22 the highest Impossible+ tier each Hero has won on; 23 lets a high score
+## keep its run's end screen ("review"), which older ones lack.
 ## Older saves are carried over (see _migrate).
-const VERSION := 22
+const VERSION := 23
 const MIGRATES_FROM := 4
 ## How many artifact presets each Town has.
 const ARTIFACT_PRESETS := 3
@@ -551,7 +552,7 @@ func _read_save(file_path: String) -> String:
 		_plus_won[hero_id] = int(plus_won[hero_id])
 	_research = research
 	_favored_skills = favored
-	_recent_runs = recent.map(_whole_numbers)
+	_recent_runs = recent.map(whole_numbers)
 	_last_siege_town = last_siege
 	_notices_seen = seen
 	_last_town = last_town
@@ -700,6 +701,9 @@ func _migrate(data: Dictionary) -> Dictionary:
 		# from tier 0 again, as after a Victory on Impossible.
 		result["plus_won"] = {}
 		result["version"] = 22.0
+	if int(result["version"]) == 22:
+		# Older high scores keep no review: their rows open nothing.
+		result["version"] = 23.0
 	return result
 
 
@@ -1690,9 +1694,12 @@ static func is_record(game_version: String) -> bool:
 
 
 ## Records a finished run in the high scores, keeps them best first and drops
-## those past balance.json's high_scores_kept.
+## those past balance.json's high_scores_kept. review: what the run's end screen
+## shows (its stats without the run log, with the Hero's build as "end"), so
+## the High Scores can open it again; {} for none.
 func add_high_score(hero_id: String, days: int, creatures_defeated: int, run_seed: int,
-		victory := false, goal := "", score := -1, retreat := false, secondary_hero := "", difficulty := "") -> void:
+		victory := false, goal := "", score := -1, retreat := false, secondary_hero := "", difficulty := "",
+		review := {}) -> void:
 	var entry := {
 		"hero": hero_id,
 		"days": days,
@@ -1712,6 +1719,8 @@ func add_high_score(hero_id: String, days: int, creatures_defeated: int, run_see
 		entry["secondary_hero"] = secondary_hero
 	if not difficulty.is_empty():
 		entry["difficulty"] = difficulty
+	if not review.is_empty():
+		entry["review"] = review.duplicate(true)
 	_high_scores.append(entry)
 	_high_scores.sort_custom(_is_better)
 	var kept: Variant = JsonFile.load_field(BALANCE_PATH, "high_scores_kept")
@@ -1735,18 +1744,18 @@ func add_recent_run(stats: Dictionary) -> void:
 	save()
 
 
-# JSON keeps every number as a float: whole ones come back as ints, as the run
-# had them, so the screens show "24", not "24.0".
-static func _whole_numbers(value: Variant) -> Variant:
+## JSON keeps every number as a float: whole ones come back as ints, as the run
+## had them, so the screens show "24", not "24.0".
+static func whole_numbers(value: Variant) -> Variant:
 	if value is float and is_equal_approx(value, roundf(value)) and absf(value) < 1e15:
 		return int(value)
 	if value is Dictionary:
 		var result := {}
 		for key: Variant in value:
-			result[key] = _whole_numbers(value[key])
+			result[key] = whole_numbers(value[key])
 		return result
 	if value is Array:
-		return value.map(_whole_numbers)
+		return value.map(whole_numbers)
 	return value
 
 

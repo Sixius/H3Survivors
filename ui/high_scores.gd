@@ -24,6 +24,9 @@ const PAIR_OFFSET := Vector2(-13, 4)
 const PAIR_GAP := 3.0
 const EXIT := Rect2(726, 345, 42, 200)
 const RECENT_RUNS := preload("res://ui/recent_runs.gd")
+## Where a row can be clicked to see its run again: left edge, width, and above
+## and below the row's top.
+const ROW_SPOT := [80.0, 640.0, -8.0, 36.0]
 ## The empty black panel at the top left, a button standing on end there as
 ## HoMM3's are.
 const RECENT := Rect2(30, 112, 42, 203)
@@ -32,6 +35,11 @@ const EXPORT := Rect2(30, 345, 42, 200)
 
 ## What each row says, for tests.
 var rows: Array = []
+## For tests: row index -> its spot, for rows that kept their run (SaveData's
+## "review", since save version 23).
+var row_spots: Dictionary = {}
+## A row's run screen while open, else null.
+var review: Control
 var back_button: HommButton
 var recent_button: HommButton
 ## The Recent Runs list while open, else null.
@@ -78,6 +86,10 @@ func _ready() -> void:
 			_portrait(window, str(entry["hero"]), Rect2(at + PAIR_OFFSET, PAIR_SIZE))
 			_portrait(window, secondary, Rect2(at + PAIR_OFFSET + Vector2(PAIR_SIZE.x + PAIR_GAP, 0), PAIR_SIZE))
 		rows.append(cells)
+		var kept: Variant = entry.get("review")
+		if kept is Dictionary and not (kept as Dictionary).is_empty():
+			row_spots[i] = window.hotspot(Rect2(ROW_SPOT[0], top + ROW_SPOT[2], ROW_SPOT[1], ROW_SPOT[3]),
+					UIText.t("See how this run went"), open_review.bind(kept, i))
 
 	back_button = window.image_button(ART + "/exit", "Back", EXIT, UIText.t("Return to the main menu"))
 	back_button.pressed.connect(func() -> void: closed.emit())
@@ -97,6 +109,24 @@ func _ready() -> void:
 			OS.shell_show_in_file_manager(ProjectSettings.globalize_path(file_path)))
 	window.add_child(export_button)
 	back_button.grab_focus()
+
+
+## A row's run's Defeat or Victory screen (its review), over this screen.
+func open_review(kept: Dictionary, index := -1) -> Control:
+	if review != null:
+		return review
+	review = (RECENT_RUNS.VICTORY if kept.get("victory", false) else RECENT_RUNS.DEFEAT).instantiate()
+	review.stats = SaveData.whole_numbers(kept)
+	review.review = true
+	review.top_level = true
+	review.closed.connect(func() -> void:
+		review.queue_free()
+		review = null
+		if row_spots.has(index):
+			row_spots[index].grab_focus())
+	add_child(review)
+	review.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	return review
 
 
 ## The last runs, over this screen.
@@ -202,7 +232,7 @@ static func _result(entry: Dictionary) -> String:
 # Escape closes the export notice first, then the screen; Recent Runs handles
 # its own.
 func _unhandled_input(event: InputEvent) -> void:
-	if recent_runs != null:
+	if recent_runs != null or review != null:
 		return
 	if event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()

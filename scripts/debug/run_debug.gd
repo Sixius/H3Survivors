@@ -3,6 +3,9 @@ extends Node
 ## The run's debug console commands and overlay lines. A child of the Run, so
 ## its commands end with the run.
 
+## How far from the Hero the hitboxes command draws enemies.
+const HITBOX_CREATURES := 700.0
+
 var run: Run
 ## The hitboxes command's drawing, while it is on.
 var _hitboxes: Node2D = null
@@ -306,7 +309,7 @@ func _command_hitboxes() -> String:
 	_hitboxes.draw.connect(_draw_hitboxes)
 	run.add_child(_hitboxes)
 	set_process(true)
-	return "hitboxes on: places yellow, the Hero blue"
+	return "hitboxes on: places yellow, the Hero blue; enemies near: body orange, where their blow reaches the Hero's feet red"
 
 
 # The hitboxes command's picture.
@@ -325,6 +328,15 @@ func _draw_hitboxes() -> void:
 		# The whole body, faint: the part above the touch box doesn't count.
 		_hitboxes.draw_rect(run.hero.body_box(), Color(1.0, 1.0, 1.0, 0.4), false, 1.0)
 		_hitboxes.draw_circle(run.hero.position, 2.0, Color.WHITE)
+		# Each enemy near: its body (radius) and how near the Hero's feet must
+		# come for its blow, both round its feet (CreatureBehavior's reach).
+		var rules := CreatureBehavior.rules()
+		for creature: Creature in SpatialGrid.in_radius(run.hero.position, HITBOX_CREATURES):
+			var reach: float = creature.radius + float(rules["hero_clearance"]) + creature.ability_reach \
+					+ (float(rules["fly_height"]) if creature.airborne else 0.0)
+			_hitboxes.draw_arc(creature.position, reach, 0.0, TAU, 48, Color(1.0, 0.2, 0.2, 0.7), 1.0)
+			_hitboxes.draw_arc(creature.position, creature.radius, 0.0, TAU, 32, Color(1.0, 0.6, 0.1), 1.0)
+			_hitboxes.draw_circle(creature.position, 2.0, Color(1.0, 0.6, 0.1))
 
 
 # Puts a map place of that id just to the Hero's right.

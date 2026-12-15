@@ -10,6 +10,10 @@ signal closed
 
 const STATISTICS := preload("res://ui/statistics.gd")
 const CREATURES_PATH := "res://data/creatures_h3.json"
+## Pictures in each row of the Hero page.
+const HERO_COLUMNS := 6
+## The Hero page's pictures' box.
+const HERO_ICON := Vector2(44, 44)
 ## Rows the Damage dealt table shows before it scrolls.
 const DAMAGE_ROWS := 8
 ## Rows it keeps at the least when the window would be taller than its room.
@@ -321,7 +325,8 @@ func mine_bonus_table() -> PanelContainer:
 func damage_tabs() -> Control:
 	var pages: Array[Control] = []
 	var titles: Array[String] = []
-	for page: Array in [[damage_table(), UIText.t("Damage dealt")], [taken_table(), UIText.t("Damage taken")]]:
+	for page: Array in [[damage_table(), UIText.t("Damage dealt")], [taken_table(), UIText.t("Damage taken")],
+			[hero_page(), UIText.t("Hero")]]:
 		if page[0] != null:
 			pages.append(page[0])
 			titles.append(page[1])
@@ -349,6 +354,101 @@ func damage_tabs() -> Control:
 		column.add_child(pages[i])
 	column.set_meta("pages", pages)
 	return column
+
+
+## The Hero's build when the run ended (the run log's "end", or a high score's
+## review's): primary skills, secondary skills, spells and the artifacts worn,
+## each right-clickable for its card. Null for a run kept before the log had it.
+func hero_page() -> PanelContainer:
+	var log: Variant = stats.get("log")
+	var build: Variant = stats.get("end", log.get("end") if log is Dictionary else null)
+	if not build is Dictionary or (build as Dictionary).is_empty():
+		return null
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", UIKit.size("separation"))
+	var title := Label.new()
+	title.name = "Title"
+	title.text = UIText.t("Hero")
+	title.theme_type_variation = &"HommHeading"
+	column.add_child(title)
+	var primary: Dictionary = build.get("primary_skills", {})
+	var entries: Array = []
+	for id: String in InfoCards.PRIMARY:
+		if primary.has(id):
+			var value := int(primary[id])
+			entries.append(["ui/primary/" + id, "%s\n%d" % [InfoCards.PRIMARY[id][0], value],
+					func() -> Control: return InfoCards.primary(id, value)])
+	_hero_section(column, UIText.t("Primary Skills"), entries)
+	entries = []
+	var skills: Dictionary = build.get("skills", {})
+	for id: String in skills:
+		var level := clampi(int(skills[id]), 1, LevelUpPool.LEVEL_NAMES.size())
+		entries.append(["skill/" + id + LevelUpPool.SKILL_ICON_SUFFIXES[level - 1],
+				"%s\n%s" % [LevelUpPool.LEVEL_NAMES[level - 1], SkillManager.find(id).get("name", id.capitalize())],
+				func() -> Control: return InfoCards.skill(id, level)])
+	_hero_section(column, UIText.t("Secondary Skills"), entries)
+	entries = []
+	var spells: Dictionary = build.get("spells", {})
+	for id: String in spells:
+		var level := clampi(int(spells[id]), 1, LevelUpPool.LEVEL_NAMES.size())
+		entries.append(["spell/" + id,
+				"%s\n%s" % [LevelUpPool.LEVEL_NAMES[level - 1], SpellData.find(id).get("name", id.capitalize())],
+				func() -> Control: return InfoCards.spell(id, level)])
+	_hero_section(column, UIText.t("Spells"), entries)
+	entries = []
+	for id: String in build.get("artifacts", []):
+		entries.append(["artifact/" + id, InfoCards.artifact_title(id), func() -> Control: return InfoCards.artifact(id)])
+	_hero_section(column, UIText.t("Artifacts"), entries)
+	# Many spells make it long: it scrolls as the damage tables do (_fit_height).
+	var scroll := ScrollContainer.new()
+	scroll.name = "Scroll"
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.add_child(column)
+	var panel := PanelContainer.new()
+	panel.theme_type_variation = &"HommPanel"
+	panel.add_child(scroll)
+	return panel
+
+
+# A heading and its pictures in rows, each with its words under it and its card
+# on right-click; entries are [art id, caption, card]. Nothing for none.
+func _hero_section(column: VBoxContainer, heading: String, entries: Array) -> void:
+	if entries.is_empty():
+		return
+	var title := Label.new()
+	title.text = heading
+	title.theme_type_variation = &"HommHeading"
+	column.add_child(title)
+	var grid := GridContainer.new()
+	grid.columns = mini(entries.size(), HERO_COLUMNS)
+	grid.add_theme_constant_override("h_separation", UIKit.size("separation"))
+	grid.add_theme_constant_override("v_separation", UIKit.size("separation"))
+	for entry: Array in entries:
+		var cell := VBoxContainer.new()
+		cell.add_theme_constant_override("separation", 0)
+		cell.mouse_filter = Control.MOUSE_FILTER_STOP
+		var picture := TextureRect.new()
+		picture.custom_minimum_size = HERO_ICON
+		picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if AssetDB.has_texture(entry[0]):
+			picture.texture = AssetDB.get_texture(entry[0])
+		cell.add_child(picture)
+		var caption := Label.new()
+		caption.text = entry[1]
+		caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		cell.add_child(caption)
+		InfoPopup.attach(cell, entry[2])
+		grid.add_child(cell)
+	# Every cell as wide as the widest, so the pictures stand evenly apart.
+	var widest := 0.0
+	for cell: Control in grid.get_children():
+		widest = maxf(widest, cell.get_combined_minimum_size().x)
+	for cell: Control in grid.get_children():
+		cell.custom_minimum_size.x = widest
+	column.add_child(grid)
 
 
 ## Damage the Hero took, one row per enemy creature (or the moat, mines and the

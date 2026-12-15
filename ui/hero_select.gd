@@ -16,8 +16,10 @@ const BLACKSMITH := preload("res://ui/blacksmith_window.gd")
 const MAGE_GUILD := preload("res://ui/mage_guild_window.gd")
 const FAVORED_SKILL := preload("res://ui/favored_skill_window.gd")
 const BLACKSMITH_ID := "blacksmith"
+const NO_GOAL_QUESTION := "No victory goal is picked in the Tavern. Begin without one?"
 const ARTIFACTS_CAPTION := "Artifacts"
-const ARTIFACTS_NEW := "Artifacts (new)"
+## "new" in gold (GoldWords).
+const ARTIFACTS_NEW := "Artifacts ({new})"
 const ART := "ui/lobby"
 const TAVERN_ART := "ui/map_object/tavern"
 ## How far the map's Tavern stands over the bonus box, above and below; it is
@@ -175,6 +177,8 @@ var plus_label: Label
 var plus_notice: HommDialog
 ## The one-time notice that Ultimate took the Grail buildings away, while it is open.
 var crumbled_notice: HommDialog
+## Asks whether to begin with no Tavern goal picked, while open (_begin).
+var goal_question: HommDialog
 var plus_up: HommButton
 var plus_down: HommButton
 var begin_button: HommButton
@@ -1039,12 +1043,31 @@ func _build_buttons() -> void:
 	favored_button.pressed.connect(open_favored_skill)
 	_show_town_buttons()
 	begin_button = _window.image_button(ART + "/begin", "Begin", BEGIN, UIText.t("Begin the run with this Hero"))
-	begin_button.pressed.connect(func() -> void:
-		Settings.last_hero = selected_id
-		Settings.last_hero_random = random_hero
-		begin_requested.emit(starting_hero()))
+	begin_button.pressed.connect(_begin)
 	back_button = _window.image_button(ART + "/back", "Back", BACK, UIText.t("Return to the main menu"))
 	back_button.pressed.connect(func() -> void: closed.emit())
+
+
+## Begin: starts the run, or first asks while the Hero's Town has a Tavern but
+## no victory goal is picked there (goal_question holds the box while open).
+func _begin() -> void:
+	if goal_question != null:
+		return
+	var town_id := _town_of(selected_id)
+	if town_id.is_empty() or not TownRules.is_built(town_id, TavernGoals.BUILDING) or not TavernGoals.chosen().is_empty():
+		_start()
+		return
+	goal_question = HommDialog.new("", UIText.t(NO_GOAL_QUESTION))
+	goal_question.start_on_cancel = true
+	goal_question.confirmed.connect(_start)
+	goal_question.tree_exited.connect(func() -> void: goal_question = null)
+	add_child(goal_question)
+
+
+func _start() -> void:
+	Settings.last_hero = selected_id
+	Settings.last_hero_random = random_hero
+	begin_requested.emit(starting_hero())
 
 
 ## The Hero Begin starts the run with: the chosen one, or with random_hero one
@@ -1259,6 +1282,8 @@ func _set_caption(button: HommButton, text: String) -> void:
 		for child in button.get_children():
 			if child is Label:
 				child.text = text
+				# Braces turn gold only on a label being looked at (GoldWords).
+				GoldWords.check(child)
 	else:
 		button.text = text
 

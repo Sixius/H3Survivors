@@ -261,9 +261,25 @@ func _test_save_data() -> void:
 	var recent: Array = save.recent_runs()
 	_check(recent.size() == 15 and recent[0]["days"] == 16 and recent[0]["days"] is int
 			and recent[0]["history"][0]["creatures"] == 2, "recent runs are kept, newest first, graphs and all")
+	var end := {"primary_skills": {"attack": 3, "defense": 2, "spell_power": 1, "knowledge": 1},
+			"skills": {"wisdom": 2}, "spells": {"magic_arrow": 1}, "artifacts": []}
+	var review_kept: Dictionary = load("res://scripts/run.gd").high_score_review({"hero": "sandro", "days": 99, "level": 5,
+			"victory": true, "history": [], "log": {"end": end, "game_version": "x"}})
+	save.add_high_score("sandro", 99, 999, 1, true, "", -1, false, "", "", review_kept)
+	save.load_save()
+	_check(not save.high_scores()[0]["review"].has("log") and int(save.high_scores()[0]["review"]["end"]["skills"]["wisdom"]) == 2
+			and save.high_scores()[1].get("review") == null, "a high score keeps its run's end screen, not its log")
 	var board: Control = load("res://ui/high_scores.tscn").instantiate()
 	root.add_child(board)
 	await _frames(1)
+	_check(board.row_spots.keys() == [0], "only a row that kept its run can be opened")
+	board.row_spots[0].pressed.emit()
+	await _frames(1)
+	_check(board.review != null and board.review.review and board.review.hero_page() != null,
+			"a row opens its run's screen, with the Hero's build")
+	board.review.closed.emit()
+	await _frames(1)
+	_check(board.review == null, "and Back returns to the high scores")
 	board.recent_button.pressed.emit()
 	var listed: Control = board.recent_runs
 	_check(listed != null and listed.run_buttons.size() == 15, "the high scores open the recent runs")

@@ -81,6 +81,7 @@ Names only. Parameters, types and behaviour are in the code: grep the script bef
 - `tools/run_logs.py`'s merged file (read by `tools/run_report.py` and `test/test_run_logs.py`): RunExport's shape plus `merged` ("run_logs"; such a file is never merged again), `players`, `from`; each run's `player` and `export`, each High Score's `player`, `progress` by player
 - `MapObjectManager`: signal `wished`
 - High score fields `secondary_hero` and `difficulty` (`SaveData.add_high_score`'s `secondary_hero`, `difficulty`); `ui/high_scores.gd`: `hero_name`, rows' `Secondary`
+- High score field `review` (`SaveData.add_high_score`'s `review`, `Run.high_score_review`, its key `end`), `SaveData.whole_numbers`; `ui/high_scores.gd`: `row_spots`, `open_review`, `review`; end screen `hero_page`; New Game `goal_question`
 - `Ally`: `holds_for_shots`; `Blink`: `fuzz` (balance.json `blink.fuzz`)
 - `Ballista`: `side`, `aim_tilt`; balance.json `skills.ballista.side_delay`, `aim`
 - `FeelEffects.stat_changed`; `Ally.shoot_range`; `AllyManager.shots_at`; `FieldCatapult.ballista`; `MoraleLuck.UNCAPPED`; `ArtifactDrops.spawn` (optional `toward`); `AudioDB.play_jingle` (optional `on_effects`); balance.json `allies.shot_at_penalty`, `skills.ballista` `rolling_speed`, `flip_speed`, `aim.rolling_share`, `aim.turn_margin`, `skills.field_catapult.keep_apart`; feel.json `stat_change`

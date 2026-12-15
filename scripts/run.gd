@@ -1454,6 +1454,17 @@ func _ride_through_portal(town_id: String) -> void:
 	_end_run.call_deferred("retreat")
 
 
+## What a high score keeps of a run's stats to show its end screen again: all
+## but the run log, of which only the Hero's build at the end ("end").
+static func high_score_review(stats: Dictionary) -> Dictionary:
+	var review := stats.duplicate(true)
+	var log: Variant = review.get("log")
+	review.erase("log")
+	if log is Dictionary and log.get("end") is Dictionary:
+		review["end"] = log["end"]
+	return review
+
+
 ## "defeat", "victory" or "retreat" (Town Portal's Tactical retreat, neither of
 ## the two): stops the game, records the run and shows how it went.
 ## Only the first ending counts.
@@ -1532,13 +1543,14 @@ func _end_run(result: String) -> void:
 		SaveData.add_difficulty_won(Settings.difficulty)
 		if Settings.difficulty == "impossible":
 			SaveData.add_plus_won(hero.hero_id, tier)
-	SaveData.add_high_score(hero.hero_id, days, _creatures_defeated, Rng.current_seed, won,
-			victory_goal.goal.get("name", ""), score, retreat, hero.secondary_id, difficulty_name)
 	# For the end screen's Damage taken.
 	stats["damage_taken"] = HurtTally.taken.duplicate(true)
 	stats["healed"] = HurtTally.healed.duplicate()
+	var kept := stats.merged({"victory": won, "difficulty": difficulty_name})
+	SaveData.add_high_score(hero.hero_id, days, _creatures_defeated, Rng.current_seed, won,
+			victory_goal.goal.get("name", ""), score, retreat, hero.secondary_id, difficulty_name, high_score_review(kept))
 	# Kept for the High Scores' Recent Runs, graphs and all.
-	SaveData.add_recent_run(stats.merged({"victory": won, "difficulty": difficulty_name}))
+	SaveData.add_recent_run(kept)
 	TavernGoals.finish_run()
 	Events.run_ended.emit(result, stats)
 	_end_screen = (VICTORY if won else DEFEAT).instantiate()

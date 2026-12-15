@@ -397,11 +397,11 @@ func _test_tavern() -> void:
 	var caption := func() -> String:
 		var found: Array = lobby.artifacts_button.find_children("*", "Label", true, false)
 		return found[0].text if not found.is_empty() else lobby.artifacts_button.text
-	_check(String(caption.call()).contains("(new)"), "a new artifact marks the Artifacts button (new)")
+	_check(String(caption.call()).contains("{new}"), "a new artifact marks the Artifacts button (new)")
 	var looked: Control = lobby.open_artifacts()
 	looked.closed.emit()
 	await _frames(1)
-	_check(not String(caption.call()).contains("(new)") and not save.has_unseen_artifacts("castle"),
+	_check(not String(caption.call()).contains("{new}") and not save.has_unseen_artifacts("castle"),
 			"seen in the Artifacts screen, it is new no more")
 	_check(lobby.starting_hero() == "adelaide", "without Random Hero the chosen Hero begins")
 	lobby_tavern = lobby.open_tavern()
@@ -414,6 +414,23 @@ func _test_tavern() -> void:
 	_check(lobby.random_hero and lobby.starting_hero() in castle_heroes,
 			"with Random Hero a Hero of the same Town begins")
 	lobby.random_hero = false
+	var begun: Array = []
+	lobby.begin_requested.connect(func(id: String) -> void: begun.append(id))
+	lobby.begin_button.pressed.emit()
+	_check(begun == ["adelaide"] and lobby.goal_question == null, "with a goal picked Begin begins at once")
+	var picked: Dictionary = save.tavern_goal()
+	save.set_tavern_goal("", "instead")
+	lobby.begin_button.pressed.emit()
+	_check(begun.size() == 1 and lobby.goal_question != null,
+			"a Tavern with no goal picked: Begin asks first")
+	lobby.goal_question.cancel_button.pressed.emit()
+	await _frames(1)
+	_check(begun.size() == 1 and lobby.goal_question == null, "Cancel stays in New Game")
+	lobby.begin_button.pressed.emit()
+	lobby.goal_question.ok_button.pressed.emit()
+	await _frames(1)
+	_check(begun == ["adelaide", "adelaide"], "OK begins without a goal")
+	save.set_tavern_goal(String(picked.get("goal", "")), String(picked.get("mode", "instead")))
 	lobby.select("sandro")
 	_check(lobby.tavern_button.disabled and lobby.tavern_button.hint.contains("Necropolis")
 			and lobby.open_tavern() == null, "Necropolis has no Tavern: Visit Tavern is greyed")
