@@ -4,11 +4,13 @@
     "version": "Raise it after editing, so the game offers to import again.",
     "player_color": "Art with \"player_color\": 0 is in the first player's colour (red). The importer also makes it for players 1 to 7 (blue, tan, green, orange, purple, teal, pink) as <id>_player<n>, which the game shows for Settings.player_color. Another number (the lobby's blue frame) is made in that colour only. The Hero's crest has a frame per player, listed by hand."
   },
-  "version": 128,
+  "version": 131,
 
   "install": {
     "candidates": [
       "{repo}/../Heroes of Might and Magic 3 Complete",
+      "{repo}/../reference/Heroes of Might and Magic 3 Complete",
+      "{repo}/../../reference/Heroes of Might and Magic 3 Complete",
       "C:/GOG Games/Heroes of Might and Magic 3 Complete",
       "C:/GOG Games/HoMM 3 Complete",
       "C:/Program Files (x86)/GOG Galaxy/Games/Heroes of Might and Magic 3 Complete",
@@ -175,7 +177,7 @@
         "diamond_golem": {"def": "cdgole.def", "sound": "dglm"},
         "gold_golem": {"def": "cggole.def", "sound": "gglm"},
         "rogue": {"def": "crogue.def", "sound": "rogu"},
-        "sharpshooter": {"def": "csharp.def", "launch_row": 167}
+        "sharpshooter": {"def": "csharp.def", "sound": "hcrs", "launch_row": 167}
       }
     },
     {

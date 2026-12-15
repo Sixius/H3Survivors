@@ -1,6 +1,6 @@
 # Separate folder per task, so parallel sessions never share a working copy.
 #
-#   tools\task-worktree.ps1 new  siege-stage-5   # makes ..\H3 Survivors-siege-stage-5 on branch siege-stage-5
+#   tools\task-worktree.ps1 new  siege-stage-5   # makes ..\worktrees\siege-stage-5 on branch siege-stage-5
 #   tools\task-worktree.ps1 done siege-stage-5   # merges the branch into main, removes the folder and branch
 #   tools\task-worktree.ps1 list
 #
@@ -21,7 +21,7 @@ $ErrorActionPreference = 'Stop'
 $Main = (git -C $PSScriptRoot worktree list --porcelain | Select-Object -First 1) -replace '^worktree ', ''
 if (-not $Main -or -not (Test-Path $Main)) { throw 'Could not find the main folder (git worktree list)' }
 $Main = (Resolve-Path $Main).Path
-$Folder = Join-Path (Split-Path $Main) "H3 Survivors-$Name"
+$Folder = Join-Path (Split-Path $Main) "worktrees\$Name"
 
 # Windows PowerShell turns git's progress lines on stderr into errors under 'Stop',
 # so only the exit code counts here.

@@ -17,7 +17,7 @@
       }
     },
     "fort": {
-      "name": "Fort\r",
+      "name": "Fort",
       "places": {
         "title": {"x": 200, "y": 1, "w": 400, "h": 20},
         "box": {"w": 386, "h": 126},
@@ -34,7 +34,7 @@
       }
     },
     "forge": {
-      "name": "Artifact Forge\r",
+      "name": "Artifact Forge",
       "places": {
         "title": {"x": 0, "y": 10, "w": 760, "h": 26},
         "grid_at": {"x": 20, "y": 50},
@@ -66,7 +66,7 @@
       }
     },
     "hero_screen": {
-      "name": "Hero screen\r",
+      "name": "Hero screen",
       "places": {
         "portrait": {"x": 18, "y": 18, "w": 58, "h": 64, "about": "Where things are on the art."},
         "name": {"x": 86, "y": 24, "w": 210, "h": 24},
@@ -97,7 +97,7 @@
       }
     },
     "artifacts_screen": {
-      "name": "Artifacts screen\r",
+      "name": "Artifacts screen",
       "places": {
         "title": {"x": 0, "y": 10, "w": 760, "h": 26},
         "figure_at": {"x": 398, "y": 44},
@@ -120,7 +120,7 @@
       }
     },
     "market": {
-      "name": "Marketplace\r",
+      "name": "Marketplace",
       "places": {
         "title": {"x": 150, "y": 17, "w": 300, "h": 20},
         "trader": {"x": 316, "y": 48, "w": 256, "h": 75},
@@ -141,7 +141,7 @@
       }
     },
     "recruit": {
-      "name": "Recruit\r",
+      "name": "Recruit",
       "places": {
         "title": {"x": 20, "y": 22, "w": 445, "h": 20},
         "card": {"w": 102, "h": 132},
@@ -161,7 +161,7 @@
       }
     },
     "blacksmith": {
-      "name": "Blacksmith\r",
+      "name": "Blacksmith",
       "places": {
         "title": {"x": 20, "y": 20, "w": 355, "h": 22},
         "picture": {"x": 125, "y": 50, "w": 150, "h": 70, "about": "The art's picture frame, and its two text boxes."},
@@ -177,7 +177,7 @@
       }
     },
     "mage_guild": {
-      "name": "Mage Guild\r",
+      "name": "Mage Guild",
       "places": {
         "view_at": {"x": 332, "y": 76},
         "scroll": {"w": 83, "h": 61},
@@ -191,7 +191,7 @@
       }
     },
     "level_up": {
-      "name": "Level-up\r",
+      "name": "Level-up",
       "places": {
         "title": {"x": 22, "y": 23, "w": 341, "h": 22, "about": "Where things are on the window's art."},
         "portrait": {"x": 170, "y": 65, "w": 58, "h": 64},
@@ -206,7 +206,7 @@
       }
     },
     "university": {
-      "name": "University\r",
+      "name": "University",
       "places": {
         "picture_middle": {"x": 232, "y": 76},
         "speech": {"x": 26, "y": 128, "w": 414, "h": 74},
@@ -220,7 +220,7 @@
       }
     },
     "build": {
-      "name": "Build\r",
+      "name": "Build",
       "places": {
         "title": {"x": 20, "y": 20, "w": 355, "h": 22},
         "picture": {"x": 125, "y": 50, "w": 150, "h": 70},
@@ -234,7 +234,7 @@
       }
     },
     "puzzle": {
-      "name": "Puzzle map\r",
+      "name": "Puzzle map",
       "places": {
         "map": {"x": 8, "y": 8, "w": 592, "h": 544, "about": "Where things are on the art, as the original lays them out."},
         "map_border": {"x": 6, "y": 6, "w": 596, "h": 548},
@@ -246,7 +246,7 @@
       }
     },
     "town_portal": {
-      "name": "Town Portal\r",
+      "name": "Town Portal",
       "places": {
         "title": {"x": 16, "y": 18, "w": 274, "h": 22},
         "row": {"x": 14, "y": 126, "w": 262, "h": 24, "about": "The list's first row, and how far down the next is. The art has ROWS of them."},
@@ -256,7 +256,7 @@
       }
     },
     "town_hall": {
-      "name": "Town Hall\r",
+      "name": "Town Hall",
       "places": {
         "title": {"x": 200, "y": 2, "w": 400, "h": 20},
         "resource_bar": {"x": 7, "y": 575},

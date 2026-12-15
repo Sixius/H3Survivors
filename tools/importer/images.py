@@ -194,6 +194,8 @@ def _indexed(width, height, indices, colors):
 _MARKERS = {
     0: ((0, 255, 255), TRANSPARENT),
     1: ((255, 150, 255), (0, 0, 0, 64)),     # shadow edge
+    2: ((255, 100, 255), (0, 0, 0, 64)),     # shadow edge (fog of war, a few stray pixels elsewhere)
+    3: ((255, 50, 255), (0, 0, 0, 128)),     # shadow (fog of war)
     4: ((255, 0, 255), (0, 0, 0, 128)),      # shadow
     5: ((255, 255, 0), TRANSPARENT),         # selection outline
     6: ((180, 0, 255), (0, 0, 0, 128)),      # shadow under the selection outline

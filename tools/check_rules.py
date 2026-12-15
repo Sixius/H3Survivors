@@ -13,8 +13,7 @@ from pathlib import Path
 ROOT = Path.cwd()
 GAME_DIRS = ("scripts/", "scenes/", "ui/")
 HOMM_EXTS = {".lod", ".snd", ".vid", ".def", ".pcx", ".h3m", ".h3c"}
-# .claude/worktrees holds other sessions' copies of the repo, not this one's code.
-SKIP_DIRS = {".git", ".godot", "assets/imported", ".claude/worktrees"}
+SKIP_DIRS = {".git", ".godot", "assets/imported"}
 
 
 def code_only(line, keep_strings):

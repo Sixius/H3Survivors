@@ -29,6 +29,8 @@ PALE = 0.7
 # Picture lighter than the backdrop by less than this in every colour, reached
 # from outside, is glow (such as a candle's light), not solid picture.
 GLOW_LIFT = 60
+# The least light a glow pixel is, as a share of the way to its colour.
+GLOW_LEAST = 0.25
 # How far the picture's shade may fall from it, and how blurred it may be.
 SHADE_REACH = 6
 SHADE_BLUR = 6
@@ -57,6 +59,12 @@ def _pixel(image, x, y):
     """A pixel's RGBA bytes."""
     at = (y * image.width + x) * 4
     return image.pixels[at:at + 4]
+
+
+def _is_lit(pixel, under):
+    """Whether a pixel looks like the backdrop under it with light on it."""
+    lift = [pixel[c] - under[c] for c in range(3)]
+    return min(lift) >= -8 and max(lift) < GLOW_LIFT
 
 
 def _looks_like_backdrop(pixel, under):
@@ -154,9 +162,7 @@ class Button:
         normal = self.frames[NORMAL]
 
         def lit(x, y):
-            pixel, under = _pixel(normal, x, y), self.under(x, y)
-            lift = [pixel[c] - under[c] for c in range(3)]
-            return min(lift) >= -8 and max(lift) < GLOW_LIFT
+            return _is_lit(_pixel(normal, x, y), self.under(x, y))
 
         stack = [(x, y) for y in range(self.height) for x in range(self.width)
                  if self.is_picture(x, y) and lit(x, y)
@@ -436,7 +442,9 @@ def reletter(button, letters, top, gap=3):
             art[(x + pad + s, y + s)] = colours[state]
         word = {(x + s, y + s): pixels[state] for (x, y), pixels in placed.items()}
         # The glow, as see-through light over whatever backdrop it sits on.
-        glow = {(x + pad + s, y + s): button.under(x + s, y + s) for x, y in picture & button.glow}
+        # Pressed is drawn anew, not only moved: what is picture there stays solid.
+        glow = {(x + pad + s, y + s): button.under(x + s, y + s) for x, y in picture & button.glow
+                if _is_lit(button.pixel(state, x, y), button.under(x + s, y + s))}
         halo = halos[state]
         solid = [p for p in art if p not in glow]
         from_all = distances(new_width, height, solid + list(word))
@@ -454,7 +462,14 @@ def reletter(button, letters, top, gap=3):
                     # Light a of the way to colour lit, with the letters' shadow over it.
                     color, under = art[(x, y)], glow[(x, y)]
                     lift = [color[c] - under[c] for c in range(3)]
-                    a = max(0.0, max(lift[c] / max(255 - under[c], 1) for c in range(3)))
+                    # Enough light that every channel's colour stays in 0-255;
+                    # and, where there is any, at least GLOW_LEAST, so a faint
+                    # lift in one channel is not a faint pure colour (green
+                    # specks). Over the same backdrop it adds up the same.
+                    a = min(1.0, max(0.0, *(lift[c] / max(255 - under[c], 1) if lift[c] > 0
+                                            else -lift[c] / max(under[c], 1) for c in range(3))))
+                    if a >= FAINTEST:
+                        a = max(a, GLOW_LEAST)
                     keep = 1 - dark[y][x]
                     alpha = 1 - (1 - a) * keep
                     if alpha >= FAINTEST:

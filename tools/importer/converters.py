@@ -648,18 +648,48 @@ def cycled_frames(game, output, job):
         yield asset_id, lambda i=asset_id, n=index: work(i, n)
 
 
+# The most pixels a leftover speck in a cleared area may have.
+_SPECK_SIZE = 16
+
+
 def clear_from(picture, x, y):
-    """Makes the black area around (x, y) see-through, such as a frame's middle."""
+    """Makes the black area around (x, y) see-through, such as a frame's middle,
+    and the specks left in it: the few near-black pixels HoMM3 has there that
+    are a shade too light to count as black."""
     width, height, pixels = picture.width, picture.height, picture.pixels
+
+    def neighbours(x, y):
+        for nx, ny in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)):
+            if 0 <= nx < width and 0 <= ny < height:
+                yield nx, ny
+
     waiting = [(x, y)]
     while waiting:
         x, y = waiting.pop()
         at = (y * width + x) * 4
         if pixels[at + 3] and max(pixels[at:at + 3]) < 8:
             pixels[at + 3] = 0
-            for nx, ny in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)):
-                if 0 <= nx < width and 0 <= ny < height:
-                    waiting.append((nx, ny))
+            waiting.extend(neighbours(x, y))
+    # A speck: a few opaque pixels, away from the picture's sides, that only
+    # see-through pixels surround. The frame itself reaches the sides.
+    seen = set()
+    for start in range(width * height):
+        if not pixels[start * 4 + 3] or start in seen:
+            continue
+        seen.add(start)
+        group, waiting = [], [start]
+        while waiting:
+            at = waiting.pop()
+            group.append(at)
+            for nx, ny in neighbours(at % width, at // width):
+                near = ny * width + nx
+                if near not in seen and pixels[near * 4 + 3]:
+                    seen.add(near)
+                    waiting.append(near)
+        if len(group) <= _SPECK_SIZE and not any(
+                at % width in (0, width - 1) or at // width in (0, height - 1) for at in group):
+            for at in group:
+                pixels[at * 4 + 3] = 0
     return picture
 
 
