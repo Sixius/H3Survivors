@@ -3,9 +3,8 @@
 #   tools/build/build_beta.sh [version]    (builds/H3Survivors-beta-<v>.exe)
 # On a playtest branch (project.godot's config/playtest=true) the file is
 # builds/H3Survivors-playtest-<v>.exe and the commit "Playtest <version>".
-# Players import from their own install on first start; the importer and an
-# embeddable Python (downloaded once from python.org into builds/cache/, trimmed by
-# tools/build/trim_python.py) come packed.
+# The export itself is tools/build/export_exe.sh (art left out, the importer and
+# an embeddable Python packed in).
 # Before building: nothing may wait to be committed (project.godot's version
 # aside), the version must be newer than the newest build in builds/ (FORCE=1
 # builds it anyway), and tools\check.ps1 -Quick must pass.
@@ -18,7 +17,6 @@ set -euo pipefail
 
 cd "$(dirname "$0")/../.."
 GODOT="${GODOT:-godot}"
-PYTHON_VERSION="3.12.10"
 # The version shown in Options and named in the file: project.godot's
 # config/version. A version given here is written there first.
 VERSION="${1:-$(sed -n 's/^config\/version="\(.*\)"$/\1/p' project.godot)}"
@@ -56,35 +54,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/check.ps1 -Quick > /de
 
 sed -i "s/^config\/version=.*/config\/version=\"$VERSION\"/" project.godot
 
-WORK="$(mktemp -d)"
-trap 'rm -rf "$WORK"' EXIT
-mkdir -p builds "$WORK/helper"
-
 OUT="builds/H3Survivors-$KIND-$VERSION.exe"
-PYTHON_ZIP="builds/cache/python-$PYTHON_VERSION-embed-amd64.zip"
-if [ ! -f "$PYTHON_ZIP" ]; then
-	echo "Downloading Python $PYTHON_VERSION (embeddable)..."
-	mkdir -p builds/cache
-	curl -fsSL -o "$PYTHON_ZIP.part" \
-		"https://www.python.org/ftp/python/$PYTHON_VERSION/python-$PYTHON_VERSION-embed-amd64.zip"
-	mv "$PYTHON_ZIP.part" "$PYTHON_ZIP"
-fi
-# Without the parts the importer never uses (tools/build/trim_python.py).
-python -I tools/build/trim_python.py "$PYTHON_ZIP" "$WORK/python-embed.zip"
-EXTRAS=("$PWD/tools/importer" "res://tools/importer" "$WORK/python-embed.zip" "res://python/python-embed.zip"
-	"$PWD/LICENSE" "res://LICENSE" "$PWD/THIRD-PARTY.txt" "res://THIRD-PARTY.txt")
-
-echo "Exporting the game..."
-"$GODOT" --headless --export-release "Windows Beta" "$WORK/game.exe" > "$WORK/export.log" 2>&1 \
-	|| { tail -20 "$WORK/export.log"; exit 1; }
-
-echo "Adding the extra files and joining it into one .exe..."
-echo "config_version=5" > "$WORK/helper/project.godot"
-cp tools/build/repack_beta.gd "$WORK/helper/"
-"$GODOT" --headless --path "$WORK/helper" -s repack_beta.gd -- \
-	"$WORK/game.exe" "$WORK/game.pck" "$WORK/out.exe" "${EXTRAS[@]}"
-mv "$WORK/out.exe" "$OUT"
-echo "Built $OUT ($(du -h "$OUT" | cut -f1))"
+GODOT="$GODOT" bash tools/build/export_exe.sh "$OUT"
 
 # The version committed and the build tagged, so each .exe can be traced to its code.
 if ! git diff --quiet -- project.godot; then

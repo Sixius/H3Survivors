@@ -1,0 +1,89 @@
+# Builds the Windows .exe on GitHub, from the repo's own files, the way
+# tools/build/export_exe.sh builds it locally: no game art inside.
+# Runs on a pushed beta-<version> tag (the tag must match project.godot's
+# config/version) or by hand (Actions > Build > Run workflow). The .exe and its
+# SHA-256 are kept as the run's artifact; nothing is released or signed here.
+name: Build
+
+on:
+  push:
+    tags: ["beta-*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  GODOT_VERSION: "4.7.2"
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Read the version
+        run: |
+          VERSION="$(sed -n 's/^config\/version="\(.*\)"$/\1/p' project.godot)"
+          if [ -z "$VERSION" ]; then
+            echo "::error::No config/version in project.godot"; exit 1
+          fi
+          if grep -q '^config/playtest=true' project.godot; then
+            echo "::error::A playtest branch (config/playtest): its builds are never made here"; exit 1
+          fi
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "beta-$VERSION" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match project.godot's version $VERSION"; exit 1
+          fi
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      # Outside the checkout, so Godot's import never scans it.
+      - name: Cache Godot
+        id: godot-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/godot
+          key: godot-${{ env.GODOT_VERSION }}-win64
+
+      - name: Download Godot and its Windows export template
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: |
+          BASE="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
+          mkdir -p ~/godot/templates
+          curl -fsSL -o ~/godot.zip "$BASE/Godot_v${GODOT_VERSION}-stable_win64.exe.zip"
+          unzip -q ~/godot.zip -d ~/godot
+          curl -fsSL -o ~/templates.tpz "$BASE/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          unzip -q -j ~/templates.tpz templates/version.txt templates/windows_release_x86_64.exe -d ~/godot/templates
+          rm ~/godot.zip ~/templates.tpz
+
+      - name: Install the export template
+        run: |
+          DEST="$APPDATA/Godot/export_templates/${GODOT_VERSION}.stable"
+          mkdir -p "$DEST"
+          cp ~/godot/templates/* "$DEST/"
+          echo "GODOT=$HOME/godot/Godot_v${GODOT_VERSION}-stable_win64_console.exe" >> "$GITHUB_ENV"
+
+      - name: Import the project
+        run: '"$GODOT" --headless --import > import.log 2>&1 || { tail -40 import.log; exit 1; }'
+
+      - name: Export the .exe
+        run: |
+          OUT="builds/H3Survivors-beta-$VERSION.exe"
+          PYTHON=python bash tools/build/export_exe.sh "$OUT"
+          (cd builds && sha256sum "H3Survivors-beta-$VERSION.exe" > "H3Survivors-beta-$VERSION.exe.sha256")
+          cat "$OUT.sha256"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: H3Survivors-beta-${{ env.VERSION }}
+          path: |
+            builds/H3Survivors-beta-${{ env.VERSION }}.exe
+            builds/H3Survivors-beta-${{ env.VERSION }}.exe.sha256
+          if-no-files-found: error
+          retention-days: 30

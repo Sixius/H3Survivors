@@ -467,7 +467,7 @@ static func copy_game(folder: String, progress: Callable) -> String:
 	return ""
 
 
-# The licence files the build carries (tools/build/build_beta.sh), beside the
+# The licence files the build carries (tools/build/export_exe.sh), beside the
 # installed .exe. A file that can't be written is left out: the Credits show
 # the same notices.
 static func _write_licences(folder: String) -> void:

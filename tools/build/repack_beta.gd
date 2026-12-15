@@ -2,7 +2,7 @@ extends SceneTree
 ## Joins Godot's exported pack with extra files (such as assets/imported, which
 ## .gdignore keeps out of exports) and appends the result to the game .exe, the
 ## way an embedded pack sits. Each extra is a file or folder and its res:// path.
-## Run by tools/build/build_beta.sh from an empty helper project:
+## Run by tools/build/export_exe.sh from an empty helper project:
 ##   godot --headless --path <helper> -s repack_beta.gd -- <game.exe> <game.pck> <out.exe> [<source> <res://target>]...
 
 const PACK_MAGIC := 0x43504447 # "GDPC"
