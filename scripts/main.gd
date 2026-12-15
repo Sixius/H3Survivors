@@ -42,6 +42,7 @@ func _ready() -> void:
 		return
 	if _save_unusable():
 		return
+	GameLogs.point_here()
 	add_child(_importer)
 	add_child(_installer)
 	_importer.finished.connect(_on_import_finished)
@@ -246,6 +247,13 @@ func _register_commands() -> void:
 		return "This game writes save version %d; %s" % [SaveData.VERSION,
 				"the save is from a newer game (version %d): nothing is written" % newer if newer > 0
 				else "the save is read and written"])
+	DebugConsole.register_command("logs", func(open := "") -> String:
+		var here := GameLogs.current_folder()
+		if open == "open":
+			OS.shell_open(here)
+		var next := GameLogs.folder()
+		return "Logs this session: %s; from the next start: %s (logs open shows the folder)" % [here,
+				ProjectSettings.globalize_path(next) if not next.is_empty() else "the same (not an install)"], 1)
 	DebugConsole.register_command("save_files", func() -> String: return SaveData.files_text())
 	DebugConsole.register_command("save_lock", func() -> String: return SaveData.lock_text())
 	DebugConsole.register_command("art_pack", func() -> String:
