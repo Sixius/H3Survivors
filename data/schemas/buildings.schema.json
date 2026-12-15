@@ -294,6 +294,211 @@
                 "z": {
                   "type": "integer",
                   "description": "Drawing order, as the built ones' z."
+                },
+                "cost": {
+                  "type": "object",
+                  "required": [],
+                  "additionalProperties": false,
+                  "properties": {
+                    "wood": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "mercury": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "ore": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "sulfur": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "crystal": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "gems": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "gold": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "description": "What it would cost, as a built one's cost: with a cost the building is held back, not left out (TownRules.use_held_back, the town_held_back debug command), and what it gives is listed below."
+                },
+                "requires": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_]*$"
+                  },
+                  "description": "The buildings needed first, as a built one's requires; held-back ones may be named."
+                },
+                "upgrades": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]*$",
+                  "description": "The building it is built over, as a built one's upgrades (the Brotherhood of the Sword over the Tavern)."
+                },
+                "description": {
+                  "type": "string",
+                  "description": "What the building's card and build window say, in place of HoMM3's text and this game's fixed sentence. Braces mark keywords in gold. The lines the game works out (growth, Mana, Gold) still follow on the card."
+                },
+                "primary": {
+                  "type": "object",
+                  "description": "Primary skill points this Town's Heroes start each run with, as the Hero's own (the Hall of Valhalla's +1 Attack).",
+                  "additionalProperties": false,
+                  "properties": {
+                    "attack": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "defense": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "spell_power": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "knowledge": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  }
+                },
+                "start_effects": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "stat",
+                      "kind",
+                      "value"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "stat": {
+                        "type": "string"
+                      },
+                      "kind": {
+                        "enum": [
+                          "flat",
+                          "percent"
+                        ]
+                      },
+                      "value": {
+                        "type": "number"
+                      }
+                    }
+                  },
+                  "description": "Stat changes on this Town's Heroes for the whole run (the Necromancy Amplifier's raise_percent)."
+                },
+                "siege_effects": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "stat",
+                      "kind",
+                      "value"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "stat": {
+                        "type": "string"
+                      },
+                      "kind": {
+                        "enum": [
+                          "flat",
+                          "percent"
+                        ]
+                      },
+                      "value": {
+                        "type": "number"
+                      }
+                    }
+                  },
+                  "description": "Stat changes on this Town's Heroes while they are near a castle that still stands or a Month's boss is on screen: HoMM3's bonuses for defending the Town in a siege."
+                },
+                "start_experience": {
+                  "type": "number",
+                  "minimum": 0.01,
+                  "description": "Experience this Town's Heroes start each run with, as a HoMM3 number: scaled as the level table is (progression.json experience.scale)."
+                },
+                "start_boost": {
+                  "type": "object",
+                  "description": "A map place's timed boost put on the Hero as the run starts, as if just visited: 'place' is the place's id in map_objects.json (its effect a timed_boost with a stat and percent), 'days' how long it lasts here.",
+                  "required": [
+                    "place",
+                    "days"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "place": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9_]*$"
+                    },
+                    "days": {
+                      "type": "number",
+                      "minimum": 0.01
+                    }
+                  }
+                },
+                "mana_fill_weeks": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "Every spell is ready to cast as a Week starts, every this many Weeks, from Week 2 (the Mana Vortex)."
+                },
+                "spell_choices": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "More spells to choose from at each place that teaches one of several (the shrines), for this Town's Heroes (the Library)."
+                },
+                "interest_per_week": {
+                  "type": "number",
+                  "minimum": 0.01,
+                  "description": "As each Week starts, from Week 2, this share of the gold gathered in the run so far is added, as it is (the Treasury)."
+                },
+                "random_income_per_week": {
+                  "type": "object",
+                  "description": "As each Week starts, from Week 2, 'amount' [least, most] of one of 'resources', both rolled from the run's seed and the Week (the Mystic Pond).",
+                  "required": [
+                    "resources",
+                    "amount"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "resources": {
+                      "type": "array",
+                      "minItems": 1,
+                      "items": {
+                        "enum": [
+                          "wood",
+                          "mercury",
+                          "ore",
+                          "sulfur",
+                          "crystal",
+                          "gems"
+                        ]
+                      }
+                    },
+                    "amount": {
+                      "type": "array",
+                      "minItems": 2,
+                      "maxItems": 2,
+                      "items": {
+                        "type": "integer",
+                        "minimum": 1
+                      }
+                    }
+                  }
                 }
               }
             }

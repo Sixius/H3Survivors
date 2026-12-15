@@ -8,6 +8,11 @@ const BALANCE_PATH := "res://data/balance.json"
 const ALLY := preload("res://scenes/ally.tscn")
 const SHOT := preload("res://scenes/spell_effect.tscn")
 const SHOT_ART := "ui/ally_shot"
+const SYMBOL_TINT := preload("res://scripts/effects/symbol_tint.gdshader")
+## Ultimate Precision: how wide the line is that a shot flying on strikes along,
+## and the least way it flies past its target.
+const PIERCE_WIDTH := 16.0
+const PIERCE_LEAST := 120.0
 
 static var _rules: Dictionary = {}
 static var _formula: Dictionary = {}
@@ -18,6 +23,8 @@ var _world: Node
 var _allies: Dictionary[int, Ally] = {}
 var _shot_pool := NodePool.new(SHOT)
 var _shots: Array[Dictionary] = []
+## Ultimate Archery's rolls so far (_chain).
+var _chain_rolls := 0
 ## Tier -> the base creature an upgrade until the Week's end stands in for.
 var _until_week: Dictionary[int, String] = {}
 ## Tier -> the Day its Hill Fort upgrade ends on.
@@ -38,6 +45,15 @@ var _hired: Array[Ally] = []
 var _spell_guests: Dictionary[Ally, Array] = {}
 ## Morale and luck animations playing.
 var _effects_shown: Array[Node] = []
+## crowd_heading() for the frame it was worked out in.
+var _crowd := Vector2.ZERO
+var _crowd_frame := -1
+## all() and fighters() for the frame they were made in: allies ask for them
+## many times a frame. -1 once the army or its guests change.
+var _all_made: Array[Ally] = []
+var _all_frame := -1
+var _fighters_made: Array[Ally] = []
+var _fighters_frame := -1
 
 
 ## balance.json's allies block, read once (forget_rules() reads it again).
@@ -74,6 +90,36 @@ static func damage_bonus(difference: float) -> float:
 	return 1.0 - minf(-difference * _formula["per_defense"], _formula["max_reduction"])
 
 
+## A stack's Defend: the weight of enemies it can stop (Ally._defend), count x
+## Hit Points x (1 + per_defense x defense) x its role's share. defense: the
+## creature's own with the Hero's and the rest added (Ally.defense_now).
+static func defend_weight(creature: Dictionary, count: float, defense: float) -> float:
+	var holds: Dictionary = rules()["defend"]
+	var share := float(holds["role"].get(role_for(creature), 0.0))
+	return count * float(creature["hp"]) * maxf(1.0 + float(holds["per_defense"]) * defense, 0.0) * share
+
+
+## Which way round the Hero the enemies within allies.defend.crowd_reach weigh
+## most, nearer ones more: a direction whose length, 0 to 1, says how much of
+## the crowd is that side (1 all of it, near 0 all round). Zero with none.
+func crowd_heading() -> Vector2:
+	var frame := Engine.get_process_frames()
+	if frame == _crowd_frame or _hero == null:
+		return _crowd
+	_crowd_frame = frame
+	var reach := float(rules()["defend"]["crowd_reach"])
+	var pull := Vector2.ZERO
+	var total := 0.0
+	for creature in SpatialGrid.in_radius(_hero.position, reach):
+		var apart := creature.position - _hero.position
+		var weight := creature.weight() * maxf(1.0 - apart.length() / reach, 0.0)
+		if weight > 0.0 and apart != Vector2.ZERO:
+			pull += apart.normalized() * weight
+			total += weight
+	_crowd = pull / total if total > 0.0 else Vector2.ZERO
+	return _crowd
+
+
 ## Ranged creatures support. Otherwise Attack against Defense decides, and tier
 ## settles a tie.
 static func role_for(creature: Dictionary) -> String:
@@ -94,6 +140,7 @@ func setup(hero: Hero, world: Node) -> void:
 	_guests.clear()
 	_week_guests.clear()
 	_hired.clear()
+	_changed()
 	for tier in range(1, 8):
 		_weekly[tier] = AllyGrowth.weekly(hero.town, tier)
 	var built := TownRules.creatures(hero.town)
@@ -110,6 +157,14 @@ func setup(hero: Hero, world: Node) -> void:
 		Events.week_started.connect(_on_week_started)
 	if not Events.day_started.is_connected(_on_day_started):
 		Events.day_started.connect(_on_day_started)
+	if not hero.struck.is_connected(_on_hero_struck):
+		hero.struck.connect(_on_hero_struck)
+
+
+# Stacks under Counterstrike strike back at whoever hit the Hero.
+func _on_hero_struck(attacker: Creature) -> void:
+	for ally in all():
+		ally.answer(attacker)
 
 
 ## Every creature with an upgrade becomes it for a Week from now (the Hill Fort;
@@ -169,12 +224,15 @@ func _on_week_started(_week: int) -> void:
 # upgrades end a Week after they were given.
 func _on_day_started(day: int) -> void:
 	end_week_upgrades(day)
+	AllyAbilities.on_day(self, _hero, day)
 	for ally: Ally in _week_guests.keys():
 		if not is_instance_valid(ally):
 			_week_guests.erase(ally)
+			_changed()
 		elif day >= int(_week_guests[ally][0]):
 			ally.leave(float(_week_guests[ally][1]))
 			_week_guests.erase(ally)
+			_changed()
 
 
 ## Adds creatures to a tier's stack at once (Necromancy).
@@ -196,24 +254,56 @@ func morale_of(creature: Dictionary) -> int:
 
 ## The game's morale or luck animation over a creature, with its sound:
 ## "good_morale", "bad_morale" or "good_luck". It rides on the creature and is
-## gone once it has played through. Only a few show at once.
-func show_effect(kind: String, on: Node2D) -> void:
+## gone once it has played through. Only a few show at once. times: that many
+## symbols in a column (a win that counts double or triple), each starting a
+## moment after the one under it (morale_luck's rise and delay), in colours of
+## their own. Both can be switched off, and neither is used before Ultimate Skills.
+func show_effect(kind: String, on: Node2D, times := 1) -> void:
 	AudioDB.play_sfx("sfx/" + kind)
 	var rules: Dictionary = JsonFile.feel("skill_effects")["morale_luck"]
 	# Untyped: a freed effect can't be passed as a Node.
 	_effects_shown.assign(_effects_shown.filter(func(node: Variant) -> bool: return is_instance_valid(node)))
 	if _effects_shown.size() >= int(rules["max"]):
 		return
-	var effect := AnimatedSprite2D.new()
-	effect.sprite_frames = AssetDB.get_frames("ui/effect/" + kind)
-	effect.position = Vector2(0.0, -float(rules["height"]))
-	effect.z_index = 3
-	# "idle" loops in the shared frames, so the first wrap means it has played once.
-	effect.animation_finished.connect(effect.queue_free)
-	effect.animation_looped.connect(effect.queue_free)
-	on.add_child(effect)
-	effect.play("idle")
-	_effects_shown.append(effect)
+	var ultimate := times > 1 and Ultimate.is_unlocked("skills")
+	var recoloured := ultimate and Settings.ultimate_procs_recoloured
+	var symbols := times if ultimate and Settings.ultimate_procs_stacked else 1
+	# The last one up is added first, so the lower symbols show in front of its sparks.
+	for i in range(symbols - 1, -1, -1):
+		var effect := AnimatedSprite2D.new()
+		effect.sprite_frames = AssetDB.get_frames("ui/effect/" + kind)
+		effect.position = Vector2(0.0, -float(rules["height"]) - float(rules["rise"]) * i)
+		effect.z_index = 3
+		if recoloured and (i > 0 or symbols == 1):
+			effect.material = _symbol_tint(kind, i if i > 0 else times - 1)
+		# "idle" loops in the shared frames, so the first wrap means it has played once.
+		effect.animation_finished.connect(effect.queue_free)
+		effect.animation_looped.connect(effect.queue_free)
+		on.add_child(effect)
+		if i == 0:
+			effect.play("idle")
+			_effects_shown.append(effect)
+			continue
+		effect.hide()
+		var start := effect.create_tween()
+		start.tween_interval(float(rules["delay"]) * i)
+		start.tween_callback(effect.show)
+		start.tween_callback(effect.play.bind("idle"))
+
+
+# The colour of the symbol this many up in the column; its sparks keep theirs.
+func _symbol_tint(kind: String, up: int) -> ShaderMaterial:
+	var rules: Dictionary = JsonFile.feel("skill_effects")["morale_luck"]
+	var colors: Array = rules["colors"]
+	var sparks: Dictionary = rules["sparks"].get(kind, {})
+	if colors.is_empty() or sparks.is_empty():
+		return null
+	var tint := ShaderMaterial.new()
+	tint.shader = SYMBOL_TINT
+	tint.set_shader_parameter("tint", Color(String(colors[mini(up, colors.size()) - 1])))
+	tint.set_shader_parameter("white_from", float(sparks["white"]))
+	tint.set_shader_parameter("all_from", float(sparks["all"]))
+	return tint
 
 
 ## The ally in a tier, or null.
@@ -257,6 +347,7 @@ func add(creature_id: String) -> String:
 		_world.add_child(ally)
 		ally.setup(creature, _hero, self)
 		_allies[tier] = ally
+		_changed()
 		_assign_slots()
 		return ""
 	return UIText.t("not a creature of %s") % _hero.town.capitalize()
@@ -269,6 +360,7 @@ func remove(creature_id: String) -> bool:
 		var ally: Ally = _allies[tier]
 		if ally.creature_id == creature_id:
 			_allies.erase(tier)
+			_changed()
 			ally.get_parent().remove_child(ally)
 			ally.queue_free()
 			_assign_slots()
@@ -285,6 +377,7 @@ func add_guest(creature: Dictionary, at: Vector2) -> Ally:
 	_world.add_child(ally)
 	ally.setup(creature, _hero, self)
 	_guests.append(ally)
+	_changed()
 	ally.slot = _allies.size() + _guests.size() - 1
 	ally.wave_flag()
 	return ally
@@ -300,6 +393,7 @@ func add_week_guest(creature: Dictionary, at: Vector2, leave_seconds: float) -> 
 	_world.add_child(ally)
 	ally.setup(creature, _hero, self)
 	_week_guests[ally] = [Calendar.day + Calendar.DAYS_PER_WEEK, leave_seconds]
+	_changed()
 	ally.slot = _allies.size() + _guests.size() + _week_guests.size() - 1
 	return ally
 
@@ -316,6 +410,7 @@ func add_spell_guest(creature: Dictionary, at: Vector2, seconds: float, leave_se
 	_world.add_child(ally)
 	ally.setup(creature, _hero, self)
 	_spell_guests[ally] = [GameClock.now() + seconds, leave_seconds]
+	_changed()
 	ally.slot = fighters().size() - 1
 	return ally
 
@@ -336,6 +431,7 @@ func add_hired(creature: Dictionary, count: int, at: Vector2) -> Ally:
 	_world.add_child(ally)
 	ally.setup(creature, _hero, self)
 	_hired.append(ally)
+	_changed()
 	ally.slot = fighters().size() - 1
 	ally.show_count()
 	return ally
@@ -369,15 +465,20 @@ func week_guests() -> Array[Ally]:
 
 
 ## Everyone fighting beside the Hero: the army, then Diplomacy's guests and the
-## creature banks' guests.
+## creature banks' guests. Shared for the frame: read it, never change it.
 func fighters() -> Array[Ally]:
-	var result := all()
+	var frame := Engine.get_process_frames()
+	if _fighters_frame == frame:
+		return _fighters_made
+	var result := all().duplicate()
 	for ally in _guests:
 		if is_instance_valid(ally):
 			result.append(ally)
 	result.append_array(week_guests())
 	result.append_array(hired())
 	result.append_array(spell_guests())
+	_fighters_made = result
+	_fighters_frame = frame
 	return result
 
 
@@ -394,6 +495,15 @@ func dismiss_guests(seconds: float, only := Callable()) -> void:
 			continue
 		ally.leave(seconds)
 		_guests.erase(ally)
+		_changed()
+
+
+## A spell's guests walk off now, over seconds, whatever time they had left.
+func dismiss_spell_guests(seconds: float) -> void:
+	for ally in spell_guests():
+		ally.leave(seconds)
+		_spell_guests.erase(ally)
+		_changed()
 
 
 ## The army's stack of that creature, null when it has none.
@@ -404,14 +514,26 @@ func army_ally(creature_id: String) -> Ally:
 	return null
 
 
-## Lowest tier first.
+## Lowest tier first. Shared for the frame: read it, never change it.
 func all() -> Array[Ally]:
+	var frame := Engine.get_process_frames()
+	if _all_frame == frame:
+		return _all_made
 	var tiers := _allies.keys()
 	tiers.sort()
 	var result: Array[Ally] = []
 	for tier: int in tiers:
 		result.append(_allies[tier])
+	_all_made = result
+	_all_frame = frame
 	return result
+
+
+# The army or its guests changed: all() and fighters() are made again. A new
+# array each time, so a loop over the old one goes on as before.
+func _changed() -> void:
+	_all_frame = -1
+	_fighters_frame = -1
 
 
 ## A projectile that follows its target and deals damage on arrival. roll is the
@@ -435,10 +557,25 @@ func shoot(from: Vector2, target: Creature, damage: float, shooter: Ally, roll: 
 			"end_lift": height if lost else ShotArt.middle_height(target, height),
 			"shooter": shooter, "creature": shooter.creature_id, "roll": roll,
 			"speed": by_level("shot_speed", int(shooter.raw["level"])),
-			"range": shooter.shoot_range()}
+			"range": shooter.shoot_range(), "pierces": shooter.buff("pierce_shots") > 0.0}
 	if lost:
 		_miss(shot)
 	_shots.append(shot)
+
+
+## A shot of no ally's (a taken castle's tower, SiegeGarrison): creature's
+## projectile from from at target, at speed, for damage counted under source in
+## DamageTally; one whose target is gone flies on to reach from where it set off.
+func shoot_from(from: Vector2, target: Creature, damage: float, creature: String, speed: float, reach: float,
+		source: String, lift := -1.0) -> void:
+	var node: SpellEffect = _shot_pool.take(_world)
+	node.position = from
+	var height: float = rules()["shot_height"]
+	ShotArt.show(node, creature, from.direction_to(target.position), SHOT_ART, lift if lift >= 0.0 else height)
+	_shots.append({"node": node, "target": target, "aim": target.position, "lost": false, "damage": damage,
+			"from": from, "at": from, "lift": lift if lift >= 0.0 else height,
+			"end_lift": ShotArt.middle_height(target, height), "shooter": null, "creature": creature, "roll": 0,
+			"speed": speed, "range": reach, "source": source})
 
 
 ## Whether the allies' shots flying at an enemy will fell it, so no more need be
@@ -481,8 +618,11 @@ func _process(delta: float) -> void:
 		# "at" is on the straight path; a zigzagging shot is only drawn to its side.
 		var at: Vector2 = shot["at"]
 		var heading: Vector2 = shot["aim"] - at
+		var was := at
 		at = at.move_toward(shot["aim"], shot["speed"] * delta)
 		shot["at"] = at
+		if shot.has("through"):
+			_strike_through(shot, was, at)
 		var gone := at.distance_to(shot["from"])
 		var reach := maxf(gone + at.distance_to(shot["aim"]), 1.0)
 		ShotArt.aim(node, shot["creature"], ShotArt.arc_heading(shot["creature"], gone / reach, heading, reach))
@@ -490,15 +630,25 @@ func _process(delta: float) -> void:
 		node.lift(ShotArt.lift_along(shot["lift"], shot["end_lift"], gone / reach)
 				+ ShotArt.arc(shot["creature"], gone / reach, heading))
 		if at.is_equal_approx(shot["aim"]):
-			ShotArt.land(_hero.spellbook, shot["creature"], at)
+			if shot.has("through"):
+				_shot_pool.release(node)
+				_shots.remove_at(i)
+				continue
 			# The shooter may have been replaced by its upgrade since.
 			var shooter: Variant = shot["shooter"]
-			if is_instance_valid(shooter):
+			var chained: bool = shot.get("chained", false)
+			if not chained or _cloud_ability(shot["creature"]).is_empty():
+				ShotArt.land(_hero.spellbook, shot["creature"], at)
+			if is_instance_valid(shooter) and not chained:
 				if alive:
 					(shooter as Ally).strike(target, shot["damage"])
+					_chain(shot, at)
 				_cloud(shooter as Ally, target, at, shot["roll"])
+				if alive and shot["pierces"]:
+					_fly_on(shot)
+					continue
 			elif alive:
-				DamageTally.add("creature/" + String(shot["creature"]), target, shot["damage"])
+				DamageTally.add(String(shot.get("source", "creature/" + String(shot["creature"]))), target, shot["damage"])
 				target.take_damage(shot["damage"])
 			_shot_pool.release(node)
 			_shots.remove_at(i)
@@ -516,11 +666,71 @@ func _miss(shot: Dictionary) -> void:
 	shot["end_lift"] = float(rules()["shot_height"])
 
 
+# Ultimate Precision: a shot that struck its target flies on the way it was going,
+# for what is left of its range but at least PIERCE_LEAST.
+func _fly_on(shot: Dictionary) -> void:
+	var at: Vector2 = shot["at"]
+	var from: Vector2 = shot["from"]
+	var left := maxf(float(shot["range"]) - at.distance_to(from), PIERCE_LEAST)
+	shot["through"] = {(shot["target"] as Creature).get_instance_id(): true}
+	shot["lost"] = true
+	shot["aim"] = at + from.direction_to(at) * left
+	shot["from"] = at
+	shot["lift"] = shot["end_lift"]
+
+
+# What a shot flying on passes through: each enemy once, with the shot's roll
+# against that one's own Defense.
+func _strike_through(shot: Dictionary, from: Vector2, to: Vector2) -> void:
+	var shooter: Variant = shot["shooter"]
+	if not is_instance_valid(shooter):
+		return
+	var ally: Ally = shooter
+	for enemy in SpatialGrid.along_line(from, to, PIERCE_WIDTH):
+		var key := enemy.get_instance_id()
+		if shot["through"].has(key) or not enemy.is_alive():
+			continue
+		shot["through"][key] = true
+		ally.strike(enemy, ally.damage_against(
+				enemy.defense_now() * AllyAbilities.defense_left(ally.creature_id), shot["roll"], enemy))
+
+
+# Ultimate Archery: a shot that hit may fly on, once, to the
+# nearest other enemy within shot_chain_range, by the Hero's shot_chain chance for
+# each point of Attack. Only the shot flies on: no cloud, no other ability.
+func _chain(shot: Dictionary, at: Vector2) -> void:
+	var chance := _hero.stats.get_stat("shot_chain") * _hero.stats.get_stat("attack")
+	if chance <= 0.0:
+		return
+	# From the run's seed without drawing on Rng, as Ally's rolls are.
+	_chain_rolls += 1
+	if posmod(hash([Rng.current_seed, "shot_chain", _chain_rolls]), 1000000) / 1000000.0 >= chance:
+		return
+	var next: Creature = null
+	var nearest := float(rules()["shot_chain_range"])
+	for creature in SpatialGrid.in_radius(at, nearest):
+		var gap := at.distance_to(creature.position)
+		if creature != shot["target"] and creature.is_alive() and gap <= nearest:
+			nearest = gap
+			next = creature
+	if next == null:
+		return
+	var shooter: Ally = shot["shooter"]
+	var damage := shooter.damage_against(next.defense_now() * AllyAbilities.defense_left(shooter.creature_id), shot["roll"], next)
+	shoot(at, next, damage, shooter, shot["roll"], shot["end_lift"])
+	_shots[-1]["chained"] = true
+
+
+# The ability that makes a creature's shot burst where it lands, "" for none.
+static func _cloud_ability(creature_id: String) -> String:
+	var own := AllyAbilities.of(creature_id)
+	return "death_cloud" if "death_cloud" in own else "fireball" if "fireball" in own else ""
+
+
 # A Lich's death cloud also hurts the living around where its shot lands, a
 # Magog's fireball everything there.
 func _cloud(shooter: Ally, target: Creature, at: Vector2, roll: int) -> void:
-	var own := AllyAbilities.of(shooter.creature_id)
-	var ability := "death_cloud" if "death_cloud" in own else "fireball" if "fireball" in own else ""
+	var ability := _cloud_ability(shooter.creature_id)
 	if ability.is_empty():
 		return
 	for creature in SpatialGrid.overlap_circle(at, AllyAbilities.entry(ability)["radius"]):
@@ -538,9 +748,11 @@ func _send_off_spell_guests() -> void:
 	for ally: Ally in _spell_guests.keys():
 		if not is_instance_valid(ally):
 			_spell_guests.erase(ally)
+			_changed()
 		elif now >= float(_spell_guests[ally][0]):
 			ally.leave(float(_spell_guests[ally][1]))
 			_spell_guests.erase(ally)
+			_changed()
 
 
 # The pool's waiting shots are not in the tree, so they are freed here.

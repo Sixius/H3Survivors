@@ -26,13 +26,14 @@
       <div id="all"></div>
      </div>
     </div>
-    <div><div id="cards"></div></div>
+    <div class="pv"><div id="cards"></div><div class="pv-side"><div id="numbers"></div></div></div>
   </div>
 </div>
 <script src="../common/form.js"></script>
 <script src="../common/page.js"></script>
 <script src="../common/notes.js"></script>
 <script src="../common/entries.js"></script>
+<script src="../common/previews.js"></script>
 <script>
 // As LevelUpPool: LEVEL_NAMES and SKILL_ICON_SUFFIXES.
 const LEVELS = ['Basic', 'Advanced', 'Expert', 'Ultimate'];
@@ -46,8 +47,34 @@ function levelText(s, level) {
   if (text.includes('{gold}')) for (const m of mods) if (String(m.stat || '').startsWith('gold_')) text = text.replace('{gold}', String(Math.round(Number(m.value))));
   return text;
 }
+const titles = {};
+LEVELS.forEach((n, i) => { titles['card_' + (i + 1)] = n + ' card'; });
+// What each level gives, a row for each stat (and school or behavior it is for).
+function numbers(s) {
+  const rows = {};
+  (s.levels || []).forEach((mods, i) => (mods || []).forEach(m => {
+    const only = Object.values(m.filter || {}).join(', '), name = String(m.stat).replace(/_/g, ' ') + (only ? ` (${only})` : '');
+    const row = rows[name] ||= {name, values: [], text: []}, value = Number(m.value);
+    row.values[i] = value;
+    row.text[i] = (value > 0 ? '+' : '') + (m.kind === 'percent' ? Previews.number(value * 100) + '%' : Previews.number(value));
+  }));
+  const list = Object.values(rows);
+  for (const r of list) r.values.length = Math.max(r.values.length, (s.levels || []).length);
+  document.getElementById('numbers').replaceChildren(...(list.length ? [Previews.levels('What each level gives', list)] : []));
+}
+let gameCards = null, lastDrawn = () => [];
+function preview(s, drawn) {
+  if (!gameCards) {
+    gameCards = Previews.cards({titles, fallback: () => lastDrawn()});
+    document.getElementById('cards').replaceChildren(gameCards.node);
+  }
+  lastDrawn = drawn;
+  gameCards.ask('skill', s, {});
+  numbers(s);
+}
 Entries.init({
   tool: 'skills',
+  preview,
   notes: {kind: 'skill', label: 'Change notes'},
   icon: s => 'art/skill/' + s.id + '.png',
   tag: s => s.status === 'enabled' ? 'max ' + LEVELS[(s.max_level || 3) - 1] : s.status,

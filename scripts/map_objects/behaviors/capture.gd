@@ -2,6 +2,8 @@ extends MapObjectBehavior
 ## A mine: the Hero stays within reach while the ring fills, and it drains back
 ## slowly while they are away. Once full, it is theirs for the run, and each one
 ## held adds run_bonus of the run's total of its resource when the run ends.
+## A click from afar (Ultimate Scouting) fills the ring as the Hero's presence
+## does, until the mine is taken or off the screen.
 ## With an ambush (the Gold Mine), its guards jump out of the door on capture.
 
 
@@ -20,6 +22,11 @@ static func problems(effect: Dictionary) -> PackedStringArray:
 # while away; once full the mine is theirs, and its guards may jump out.
 func update(site: MapSite, near: bool, delta: float) -> void:
 	site.flagged = true
+	if site.state.get("called", false):
+		if manager.on_screen(site):
+			near = true
+		else:
+			site.state.erase("called")
 	var effect: Dictionary = site.entry["effect"]
 	var rate := 1.0 / maxf(effect["seconds"], 0.001) * delta
 	# Intelligence raises the flag faster; it sinks as fast as ever.
@@ -35,6 +42,11 @@ func update(site: MapSite, near: bool, delta: float) -> void:
 			manager.announce.call(ambush.get("text", effect["text"]))
 		else:
 			manager.announce.call(effect["text"])
+
+
+## Clicked from afar: its flag starts to rise.
+func called(site: MapSite) -> void:
+	site.state["called"] = true
 
 
 ## Puts the ambush's creatures on the map, each jumping out of the place's door

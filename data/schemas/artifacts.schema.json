@@ -133,6 +133,7 @@
               "planned"
             ]
           },
+          "not_offered": { "type": "boolean", "description": "True switches the artifact off: it is never found in a run nor forged from its parts. Copies already owned still work." },
           "effects": {
             "type": "array",
             "items": {
@@ -203,6 +204,30 @@
             "type": "integer",
             "minimum": 1
           },
+          "casts": {
+            "type": "object",
+            "description": "A Tome: while worn it casts one random enabled spell of school that the Hero doesn't know (any of the school when they know them all), for no mana, at the level of the Hero's skill in that school (Basic without it).",
+            "additionalProperties": false,
+            "required": ["school", "every_days", "linger"],
+            "properties": {
+              "school": {
+                "enum": ["fire", "air", "water", "earth"],
+                "description": "The school its spells come from."
+              },
+              "every_days": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "Days between two casts. A cast with nothing to cast at waits until there is."
+              },
+              "linger": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Seconds the spell stays in the world past its own time."
+              }
+            }
+          },
+          "casts_spells": {"type": "array", "items": {"type": "string"}, "description": "Ids of spells in spells.json that are in the Hero's Spellbook while this artifact is worn and leave with it; one the Hero knows already stays as it is (Titan's Thunder, Ironfist of the Ogre)."},
+          "casts_level": {"type": "integer", "minimum": 1, "maximum": 3, "description": "The level the casts_spells are in the Spellbook at: 1 Basic (when left out), 2 Advanced, 3 Expert."},
           "specials": {
             "type": "array",
             "items": {

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "updates.json",
   "type": "object",
-  "required": ["version_url", "timeout_sec"],
+  "required": ["version_url", "playtest_url", "timeout_sec", "download_timeout_sec", "finish_wait_sec"],
   "additionalProperties": false,
   "properties": {
     "_meta": { "type": "object" },
@@ -10,11 +10,27 @@
       "type": "string",
       "description": "The https address asked once a session when the player allows update checks: GitHub's latest-release address of the game's repo (its tag_name, such as beta-0.5.16, and html_url), or a version.json ({\"version\": \"0.5.16\", \"url\": \"<page to open>\"}). Empty: the game never asks and never checks."
     },
+    "playtest_url": {
+      "type": "string",
+      "description": "The https address a playtest build asks instead of version_url: GitHub's list of the repo's releases. Only releases tagged playtest-<version> count there, and the stable game never asks it. Empty: the playtest never asks and never checks."
+    },
     "timeout_sec": {
       "type": "number",
       "minimum": 1,
       "maximum": 30,
       "description": "How long the check waits for an answer before giving up quietly, in seconds."
+    },
+    "download_timeout_sec": {
+      "type": "number",
+      "minimum": 60,
+      "maximum": 7200,
+      "description": "How long downloading an update's build may take in all before it is given up and the download page offered instead, in seconds."
+    },
+    "finish_wait_sec": {
+      "type": "number",
+      "minimum": 5,
+      "maximum": 300,
+      "description": "How long a downloaded update waits for the old game to close before it says so and installs nothing, in seconds."
     }
   }
 }

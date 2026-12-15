@@ -12,6 +12,7 @@
         {"setting": "pause_on_focus_loss"},
         {"setting": "check_updates"},
         {"group": "Sound"},
+        {"setting": "mute_on_focus_loss"},
         {"setting": "rapid_sounds_quieter"},
         {"setting": "new_week_sound"},
         {"setting": "run_music"},
@@ -35,7 +36,7 @@
         {"setting": "attacks_hold_still"},
         {"setting": "mountain_hop"},
         {"setting": "enemy_morale_luck"},
-        {"setting": "collision_damage"},
+        {"setting": "held_no_contact"},
         {"group": "Obelisks"},
         {"setting": "grail_hunt"}
       ]
@@ -51,6 +52,7 @@
         {"setting": "spell_charge_percent"},
         {"setting": "town_portal_cancel"},
         {"group": "Level-up"},
+        {"setting": "class_odds_all_levels"},
         {"setting": "level_up_spells"},
         {"setting": "town_spell_bans"},
         {"group": "Targets"},
@@ -69,9 +71,13 @@
         {"setting": "max_fps"},
         {"setting": "vsync"},
         {"setting": "scaling"},
+        {"setting": "cursor_size"},
         {"group": "Look"},
         {"setting": "camera_shake"},
         {"setting": "damage_numbers"},
+        {"setting": "blocked_hits_shown"},
+        {"setting": "ultimate_procs_recoloured"},
+        {"setting": "ultimate_procs_stacked"},
         {"setting": "castle_courtyard"},
         {"setting": "rivers"},
         {"setting": "excess_damage_shown"}
@@ -89,12 +95,21 @@
         "A window already open, such as a level-up, keeps the game paused either way."
       ]
     },
+    "mute_on_focus_loss": {
+      "kind": "switch",
+      "title": "Mute when away",
+      "state": "shown",
+      "info": [
+        "On: when you switch to another program, the game goes silent until you come back.",
+        "Off: music and sounds go on while the game's window is in the background."
+      ]
+    },
     "check_updates": {
       "kind": "switch",
       "title": "Check for updates",
       "state": "shown",
       "info": [
-        "On: when the game starts, it looks online once whether a newer version is out, and tells you. Nothing is downloaded.",
+        "On: when the game starts, it looks online once whether a newer version is out, and tells you. It is downloaded only if you say so: then the game installs it and restarts, keeping your save.",
         "Off: the game never goes online."
       ]
     },
@@ -223,14 +238,14 @@
         "Either way enemies start at 0, and Misfortune and Sorrow lower them, so unlucky enemies' blows may land weak and disheartened ones may let one go by."
       ]
     },
-    "collision_damage": {
+    "held_no_contact": {
       "kind": "switch",
-      "title": "Collision damage",
+      "title": "Held enemies don't strike",
       "state": "shown",
       "info": [
-        "On: enemies pressing against your Hero hurt them a little all the while, on top of their blows. The more that press, the more it hurts.",
-        "Off: only blows and shots hurt the Hero.",
-        "It is small below Impossible, and grows with each step of Impossible+."
+        "On: an enemy your creatures stop with their Hold strikes no blows at the Hero while it is held.",
+        "Off: a held enemy still strikes the Hero when it touches them.",
+        "Shots are not changed: a held shooter still shoots."
       ]
     },
     "grail_hunt": {
@@ -248,8 +263,8 @@
       "title": "Cast when full",
       "state": "shown",
       "info": [
-        "On: each spell is cast the moment there is mana enough for it, even with no enemy in reach (a bolt then flies the way the Hero faces) and even while its last cast is still working. Spells that strengthen you or your creatures, such as Haste or Bless, always wait for their last cast to wear off.",
-        "Off: a spell waits until an enemy is in reach and its last cast has ended, such as objects still circling the Hero or an effect still lasting. Other spells take their turn meanwhile, and no mana is spent on casts that hit nothing.",
+        "On: each spell is cast the moment there are Spell Points enough for it, even with no enemy in reach (a bolt then flies the way the Hero faces) and even while its last cast is still working. Spells that strengthen you or your creatures, such as Haste or Bless, always wait for their last cast to wear off.",
+        "Off: a spell waits until an enemy is in reach and its last cast has ended, such as objects still circling the Hero or an effect still lasting. Other spells take their turn meanwhile, and no Spell Points are spent on casts that hit nothing.",
         "On keeps spells going all the time; off casts less often but wastes nothing."
       ]
     },
@@ -271,6 +286,15 @@
         "On: the Town Portal's choice of Town has a Cancel button, which stays in the run.",
         "Off: once the choice opens, your Hero must Town Portal to one of the Towns.",
         "This only matters once Town Portal lets you choose a Town."
+      ]
+    },
+    "class_odds_all_levels": {
+      "kind": "switch",
+      "title": "Class odds at every level",
+      "state": "shown",
+      "info": [
+        "On: the primary skill each level-up raises follows the Hero class's odds for levels 2 to 9 at every level, so a Knight keeps leaning to Attack and Defense and a Wizard to Spell Power and Knowledge.",
+        "Off: as in HoMM3, from level 10 on the class's later odds take over, which are nearly even, so Heroes end up with closer primary skills."
       ]
     },
     "level_up_spells": {
@@ -363,6 +387,16 @@
         {"value": "nearest", "word": "Nearest", "hint": "Hard edges, but at most window sizes some pixels are wider than others"}
       ]
     },
+    "cursor_size": {
+      "kind": "cycle",
+      "title": "Mouse pointer",
+      "state": "shown",
+      "choices": [
+        {"value": "normal", "word": "Normal", "hint": "The pointer at the art's own size"},
+        {"value": "large", "word": "Large", "hint": "The pointer half as big again, easier to follow"},
+        {"value": "huge", "word": "Huge", "hint": "The pointer twice as big, hard to lose"}
+      ]
+    },
     "camera_shake": {
       "kind": "switch",
       "title": "Camera shake",
@@ -381,6 +415,36 @@
         "On: the damage of each blow, shot and spell rises in numbers over the one hit, yellow on enemies and red on your Hero.",
         "Off: no numbers; the hit's flash still shows.",
         "Only the look changes: the damage is the same either way."
+      ]
+    },
+    "blocked_hits_shown": {
+      "kind": "switch",
+      "title": "Blocked hits",
+      "state": "shown",
+      "info": [
+        "On: when Defense, Armorer, artifacts or spells stop half of a blow or more, a shield clangs and the damage blocked rises beside your Hero.",
+        "Off: no clang and no words.",
+        "Only the look and sound change: the damage taken is the same either way."
+      ]
+    },
+    "ultimate_procs_recoloured": {
+      "kind": "switch",
+      "title": "Recoloured Ultimate Luck/Morale",
+      "state": "shown",
+      "info": [
+        "On: when a creature deals triple damage or strikes 3 times, its second symbol is blue. With quad damage or 4 strikes, its third is red too. With Stacked Ultimate Luck/Morale off, its one symbol is blue or red.",
+        "Off: every symbol is gold, the same as for an ordinary lucky strike or extra strike.",
+        "Only the look changes: the strikes and the damage are the same either way."
+      ]
+    },
+    "ultimate_procs_stacked": {
+      "kind": "switch",
+      "title": "Stacked Ultimate Luck/Morale",
+      "state": "shown",
+      "info": [
+        "On: when a creature deals triple damage or strikes 3 times, its symbol shows twice, one over the other. With quad damage or 4 strikes it shows three times.",
+        "Off: the symbol shows once.",
+        "Only the look changes: the strikes and the damage are the same either way."
       ]
     },
     "castle_courtyard": {

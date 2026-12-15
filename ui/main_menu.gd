@@ -25,6 +25,10 @@ const OLD_SAVE_NOTE := "Saves from version 0.3 and before can't be used by this 
 static var _old_save_told := false
 ## Whether this session has offered to delete the downloaded game (once a start is enough).
 static var _updates_told := false
+## Whether this session has removed what was left of an update (once a start is enough).
+static var _download_removed := false
+## Whether this session has told the playtest that no playtest is currently ongoing.
+static var _playtest_over_told := false
 
 ## The Ultimate Prestige's badge; null until it has been taken once.
 var prestige_badge: ChoiceIcon
@@ -72,7 +76,11 @@ func _ready() -> void:
 	elif GameFolder.is_installed() and not _updates_told and not importing and not needs_import:
 		_updates_told = true
 		_offer_delete_download()
-	if not importing and not needs_import:
+	# After an update the art is often imported again first, so this goes whatever runs.
+	if GameFolder.is_installed() and not _download_removed:
+		_download_removed = true
+		GameUpdates.remove_download()
+	if not importing and not needs_import and not _offer_playtest_handover():
 		_ask_or_check_updates()
 	AudioDB.play_music("music/main_menu")
 
@@ -133,43 +141,335 @@ func _offer_delete_download() -> void:
 # once a session (UpdateCheck). Nothing happens without data/updates.json's address,
 # or while another note waits.
 func _ask_or_check_updates() -> void:
-	if not UpdateCheck.can_check() or UpdateCheck.checked_this_session \
-			or get_node_or_null("old_save_note") != null or get_node_or_null("leftover_download") != null:
+	if get_node_or_null("old_save_note") != null or get_node_or_null("leftover_download") != null:
+		return
+	if not UpdateCheck.can_check() or UpdateCheck.checked_this_session:
+		_tell_playtest_over()
 		return
 	if Settings.check_updates:
 		check_updates()
 		return
 	if Settings.check_updates_asked:
+		_tell_playtest_over()
 		return
-	var dialog := HommDialog.new("", UIText.t("Check online for a newer version each time the game starts? Nothing is downloaded; you can change this in Options."))
+	var dialog := HommDialog.new("", UIText.t("Check online for a newer version each time the game starts? Nothing is downloaded unless you say so; you can change this in Options."))
 	dialog.name = "ask_check_updates"
 	dialog.confirmed.connect(func() -> void:
 		Settings.check_updates_asked = true
 		Settings.check_updates = true
 		check_updates())
-	dialog.cancelled.connect(func() -> void: Settings.check_updates_asked = true)
+	dialog.cancelled.connect(func() -> void:
+		Settings.check_updates_asked = true
+		_tell_playtest_over())
 	add_child(dialog)
 
 
-## Checks now; a newer version is told in a note that can open its page.
+## Checks now; a newer version is told in a note that offers to update. In the
+## playtest, with none newer, a stable version that ends it is told
+## (_tell_playtest_over), online or installed.
 func check_updates() -> UpdateCheck:
 	var check := UpdateCheck.new()
 	check.name = "update_check"
 	add_child(check)
-	check.found.connect(_tell_update)
+	check.found.connect(_tell_update.bind(check))
+	check.nothing_found.connect(func(_why: String) -> void: _tell_playtest_over())
+	check.playtest_over.connect(_tell_playtest_over.bind(check))
 	check.start()
 	return check
 
 
-# A newer version is out: OK opens its page when there is one.
-func _tell_update(version: String, url: String) -> void:
-	var text := UIText.t("Version %s is out; you have %s.") % [version, GameUpdates.this_version()]
-	var ask := UIText.t("Update now? OK opens its download page; Cancel goes on with this version.")
-	var dialog := HommDialog.new("", text + ("\n\n" + ask if not url.is_empty() else ""), not url.is_empty())
+# A newer version is out. An installed game offers to update itself (OK
+# downloads it and restarts); any other, or a release without its build, offers
+# its download page.
+func _tell_update(version: String, url: String, check: UpdateCheck) -> void:
+	var told := UIText.t("Playtest %s is out; you have %s.") if GameFolder.playtest else UIText.t("Version %s is out; you have %s.")
+	var text := told % [version, GameUpdates.this_version()]
+	var itself := GameUpdates.can_update_itself() and not check.download.is_empty()
+	var ask := ""
+	if itself:
+		ask = UIText.t("Update now? OK downloads it (%d MB), installs it and restarts the game; your save is kept. Cancel goes on with this version.") % \
+				ceili(check.download["size"] / 1048576.0)
+	elif not url.is_empty():
+		ask = UIText.t("Update now? OK opens its download page; Cancel goes on with this version.")
+	var dialog := HommDialog.new("", text + ("\n\n" + ask if not ask.is_empty() else ""), not ask.is_empty())
 	dialog.name = "update_found"
+	if itself:
+		dialog.confirmed.connect(_download_update.bind(check, version, url, GameUpdates.start_finishing))
+	elif not url.is_empty():
+		dialog.confirmed.connect(func() -> void: OS.shell_open(url))
+	add_child(dialog)
+
+
+# Downloads the update in a window that shows how far it is; Cancel stops it.
+# Once it is whole and checked, finish starts it (with the file; "" or why not)
+# and this game closes. A failed download offers the download page instead.
+func _download_update(check: UpdateCheck, version: String, url: String, finish: Callable) -> void:
+	var why := check.start_download(GameUpdates.download_path(check.download["name"]))
+	if not why.is_empty():
+		_tell_update_failed(why, url)
+		return
+	var dialog := HommDialog.new("", UIText.t("Downloading version %s...") % version)
+	dialog.name = "update_download"
+	dialog.ok_button.disabled = true
+	var progress := Label.new()
+	progress.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	dialog.add_content(progress)
+	var show_progress := func() -> void:
+		progress.text = "%d%%" % int(check.download_progress() * 100.0)
+	var timer := Timer.new()
+	timer.wait_time = 0.2
+	timer.autostart = true
+	timer.timeout.connect(show_progress)
+	dialog.add_child(timer)
+	show_progress.call()
+	dialog.cancelled.connect(check.cancel_download)
+	check.download_failed.connect(func(failed: String) -> void:
+		dialog.queue_free()
+		_tell_update_failed(failed, url), CONNECT_ONE_SHOT)
+	check.downloaded.connect(func(file: String) -> void:
+		dialog.queue_free()
+		var started: String = finish.call(file)
+		if started.is_empty():
+			get_tree().quit()
+		else:
+			_tell_update_failed(started, url), CONNECT_ONE_SHOT)
+	add_child(dialog)
+
+
+# The update could not be downloaded or started: OK opens the download page.
+func _tell_update_failed(why: String, url: String) -> void:
+	var text := UIText.t("The update could not be downloaded: %s.") % why
+	if not url.is_empty():
+		text += "\n\n" + UIText.t("OK opens its download page; Cancel goes on with this version.")
+	var dialog := HommDialog.new("", text, not url.is_empty())
+	dialog.name = "update_failed"
 	if not url.is_empty():
 		dialog.confirmed.connect(func() -> void: OS.shell_open(url))
 	add_child(dialog)
+
+
+# In the playtest, once a session: when a stable version that ends this playtest
+# is installed (PlaytestHandover.stable_install_after) or out (version and url,
+# from check), says no playtest is currently ongoing and offers to back up
+# both saves and start the stable game, or to install it (over the stable
+# install when there is one) and start it.
+func _tell_playtest_over(version := "", url := "", check: UpdateCheck = null) -> void:
+	if not GameFolder.playtest or _playtest_over_told or get_node_or_null("playtest_over") != null:
+		return
+	var installed := PlaytestHandover.stable_install_after()
+	if installed.is_empty() and version.is_empty():
+		return
+	_playtest_over_told = true
+	var text := UIText.t("No playtest is currently ongoing.") + "\n\n"
+	var start := ""
+	var action := Callable()
+	if not installed.is_empty():
+		text += UIText.t("The stable game (version %s) is installed.\nStart it instead?") % GameFolder.install_version(installed)
+		text += "\n\n" + UIText.t("Both saves are backed up first.\nThe stable game then lets you pick which save to keep.")
+		start = UIText.t("Start stable")
+		action = _start_stable.bind(installed)
+	else:
+		var older := GameFolder.find_stable()
+		if GameUpdates.can_update_itself() and check != null and not check.download.is_empty():
+			text += UIText.t("The stable game (version %s) is out.\nDownload and start it instead? (%d MB)") % [
+					version, ceili(check.download["size"] / 1048576.0)]
+			text += "\n\n" + (UIText.t("It is installed over your stable game:\n%s") % older.replace("/", "\\") \
+					if not older.is_empty() else UIText.t("It asks where to install itself."))
+			text += "\n\n" + UIText.t("Both saves are backed up first.\nThe stable game then lets you pick which save to keep.")
+			start = UIText.t("Get stable")
+			action = _install_stable.bind(check, version, url, older)
+		elif not url.is_empty():
+			text += UIText.t("The stable game (version %s) is out.\nOpen its download page?") % version
+			start = UIText.t("Open page")
+			action = func() -> void: OS.shell_open(url)
+		else:
+			text += UIText.t("The stable game (version %s) is out.") % version
+	var dialog := HommDialog.new("", text, action.is_valid())
+	dialog.name = "playtest_over"
+	if action.is_valid():
+		dialog.use_words(start, UIText.t("Keep playing"))
+		dialog.confirmed.connect(action)
+	add_child(dialog)
+
+
+# Backs up both saves, then starts the installed stable game and closes the playtest.
+func _start_stable(stable: String) -> void:
+	if PlaytestHandover.back_up_for_stable(stable).is_empty():
+		_tell_handover_failed(UIText.t("The saves could not be backed up, so the stable game wasn't started."))
+		return
+	if OS.create_process(stable.path_join(GameFolder.EXE_NAME), PackedStringArray()) <= 0:
+		_tell_handover_failed(UIText.t("The stable game could not be started."))
+		return
+	get_tree().quit()
+
+
+# Backs up both saves, then downloads the stable game: it installs itself over
+# the stable install (older), or with none starts with its install screen.
+func _install_stable(check: UpdateCheck, version: String, url: String, older: String) -> void:
+	if PlaytestHandover.back_up_for_stable(older).is_empty():
+		_tell_handover_failed(UIText.t("The saves could not be backed up, so nothing was downloaded."))
+		return
+	var finish := func(file: String) -> String:
+		return GameUpdates.start_finishing(file, older, OS.get_executable_path()) \
+				if not older.is_empty() else GameUpdates.start_build(file)
+	_download_update(check, version, url, finish)
+
+
+func _tell_handover_failed(text: String) -> void:
+	var dialog := HommDialog.new("", text, false)
+	dialog.name = "handover_failed"
+	add_child(dialog)
+
+
+# In the stable game: a finished playtest's save, then the shortcuts that still
+# start it, then its folder's removal, each offered once (PlaytestHandover).
+# True when something is asked.
+func _offer_playtest_handover() -> bool:
+	if not PlaytestHandover.enabled or GameFolder.playtest \
+			or get_node_or_null("old_save_note") != null or get_node_or_null("leftover_download") != null:
+		return false
+	var playtest := PlaytestHandover.finished_playtest()
+	if playtest.is_empty():
+		return false
+	# The stable build the playtest downloaded to install this game.
+	GameUpdates.remove_download(playtest)
+	if PlaytestHandover.should_offer_save(playtest):
+		_offer_playtest_save(playtest)
+		return true
+	return _offer_shortcut_fix(playtest) or _offer_playtest_removal(playtest)
+
+
+func _offer_playtest_save(playtest: String) -> void:
+	var file := PlaytestHandover.save_of(playtest)
+	GameFolder.set_last_value(PlaytestHandover.SAVE_ASKED_KEY, PlaytestHandover.asked_value(file))
+	var playtest_first := PlaytestHandover.suggests_playtest(file, SaveData.path)
+	var text := UIText.t("The playtest is over.\nWhich save do you want to keep playing?")
+	text += "\n\n" + UIText.t("Playtest save (version %s):") % GameFolder.install_version(playtest) + "\n" + PlaytestHandover.summary(file)
+	text += "\n\n" + UIText.t("Stable save:") + "\n" + PlaytestHandover.summary(SaveData.path)
+	text += "\n\n" + (UIText.t("Suggested: the playtest save.") if playtest_first else UIText.t("Suggested: the stable save."))
+	text += "\n" + UIText.t("The other save is not deleted.")
+	var dialog := HommDialog.new("", text)
+	dialog.name = "playtest_save"
+	dialog.use_words(UIText.t("Playtest save"), UIText.t("Stable save"))
+	dialog.start_on_cancel = not playtest_first
+	dialog.confirmed.connect(_choose_playtest_save.bind(playtest, true, playtest_first))
+	dialog.cancelled.connect(_choose_playtest_save.bind(playtest, false, playtest_first))
+	add_child(dialog)
+
+
+# The save chosen (take: the playtest's). The one not suggested is asked about
+# twice, saying whose progress is left behind; Go back makes the choice again.
+func _choose_playtest_save(playtest: String, take: bool, playtest_first: bool) -> void:
+	var left := SaveData.path if take else PlaytestHandover.save_of(playtest)
+	if take == playtest_first or PlaytestHandover.progress(left) == 0:
+		_use_playtest_save(playtest, take)
+		return
+	var left_name := UIText.t("stable save") if take else UIText.t("playtest save")
+	var text := UIText.t("This is not the suggested save.\n\nYou will lose the progress of the %s:\n%s") % [
+			left_name, PlaytestHandover.summary(left)]
+	text += "\n\n" + UIText.t("A copy is kept, but this game won't use it.")
+	var warning := _go_back_dialog("playtest_save_warning", text, UIText.t("Continue"))
+	warning.confirmed.connect(func() -> void:
+		var sure := _go_back_dialog("playtest_save_sure",
+				UIText.t("Are you sure?\n\nThe progress of the %s will be lost.") % left_name, UIText.t("Yes, I'm sure"))
+		sure.confirmed.connect(_use_playtest_save.bind(playtest, take))
+		sure.cancelled.connect(_offer_playtest_save.bind(playtest)))
+	warning.cancelled.connect(_offer_playtest_save.bind(playtest))
+
+
+# A question answered with go_on or Go back, which has the focus.
+func _go_back_dialog(dialog_name: String, text: String, go_on: String) -> HommDialog:
+	var dialog := HommDialog.new("", text)
+	dialog.name = dialog_name
+	dialog.use_words(go_on, UIText.t("Go back"))
+	dialog.start_on_cancel = true
+	add_child(dialog)
+	return dialog
+
+
+# Goes on with the save chosen: the playtest's is taken first.
+func _use_playtest_save(playtest: String, take: bool) -> void:
+	if not take:
+		_after_playtest_save(playtest)
+		return
+	var note := _take_playtest_save(playtest)
+	note.confirmed.connect(_after_playtest_save.bind(playtest))
+	note.cancelled.connect(_after_playtest_save.bind(playtest))
+
+
+# Takes the playtest's save and settings and reads them; the note it returns says where both
+# were backed up.
+func _take_playtest_save(playtest: String) -> HommDialog:
+	SaveData.flush_saves()
+	var backups := PlaytestHandover.take_save(playtest, SaveData.path.get_base_dir() + "/")
+	var text := UIText.t("The playtest save could not be copied.\nYou keep playing with the stable save.")
+	if not backups.is_empty():
+		SaveData.load_save()
+		_check_towns()
+		_show_prestige()
+		text = UIText.t("You now play with the playtest save.\n\nBackups of both saves are in:\n%s") % \
+				ProjectSettings.globalize_path(backups).replace("/", "\\")
+	var note := HommDialog.new("", text, false)
+	note.name = "playtest_save_taken"
+	add_child(note)
+	return note
+
+
+func _after_playtest_save(playtest: String) -> void:
+	if not _offer_shortcut_fix(playtest):
+		_offer_playtest_removal(playtest)
+
+
+# Once for each finished playtest: the shortcuts that still start it may be
+# pointed at this game, then its folder removed. True when asked.
+func _offer_shortcut_fix(playtest: String) -> bool:
+	var asked := PlaytestHandover.asked_playtest(playtest)
+	if not GameFolder.is_installed() or str(GameFolder.last_value(PlaytestHandover.SHORTCUTS_ASKED_KEY, "")) == asked:
+		return false
+	GameFolder.set_last_value(PlaytestHandover.SHORTCUTS_ASKED_KEY, asked)
+	var links := PlaytestHandover.find_shortcuts(playtest)
+	if links.is_empty():
+		return false
+	var names := ", ".join(links.map(func(link: String) -> String: return link.get_file().get_basename()))
+	var text := UIText.t("A shortcut still opens the old playtest:\n%s\n\nChange it to open this game?") % names if links.size() == 1 \
+			else UIText.t("%d shortcuts still open the old playtest:\n%s\n\nChange them to open this game?") % [links.size(), names]
+	var dialog := HommDialog.new("", text)
+	dialog.name = "playtest_shortcuts"
+	dialog.confirmed.connect(func() -> void:
+		var fixed := PlaytestHandover.fix_shortcuts(playtest)
+		if fixed.size() < links.size():
+			var note := HommDialog.new("", UIText.t("%d of %d shortcuts now open this game.\nWindows didn't allow changing the others.") % [
+					fixed.size(), links.size()], false)
+			note.name = "playtest_shortcuts_fixed"
+			note.confirmed.connect(_offer_playtest_removal.bind(playtest))
+			add_child(note)
+		else:
+			_offer_playtest_removal(playtest))
+	dialog.cancelled.connect(func() -> void: _offer_playtest_removal(playtest))
+	add_child(dialog)
+	return true
+
+
+# Once for each finished playtest: its folder may go to the Recycle Bin, its
+# save backed up first. True when asked.
+func _offer_playtest_removal(playtest: String) -> bool:
+	var asked := PlaytestHandover.asked_playtest(playtest)
+	if str(GameFolder.last_value(PlaytestHandover.REMOVE_ASKED_KEY, "")) == asked or not PlaytestHandover.can_remove(playtest):
+		return false
+	GameFolder.set_last_value(PlaytestHandover.REMOVE_ASKED_KEY, asked)
+	var saves := SaveData.path.get_base_dir() + "/"
+	var text := UIText.t("The old playtest folder is no longer needed:\n%s\n\nMove it to the Recycle Bin?\nIts save is backed up first.") % \
+			ProjectSettings.globalize_path(playtest).replace("/", "\\")
+	var dialog := HommDialog.new("", text)
+	dialog.name = "playtest_removal"
+	dialog.confirmed.connect(func() -> void:
+		var why := PlaytestHandover.remove(playtest, saves)
+		if not why.is_empty():
+			var note := HommDialog.new("", UIText.t("The playtest folder was kept:\n%s") % why, false)
+			note.name = "playtest_removal_failed"
+			add_child(note))
+	add_child(dialog)
+	return true
 
 
 # The stage, its backdrop, and the title when the art has none.
@@ -297,5 +597,7 @@ func _show_overlay(scene: PackedScene, button_id: String) -> void:
 		_buttons[button_id].grab_focus())
 	if screen.has_signal("run_requested"):
 		screen.run_requested.connect(func(hero_id: String) -> void: run_requested.emit(hero_id))
+	if screen.has_signal("playtest_progress_requested"):
+		screen.playtest_progress_requested.connect(_offer_playtest_save)
 	if screen.has_signal("hero_pick_requested"):
 		screen.hero_pick_requested.connect(func(town_id: String) -> void: hero_pick_requested.emit(town_id))

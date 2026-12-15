@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Builds the beta as one .exe, without game art:
 #   tools/build/build_beta.sh [version]    (builds/H3Survivors-beta-<v>.exe)
+# On a playtest branch (project.godot's config/playtest=true) the file is
+# builds/H3Survivors-playtest-<v>.exe and the commit "Playtest <version>".
 # Players import from their own install on first start; the importer and an
 # embeddable Python (downloaded once from python.org into builds/cache/, trimmed by
 # tools/build/trim_python.py) come packed.
@@ -25,9 +27,17 @@ if [ -z "$VERSION" ]; then
 	exit 1
 fi
 
+# The word in the build's name: playtest on a playtest branch, else beta.
+KIND=beta
+LABEL=Beta
+if grep -q '^config/playtest=true' project.godot; then
+	KIND=playtest
+	LABEL=Playtest
+fi
+
 # Versions as 0.5.14, sorted by number, oldest first.
-sort_versions() { sort -t. -k1,1n -k2,2n -k3,3n; }
-build_versions() { ls builds/H3Survivors-beta-*.exe 2>/dev/null | sed 's/.*H3Survivors-beta-\(.*\)\.exe$/\1/' | sort_versions; }
+sort_versions() { sort -t. -k1,1n -k2,2n -k3,3n -k4,4n; }
+build_versions() { { ls builds/H3Survivors-$KIND-*.exe 2>/dev/null || true; } | sed "s/.*H3Survivors-$KIND-\(.*\)\.exe$/\1/" | sort_versions; }
 
 # Everything committed, so the tag names exactly what was built.
 if [ -n "$(git status --porcelain --untracked-files=no -- . ':!project.godot')" ]; then
@@ -50,7 +60,7 @@ WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 mkdir -p builds "$WORK/helper"
 
-OUT="builds/H3Survivors-beta-$VERSION.exe"
+OUT="builds/H3Survivors-$KIND-$VERSION.exe"
 PYTHON_ZIP="builds/cache/python-$PYTHON_VERSION-embed-amd64.zip"
 if [ ! -f "$PYTHON_ZIP" ]; then
 	echo "Downloading Python $PYTHON_VERSION (embeddable)..."
@@ -78,7 +88,7 @@ echo "Built $OUT ($(du -h "$OUT" | cut -f1))"
 
 # The version committed and the build tagged, so each .exe can be traced to its code.
 if ! git diff --quiet -- project.godot; then
-	powershell -NoProfile -ExecutionPolicy Bypass -File tools/commit.ps1 -Message "Beta $VERSION" project.godot
+	powershell -NoProfile -ExecutionPolicy Bypass -File tools/commit.ps1 -Message "$LABEL $VERSION" project.godot
 fi
 git tag -f "beta-$VERSION" > /dev/null
 echo "Tagged beta-$VERSION"
@@ -86,8 +96,8 @@ echo "Tagged beta-$VERSION"
 # Only the newest builds stay; the rest go to the Recycle Bin.
 build_versions | head -n "-${KEEP_BUILDS:-3}" | while read -r OLD; do
 	powershell -NoProfile -Command "Add-Type -AssemblyName Microsoft.VisualBasic; \
-		[Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile((Resolve-Path 'builds/H3Survivors-beta-$OLD.exe').Path, \
-		'OnlyErrorDialogs', 'SendToRecycleBin')" && echo "Moved builds/H3Survivors-beta-$OLD.exe to the Recycle Bin"
+		[Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile((Resolve-Path 'builds/H3Survivors-$KIND-$OLD.exe').Path, \
+		'OnlyErrorDialogs', 'SendToRecycleBin')" && echo "Moved builds/H3Survivors-$KIND-$OLD.exe to the Recycle Bin"
 done
 
 echo "Updating docs/PROJECT-STATUS.md..."

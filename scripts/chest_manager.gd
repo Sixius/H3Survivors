@@ -105,10 +105,25 @@ func _process(_delta: float) -> void:
 	var radius := _hero.stats.get_stat("pickup_radius")
 	for i in range(_chests.size() - 1, -1, -1):
 		if _chests[i].position.distance_to(_hero.position) <= radius:
-			_pool.release(_chests[i])
-			_chests.remove_at(i)
-			AudioDB.play_sfx("sfx/chest")
-			opened.emit(next_outcome())
+			_open(i)
+
+
+## Opens the chest whose picture lies within slack pixels of a point, wherever
+## the Hero is. True when there was one.
+func take_at(at: Vector2, slack: float) -> bool:
+	for i in range(_chests.size() - 1, -1, -1):
+		if ResourceManager.reach_of(_chests[i], at) <= slack:
+			_open(i)
+			return true
+	return false
+
+
+# Takes a chest off the map and says what it held.
+func _open(index: int) -> void:
+	_pool.release(_chests[index])
+	_chests.remove_at(index)
+	AudioDB.play_sfx("sfx/chest")
+	opened.emit(next_outcome())
 
 
 # Whether a point is on the screen round the Hero.

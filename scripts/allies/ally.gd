@@ -4,6 +4,10 @@ extends Node2D
 ## Week (AllyManager keeps the count). It can't be hurt, and is not in
 ## SpatialGrid, so spells and enemy crowding pass it by.
 
+## What an enemy creature's ability left on this stack is a buff with this
+## before its id.
+const AFFLICTION := "enemy_"
+
 var creature_id := ""
 ## The creature's entry from ContentFilter.
 var raw: Dictionary = {}
@@ -18,6 +22,10 @@ var slot := 0
 var target: Creature
 ## Flying allies are in the air while they travel.
 var airborne := false
+## The weight of the enemies in its Defend's reach this frame that a heavy
+## enough stack could stop (none for a stack that holds nothing): what the run
+## log sets against its Defend, to see how many creatures the crowd asks for.
+var pressing := 0.0
 ## An enemy won over by Diplomacy: one creature, gone when its Days are up. Set
 ## before setup().
 var guest := false
@@ -29,8 +37,14 @@ var guest_count := 1
 var _gone_at := -1.0
 var _leave_seconds := 0.0
 var _hero: Hero
+
+const DEATH_STARE_ART := "ui/effect/death_stare"
 var _manager: AllyManager
 var _next_attack := 0.0
+## The count last shown in its box.
+var _shown_count := -1
+## When it last struck back for the Hero (Counterstrike), within the last second.
+var _answers: Array[float] = []
 ## Strikes to come at once at the same enemy, as {"at": GameClock time,
 ## "enemy": Creature, "double": a shot followed by a second, "gap": seconds after
 ## the last shot leaves}: good morale's extra strike and the Marksman's second
@@ -44,27 +58,33 @@ var _pending_shots: Array[Dictionary] = []
 ## "roll", "hexes", "lucky"}, or empty: it lands at the middle frame of the
 ## attack animation (UnitSprite.climax_reached).
 var _pending_blow: Dictionary = {}
-## Pixels walked since the last melee strike, for jousting.
-var _travelled := 0.0
-## Held on the ground, with a flyer it has brought down, until this time.
-var _grounded_until := 0.0
-## When a flying ally last took off or landed, on GameClock.
-var _airborne_changed := -INF
-## When it last moved faster than still_speed, on GameClock, and which way.
-var _moved_at := -INF
-var _last_motion := Vector2.RIGHT
+## The ring shown round it as a blow all around lands (feel.json's
+## all_around_ring), made the first time; one per stack, used again.
+var _ring: Burst
+## A jousting charge carried on past the enemy struck, as {"way": its
+## direction, "left": pixels still to ride, "roll", "hexes", "lucky": the
+## blow's, "struck": those it has struck}; empty when not ramming.
+var _ram: Dictionary = {}
 ## Counts attacks, to vary the damage roll.
 var _attacks := 0
-## Since when a castle wall has cut it off from the Hero; negative when not.
-var _cut_off_since := -1.0
-## For art that vanishes and appears instead of walking (Devils); null otherwise.
-var _blink: Blink
 ## HoMM3's box with the stack's size, at its feet.
 var _count_box: StackCountBox
 ## Spells on this stack: source id -> {values: {name -> amount}, until}. Names
 ## are those of spells.json's ally values: attack, defense, speed, max_damage,
-## damage_bonus, slow_bonus, flyer_slow, luck and morale.
+## damage_bonus, slow_bonus, flyer_slow, luck, morale, attack_speed (0.5: it
+## strikes half again as fast) and pierce_shots (its shots fly on through
+## enemies). What enemy creatures'
+## abilities leave on it is kept here too (afflict), under AFFLICTION + id, with
+## min_damage (Curse) and held (Paralyze, Stone gaze: it stands and can't strike).
 var _buffs: Dictionary[String, Dictionary] = {}
+## Whether it wears the tint of an affliction now.
+var _tinted := false
+## When its abilities next act by themselves (AllyAbilities.update), on
+## GameClock, and how many rounds they have.
+var ability_next := 0.0
+var ability_round := 0
+## Where it goes and how it gets there.
+var movement := AllyMovement.new(self)
 
 @onready var sprite: UnitSprite = $UnitSprite
 @onready var _marker: Sprite2D = $Marker
@@ -79,17 +99,21 @@ func setup(creature: Dictionary, hero: Hero, manager: AllyManager) -> void:
 	_manager = manager
 	target = null
 	_next_attack = 0.0
+	cure()
 	_follow_ups.clear()
 	_pending_shots.clear()
 	_pending_blow = {}
-	_travelled = 0.0
-	_grounded_until = 0.0
+	if _ring != null:
+		_ring.visible = false
+	_ram = {}
 	airborne = false
-	_airborne_changed = -INF
-	_moved_at = -INF
-	_last_motion = Vector2.RIGHT
+	movement.begin(hero, manager)
+	ability_round = 0
+	# Each stack begins its rounds at its own moment.
+	ability_next = GameClock.now() + AllyAbilities.round_seconds() \
+			* (posmod(hash([Rng.current_seed, creature_id, "start"]), 1000) / 1000.0)
 	sprite.setup("creature/" + creature_id)
-	_blink = Blink.new(creature_id, absi(creature_id.hash())) if Blink.can(sprite) else null
+	movement.blink = Blink.new(creature_id, absi(creature_id.hash())) if Blink.can(sprite) else null
 	var rules := AllyManager.rules()
 	radius = maxf(rules["radius"],
 			AssetDB.body_width("creature/" + creature_id) * sprite.scale.x * rules["radius_per_width"])
@@ -104,10 +128,53 @@ func setup(creature: Dictionary, hero: Hero, manager: AllyManager) -> void:
 	show_count()
 
 
-## Whole creatures in the stack. The count stays with the tier, so an upgrade
-## keeps it.
+## The Hero it fights beside.
+func hero() -> Hero:
+	return _hero
+
+
+## Whole creatures fighting in the stack now: its own and those a spell raised
+## or took for a while (Resurrection, Animate Dead, Sacrifice), never below 0.
 func count() -> int:
+	return maxi(own_count() + roundi(buff("raised")), 0)
+
+
+## Whole creatures of the stack's own. The count stays with the tier, so an
+## upgrade keeps it.
+func own_count() -> int:
 	return guest_count if guest else _manager.count(int(raw["level"]))
+
+
+## Counterstrike: strikes back at once at a creature that hit the Hero,
+## wherever it stands, at most as many times a second as the spell gives
+## (the stack's "counter").
+func answer(attacker: Creature) -> void:
+	var most := roundi(buff("counter"))
+	if most <= 0 or _gone_at >= 0.0 or count() <= 0 or not AllyTargeting.alive(attacker):
+		return
+	var now := GameClock.now()
+	while not _answers.is_empty() and now - _answers[0] >= 1.0:
+		_answers.pop_front()
+	if _answers.size() >= most:
+		return
+	_answers.append(now)
+	strike(attacker, _strike_damage(attacker, _roll(), 0.0, 1.0))
+
+
+# A blow all around lands: for the creatures feel.json's all_around_ring
+# names (their own attack barely shows it), a ring spreads out to its reach.
+func _show_ring() -> void:
+	var rules: Dictionary = JsonFile.feel("all_around_ring")
+	if not creature_id in rules.get("creatures", []) or not "attack_all_around" in AllyAbilities.of(creature_id):
+		return
+	if _ring == null:
+		_ring = Burst.new()
+		_ring.z_index = 1
+		add_child(_ring)
+	var shown := rules.duplicate()
+	shown["radius"] = float(AllyAbilities.entry("attack_all_around")["reach"])
+	_ring.show_burst(Vector2.UP * float(rules["height"]), shown)
+	_ring.visible = true
 
 
 ## Diplomacy's white flag, for a moment.
@@ -125,7 +192,8 @@ func leave(seconds: float) -> void:
 
 ## Shows the stack's size in its box.
 func show_count() -> void:
-	_count_box.set_count(count())
+	_shown_count = count()
+	_count_box.set_count(_shown_count)
 
 
 # below: how far under its middle the ring underfoot reaches.
@@ -140,6 +208,11 @@ func is_flying() -> bool:
 	return "flying" in raw["flags"]
 
 
+## The army it is part of.
+func manager() -> AllyManager:
+	return _manager
+
+
 ## A spell's values on this stack for duration seconds. The same source
 ## refreshes rather than stacks.
 func add_buff(source_id: String, values: Dictionary, duration: float) -> void:
@@ -151,20 +224,81 @@ func remove_buff(source_id: String) -> void:
 	_buffs.erase(source_id)
 
 
+## An enemy creature's ability lands on this stack for seconds (EnemyAbilities):
+## values as a spell's, negative to weaken. The same one again starts its time
+## over. word: what rises over it ("Cursed").
+func afflict(id: String, values: Dictionary, seconds: float, word: String) -> void:
+	add_buff(AFFLICTION + id, values, seconds)
+	_buffs[AFFLICTION + id]["word"] = word
+	_hero.effects.applied_to.emit(self, word)
+	_show_afflicted()
+
+
+## What enemy creatures' abilities have on this stack now, as {id, name, left}.
+func afflictions() -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for source: String in _buffs:
+		var left: float = _buffs[source]["until"] - GameClock.now()
+		if source.begins_with(AFFLICTION) and left > 0.0:
+			result.append({"id": source.trim_prefix(AFFLICTION), "name": _buffs[source].get("word", ""), "left": left})
+	return result
+
+
+func is_afflicted() -> bool:
+	return not afflictions().is_empty()
+
+
+## Takes off everything enemy creatures' abilities left on it (Cure).
+func cure() -> void:
+	for source: String in _buffs.keys():
+		if source.begins_with(AFFLICTION):
+			_buffs.erase(source)
+	_show_afflicted()
+
+
+## Struck by an enemy's attack that takes in an area: it can't strike for
+## seconds (abilities.json enemy_rules.stagger_seconds).
+func stagger(seconds: float) -> void:
+	_next_attack = maxf(_next_attack, GameClock.now() + seconds)
+
+
+## True while Paralyze, Stone gaze, Binding or Blinding holds it.
+func is_held() -> bool:
+	return buff("held") > 0.0
+
+
+# The tint the Hero wears under an effect, on this stack while it has one.
+func _show_afflicted() -> void:
+	var now := is_afflicted()
+	if now == _tinted or sprite == null:
+		return
+	_tinted = now
+	var rules: Dictionary = JsonFile.feel("hero_effect_text")
+	sprite.modulate = Color(rules["tint"] as String) if now and rules.has("tint") else Color.WHITE
+
+
 ## Whether a spell's values are on the stack now.
 func has_buff(source_id: String) -> bool:
 	return _buffs.has(source_id) and GameClock.now() < _buffs[source_id]["until"]
 
 
-## Attack added against this creature by spells naming it (Slayer's
-## attack_vs: {ids, attack}).
-func attack_against(creature_id: String) -> float:
+## "attack", or "damage" for each of its creatures, added against an enemy by
+## spells naming it or its level (Slayer's attack_vs: {ids, level, attack,
+## damage}).
+func added_against(enemy: Creature, what: String) -> float:
 	var total := 0.0
 	for entry: Dictionary in _buffs.values():
 		var against: Dictionary = entry["values"].get("attack_vs", {})
-		if GameClock.now() < entry["until"] and creature_id in against.get("ids", []):
-			total += against["attack"]
+		if GameClock.now() < entry["until"] and (enemy.creature_id in against.get("ids", [])
+				or enemy.level == int(against.get("level", -1))):
+			total += float(against.get(what, 0.0))
 	return total
+
+
+## How many times its usual pace it strikes and shoots at now (Ultimate
+## Bloodlust and Frenzy).
+func attack_pace() -> float:
+	return 1.0 + maxf(buff("attack_speed"), 0.0)
 
 
 ## All spells on the stack together for one value, 0 without any.
@@ -181,15 +315,40 @@ func buff(value: String) -> float:
 
 
 # Each frame: walk off if leaving; otherwise move by its role, rise or sink,
-# fight and slow the enemies it touches.
+# fight and stop or slow the enemies it touches.
 func _process(delta: float) -> void:
 	if _gone_at >= 0.0:
 		_walk_off(delta)
 		return
-	_move(delta)
+	# A spell may have raised or taken creatures, or what it gave has run out.
+	var fighting := count()
+	if fighting != _shown_count:
+		_shown_count = fighting
+		show_count()
+		modulate.a = 1.0 if fighting > 0 else float(JsonFile.feel("ally_marker")["given_up_alpha"])
+	if _tinted:
+		_show_afflicted()
+	if _ring != null and _ring.visible:
+		_ring.visible = _ring.advance()
+	AllyAbilities.update(self, _hero)
+	# Held by an enemy's ability, it stands where it is and can't strike.
+	if is_held():
+		sprite.update_motion(Vector2.ZERO)
+		_ram = {}
+		_defend()
+		return
+	if not _ram.is_empty():
+		_ride_through(delta)
+		_climb(delta)
+		_defend()
+		return
+	_update_speed()
+	movement.move(delta)
 	_climb(delta)
-	_fight()
-	_slow_enemies()
+	# A stack given up whole (Sacrifice) only follows until it is back.
+	if fighting > 0:
+		_fight()
+		_defend()
 
 
 ## How much slower an enemy touching this ally moves, as a fraction. The
@@ -200,6 +359,12 @@ func slow_strength() -> float:
 	var defense := defense_now()
 	var bonus: float = rules["defender_slow_bonus"] if role == "defender" else 1.0
 	return defense * rules["slow_per_defense"] * bonus * (1.0 + buff("slow_bonus"))
+
+
+## Its Defend: the weight of enemies it can stop, count x Hit Points x (1 +
+## per_defense x its Defense with the Hero's) x its role's share (allies.defend).
+func defend() -> float:
+	return AllyManager.defend_weight(raw, count(), defense_now())
 
 
 # Leaving: walks away from the Hero, fading, and is freed when its time is up.
@@ -226,34 +391,83 @@ func _climb(delta: float) -> void:
 		z_index = layer
 
 
-# Enemies are never blocked, only slowed while they touch. Flyers are held up
-# only by allies that fly too, which also force them to the ground and land with
-# them.
-func _slow_enemies() -> void:
+# Defend: of the enemies within allies.defend.zone pixels of touching it, it
+# stops the lightest while their weight together stays within its own, and
+# slows the rest of those it touches. Flyers are held up only by
+# allies that fly too, which also force them to the ground and land with them;
+# one that has landed by itself may be stopped by any. Stronger creatures
+# (allies.defend.levels_above) and those Creature.may_be_held refuses are only
+# slowed. A hold wears through sooner the less the stack outweighs what it holds.
+func _defend() -> void:
 	var rules := AllyManager.rules()
 	var strength := slow_strength()
-	for enemy in SpatialGrid.overlap_circle(position, radius + rules["slow_reach"]):
+	var holds: Dictionary = rules["defend"]
+	var touch: float = radius + rules["slow_reach"]
+	var full := defend()
+	var held := 0.0
+	pressing = 0.0
+	var touching := SpatialGrid.overlap_circle(position, touch + (float(holds["zone"]) if full > 0.0 else 0.0))
+	if full > 0.0 and touching.size() > 1:
+		# The lightest first; serial settles a tie, so every run holds the same ones.
+		touching.sort_custom(func(a: Creature, b: Creature) -> bool:
+			return a.weight() < b.weight() or (a.weight() == b.weight() and a.serial < b.serial))
+	for enemy in touching:
+		if full > 0.0 and may_hold(enemy, holds):
+			pressing += enemy.weight()
+		# In the zone but not touching: stopped if it fits, else left alone.
+		if position.distance_to(enemy.position) > touch + enemy.radius:
+			if not (enemy.flies and enemy.airborne and not is_flying()) and _hold(enemy, full, held, holds, rules):
+				held += enemy.weight()
+			continue
 		if "flying" in enemy.flags:
 			if not is_flying():
+				if not enemy.airborne and _hold(enemy, full, held, holds, rules):
+					held += enemy.weight()
+					continue
 				# Air Shield on the stack lets it hold up part of a flyer's speed.
 				var share := buff("flyer_slow")
 				if share > 0.0:
 					enemy.apply_speed_effect("ally_air_" + creature_id, -strength * share, rules["slow_linger"])
 				continue
 			enemy.force_down(rules["ground_seconds"])
-			_set_airborne(false)
-			_grounded_until = GameClock.now() + rules["ground_seconds"]
+			movement.ground(rules["ground_seconds"])
+		if _hold(enemy, full, held, holds, rules):
+			held += enemy.weight()
+			continue
 		enemy.apply_speed_effect("ally_" + creature_id, -strength, rules["slow_linger"])
+
+
+## Whether a stack heavy enough could stop enemy: one Creature.may_be_held allows,
+## not too strong, and not a flyer in the air passing over one that can't fly.
+## holds: allies.defend.
+func may_hold(enemy: Creature, holds: Dictionary) -> bool:
+	if enemy.flies and enemy.airborne and not is_flying():
+		return false
+	return enemy.may_be_held() and enemy.level <= int(raw["level"]) + int(holds["levels_above"])
+
+
+# Stops enemy when it may be stopped and its weight still fits within full
+# beside the weight already held. True when it is stopped.
+func _hold(enemy: Creature, full: float, held: float, holds: Dictionary, rules: Dictionary) -> bool:
+	var weight := enemy.weight()
+	if full <= 0.0 or held + weight > full or not may_hold(enemy, holds):
+		return false
+	var breaking: Dictionary = holds["break"]
+	var seconds := float(breaking["least"]) * pow(full / maxf(held + weight, 0.001), float(breaking["power"]))
+	return enemy.hold(minf(seconds, float(breaking["most"])), rules["slow_linger"], float(holds["free_seconds"]))
 
 
 ## A hit on an enemy with the given Defense, struck by the whole stack. The Hero's Attack adds to the creature's own, and Offense
 ## (melee) or Archery (shooting) multiplies the result.
-## enemy, when known, lets Slayer add its Attack against the creatures it names.
+## enemy, when known, lets Slayer add its Attack and damage against the creatures
+## it names.
 func damage_against(enemy_defense: float, roll: int, enemy: Creature = null) -> float:
 	var attack := attack_now()
+	var each := float(roll)
 	if enemy != null:
-		attack += attack_against(enemy.creature_id)
-	return maxf(roll * count() * AllyManager.damage_bonus(attack - enemy_defense) * damage_mult(), 1.0)
+		attack += added_against(enemy, "attack")
+		each += added_against(enemy, "damage")
+	return maxf(each * count() * AllyManager.damage_bonus(attack - enemy_defense) * damage_mult(), 1.0)
 
 
 ## The Attack it strikes with now: the creature's, the Hero's, spells', the
@@ -294,7 +508,7 @@ func speed_points() -> float:
 # attacks it and rolls morale for an extra strike or a lost one.
 func _fight() -> void:
 	for shot in _pending_shots:
-		if _alive(shot["enemy"]):
+		if AllyTargeting.alive(shot["enemy"]):
 			shot["aim"] = (shot["enemy"] as Creature).position
 	if not _pending_shots.is_empty() and sprite.climax_reached():
 		_release_shots()
@@ -302,7 +516,14 @@ func _fight() -> void:
 		_land_blow()
 	_strike_follow_ups()
 	# A defender left behind hurries back to its guard instead of fighting on.
-	if GameClock.now() < _next_attack or (_blink != null and _blink.busy()) or trailing():
+	if GameClock.now() < _next_attack or (movement.blink != null and movement.blink.busy()) \
+			or movement.trailing():
+		return
+	# A jousting stack strikes with a charge behind it, and takes a run-up for one first.
+	if movement.charge_short() and GameClock.now() < _next_attack + float(AllyAbilities.ram(creature_id).get("run_up_patience", 0.0)):
+		return
+	# Fear (an enemy Azure Dragon): the living don't strike while it lasts.
+	if _hero.effects.has("fear") and not "undead" in raw["flags"] and not "non_living" in raw["flags"]:
 		return
 	var rules := AllyManager.rules()
 	var shooter := role == "support"
@@ -311,24 +532,27 @@ func _fight() -> void:
 	var reach: float = shoot_range() if shooter else radius + rules["melee_reach"]
 	var near := SpatialGrid.in_radius(position, reach) if shooter else SpatialGrid.overlap_circle(position, reach)
 	# One the shots already flying at it will fell is left to them (allies.overkill).
-	enemy = target if target in near and not _manager.doomed(target) else _pick(near, position, reach)
+	enemy = target if target in near and not _manager.doomed(target) else AllyTargeting.pick(self, near, position, reach)
 	if enemy == null:
 		return
 	# The one a shooter shoots at is its target, so the others see it taken.
 	if shooter:
 		target = enemy
-	var interval: float = rules["shoot_interval" if shooter else "attack_interval"]
+	var interval: float = rules["shoot_interval" if shooter else "attack_interval"] / attack_pace()
 	_next_attack = GameClock.now() + interval
 	_attack(enemy, true)
 	# Good morale: a second strike at the same enemy right after (HoMM3's extra
 	# turn, which can't win another), or at another in reach when the first fell
-	# to the first strike. Bad morale: the next strike is lost.
-	match MoraleLuck.morale_roll(morale(), _chance("morale")):
-		1:
+	# to the first strike. From +4 some wins count double or
+	# triple: two or three strikes more (MoraleLuck.wins). Bad morale: the next strike is lost.
+	var extra := MoraleLuck.morale_roll(morale(), _chance("morale"))
+	match extra:
+		1, 2, 3:
 			var extra_gap := float(MoraleLuck.rules()["extra_strike_gap"])
-			_follow_ups.append({"at": GameClock.now() + extra_gap, "enemy": enemy, "double": true,
-					"gap": extra_gap, "or_another": true})
-			_manager.show_effect("good_morale", self)
+			for strike in extra:
+				_follow_ups.append({"at": GameClock.now() + extra_gap * (strike + 1), "enemy": enemy,
+						"double": true, "gap": extra_gap, "or_another": true})
+			_manager.show_effect("good_morale", self, extra)
 		-1:
 			_next_attack += interval
 			_manager.show_effect("bad_morale", self)
@@ -340,25 +564,27 @@ func _fight() -> void:
 func _attack(enemy: Creature, double: bool) -> void:
 	var shooter := role == "support"
 	var rolled := _roll()
-	var hexes := 0.0 if shooter else AllyAbilities.jousting_hexes(_travelled, float(raw["speed"]))
+	var hexes := 0.0 if shooter else AllyAbilities.jousting_hexes(movement.travelled, float(raw["speed"]))
 	if not shooter:
-		_travelled = 0.0
-	var lucky := MoraleLuck.luck_mult(luck(), _chance("luck"))
+		movement.travelled = 0.0
+	var luck_roll := _chance("luck")
+	var lucky := MoraleLuck.luck_mult(luck(), luck_roll)
 	var damage := _strike_damage(enemy, rolled, hexes, lucky)
 	if lucky > 1.0:
-		_manager.show_effect("good_luck", self)
+		_manager.show_effect("good_luck", self, MoraleLuck.wins("good_luck", luck(), luck_roll))
 	sprite.face(enemy.position.x - position.x, true)
 	if shooter:
 		# A shot still waiting on the last animation goes now, as that is cut short.
 		_release_shots()
-		sprite.shoot_at(enemy.position - position)
+		sprite.shoot_at(enemy.position - position, attack_pace())
 		_pending_shots.append({"enemy": enemy, "aim": enemy.position, "damage": damage, "roll": rolled})
 		_add_arrows(enemy)
 	else:
 		# So does a blow still waiting.
 		_land_blow()
 		# An attack longer than the time between blows plays faster, to be seen whole.
-		sprite.attack_at(enemy.position - position, float(AllyManager.rules()["attack_interval"]))
+		sprite.attack_at(enemy.position - position, float(AllyManager.rules()["attack_interval"]) / attack_pace(),
+				attack_pace())
 		_pending_blow = {"enemy": enemy, "damage": damage, "roll": rolled, "hexes": hexes, "lucky": lucky}
 	AudioDB.play_sfx("sfx/creature/%s/%s" % [creature_id, "shoot" if shooter else "attack"])
 	if sprite.climax_reached():
@@ -372,9 +598,11 @@ func _attack(enemy: Creature, double: bool) -> void:
 # What one strike or shot does to enemy. hexes: the way walked since the last
 # blow, for jousting. lucky: the luck roll's multiplier.
 func _strike_damage(enemy: Creature, rolled: float, hexes: float, lucky: float) -> float:
+	var stare := AllyAbilities.death_stare_damage(creature_id, enemy, count(), _chance("death_stare"))
+	if stare > 0.0 and _hero != null and _hero.spellbook != null and _hero.spellbook.is_inside_tree():
+		_hero.spellbook.impact(DEATH_STARE_ART, enemy.position, enemy)
 	return damage_against(enemy.defense_now() * AllyAbilities.defense_left(creature_id), rolled, enemy) \
-			* AllyAbilities.damage_mult(creature_id, _chance, enemy.creature_id, hexes) * lucky \
-			+ AllyAbilities.death_stare_damage(creature_id, enemy, count(), _chance("death_stare"))
+			* AllyAbilities.damage_mult(creature_id, _chance, enemy.creature_id, hexes) * lucky + stare
 
 
 # Lands the blow begun, at its enemy. When that one fell meanwhile, at another
@@ -389,7 +617,7 @@ func _land_blow() -> void:
 	var now := GameClock.now()
 	for entry in _follow_ups:
 		entry["at"] = maxf(entry["at"], now + float(entry["gap"]))
-	var enemy: Creature = blow["enemy"] if _alive(blow["enemy"]) else null
+	var enemy: Creature = blow["enemy"] if AllyTargeting.alive(blow["enemy"]) else null
 	var damage: float = blow["damage"]
 	if enemy == null:
 		enemy = _in_reach()
@@ -403,7 +631,57 @@ func _land_blow() -> void:
 		var hurt := damage_against(other.defense_now() * defense_left, blow["roll"], other) * float(blow["lucky"])
 		DamageTally.add("creature/" + creature_id, other, hurt)
 		other.take_damage(hurt)
+	_show_ring()
 	strike(enemy, damage)
+	_start_ram(enemy, blow)
+
+
+# Jousting: a charge long enough carries on past the enemy struck
+# (AllyAbilities.ram), unless that one's pikes stop it.
+func _start_ram(enemy: Creature, blow: Dictionary) -> void:
+	var ram := AllyAbilities.ram(creature_id)
+	if ram.is_empty() or float(blow["hexes"]) < float(ram["min_hexes"]) or AllyAbilities.stops_ram(enemy.creature_id):
+		return
+	var way := position.direction_to(enemy.position)
+	if way == Vector2.ZERO:
+		way = movement.last_motion.normalized()
+	_ram = {"way": way, "left": float(blow["hexes"]) * float(ram["pixels_per_hex"]), "roll": blow["roll"],
+			"hexes": blow["hexes"], "lucky": blow["lucky"], "struck": [enemy]}
+
+
+# The ram under way: straight on at its speed, striking each enemy its body
+# meets once, for the ram's share of the blow with the charge's bonus. It ends
+# when its way is ridden, at a Pikeman or Halberdier, at a castle wall, or at
+# the end of its leash.
+func _ride_through(delta: float) -> void:
+	var ram := AllyAbilities.ram(creature_id)
+	var way: Vector2 = _ram["way"]
+	var pace := float(ram["speed"])
+	var step := minf(pace * delta, float(_ram["left"]))
+	var next := position + way * step
+	var ground := _hero.map.siege_ground if _hero.map != null else null
+	if ground != null:
+		next = ground.slide(position, next)
+	var done := position.distance_to(next) < step * 0.5
+	if next.distance_to(_hero.position) > float(AllyManager.rules()["leash"]) * movement.roam():
+		done = true
+	position = next
+	_ram["left"] = float(_ram["left"]) - step
+	movement.moved_at = GameClock.now()
+	movement.last_motion = way * pace
+	sprite.update_motion(movement.last_motion)
+	var struck: Array = _ram["struck"]
+	for enemy in SpatialGrid.overlap_circle(position, radius + float(ram["width"])):
+		if not enemy.is_alive() or enemy in struck:
+			continue
+		struck.append(enemy)
+		strike(enemy, _strike_damage(enemy, _ram["roll"], _ram["hexes"], _ram["lucky"]) * float(ram["share"]))
+		if AllyAbilities.stops_ram(enemy.creature_id):
+			done = true
+			break
+	if done or float(_ram["left"]) <= 0.0:
+		_ram = {}
+		movement.travelled = 0.0
 
 
 # A Grand Elf's other arrows, let go with the first: each at another enemy in
@@ -440,7 +718,7 @@ func _release_shots() -> void:
 		if shot.has("beside"):
 			launch["from"] += (aim - position).orthogonal().normalized() \
 					* float(AllyManager.rules().get("arrow_gap", 0.0)) * int(shot["beside"])
-		if _alive(enemy):
+		if AllyTargeting.alive(enemy):
 			_manager.shoot(launch["from"], enemy, shot["damage"], self, shot["roll"], launch["lift"])
 		elif is_instance_valid(enemy):
 			_manager.shoot(launch["from"], enemy, shot["damage"], self, shot["roll"], launch["lift"], aim)
@@ -450,11 +728,6 @@ func _release_shots() -> void:
 		for entry in _follow_ups:
 			entry["at"] = maxf(entry["at"], now + float(entry["gap"]))
 	_pending_shots.clear()
-
-
-# Whether an enemy (which may have been freed) is still on the field and alive.
-func _alive(enemy: Variant) -> bool:
-	return is_instance_valid(enemy) and (enemy as Creature).is_inside_tree() and (enemy as Creature).is_alive()
 
 
 ## Whether a shot is begun or still to follow (a Marksman's second, morale's
@@ -468,7 +741,9 @@ func shots_waiting() -> int:
 	return _pending_shots.size()
 
 
-# The strikes due now, at their enemy while it lives.
+# The strikes due now, at their enemy while it lives. Morale's extra ones go to
+# the best other enemy in reach once theirs has fallen, or will to the shots
+# already flying at it; the strikes after that stay on the new one.
 func _strike_follow_ups() -> void:
 	if not _pending_shots.is_empty() or not _pending_blow.is_empty():
 		return
@@ -479,23 +754,29 @@ func _strike_follow_ups() -> void:
 	_follow_ups.assign(_follow_ups.filter(func(entry: Dictionary) -> bool: return now < entry["at"]))
 	for entry: Dictionary in due:
 		var enemy: Variant = entry["enemy"]
-		if is_instance_valid(enemy) and (enemy as Creature).is_inside_tree() and (enemy as Creature).is_alive():
-			_attack(enemy, entry["double"])
-		elif entry.get("or_another", false):
-			# Its enemy fell to the first strike: the extra one finds another in reach.
+		var standing := AllyTargeting.alive(enemy)
+		if entry.get("or_another", false) and (not standing or _manager.doomed(enemy)):
 			var other := _in_reach()
 			if other != null:
-				_attack(other, entry["double"])
+				for later in _follow_ups + due:
+					if later.get("or_another", false) and later["enemy"] == enemy:
+						later["enemy"] = other
+				enemy = other
+				standing = true
+				if role == "support":
+					target = other
+		if standing:
+			_attack(enemy, entry["double"])
 
 
 # The enemy it would strike now from where it stands: its target when in reach,
-# else the nearest in reach that no other ally is after. Null with none.
+# else the one in reach it would choose next. Null with none.
 func _in_reach() -> Creature:
 	var shooter := role == "support"
 	var reach: float = shoot_range() if shooter else radius + AllyManager.rules()["melee_reach"]
 	var near := SpatialGrid.in_radius(position, reach) if shooter else SpatialGrid.overlap_circle(position, reach)
 	near = near.filter(func(creature: Creature) -> bool: return creature.is_alive())
-	return target if target in near else _pick(near, position, reach)
+	return target if target in near and not _manager.doomed(target) else AllyTargeting.pick(self, near, position, reach)
 
 
 ## Strikes still to come at once (morale's extra one, a second arrow).
@@ -518,8 +799,8 @@ func ignores_morale() -> bool:
 
 ## The stack's luck, -3 to +3: the Hero's with Fortune on top.
 func luck() -> int:
-	return clampi(MoraleLuck.luck_of(_hero.stats) + roundi(buff("luck")), -MoraleLuck.LIMIT,
-			MoraleLuck.most(_hero.stats, "luck"))
+	var own := AllyAbilities.least_luck(creature_id, MoraleLuck.luck_of(_hero.stats) + roundi(buff("luck")))
+	return clampi(own, -MoraleLuck.LIMIT, MoraleLuck.most(_hero.stats, "luck"))
 
 
 ## One blow landing, with whatever the creature's abilities add to it.
@@ -528,6 +809,11 @@ func strike(enemy: Creature, damage: float) -> void:
 	DamageTally.add("creature/" + creature_id, enemy, damage)
 	enemy.take_damage(damage)
 	AllyAbilities.after_hit(creature_id, enemy, _chance)
+	if not enemy.is_alive():
+		AllyAbilities.on_kill(self, enemy, _manager)
+	var back := AllyAbilities.return_seconds(creature_id)
+	if back > 0.0 and role == "attacker":
+		movement.return_until = GameClock.now() + back
 
 
 ## How far it shoots: farther for higher levels, and with the Golden Bow.
@@ -561,332 +847,13 @@ func _roll() -> int:
 	if buff("max_damage") > 0.0:
 		return int(raw["dmg_max"])
 	var low := int(raw["dmg_min"])
+	# Cursed by an enemy (a Black Knight), the Hero or this stack: always the
+	# bottom of the range.
+	if _hero.effects.has("curse") or buff("min_damage") > 0.0:
+		return low
 	return low + posmod(hash([Rng.current_seed, creature_id, _attacks]), int(raw["dmg_max"]) - low + 1)
-
-
-# Each role decides where it wants to be; _walk takes it there.
-func _move(delta: float) -> void:
-	_update_speed()
-	# Shooters stand still until a shot begun or still to follow has left: a
-	# Marksman doesn't walk on between its two shots. Once
-	# it has left they move on, sliding while the shooting plays out.
-	if role == "support" and holds_for_shots():
-		sprite.update_motion(Vector2.ZERO)
-		return
-	match role:
-		"attacker":
-			_hunt(delta)
-		"defender":
-			_guard(delta)
-		_:
-			_support(delta)
-
-
-## How much further than the rules say an attacker ranges from the Hero: 1 for
-## an army of one, more with each other stack fighting beside the Hero
-## (attacker_roam), who then has others to guard them. 1 for the other roles.
-func roam() -> float:
-	var rules: Dictionary = AllyManager.rules().get("attacker_roam", {})
-	if role != "attacker" or rules.is_empty():
-		return 1.0
-	return minf(1.0 + float(rules["per_ally"]) * maxi(_manager.fighters().size() - 1, 0), float(rules["max"]))
-
-
-## Whether a defender has been left behind by a riding Hero: further than
-## defender_trail_distance from them while they ride. It then stops fighting and
-## hurries back to its guard.
-func trailing() -> bool:
-	return role == "defender" and _hero.moving_for() > 0.0 \
-			and position.distance_to(_hero.position) > float(AllyManager.rules().get("defender_trail_distance", INF))
-
-
-# Goes out after enemies, preferring one no other attacker has picked.
-func _hunt(delta: float) -> void:
-	var rules := AllyManager.rules()
-	var reach: float = rules["hunt_radius"] * roam()
-	if not _worth_chasing(target, reach * rules["chase_slack"]):
-		target = _pick_prey(reach)
-	if target == null:
-		_walk(_formation_spot(), delta, null)
-		return
-	var goal := target.position + target.position.direction_to(position) * (radius + target.radius)
-	_walk(goal, delta, target)
-
-
-# Stands between the Hero and the nearest enemy, and meets it if it comes close.
-func _guard(delta: float) -> void:
-	var rules := AllyManager.rules()
-	# The nearest threat to the Hero, unless another ally is already on it.
-	target = _pick(SpatialGrid.in_radius(_hero.position, rules["guard_radius"]), _hero.position,
-			rules["guard_radius"])
-	if target == null:
-		_walk(_formation_spot(), delta, null, trailing())
-		return
-	# Several defenders spread out instead of standing on each other.
-	var spread := _defender_spread()
-	var threat := _hero.position.direction_to(target.position)
-	var distance: float = rules["guard_distance"]
-	var goal := _hero.position + threat.rotated(spread) * distance
-	if trailing():
-		# Back between the Hero and the threat first, as fast as it can.
-		_walk(goal, delta, null, true)
-		return
-	if _hero.position.distance_to(target.position) < distance:
-		goal = target.position + target.position.direction_to(position) * (radius + target.radius)
-	_walk(goal, delta, target)
-
-
-# Stays by the Hero, behind them as seen from the nearest enemy.
-func _support(delta: float) -> void:
-	var rules := AllyManager.rules()
-	var reach := shoot_range()
-	if not (_worth_chasing(target, INF) and position.distance_to(target.position) <= reach and target not in _taken()):
-		target = _pick(SpatialGrid.in_radius(position, reach), position, reach)
-	var goal := _formation_spot()
-	if target != null:
-		goal = _hero.position + target.position.direction_to(_hero.position).rotated(rules["support_spread"] * (slot % 3 - 1)) \
-				* rules["follow_distance"]
-	# Fallen behind, it hurries to catch up.
-	_walk(goal, delta, target, position.distance_to(_hero.position) > float(rules.get("support_trail_distance", INF)))
-
-
-# Pooled enemies are reused, so a dead or distant one is let go.
-func _worth_chasing(creature: Creature, reach: float) -> bool:
-	return creature != null and creature.is_inside_tree() and creature.is_alive() \
-			and creature.position.distance_to(_hero.position) <= reach
-
-
-# An attacker's next enemy, within reach of the Hero.
-func _pick_prey(reach: float) -> Creature:
-	return _pick(SpatialGrid.in_radius(_hero.position, reach), position, reach)
-
-
-# The enemies other allies and guests are after that their next blow will fell.
-func _felled_by_others() -> Array[Creature]:
-	var result: Array[Creature] = []
-	for ally in _manager.fighters():
-		var prey := ally.target
-		if ally != self and prey != null and is_instance_valid(prey) and prey.is_alive() \
-				and ally.expected_blow(prey) >= prey.hp:
-			result.append(prey)
-	return result
-
-
-# The enemies the other allies and guests are after.
-func _taken() -> Array[Creature]:
-	var result: Array[Creature] = []
-	for ally in _manager.fighters():
-		if ally != self and ally.target != null:
-			result.append(ally.target)
-	return result
 
 
 ## What one strike of the whole stack at an enemy comes to on a middling roll.
 func expected_blow(enemy: Creature) -> float:
 	return damage_against(enemy.defense_now(), (int(raw["dmg_min"]) + int(raw["dmg_max"])) / 2, enemy)
-
-
-# The candidate nearest to from, where one another ally is after counts as
-# penalty farther, so several allies spread over the enemies instead of all
-# striking the same one. One standing near another ally's enemy counts a little
-# farther too (allies.hunt_apart), so they don't all hunt the same way and
-# bunch up. One that another ally's next blow, or the shots
-# flying at it, will fell counts allies.overkill.penalty farther still, so
-# strong stacks near a weak enemy go for different ones.
-# A shooter also counts allies.shot_at_penalty farther for each shot of
-# another's flying at it, so shooters lean a little toward different enemies
-# when there are several. A creature bank's guard counts
-# up to allies.bank_pull.pull nearer, the nearer the Hero is to its bank. For
-# a defender, one behind the Hero counts up to allies.defender_front farther.
-func _pick(candidates: Array[Creature], from: Vector2, penalty: float) -> Creature:
-	var taken := _taken()
-	var felled := _felled_by_others()
-	var overkill := float(AllyManager.rules().get("overkill", {}).get("penalty", 0.0))
-	var taken_mult := float(AllyManager.rules().get("taken_mult", 1.0))
-	var apart: Dictionary = AllyManager.rules().get("hunt_apart", {})
-	var within := float(apart.get("within", 0.0))
-	var shot_at := float(AllyManager.rules().get("shot_at_penalty", 0.0)) if role == "support" else 0.0
-	var bank_pull: Dictionary = AllyManager.rules().get("bank_pull", {})
-	var front := float(AllyManager.rules().get("defender_front", 0.0)) if role == "defender" else 0.0
-	var ahead := _hero.facing.normalized() if _hero.facing.length() > 0.1 else Vector2.RIGHT
-	var best: Creature = null
-	var best_score := INF
-	for creature in candidates:
-		# Each ally already on it counts again, times allies.taken_mult, so even
-		# strong enemies, stacks and bosses don't draw them all.
-		var score := from.distance_to(creature.position) + penalty * taken_mult * taken.count(creature)
-		if creature in felled or _manager.doomed(creature):
-			score += overkill
-		if shot_at > 0.0:
-			score += shot_at * _manager.shots_at(creature, self)
-		if not bank_pull.is_empty() and creature.behavior is BankGuardBehavior:
-			score -= _bank_pull(bank_pull, (creature.behavior as BankGuardBehavior).bank)
-		if front > 0.0 and creature.position != _hero.position:
-			# 0 straight ahead, 1 straight behind.
-			score += front * (1.0 - ahead.dot((creature.position - _hero.position).normalized())) / 2.0
-		if within > 0.0 and not creature in taken:
-			for other in taken:
-				var gap := creature.position.distance_to(other.position)
-				if gap < within:
-					score += float(apart["penalty"]) * (1.0 - gap / within)
-		if score < best_score:
-			best = creature
-			best_score = score
-	return best
-
-
-# How much nearer a guard of the bank at bank counts: bank_pull's pull with the
-# Hero at the bank, nothing from within pixels away.
-func _bank_pull(bank_pull: Dictionary, bank: Vector2) -> float:
-	var within := float(bank_pull["within"])
-	if within <= 0.0:
-		return 0.0
-	var closeness := 1.0 - _hero.position.distance_to(bank) / within
-	return float(bank_pull["pull"]) * clampf(closeness, 0.0, 1.0)
-
-
-# Its place around the Hero, or beside the Hero when a castle wall is in the way.
-func _rejoin_spot() -> Vector2:
-	var spot := _formation_spot()
-	var ground := _hero.map.siege_ground if _hero.map != null else null
-	if ground == null:
-		return spot
-	spot = ground.nearest_open(spot)
-	return spot if ground.can_reach(spot, _hero.position) else _hero.position
-
-
-# The angle off the middle a defender takes among the defenders, so they stand
-# side by side rather than on each other.
-func _defender_spread() -> float:
-	var defenders := _manager.all().filter(func(a: Ally) -> bool: return a.role == "defender")
-	return (defenders.find(self) - (defenders.size() - 1) / 2.0) * float(AllyManager.rules()["defender_spread"])
-
-
-# The ally's own place around the Hero when there is nothing to do: attackers
-# stand guard in a ring further out than the defenders and shooters, and
-# defenders in a row ahead of the Hero, the way they ride.
-func _formation_spot() -> Vector2:
-	var rules := AllyManager.rules()
-	if role == "defender":
-		var ahead := _hero.facing if _hero.facing.length() > 0.1 else Vector2.RIGHT
-		return _hero.position + ahead.rotated(_defender_spread()) * float(rules["follow_distance"])
-	var angle := TAU * slot / maxi(_manager.fighters().size(), 1) + PI / 2.0
-	var distance: float = rules["attacker_follow_distance"] if role == "attacker" else rules["follow_distance"]
-	return _hero.position + Vector2.from_angle(angle) * distance
-
-
-# Takes off or lands, noting when, so it doesn't bob up and down.
-func _set_airborne(up: bool) -> void:
-	if airborne != up:
-		airborne = up
-		_airborne_changed = GameClock.now()
-
-
-# Steps toward goal, keeping apart from other allies and off the Hero.
-# catch_up: never slower than a hurry, to get back to a Hero riding away.
-func _walk(goal: Vector2, delta: float, look_at_creature: Creature, catch_up := false) -> void:
-	var rules := AllyManager.rules()
-	var pace := speed * (1.0 + buff("speed"))
-	var hero_speed := _hero.stats.get_stat("move_speed")
-	# Standing guard by the Hero (no enemy to go for), a faster creature keeps the
-	# Hero's pace, so it doesn't dash ahead, stop and dash again.
-	# A defender may go a little faster, to get back in front of a moving Hero.
-	if look_at_creature == null and not catch_up:
-		pace = minf(pace, hero_speed * (float(rules["hurry"]) if role == "defender" else 1.0))
-	var from_hero := position.distance_to(_hero.position)
-	# An attacker's leash is longer the more creatures fight beside the Hero.
-	var leash: float = rules["leash"] * roam()
-	# Never left behind: it hurries when far off, and rejoins when very far.
-	if from_hero > leash * rules["rejoin_leashes"]:
-		position = _rejoin_spot()
-		return
-	var hurry := maxf(pace, hero_speed * rules["hurry"])
-	if catch_up:
-		pace = hurry
-	if from_hero > leash:
-		pace = hurry
-		goal = _hero.position
-	else:
-		# The leash tightens the further out it is: its goal bends toward the
-		# Hero and it hurries, more and more, from leash_pull_from to leash.
-		var from: float = rules["leash_pull_from"] * roam()
-		var pull := clampf((from_hero - from) / maxf(leash - from, 1.0), 0.0, 1.0)
-		if pull > 0.0:
-			goal = goal.lerp(_hero.position, pull * pull)
-			pace = lerpf(pace, hurry, pull)
-	var ground := _hero.map.siege_ground if _hero.map != null else null
-	if ground != null and not airborne:
-		if not ground.can_reach(position, _hero.position):
-			# Allies can't climb: cut off, it rejoins beside the Hero after a while.
-			if _cut_off_since < 0.0:
-				_cut_off_since = GameClock.now()
-			elif GameClock.now() >= _cut_off_since + float(ground.rules["ally_rejoin_seconds"]):
-				_cut_off_since = -1.0
-				position = _rejoin_spot()
-				return
-		else:
-			_cut_off_since = -1.0
-			# Round the walls towards the Hero while they are in the way.
-			var straight := position.direction_to(goal)
-			var way := ground.steer(position, _hero.position, straight)
-			if way != straight:
-				goal = position + way * position.distance_to(goal)
-		if ground.is_moat(position):
-			pace *= float(ground.rules["moat_speed"])
-	var velocity := Vector2.ZERO
-	if position.distance_to(goal) > rules["arrive_distance"]:
-		velocity = position.direction_to(goal) * minf(pace, position.distance_to(goal) / maxf(delta, 0.001))
-	# Not shoved along while fading in or out, or it would be seen to slide.
-	var still := false
-	if _blink != null:
-		velocity = _blink.velocity(sprite, velocity, position.distance_to(goal), delta)
-		still = _blink.busy() and velocity.is_zero_approx()
-	# Not sliding along mid-blow; a shooter whose shots have left may.
-	if sprite.holds_still() and not (role == "support" and not holds_for_shots()):
-		velocity = Vector2.ZERO
-		still = true
-	var next := position + velocity * delta
-	for other in (_manager.fighters() if not still else []):
-		var room: float = (radius + other.radius) * rules["spacing"]
-		if other != self and next.distance_to(other.position) < room:
-			next += other.position.direction_to(next) * (room - next.distance_to(other.position)) * rules["spacing_push"]
-	var clear: float = radius + rules["hero_clearance"]
-	if next.distance_to(_hero.position) < clear and not still:
-		# It gives way slowly, so the Hero rides through rather than shoving it along.
-		next = next.move_toward(_hero.position + _hero.position.direction_to(next) * clear,
-				rules["hero_push_speed"] * delta)
-	if is_flying():
-		# Up once the Hero has ridden a while, or for a long journey; down on
-		# arrival once the Hero has stood still a while. Each lasts a least time,
-		# so short stops, dodges and blows nearby don't keep it bobbing.
-		var left := next.distance_to(goal)
-		var resting: bool = _hero.still_for() >= float(rules["land_after_still"])
-		var held: float = rules["min_air_seconds"] if airborne else rules["min_ground_seconds"]
-		if GameClock.now() >= _airborne_changed + held:
-			if not airborne and GameClock.now() >= _grounded_until \
-					and (_hero.moving_for() >= float(rules["takeoff_after_moving"]) or left > rules["takeoff_distance"]):
-				_set_airborne(true)
-			elif airborne and resting and left <= rules["land_distance"]:
-				_set_airborne(false)
-	if ground != null and not airborne:
-		next = ground.slide(position, next)
-	var moved := (next - position) / maxf(delta, 0.001)
-	_travelled += position.distance_to(next)
-	position = next
-	var walking: bool = moved.length() > rules["still_speed"]
-	if walking:
-		_moved_at = GameClock.now()
-		_last_motion = moved
-	# Trailing a riding Hero it stops and starts from frame to frame; it keeps its
-	# walk a moment after stopping, and a flyer in the air always flies, so it
-	# isn't seen landing and taking off many times a second.
-	var keeps_going := airborne or GameClock.now() < _moved_at + float(rules["motion_hold_seconds"])
-	if walking:
-		sprite.update_motion(moved)
-	elif keeps_going and not sprite.holds_still():
-		sprite.update_motion(_last_motion)
-	else:
-		sprite.update_motion(Vector2.ZERO)
-	# Walking, it faces the way it goes, so it never walks backwards.
-	if look_at_creature != null and not walking:
-		sprite.face(look_at_creature.position.x - position.x)

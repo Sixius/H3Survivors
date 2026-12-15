@@ -411,11 +411,12 @@ func forgeable() -> Array[String]:
 	return result
 
 
-## Every combination artifact of the game, as ArtifactManager lists them.
+## Every combination artifact of the game that isn't switched off, as
+## ArtifactManager lists them.
 static func combinations() -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	for artifact: Dictionary in ArtifactManager.all():
-		if not (artifact.get("parts", []) as Array).is_empty():
+		if not (artifact.get("parts", []) as Array).is_empty() and ArtifactManager.is_offered(artifact):
 			result.append(artifact)
 	return result
 
@@ -492,7 +493,12 @@ func _build_recipes() -> void:
 			row.add_child(pictures[parts[i]])
 		row.add_child(_recipe_sign("="))
 		row.add_child(_recipe_icon(artifact["id"], has.call(artifact["id"]), gold))
-		block.add_child(row)
+		# A pixel of room on the left, where the list's edge would cut the first
+		# picture's frame.
+		var inset := MarginContainer.new()
+		inset.add_theme_constant_override("margin_left", 1)
+		inset.add_child(row)
+		block.add_child(inset)
 		_recipe_list.add_child(block)
 		recipe_parts[artifact["id"]] = pictures
 

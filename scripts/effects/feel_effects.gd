@@ -27,7 +27,10 @@ var _shown_gains: Array[DamageNumber] = []
 var _resource_gain: Dictionary = {}
 var _shown_deaths: Array[Burst] = []
 var _shown_pops: Array[Burst] = []
+var _shown_rings: Array[Burst] = []
 var _shake_until := 0.0
+## Game time from which the next blocked blow is shown again.
+var _next_block := 0.0
 ## Numbers shown so far, to spread them sideways.
 var _count := 0
 
@@ -53,8 +56,17 @@ func setup(hero: Hero) -> void:
 		Events.hero_damaged.connect(_on_hero_damaged)
 	_resist_flash.set_shader_parameter("flash_color",
 			Color(_rules["skill_effects"]["resist"]["color"] as String))
+	if not hero.blocked.is_connected(_on_hero_blocked):
+		hero.blocked.connect(_on_hero_blocked)
 	if not hero.resisted.is_connected(_on_hero_resisted):
 		hero.resisted.connect(_on_hero_resisted)
+	if not hero.effects.applied.is_connected(_on_hero_affected):
+		hero.effects.applied.connect(_on_hero_affected)
+	if not hero.effects.applied_to.is_connected(_on_creature_affected):
+		hero.effects.applied_to.connect(_on_creature_affected)
+	if not hero.effects.changed.is_connected(_tint_hero):
+		hero.effects.changed.connect(_tint_hero)
+	_tint_hero()
 
 
 ## A creature took damage, whether or not it survived.
@@ -81,6 +93,18 @@ func creature_immune(creature: Creature) -> void:
 ## The death animation and sound are the creature's own; this adds the burst.
 func creature_death(at: Vector2) -> void:
 	_burst(_shown_deaths, "death_effect", at)
+
+
+## An enemy's blow all around landed at a point, reaching radius: for the
+## creatures all_around_ring names, a ring spreads out to its edge.
+func creature_struck_around(creature: Creature, at: Vector2, radius: float) -> void:
+	if _rules.is_empty() or not creature.creature_id in _rules["all_around_ring"]["creatures"]:
+		return
+	var rules: Dictionary = _rules["all_around_ring"].duplicate()
+	rules["radius"] = radius
+	var burst: Burst = _shown_rings.pop_front() if _shown_rings.size() >= int(rules["max"]) else _bursts.take(self)
+	burst.show_burst(at + Vector2.UP * float(rules["height"]), rules)
+	_shown_rings.append(burst)
 
 
 ## Experience was taken in. It makes no sound.
@@ -190,7 +214,7 @@ func numbers_shown() -> int:
 
 ## How many bursts show now.
 func bursts_shown() -> int:
-	return _shown_deaths.size() + _shown_pops.size()
+	return _shown_deaths.size() + _shown_pops.size() + _shown_rings.size()
 
 
 ## Idle and busy effect nodes, for the debug overlay.
@@ -207,6 +231,53 @@ func _on_hero_damaged(amount: float) -> void:
 	_number(amount, _hero.position, "hero_color")
 	if Settings.camera_shake:
 		_shake_until = GameClock.now() + _rules["camera_shake"]["seconds"]
+
+
+# The Hero's armour stopped much of a blow: a clang, and "Blocked 12" beside them.
+# At most one every hero_block.every seconds, so a crowd's blows don't ring on.
+func _on_hero_blocked(amount: float, whole: float) -> void:
+	if _hero == null or not Settings.blocked_hits_shown or not _rules.has("hero_block"):
+		return
+	var rules: Dictionary = _rules["hero_block"]
+	if amount < whole * float(rules["share"]) or amount < float(rules["least"]) or GameClock.now() < _next_block:
+		return
+	_next_block = GameClock.now() + float(rules["every"])
+	AudioDB.play_sfx(rules["sound"])
+	var number := _take_number()
+	number.show_text(UIText.t("Blocked %d") % roundi(amount),
+			_hero.position + Vector2(float(rules["aside"]), -float(rules["height"])),
+			Color(rules["color"] as String), rules["rise"], rules["seconds"], int(rules["scale"]))
+	_shown_numbers.append(number)
+
+
+# An enemy's ability left something on the Hero: its word rises over them, as
+# "Immune" does over a creature.
+func _on_hero_affected(_id: String, text: String) -> void:
+	if _hero != null:
+		_effect_word(text, _hero.position)
+
+
+# The same over one of the Hero's creatures.
+func _on_creature_affected(creature: Node2D, text: String) -> void:
+	if is_instance_valid(creature):
+		_effect_word(text, creature.position)
+
+
+func _effect_word(text: String, at: Vector2) -> void:
+	if _rules.is_empty() or not _rules.has("hero_effect_text"):
+		return
+	var rules: Dictionary = _rules["hero_effect_text"]
+	var number := _take_number()
+	number.show_text(text, at + Vector2.UP * float(rules["height"]),
+			Color(rules["color"] as String), rules["rise"], rules["seconds"], int(rules["scale"]))
+	_shown_numbers.append(number)
+
+
+# The Hero is tinted for as long as anything is on them.
+func _tint_hero() -> void:
+	if _hero == null or _hero.sprite == null or not _rules.has("hero_effect_text"):
+		return
+	_hero.sprite.modulate = Color(_rules["hero_effect_text"]["tint"] as String) if _hero.effects.any() else Color.WHITE
 
 
 # Resistance: a pale shimmer instead of the red flash.
@@ -257,7 +328,7 @@ func _process(_delta: float) -> void:
 		if not _shown_numbers[i].advance():
 			_numbers.release(_shown_numbers[i])
 			_shown_numbers.remove_at(i)
-	for shown: Array[Burst] in [_shown_deaths, _shown_pops]:
+	for shown: Array[Burst] in [_shown_deaths, _shown_pops, _shown_rings]:
 		for i in range(shown.size() - 1, -1, -1):
 			if not shown[i].advance():
 				_bursts.release(shown[i])
@@ -278,11 +349,11 @@ func _shake() -> void:
 	var rules: Dictionary = _rules["camera_shake"]
 	var left := _shake_until - GameClock.now()
 	if left <= 0.0:
-		_camera.offset = Vector2.ZERO
+		_hero.camera_shake = Vector2.ZERO
 		return
 	var strength: float = rules["intensity"] * left / rules["seconds"]
 	var time: float = GameClock.now() * rules["speed"]
-	_camera.offset = (Vector2(sin(time * 2.3), cos(time * 3.1)) * strength).round()
+	_hero.camera_shake = (Vector2(sin(time * 2.3), cos(time * 3.1)) * strength).round()
 
 
 # The pools' waiting nodes are not in the tree, so they are freed here.

@@ -98,6 +98,14 @@ func at_post(creature: Creature) -> bool:
 	return creature.position.distance_to(post) <= creature.radius + float(_bank["home_slack"])
 
 
+## Adds creatures to the stack, up to size in all; its blow grows with them now,
+## not at the first hurt after.
+func grow(creature: Creature, size: int) -> void:
+	creature.grow_stack(size)
+	_last_hp = creature.hp
+	_set_damage(creature)
+
+
 # Sets its blow for the creatures left in the stack.
 func _set_damage(creature: Creature) -> void:
 	var mult := damage_mult(creature.stack_count(), float(_bank["damage_per_guard"]), float(_bank["damage_max_mult"]))

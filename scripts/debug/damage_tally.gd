@@ -16,7 +16,8 @@ static var excess: Dictionary = {}
 
 
 ## Call before the blow lands. source: "spell/<id>", "creature/<id>" (one of
-## the Hero's creatures), "ballista" or "catapult".
+## the Hero's creatures), "ballista", "catapult" or "offense" (Ultimate
+## Offense's strike back).
 static func add(source: String, target: Creature, amount: float) -> void:
 	if not enabled or target == null or not target.is_alive():
 		return

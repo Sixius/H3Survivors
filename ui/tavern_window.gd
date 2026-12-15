@@ -11,6 +11,9 @@ signal closed
 const BOX := Vector2(74, 62)
 const INTRO := "The tavern is loud with talk of great deeds. Choose one for your next venture, and how it shall win the day."
 const MONTHS_TITLE := "How long every venture lasts:"
+## A Months button's width: four in a row are as wide as the three buttons
+## under them, so the window stays narrower than the Town screen.
+const MONTH_WIDTH := 154.0
 ## Under the Months: a longer game is a harder one.
 const MONTHS_HINT := "The longer the venture, the harder it gets: the creatures grow stronger every Week."
 
@@ -95,6 +98,7 @@ func _month_row() -> HBoxContainer:
 		var button := HommButton.new("%d Months" % count,
 				UIText.t("Every run lasts %d Months: survive until Month %d") % [count, count + 1])
 		button.toggle_mode = true
+		button.custom_minimum_size.x = MONTH_WIDTH
 		button.pressed.connect(pick_months.bind(count))
 		lengths.add_child(button)
 		month_buttons[count] = button

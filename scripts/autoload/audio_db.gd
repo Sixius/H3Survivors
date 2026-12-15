@@ -13,6 +13,8 @@ const MUSIC_BUS := "Music"
 const EFFECTS_BUS := "Effects"
 
 var log_requests := false
+## Whether the game's window is in the background (lost the focus).
+var away := false
 
 var _streams: Dictionary[String, AudioStream] = {}
 var _sfx: Array[AudioStreamPlayer] = []
@@ -123,13 +125,21 @@ func _ready() -> void:
 	AudioServer.add_bus_effect(0, AudioEffectHardLimiter.new())
 
 
-## Puts the volume settings on the buses.
+## Puts the volume settings on the buses. Silent while muted, or while the
+## window is in the background with Settings.mute_on_focus_loss.
 func apply_volumes() -> void:
 	AudioServer.set_bus_volume_db(0, linear_to_db(Settings.master_volume / 100.0))
-	AudioServer.set_bus_mute(0, Settings.muted)
+	AudioServer.set_bus_mute(0, Settings.muted or (away and Settings.mute_on_focus_loss))
 	for entry: Array in [[MUSIC_BUS, Settings.music_volume], [EFFECTS_BUS, Settings.effects_volume]]:
 		var bus := AudioServer.get_bus_index(entry[0])
 		AudioServer.set_bus_volume_db(bus, linear_to_db(entry[1] / 100.0))
+
+
+# The window losing or getting back the focus mutes or unmutes the game.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		away = what == NOTIFICATION_APPLICATION_FOCUS_OUT
+		apply_volumes()
 
 
 # Makes an audio bus with that name, feeding the Master bus, unless one exists.

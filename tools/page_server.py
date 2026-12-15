@@ -608,6 +608,8 @@ HUB = r"""<!doctype html>
   #head button:hover:not(:disabled) { background: #4a3d24; }
   #head button.primary:not(:disabled) { background: #8a6a2a; border-color: #c09a4a; color: #fff; }
   #head button.primary:hover:not(:disabled) { background: #a07a30; }
+  #hgold .k { color: #f0d878; font-family: monospace; }
+  #hgold.on { border-color: #c09a4a; }
   #head button:disabled { opacity: .4; cursor: default; }
   #head .nosave { color: #6f6858; font-size: calc(12px * var(--text, 1)); }
   #head .group { display: flex; gap: 4px; align-items: center; }
@@ -639,6 +641,7 @@ HUB = r"""<!doctype html>
   <div class="foot"><div id="where"></div>
     <details id="keys"><summary>Keys and tips</summary><dl>
       <dt>Ctrl+S</dt><dd>save the open tab</dd>
+      <dt>Ctrl+G</dt><dd>the selected words in gold, or no longer</dd>
       <dt>Ctrl+K</dt><dd>find a tab; Enter opens it</dd>
       <dt>Alt+1 to 0</dt><dd>the first ten tabs</dd>
       <dt>Alt+&uarr; &darr;</dt><dd>the tab above or below</dd>
@@ -650,6 +653,7 @@ HUB = r"""<!doctype html>
   <header id="head"><div class="what"><b id="htitle"></b><span id="habout"></span></div>
     <span class="group" id="undogroup"><button id="hundo" class="icon" title="Undo (Ctrl+Z)">&#x21b6; Undo</button><button id="hredo" class="icon" title="Redo (Ctrl+Y or Ctrl+Shift+Z)">&#x21b7; Redo</button>
       <span class="pop" id="history"><button id="hhist" title="Every change made in this tab since it was opened; click one to go back or forward to it">History &#x25be;</button><div class="panel" id="steps"></div></span></span>
+    <button id="hgold" title="" disabled><span class="k">{ }</span> Gold</button>
     <span id="badge"></span><button id="hrevert" title="Drop the unsaved changes of this tab">Revert</button><button id="hsave" class="primary" title="Write this tab's changes to data/ (Ctrl+S)">Save</button><span class="nosave" id="nosave">Nothing here is saved to data/</span>
     <span class="pop" id="sizes"><button id="hsizes" title="Interface and text size">Aa</button><div class="panel">
       <label>Interface size <input type="range" id="ui" min="0.7" max="2" step="0.05"><span id="uiv"></span></label>
@@ -692,6 +696,7 @@ function head() {
   $('hundo').title = h && h.at > 0 ? 'Undo: ' + h.items[h.at].label + ' (Ctrl+Z)' : 'Nothing to undo';
   $('hredo').title = h && h.at < h.items.length - 1 ? 'Redo: ' + h.items[h.at + 1].label + ' (Ctrl+Y)' : 'Nothing to redo';
   steps();
+  gold();
   const badge = $('badge');
   badge.title = '';
   if (!saves) { badge.className = ''; badge.textContent = ''; }
@@ -717,6 +722,18 @@ function steps() {
     return row;
   }).reverse());
 }
+// The Gold button follows the open tab's text box: on words it gilds them, on gold words it takes the gold away.
+function gold() {
+  const can = tabState(current).gold;
+  $('hgold').disabled = !can;
+  $('hgold').classList.toggle('on', can === 'off');
+  $('hgold').title = can === 'off' ? 'Take the gold off these words (Ctrl+G)'
+    : can ? 'Write the selected words in gold: puts {braces} round them (Ctrl+G)'
+    : 'Select words in a text box to write them in gold (Ctrl+G)';
+}
+// Without taking the focus, so the text box keeps its selection.
+$('hgold').onmousedown = e => e.preventDefault();
+$('hgold').onclick = () => send({do: 'gold'});
 const send = message => open[current]?.contentWindow.postMessage(message, '*');
 $('hundo').onclick = () => send({do: 'undo'});
 $('hredo').onclick = () => send({do: 'redo'});
@@ -840,7 +857,10 @@ addEventListener('message', event => {
     if (data.page) { st.save = data.page.save; st.undo = !!data.page.undo; }
     if (data.history) { st.history = data.history; st.undo = true; }
     if (data.saved) st.said = {...data.saved, at: new Date().toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'})};
-    if (data.tool === current) head();
+    if ('gold' in data) {
+      st.gold = data.gold;
+      if (data.tool === current) gold();
+    } else if (data.tool === current) head();
   }
   if (data.key) keys(data.key);
 });

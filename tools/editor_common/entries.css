@@ -37,3 +37,30 @@ label.f small { color: #8a8474; }
 /* Change notes (notes.js). */
 .claude-notes { margin: 10px 0; padding: 6px 8px; border-left: 3px solid #6a8ad0; background: #1f2430; border-radius: 0 4px 4px 0; }
 .claude-notes textarea { width: 100%; min-height: 54px; }
+
+/* The game's pictures and charts beside the words (previews.js). */
+.pv { display: flex; gap: 24px; flex-wrap: wrap; align-items: flex-start; }
+.pv h4 { margin: 12px 0 4px; color: #b8b09a; font: calc(12px * var(--text, 1)) sans-serif; }
+.pv-state { color: #ffd040; font-size: calc(12px * var(--text, 1)); min-height: 1.5em; }
+.pv-cards { display: flex; flex-direction: column; gap: 4px; }
+.pv-cards h4 { margin-top: 6px; }
+.pv-cards img { display: block; }
+.old { opacity: .55; }
+.pv-film, .pv-side { width: 480px; }
+.pv-film canvas { display: block; background: #111; border: 1px solid #554a36; }
+.pv-row { display: flex; gap: 8px; align-items: center; margin: 6px 0; font-size: calc(12px * var(--text, 1)); color: #b8b09a; }
+.pv-row input[type=range] { flex: 1; }
+.pv-did { color: #e8e0c8; min-height: 1.4em; }
+.pv-plot { position: relative; }
+.pv-chart { display: block; width: 100%; }
+.pv-chart text { fill: #b8b09a; font: 11px sans-serif; }
+.pv-chart .grid { stroke: #38332a; } .pv-chart .now { stroke: #b8b09a; stroke-dasharray: 3 3; } .pv-chart .hair { stroke: #e8e0c8; }
+.pv-tip { position: absolute; top: 8px; margin-left: 10px; background: #26221c; border: 1px solid #554a36; border-radius: 4px; padding: 4px 8px; font-size: calc(12px * var(--text, 1)); pointer-events: none; white-space: nowrap; }
+.pv-tip.left { transform: translateX(-100%); margin-left: -10px; }
+.pv-tip i, .pv-legend i { display: inline-block; width: 14px; height: 3px; margin-right: 6px; vertical-align: middle; border-radius: 2px; }
+.pv-legend { display: flex; gap: 16px; font-size: calc(12px * var(--text, 1)); color: #b8b09a; }
+.pv-table { border-collapse: collapse; table-layout: fixed; width: 100%; font-size: calc(12px * var(--text, 1)); }
+.pv-table th:first-child { width: 30%; }
+.pv-table th { color: #8a8474; font-weight: normal; text-align: left; }
+.pv-table th, .pv-table td { padding: 3px 8px 3px 0; border-bottom: 1px solid #2c271f; vertical-align: top; }
+.pv-table td i { display: block; height: 4px; margin-top: 2px; border-radius: 0 2px 2px 0; }

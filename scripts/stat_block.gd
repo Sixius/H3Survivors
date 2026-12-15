@@ -142,6 +142,22 @@ func get_stat(stat: String, filter: Dictionary = {}) -> float:
 	return result
 
 
+## A stat's value as get_stat() gives it without a filter, leaving out what one
+## source adds (WarMachines: Archery doesn't help a Ballista).
+func get_stat_without(stat: String, source_id: String) -> float:
+	var flat: float = _base.get(stat, 0.0)
+	var percent := 0.0
+	for modifier in _modifiers:
+		if modifier["stat"] != stat or modifier["source"] == source_id or not modifier["filter"].is_empty():
+			continue
+		if modifier["kind"] == "flat":
+			flat += modifier["value"]
+		else:
+			percent += modifier["value"]
+	var limit: Dictionary = _limits.get(stat, {})
+	return clampf(flat * (1.0 + percent), limit.get("min", -INF), limit.get("max", INF))
+
+
 ## The flat, unfiltered modifiers of a stat, as {source, value}, for telling
 ## what makes up a number.
 func flat_sources(stat: String) -> Array[Dictionary]:

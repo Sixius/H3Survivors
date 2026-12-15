@@ -45,6 +45,12 @@ func update(site: MapSite, near: bool, _delta: float) -> void:
 		manager.visit(site)
 
 
+## The player clicked the place from afar (Ultimate Scouting): by default as if
+## the Hero had just come within reach.
+func called(site: MapSite) -> void:
+	update(site, true, 0.0)
+
+
 ## The Hero arrived. Returns the window to show, as MapObjectWindow takes it,
 ## or {} for none. Mark the place used with site.use_up().
 func visit(_site: MapSite) -> Dictionary:

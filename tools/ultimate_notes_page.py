@@ -17,10 +17,11 @@ Nothing else of the game's data is written here.
 import re
 import subprocess
 import tempfile
-import threading
 from pathlib import Path
 
 import ui_texts_page
+import hidden_game
+import kept_pictures
 from page_server import COMMON, REPO, Tool, file_stamp, godot, read, write, write_strings
 
 NOTES = REPO / "docs" / "ULTIMATE-CHANGES.md"
@@ -148,40 +149,31 @@ def _entries() -> list:
     return out
 
 
-# The game's pictures, made once a server run (or again when asked).
-_shots: dict = {}
-_shot_lock = threading.Lock()
+SHELF = kept_pictures.Shelf("ultimate", 10)
+SCRIPT = "tools/ultimate_notes_shot.gd"
 
 
-def make_shots() -> None:
-    """Runs the game off screen to take the page's screenshots
-    (tools/ultimate_notes_shot.gd)."""
+def _draw() -> dict:
+    """{file name: bytes} of SHOTS as the game draws them, {} when it can't draw them all."""
     exe = godot()
     if not exe:
-        return
+        return {}
     with tempfile.TemporaryDirectory() as folder:
         try:
-            # Off the screen, so no window flashes up.
-            subprocess.run([exe, "--path", str(REPO), "--position", "-20000,-20000", "--script",
-                            "tools/ultimate_notes_shot.gd", "--", folder], cwd=REPO, capture_output=True, timeout=90)
+            hidden_game.run(exe, ["--script", SCRIPT, "--", folder], timeout=90)
         except (OSError, subprocess.SubprocessError):
-            return
-        for name in SHOTS:
-            picture = Path(folder) / (name + ".png")
-            if picture.is_file():
-                _shots[name] = picture.read_bytes()
+            return {}
+        pictures = [Path(folder) / (name + ".png") for name in SHOTS]
+        return {each.name: each.read_bytes() for each in pictures} if all(p.is_file() for p in pictures) else {}
 
 
 def file(path: str):
     """shot/<name>.png: the game's picture; shot/again/<name>.png makes them anew."""
-    again = path.startswith("shot/again/")
     name = path.rsplit("/", 1)[-1][:-4] if path.startswith("shot/") and path.endswith(".png") else ""
     if name not in SHOTS:
         return None
-    with _shot_lock:
-        if again or name not in _shots:
-            make_shots()
-    return (_shots[name], "image/png") if name in _shots else None
+    folder = SHELF.get([kept_pictures.source(SCRIPT, kept_pictures.data_files())], _draw, path.startswith("shot/again/"))
+    return ((folder / (name + ".png")).read_bytes(), "image/png") if folder else None
 
 
 def _market_index() -> int:

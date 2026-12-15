@@ -57,14 +57,14 @@ func _test_info() -> void:
 	await _right_click(run._hud._army[0])
 	var shown: Array = _popups()[0].find_children("*", "Control", true, false).filter(
 			func(c: Node) -> bool: return c.get("values") != null) if _popups().size() == 1 else []
-	_check(shown.size() == 1 and shown[0].values["Attack"] == "5 (5.5)" and shown[0].values["Damage"] == "1 - 3",
+	_check(shown.size() == 1 and shown[0].values["Attack"] == "5 (6)" and shown[0].values["Damage"] == "1 - 3",
 			"an army slot shows the creature, with the Hero's Attack added")
 	await _info(false)
 	run.allies.all()[0].add_buff("smoke_bless", {"max_damage": 1.0, "attack": 2.0}, 60.0)
 	await _right_click(run._hud._army[0])
 	shown = _popups()[0].find_children("*", "Control", true, false).filter(
 			func(c: Node) -> bool: return c.get("values") != null) if _popups().size() == 1 else []
-	_check(shown.size() == 1 and shown[0].values["Attack"] == "5 (7.5)" and shown[0].values["Damage"] == "1-3 (3-3)",
+	_check(shown.size() == 1 and shown[0].values["Attack"] == "5 (8)" and shown[0].values["Damage"] == "1-3 (3-3)",
 			"an army slot shows what the stack fights with now: spells on it too")
 	await _info(false)
 	run.allies.all()[0].remove_buff("smoke_bless")

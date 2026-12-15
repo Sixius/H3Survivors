@@ -10,6 +10,10 @@ const WEEKS_PER_MONTH := 4
 var day := 1
 var week := 1
 var month := 1
+## How fast the enemies' strength moves along its Weeks: the usual run's length
+## over this run's, so a run twice as long climbs the same curve at half the
+## speed (curve_week()). start() sets it back to 1; Run sets it from its length.
+var pace := 1.0
 
 var _day_seconds := 300.0 / (DAYS_PER_WEEK * WEEKS_PER_MONTH)
 var _started_at := 0.0
@@ -25,6 +29,7 @@ func start() -> void:
 	day = 1
 	week = 1
 	month = 1
+	pace = 1.0
 	_started_at = GameClock.now()
 	_running = true
 
@@ -42,6 +47,18 @@ func day_of_week() -> int:
 ## 1 to 4.
 func week_of_month() -> int:
 	return (week - 1) % WEEKS_PER_MONTH + 1
+
+
+## The Week of the usual run's curve that a Week of this run stands for (pace):
+## what the enemies' strength follows, so a longer run stretches it.
+func curve_week(of_week := -1) -> int:
+	var own := week if of_week < 0 else of_week
+	return own if pace >= 1.0 else floori((own - 1) * pace + 0.0001) + 1
+
+
+## The Month of curve_week(): the run's own at the usual length.
+func curve_month() -> int:
+	return month if pace >= 1.0 else (curve_week() - 1) / WEEKS_PER_MONTH + 1
 
 
 ## How many seconds of game time one Day lasts.

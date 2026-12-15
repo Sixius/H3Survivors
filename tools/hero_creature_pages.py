@@ -36,7 +36,7 @@ def _creature_extra() -> dict:
             "immune": sorted(abilities.get("spell_immunity", {})),
             "specialists": specialists,
             "allies": {key: balance["allies"].get(key, 0)
-                       for key in ("defender_ties_up_to_level", "defender_slow_bonus", "slow_per_defense")},
+                       for key in ("defender_ties_up_to_level", "defender_slow_bonus", "slow_per_defense", "defend")},
             "max_slow": balance.get("enemy_behavior", {}).get("max_slow", 1.0)}
 
 

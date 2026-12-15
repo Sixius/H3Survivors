@@ -3,16 +3,18 @@ tab (tools/assets_page.py): spells, secondary skills, artifacts, Heroes, Hero
 specialties, creatures and Town buildings, each with why it is unused and the
 imported pictures of it.
 
-Read from the data files' own status fields (spells.json "unbuilt"/"no_use",
+Read from the data files' own status fields (spells.json "unbuilt"/"no_use"/"not_offered",
 skills.json "unbuilt", artifacts.json "planned", heroes.json "unused"), and:
 - a specialty is unused when its Hero is unused or the spell or skill it
   boosts isn't built;
 - a creature is unused as an ally when it belongs to no Town (allies come
   from the Hero's Town), and its ability when tools/project_status.py counts it
-  as one and data/abilities.json doesn't have it;
+  as one and data/abilities.json doesn't have it ("creatures"), or has it only
+  for the enemy side ("enemy_creatures");
 - a Town building is unused when buildings.json lists it under the Town's
   "unused", or the Town's building icons (town/<town>/icon/) have it and
-  buildings.json doesn't.
+  buildings.json doesn't. One on "unused" with a cost is built but held back
+  (TownRules.use_held_back), and shows what it would cost and give.
 """
 import json
 
@@ -48,15 +50,21 @@ def _item(item_id: str, name: str, pic_id: str, why: list, facts: list, assets: 
 def _spells(spells: list) -> list:
     out = []
     for s in spells:
-        if s["status"] in WORKING:
+        if s.get("not_offered"):
+            why = ["Built but held back (spells.json \"not_offered\"): no level-up or place teaches it and no "
+                   f"scroll casts it. The console's give_spell {s['id']} still teaches it."]
+            tag = "held back"
+        elif s["status"] in WORKING:
             continue
-        built = s["status"] == "unbuilt"
-        why = ["Not built yet." if built else "Left out: nothing for it to do in this game."]
+        elif s["status"] == "unbuilt":
+            why, tag = ["Not built yet."], "not built"
+        else:
+            why, tag = ["Left out: nothing for it to do in this game."], "left out"
         school = _title(s["school"]) if s["school"] != "all" else "Every school"
         out.append(_item(s["id"], s["name"], "spell/" + s["id"], why, [
             ["School", school],
-            ["Level", s.get("spell_level")], ["Mana", s.get("mana_cost")], ["What it does", s.get("description")]], (),
-            f"{school}, level {s.get('spell_level')}", ["not built" if built else "left out"]))
+            ["Level", s.get("spell_level")], ["Spell Points", s.get("mana_cost")], ["What it does", s.get("description")]], (),
+            f"{school}, level {s.get('spell_level')}", [tag]) | {"school": s["school"], "level": s.get("spell_level")})
     return out
 
 
@@ -70,13 +78,15 @@ def _skills(skills: list) -> list:
 def _artifacts(artifacts: list) -> list:
     out = []
     for a in artifacts:
-        if a["status"] in WORKING:
+        if a["status"] in WORKING and not a.get("not_offered"):
             continue
+        off = a["status"] in WORKING
         bonuses = ", ".join(f"{_title(k)} {v:+}" if isinstance(v, (int, float)) and not isinstance(v, bool)
                             else _title(k) for k, v in (a.get("bonuses") or {}).items())
-        out.append(_item(a["id"], a["name"], "artifact/" + a["id"], ["Not built yet (planned)."], [
+        out.append(_item(a["id"], a["name"], "artifact/" + a["id"], ["Built but switched off (artifacts.json \"not_offered\"): never found in a run nor forged."
+                                                                  if off else "Not built yet (planned)."], [
             ["Class", _title(a["class"])], ["Slot", _title(a["slot"])], ["Bonuses", bonuses]], (),
-            f"{_title(a['class'])}, {_title(a['slot'])}", ["planned"]))
+            f"{_title(a['class'])}, {_title(a['slot'])}", ["switched off" if off else "planned"]))
     return out
 
 
@@ -139,20 +149,27 @@ def _heroes(heroes: list, spell_status: dict, skill_status: dict, names: dict) -
 
 def _creatures(creatures: list, abilities: dict) -> list:
     has_ability = set(abilities.get("creatures", {})) | set(abilities.get("spell_immunity", []))
+    enemy_names = abilities.get("enemy_abilities", {})
     out = []
     for c in creatures:
         why, tags = [], []
-        if c["town"] == "neutral":
+        neutral = c["town"] == "neutral"
+        as_enemy = [enemy_names.get(a, {}).get("name", _title(a)) for a in abilities.get("enemy_creatures", {}).get(c["id"], [])]
+        if neutral:
             why.append("Never your ally: it belongs to no Town, and allies come from the Hero's Town. Only an enemy.")
             tags.append("never an ally")
         if c["id"] in ABILITY_CREATURES and c["id"] not in has_ability:
-            why.append("Its HoMM3 ability isn't built (abilities.json).")
-            tags.append("ability not built")
+            if not as_enemy:
+                why.append("Its HoMM3 ability isn't built (abilities.json).")
+                tags.append("ability not built")
+            elif not neutral:  # one that is never an ally needs its ability only as an enemy
+                why.append("Its HoMM3 ability works only when it is an enemy, not as your ally (abilities.json).")
+                tags.append("ability only as an enemy")
         if why:
             out.append(_item(c["id"], c["name"], "ui/creature_big/" + c["id"], why, [
                 ["Town", _title(c["town"])], ["Level", f"{c['level']}{' (upgraded)' if c['upgraded'] else ''}"],
                 ["Attack / Defense", f"{c['att']} / {c['def']}"], ["Damage", f"{c['dmg_min']}-{c['dmg_max']}"],
-                ["Health", c["hp"]]], ["ui/creature_small/" + c["id"]],
+                ["Health", c["hp"]], ["Abilities as an enemy", ", ".join(as_enemy)]], ["ui/creature_small/" + c["id"]],
                 f"{_title(c['town'])}, level {c['level']}", tags))
     return out
 
@@ -179,19 +196,28 @@ def _buildings(buildings: dict, towns: list, names: dict) -> list:
     for t in buildings["towns"]:
         town = t["id"]
         listed = {b["id"] for b in t["buildings"]} | {b for row in t.get("hall") or [] for b in row} | {d["id"] for d in t["decorations"]}
-        unused = {b["id"]: b.get("name") for b in t["unused"]}
+        on_unused = {b["id"]: b for b in t["unused"]}
+        unused = {bid: b.get("name") for bid, b in on_unused.items()}
         icons = ART / "town" / town / "icon"
         for path in sorted(icons.glob("*.png")) if icons.is_dir() else []:
             if path.stem not in listed:
                 unused.setdefault(path.stem, None)
         for bid, name in unused.items():
-            on_list = bid in {b["id"] for b in t["unused"]}
-            why = ["On the Town screen's \"unused\" list in buildings.json: shown, but can't be built."
-                   if on_list else "Its icon is imported, but buildings.json doesn't have it."]
+            entry = on_unused.get(bid, {})
+            if entry.get("cost"):
+                why = ["Built but held back (on the Town's \"unused\" list in buildings.json, with a cost). The "
+                       "console's town_held_back switches the held-back buildings on until the game closes."]
+                tag = "held back"
+            elif entry:
+                why, tag = ["On the Town screen's \"unused\" list in buildings.json: shown, but can't be built."], "can't be built"
+            else:
+                why, tag = ["Its icon is imported, but buildings.json doesn't have it."], "not in buildings.json"
+            cost = ", ".join(f"{amount} {_title(resource)}" for resource, amount in entry.get("cost", {}).items())
+            gives = entry.get("description", "").replace("{", "").replace("}", "")
             town_name = town_names.get(town, _title(town))
             out.append(_item(f"{town}/{bid}", name or name_of(town, bid), f"town/{town}/icon/{bid}", why,
-                             [["Town", town_name], ["Id", bid]], [f"town/{town}/{bid}"], town_name,
-                             ["can't be built" if on_list else "not in buildings.json"]))
+                             [["Town", town_name], ["Id", bid], ["Cost", cost], ["What it does", gives]],
+                             [f"town/{town}/{bid}"], town_name, [tag]))
     return out
 
 
@@ -207,15 +233,15 @@ def content() -> dict:
     unused_heroes, specialties = _heroes(heroes, {s["id"]: s["status"] for s in spells},
                                          {s["id"]: s["status"] for s in skills}, names)
     groups = [
-        ("spells", "Spells", "spells.json: not built yet, or left out.", _spells(spells), len(spells)),
+        ("spells", "Spells", "spells.json: not built yet, held back, or left out.", _spells(spells), len(spells)),
         ("skills", "Secondary skills", "skills.json: not built yet.", _skills(skills), len(skills)),
-        ("artifacts", "Artifacts", "artifacts.json: planned.", _artifacts(artifacts), len(artifacts)),
+        ("artifacts", "Artifacts", "artifacts.json: planned, or switched off.", _artifacts(artifacts), len(artifacts)),
         ("heroes", "Heroes", "heroes.json: not playable.", unused_heroes, len(heroes)),
         ("specialties", "Hero specialties", "Their Hero isn't playable, or the spell or skill they boost isn't built.",
          specialties, len(heroes)),
-        ("creatures", "Creatures", "Never your ally, or their HoMM3 ability isn't built.",
+        ("creatures", "Creatures", "Never your ally, or their HoMM3 ability isn't built, or only for enemies.",
          _creatures(creatures, _load("abilities.json")), len(creatures)),
-        ("buildings", "Town buildings", "Can't be built: on a Town's \"unused\" list, or not in buildings.json.",
+        ("buildings", "Town buildings", "Can't be built: held back, on a Town's \"unused\" list, or not in buildings.json.",
          _buildings(_load("buildings.json"), towns, names), None),
     ]
     return {"groups": [{"id": gid, "name": name, "note": note, "items": items, "total": total}

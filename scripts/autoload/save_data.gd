@@ -27,9 +27,10 @@ extends Node
 ## Ultimate's unlocks from the start. 17 adds the artifacts each Town's collection
 ## has shown (New Game's Artifacts button says "(new)" for the rest); 18 the
 ## Secondary Hero chosen for each Hero and whether they join the run (Ultimate
-## Heroes); 19 the difficulties opened (balance.json's locked ones start shut).
+## Heroes); 19 the difficulties opened (balance.json's locked ones start shut);
+## 22 the highest Impossible+ tier each Hero has won on.
 ## Older saves are carried over (see _migrate).
-const VERSION := 21
+const VERSION := 22
 const MIGRATES_FROM := 4
 ## How many artifact presets each Town has.
 const ARTIFACT_PRESETS := 3
@@ -71,14 +72,15 @@ const BACKUPS_KEPT := 5
 const SETTINGS_VERSION := 1
 const BALANCE_PATH := "res://data/balance.json"
 const SAVED_SETTINGS: Array[String] = [
-	"difficulty", "impossible_plus", "faction", "screen_mode", "max_fps", "vsync", "pause_on_focus_loss",
+	"difficulty", "impossible_plus", "faction", "screen_mode", "max_fps", "vsync", "pause_on_focus_loss", "mute_on_focus_loss",
 	"check_updates", "check_updates_asked",
-	"damage_numbers", "spell_charge_percent", "excess_damage_shown", "last_hero", "last_hero_random", "hero_directions", "hero_hp_bar", "camera_shake",
+	"damage_numbers", "blocked_hits_shown", "ultimate_procs_recoloured", "ultimate_procs_stacked",
+	"spell_charge_percent", "excess_damage_shown", "last_hero", "last_hero_random", "hero_directions", "hero_hp_bar", "camera_shake",
 	"spread_animations", "attacks_hold_still", "cast_when_full", "castle_courtyard", "rivers", "mountain_hop",
-	"grail_hunt", "level_up_spells", "town_spell_bans", "enemy_morale_luck", "collision_damage", "town_portal_cancel", "forge_combinations_shown",
+	"grail_hunt", "class_odds_all_levels", "level_up_spells", "town_spell_bans", "enemy_morale_luck", "town_portal_cancel", "forge_combinations_shown",
 	"one_stack_target", "protection_on_creatures", "mass_spells_at", "spell_circles",
 	"rapid_sounds_quieter", "new_week_sound", "run_music", "skill_place_windows", "minimap_look", "minimap_look_pauses", "minimap_seer_area",
-	"scaling", "player_color",
+	"scaling", "cursor_size", "player_color",
 	"master_volume", "music_volume", "effects_volume", "muted",
 ]
 ## In a run (hold_saves), resources picked up are saved at most this many
@@ -131,6 +133,8 @@ var _tavern: Dictionary = {}
 var _difficulties_won: Array = []
 ## Ids of the locked difficulties (balance.json) this save has opened.
 var _difficulties_unlocked: Array = []
+## Hero id -> the highest Impossible+ tier won with them (0 for Impossible itself).
+var _plus_won: Dictionary = {}
 ## Town id -> ids of the researches bought in its Mage Guild (MageGuild).
 var _research: Dictionary = {}
 ## Town id -> the secondary skill its Heroes favor, picked on New Game.
@@ -178,6 +182,8 @@ var _settings_newer := false
 var _holding := false
 ## Time.get_ticks_msec() of the first change not saved yet while holding; -1 for none.
 var _held_since := -1
+## The held save being written on a worker thread (WorkerThreadPool's task id), -1 for none.
+var _writing := -1
 
 
 func _ready() -> void:
@@ -205,8 +211,10 @@ func claim_save() -> bool:
 # Every LOCK_BEAT_SEC, rewrites the locks this copy holds with the time now,
 # so another copy can tell it is still running.
 func _process(delta: float) -> void:
-	if _held_since >= 0 and Time.get_ticks_msec() - _held_since >= HELD_SAVE_SECONDS * 1000.0:
-		save()
+	if _writing >= 0 and WorkerThreadPool.is_task_completed(_writing):
+		_finish_writing()
+	if _held_since >= 0 and _writing < 0 and Time.get_ticks_msec() - _held_since >= HELD_SAVE_SECONDS * 1000.0:
+		_save_in_background()
 	_lock_beat += delta
 	if _lock_beat >= LOCK_BEAT_SEC:
 		_lock_beat = 0.0
@@ -217,6 +225,7 @@ func _process(delta: float) -> void:
 # On quitting, the locks are given up so the next start finds the folder free.
 func _exit_tree() -> void:
 	flush_saves()
+	_finish_writing()
 	for lock: String in _locks.duplicate():
 		_release_lock(lock)
 
@@ -356,6 +365,7 @@ func process_running(pid: int) -> bool:
 
 ## Reads the settings file into Settings, then the save at `path`.
 func load_save() -> void:
+	_finish_writing()
 	# What was read replaces anything still waiting to be saved.
 	_held_since = -1
 	for file_path: String in [path, path + BACKUP, settings_path, settings_path + BACKUP]:
@@ -375,6 +385,7 @@ func load_save() -> void:
 	_tavern = _empty_tavern()
 	_difficulties_won = []
 	_difficulties_unlocked = []
+	_plus_won = {}
 	_research = {}
 	_favored_skills = {}
 	_last_siege_town = ""
@@ -389,6 +400,7 @@ func load_save() -> void:
 	_ultimate_seen = {}
 	_secondary_heroes = {}
 	_secondary_hero_joins = false
+	_plus_won = {}
 	var copies: Array[String] = [path + BACKUP]
 	copies.append_array(backups())
 	# A newer game's save: nothing is read, moved or written, so it stays whole for
@@ -475,6 +487,7 @@ func _read_save(file_path: String) -> String:
 	var ultimate_seen: Variant = data.get("ultimate_seen", {})
 	var secondary_heroes: Variant = data.get("secondary_heroes", {})
 	var secondary_joins: Variant = data.get("secondary_hero_joins", false)
+	var plus_won: Variant = data.get("plus_won", {})
 	if not (resources is Dictionary and towns is Dictionary and freed is Array
 			and resources.values().all(func(v: Variant) -> bool: return v is float)
 			and towns.values().all(func(v: Variant) -> bool: return v is Array)
@@ -494,6 +507,7 @@ func _read_save(file_path: String) -> String:
 			and _is_tavern(tavern)
 			and won_on is Array and won_on.all(func(v: Variant) -> bool: return v is String)
 			and opened is Array and opened.all(func(v: Variant) -> bool: return v is String)
+			and plus_won is Dictionary and plus_won.values().all(func(v: Variant) -> bool: return v is float)
 			and recent is Array and recent.all(func(v: Variant) -> bool: return v is Dictionary)
 			and research is Dictionary and research.values().all(func(v: Variant) -> bool:
 				return v is Array and v.all(func(id: Variant) -> bool: return id is String))
@@ -532,6 +546,9 @@ func _read_save(file_path: String) -> String:
 	_tavern = tavern
 	_difficulties_won = won_on
 	_difficulties_unlocked = opened
+	_plus_won = {}
+	for hero_id: String in plus_won:
+		_plus_won[hero_id] = int(plus_won[hero_id])
 	_research = research
 	_favored_skills = favored
 	_recent_runs = recent.map(_whole_numbers)
@@ -678,6 +695,11 @@ func _migrate(data: Dictionary) -> Dictionary:
 	if int(result["version"]) == 20:
 		result["ultimate_seen"] = {}
 		result["version"] = 21.0
+	if int(result["version"]) == 21:
+		# Which Hero won on Impossible before isn't known: Impossible+ opens
+		# from tier 0 again, as after a Victory on Impossible.
+		result["plus_won"] = {}
+		result["version"] = 22.0
 	return result
 
 
@@ -717,21 +739,43 @@ func _empty_presets() -> Array:
 ## Every method that changes progress calls it, unless it says otherwise.
 func save() -> void:
 	_held_since = -1
-	_write_json(path, {"version": VERSION, "high_scores": _high_scores,
+	_write_json(path, _save_data())
+
+
+# A held save during a run (hold_saves): made ready here, written to disk on a
+# worker thread, so the frame doesn't wait for the disk (several milliseconds on
+# Windows). Any other write or read of the files waits for it first.
+func _save_in_background() -> void:
+	_held_since = -1
+	var text := _text_to_write(path, _save_data())
+	if not text.is_empty():
+		_writing = WorkerThreadPool.add_task(_store_json.bind(path, text), false, "SaveData")
+
+
+# Waits until the held save being written on a worker thread is on disk.
+func _finish_writing() -> void:
+	if _writing >= 0:
+		WorkerThreadPool.wait_for_task_completion(_writing)
+		_writing = -1
+
+
+# What save() writes.
+func _save_data() -> Dictionary:
+	return {"version": VERSION, "high_scores": _high_scores,
 			"resources": _resources, "towns": _towns, "towns_unlocked": _towns_unlocked,
 			"heroes_freed": _heroes_freed,
 			"grails": _grails, "artifacts": _artifacts, "artifact_presets": _presets,
 			"artifact_preset": _preset, "war_machines": _war_machines,
 			"war_machine_options": _war_machine_options, "tavern": _tavern,
 			"difficulties_won": _difficulties_won,
-			"difficulties_unlocked": _difficulties_unlocked, "recent_runs": _recent_runs,
+			"difficulties_unlocked": _difficulties_unlocked, "plus_won": _plus_won, "recent_runs": _recent_runs,
 			"research": _research, "favored_skills": _favored_skills,
 			"last_siege_town": _last_siege_town, "notices_seen": _notices_seen,
 			"last_town": _last_town, "grail_scroll_town": _grail_scroll_town,
 			"grails_crumbled": _grails_crumbled, "ultimate_upgrades": _ultimate_upgrades,
 			"hero_towns": _hero_towns, "prestige": _prestige, "artifacts_seen": _artifacts_seen,
 			"ultimate_seen": _ultimate_seen,
-			"secondary_heroes": _secondary_heroes, "secondary_hero_joins": _secondary_hero_joins})
+			"secondary_heroes": _secondary_heroes, "secondary_hero_joins": _secondary_hero_joins}
 
 
 ## Writes the settings named in SAVED_SETTINGS to `settings_path`.
@@ -795,6 +839,7 @@ func backups() -> Array[String]:
 # Keeps the save as it is now in BACKUP_FOLDER, named by the time, unless the
 # newest copy there is the same; then only the last BACKUPS_KEPT are kept.
 func _keep_backup() -> void:
+	_finish_writing()
 	var text := FileAccess.get_file_as_string(path)
 	var kept := backups()
 	if kept.is_empty() or FileAccess.get_file_as_string(kept[0]) != text:
@@ -857,15 +902,28 @@ func files_text() -> String:
 # text goes to a temp file, is read back, the old file is kept as .bak, and
 # only then does the temp file take the real one's place.
 func _write_json(file_path: String, data: Dictionary) -> void:
+	_finish_writing()
+	var text := _text_to_write(file_path, data)
+	if not text.is_empty():
+		_store_json(file_path, text)
+
+
+# The text to write to file_path, or "" when it may not be written now.
+func _text_to_write(file_path: String, data: Dictionary) -> String:
 	if not _may_write(file_path):
 		if _lock_path(file_path) != _startup_lock:
 			push_warning("SaveData: %s is not written: another copy of the game uses it" % file_path)
-		return
+		return ""
 	if _newer_version > 0 or (_settings_newer and file_path == settings_path):
 		push_warning("SaveData: %s is not written: it or the save is from a newer game" % file_path)
-		return
+		return ""
 	DirAccess.make_dir_recursive_absolute(file_path.get_base_dir())
-	var text := JSON.stringify(data, "	")
+	return JSON.stringify(data, "	")
+
+
+# The disk part of _write_json. It touches nothing of SaveData's own, so it may
+# run on a worker thread (_save_in_background).
+func _store_json(file_path: String, text: String) -> void:
 	# Written beside the real file first, so a crash can't leave it half written.
 	# The temp file is this process's own: a second copy of the game (or a test
 	# run) writing the same folder can't change it between the write and the check.
@@ -982,8 +1040,10 @@ func hold_saves(on: bool) -> void:
 		flush_saves()
 
 
-## Saves now if a change waits (hold_saves).
+## Saves now if a change waits (hold_saves), and lets a held save being
+## written finish.
 func flush_saves() -> void:
+	_finish_writing()
 	if _held_since >= 0:
 		save()
 
@@ -1257,6 +1317,7 @@ func reset_progress(keep_prestige := false) -> void:
 	_preset = {}
 	_difficulties_won = []
 	_difficulties_unlocked = []
+	_plus_won = {}
 	_research = {}
 	_favored_skills = {}
 	_last_siege_town = ""
@@ -1320,6 +1381,27 @@ func add_difficulty_won(difficulty_id: String) -> void:
 	var next := ids.find(difficulty_id) + 1
 	if next > 0 and next < ids.size():
 		unlock_difficulty(ids[next])
+
+
+## A Victory on Impossible+ tier (0 for Impossible itself) with this Hero: kept
+## if it is their highest. Saved with the next save.
+func add_plus_won(hero_id: String, tier: int) -> void:
+	if tier > int(_plus_won.get(hero_id, -1)):
+		_plus_won[hero_id] = tier
+
+
+## The highest Impossible+ tier won with this Hero (0 for Impossible itself);
+## -1 for none.
+func plus_won(hero_id: String) -> int:
+	return int(_plus_won.get(hero_id, -1))
+
+
+## The highest Impossible+ tier won with any Hero; -1 for none.
+func best_plus_won() -> int:
+	var best := -1
+	for tier: int in _plus_won.values():
+		best = maxi(best, tier)
+	return best
 
 
 ## Whether this save has opened the difficulty; see Settings.difficulty_unlocked
@@ -1589,15 +1671,28 @@ func set_tavern_months(months: int) -> void:
 ## Best first. Each entry: hero, days, creatures_defeated, seed, victory,
 ## game_version (the game it was played on; older entries have
 ## none), and optionally goal (its name), score (what it ranks by in place of days: a
-## goal's reward multiplies it) and secondary_hero (the Secondary Hero's id).
+## goal's reward and an Impossible+ tier multiply it), secondary_hero (the
+## Secondary Hero's id) and difficulty (its name with the tier, "Impossible+3";
+## older entries have none). Records (is_record) come first, older runs after.
 func high_scores() -> Array:
-	return _high_scores.duplicate(true)
+	var result := _high_scores.duplicate(true)
+	result.sort_custom(_is_better)
+	return result
+
+
+## Whether a run, from its game_version, counts as a record: played on
+## balance.json's records_from or later. Runs with no version are older.
+static func is_record(game_version: String) -> bool:
+	if game_version.is_empty():
+		return false
+	var first := str(JsonFile.cached(BALANCE_PATH).get("records_from", ""))
+	return first.is_empty() or not GameFolder.version_newer(first, game_version)
 
 
 ## Records a finished run in the high scores, keeps them best first and drops
 ## those past balance.json's high_scores_kept.
 func add_high_score(hero_id: String, days: int, creatures_defeated: int, run_seed: int,
-		victory := false, goal := "", score := -1, retreat := false, secondary_hero := "") -> void:
+		victory := false, goal := "", score := -1, retreat := false, secondary_hero := "", difficulty := "") -> void:
 	var entry := {
 		"hero": hero_id,
 		"days": days,
@@ -1615,6 +1710,8 @@ func add_high_score(hero_id: String, days: int, creatures_defeated: int, run_see
 		entry["score"] = score
 	if not secondary_hero.is_empty():
 		entry["secondary_hero"] = secondary_hero
+	if not difficulty.is_empty():
+		entry["difficulty"] = difficulty
 	_high_scores.append(entry)
 	_high_scores.sort_custom(_is_better)
 	var kept: Variant = JsonFile.load_field(BALANCE_PATH, "high_scores_kept")
@@ -1653,9 +1750,12 @@ static func _whole_numbers(value: Variant) -> Variant:
 	return value
 
 
-# High scores' order: the higher score (or Days survived) first; on a tie, the
-# one that defeated more creatures.
+# High scores' order: records before older runs; then the higher score (or Days
+# survived) first; on a tie, the one that defeated more creatures.
 func _is_better(a: Dictionary, b: Dictionary) -> bool:
+	var a_record := is_record(str(a.get("game_version", "")))
+	if a_record != is_record(str(b.get("game_version", ""))):
+		return a_record
 	var a_score := int(a.get("score", a["days"]))
 	var b_score := int(b.get("score", b["days"]))
 	if a_score != b_score:

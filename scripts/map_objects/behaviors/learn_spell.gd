@@ -17,8 +17,9 @@ static func problems(effect: Dictionary) -> PackedStringArray:
 func visit(site: MapSite) -> Dictionary:
 	var effect: Dictionary = site.entry["effect"]
 	# The same shrine offers the same spells while what can be learned is unchanged.
-	var offers := LevelUpPool.spell_offers(manager.hero, int(effect["spell_level"]), int(effect["choices"]),
-			"site%d" % site.number)
+	# The Hero's Town's Library adds to the choices.
+	var choices := int(effect["choices"]) + int(TownSpecials.total(manager.hero.town, "spell_choices"))
+	var offers := LevelUpPool.spell_offers(manager.hero, int(effect["spell_level"]), choices, "site%d" % site.number)
 	site.state["offers"] = offers
 	if offers.is_empty():
 		var why := _nothing_text(effect)
@@ -32,7 +33,8 @@ func visit(site: MapSite) -> Dictionary:
 	var request := message(site, effect["text"])
 	request["choices"] = offers.map(func(offer: Dictionary) -> Dictionary:
 		return {"id": offer["id"], "icon": offer["icon"], "name": offer["name"], "detail": offer["change"],
-				"description": offer["description"]})
+				"description": offer["description"],
+				"mark": LevelUpPool.school_mark(offer["id"], manager.hero)})
 	request["decline"] = "Decline"
 	return request
 

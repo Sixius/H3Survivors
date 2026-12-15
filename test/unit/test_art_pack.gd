@@ -163,6 +163,24 @@ func test_an_install_carries_the_packs_over() -> void:
 	assert_false(ArtPack.has_whole_import(folder), "the pack alone, not loose files too")
 
 
+func test_a_finished_playtests_newer_set_is_copied_under_its_number() -> void:
+	var stable := _fake_install("Stable")
+	var playtest := stable.path_join("Playtest")
+	for kind: String in [ArtPack.ART_KIND, ArtPack.SOUND_KIND]:
+		_touch(stable.path_join(ArtPack.file_name(kind, 3)))
+		_write(playtest.path_join(ArtPack.file_name(kind, 7)), kind + " 7")
+	var taken := ArtPack.take_set(playtest, stable)
+	assert_eq(taken, stable.path_join(ArtPack.file_name(ArtPack.ART_KIND, 7)))
+	assert_eq(ArtPack.newest(stable), taken, "it is the set in use from now on")
+	assert_eq(FileAccess.get_file_as_string(ArtPack.set_files(taken)[1]), "sound 7", "with its sounds")
+	assert_false(FileAccess.file_exists(taken + ArtPack.PART_SUFFIX))
+	assert_eq(ArtPack.take_set(playtest, stable), "", "only once: it is no longer past this folder's")
+	assert_eq(ArtPack.take_set(stable, playtest), "", "nor an older set")
+	assert_eq(ArtPack.take_set(_base.path_join("None"), stable), "", "nor from a folder without one")
+	var loose := _fake_game("Loose")
+	assert_eq(ArtPack.take_set(playtest, loose), "", "a whole loose import is newer than any set")
+
+
 # A folder holding a whole import: its files (each holding its own name), the
 # report listing them, and .gdignore.
 func _fake_game(folder_name: String, files: Array = ["sfx/hit.wav"]) -> String:

@@ -4,8 +4,9 @@ extends Node
 ## their effects.
 ##
 ## Mana comes in at the Hero's mana_regen. In "separate" mode every spell fills
-## its own meter at that rate. In "shared" mode there is one meter and the spells
-## take turns, in the order they were learned.
+## its own meter, the regeneration shared among the spells still filling
+## (mana.split; a full spell waiting to be cast takes none). In "shared" mode
+## there is one meter and the spells take turns, in the order they were learned.
 ##
 ## A new behavior is one script (with its needs()), one line here and its spells
 ## in spells.json.
@@ -27,6 +28,7 @@ const BEHAVIORS := {
 	"teleport": preload("res://scripts/spells/behaviors/teleport.gd"),
 	"guest": preload("res://scripts/spells/behaviors/guest.gd"),
 	"town_portal": preload("res://scripts/spells/behaviors/town_portal.gd"),
+	"strike": preload("res://scripts/spells/behaviors/strike.gd"),
 }
 
 ## The highest level Expert Wisdom raises a spell to: Expert.
@@ -42,11 +44,18 @@ var orbit_reach := 1.0
 var mana_mode := "separate"
 ## The one meter of shared mode.
 var shared_mana := 0.0
+## For the run log: the mana that came in at mana_regen this run, and what of it
+## was lost on a meter already full, by spell id ("shared" for shared mode's meter).
+var mana_in := 0.0
+var mana_wasted: Dictionary = {}
 
 ## The Hero's creatures, for spells cast on them. Null without a run.
 var allies: AllyManager
 ## Ends the run at once (Town Portal); set by the run, unset without one.
 var leave_run: Callable
+## Takes a click on the map before any spell does: click_first(spot) -> bool,
+## true when it was used (Ultimate Scouting). Set by the run, unset without one.
+var click_first: Callable
 var _hero: Hero
 var _spells: Dictionary[String, SpellBase] = {}
 var _effects := NodePool.new(EFFECT)
@@ -57,6 +66,14 @@ var _impacts_max := 0
 var _impacts := 0
 ## Shortest time between two casts of one spell, however fast mana comes in.
 var _min_gap := 0.0
+## Separate mode: each filling spell gets the regeneration / (spells filling ^
+## this); 0 gives each the whole regeneration (mana.split).
+var _split := 0.0
+## Separate mode: spell id -> its mana cost last frame. A cost that changes (a
+## Pegasus living or dying, a level, an artifact) keeps the meter's share, so
+## the charge never steps back by itself; a dearer spell
+## then fills slower.
+var _costs_seen: Dictionary[String, float] = {}
 ## Whose turn it is in shared mode.
 var _turn := 0
 ## Spells the Hero doesn't know, cast from Spell Scrolls, while what they left
@@ -65,6 +82,10 @@ var _scroll_spells: Array[Dictionary] = []
 ## Spell id -> the levels of Wisdom's bonus (the stat spell_level_bonus) it has
 ## had already, so each rises once per level of bonus, the ones learned later too.
 var _bonus_given: Dictionary[String, int] = {}
+## The spells in the Spellbook only because a worn artifact casts them.
+var _from_artifacts: Array[String] = []
+## ArtifactManager.revision when those were last looked through.
+var _artifacts_seen := -1
 
 
 ## Reads the mana and effect settings from balance.json for this Hero.
@@ -73,6 +94,7 @@ func setup(owner_hero: Hero) -> void:
 	var mana: Variant = JsonFile.load_field(BALANCE_PATH, "mana")
 	if mana is Dictionary:
 		_min_gap = mana.get("min_gap", 0.0)
+		_split = float(mana.get("split", 0.0))
 		set_mana_mode(mana.get("mode", mana_mode))
 	var height: Variant = JsonFile.load_field(BALANCE_PATH, "spell_effect_height")
 	if height != null:
@@ -133,14 +155,50 @@ func give_level_bonus() -> void:
 ## that has something to cast at, once, for no mana. A spell the Hero knows is
 ## cast as it is known; any other is cast at Basic and stays in the world for
 ## its duration and leave plus linger seconds, then is cleared. Never Town
-## Portal (it would end the run). Returns the spell's name, or "" when none
+## Portal (it would end the run), nor a spell that is never offered. Returns the spell's name, or "" when none
 ## could be cast.
 func cast_from_scroll(limit: int, linger: float) -> String:
 	var pool: Array[Dictionary] = []
 	for data: Dictionary in SpellData.all():
 		if data.get("status") == "enabled" and BEHAVIORS.has(data.get("behavior", "")) \
-				and data["behavior"] != "town_portal" and int(data["spell_level"]) <= limit:
+				and data["behavior"] != "town_portal" and int(data["spell_level"]) <= limit \
+				and SpellData.is_offered(data):
 			pool.append(data)
+	return _cast_one_of(pool, linger)
+
+
+## Casts one random spell of spell_ids that is enabled and offered and has something to
+## cast at, once, for no mana, as a Spell Scroll does (a Faerie Dragon beside
+## the Hero). Returns the spell's name, or "" when none could be cast.
+func cast_free(spell_ids: Array, linger: float) -> String:
+	var pool: Array[Dictionary] = []
+	for data: Dictionary in SpellData.all():
+		if data["id"] in spell_ids and data.get("status") == "enabled" and SpellData.is_offered(data) \
+				and BEHAVIORS.has(data.get("behavior", "")):
+			pool.append(data)
+	return _cast_one_of(pool, linger)
+
+
+## Casts one random enabled spell of a school that the Hero doesn't know (any of
+## the school when they know them all) and that has something to cast at, once,
+## for no mana, at level (1 Basic to 3 Expert) when it isn't known: a Tome.
+## Never Town Portal, nor a spell that is never offered. Returns the spell's name, or "" when none could be cast.
+func cast_school(school: String, level: int, linger: float) -> String:
+	var unknown: Array[Dictionary] = []
+	var known: Array[Dictionary] = []
+	for data: Dictionary in SpellData.all():
+		if data.get("school") == school and data.get("status") == "enabled" \
+				and BEHAVIORS.has(data.get("behavior", "")) and data["behavior"] != "town_portal" \
+				and SpellData.is_offered(data):
+			(known if _spells.has(data["id"]) else unknown).append(data)
+	var cast := _cast_one_of(unknown, linger, level)
+	return cast if not cast.is_empty() else _cast_one_of(known, linger, level)
+
+
+# Casts the first spell of pool, tried in random order, that has something to
+# cast at; one the Hero doesn't know at level, never past Expert. Returns its
+# name, or "".
+func _cast_one_of(pool: Array[Dictionary], linger: float, level := 1) -> String:
 	while not pool.is_empty():
 		var data: Dictionary = pool.pop_at(Rng.randi_range(0, pool.size() - 1))
 		var known: SpellBase = _spells.get(data["id"])
@@ -148,6 +206,7 @@ func cast_from_scroll(limit: int, linger: float) -> String:
 		if spell == null:
 			spell = BEHAVIORS[data["behavior"]].new()
 			spell.setup(data, self, _hero)
+			spell.level = clampi(level, 1, mini(Ultimate.BASE_LEVELS, int(data.get("max_level", 1))))
 		if not spell.has_target() or not spell.fire():
 			if known == null:
 				spell.clear()
@@ -176,6 +235,7 @@ func remove(id: String) -> bool:
 	_spells[id].clear()
 	_spells.erase(id)
 	_bonus_given.erase(id)
+	_costs_seen.erase(id)
 	return true
 
 
@@ -207,6 +267,23 @@ func add_mana(amount: float) -> void:
 		spell.mana = minf(spell.mana + amount, spell.mana_cost())
 		most = maxf(most, spell.mana_cost())
 	shared_mana = minf(shared_mana + amount, most)
+
+
+## Takes mana gathered towards the next casts away (an enemy Wraith).
+func drain_mana(amount: float) -> void:
+	for spell: SpellBase in _spells.values():
+		spell.mana = maxf(spell.mana - amount, 0.0)
+	shared_mana = maxf(shared_mana - amount, 0.0)
+
+
+## Ends every helpful spell still working on the Hero and their stacks (an
+## enemy Serpent Fly's blow). Returns how many it ended.
+func dispel() -> int:
+	var ended := 0
+	for spell: SpellBase in _spells.values():
+		if spell.dispel():
+			ended += 1
+	return ended
 
 
 ## Every spell is ready to be cast at once.
@@ -277,8 +354,9 @@ func animate(art_id: String, position: Vector2, size := Vector2.ZERO, height := 
 
 
 ## The "hit" animation of a spell on one creature, if there is room for another:
-## the effect, or null. follow: the unit it stays on as that unit moves.
-func impact(art_id: String, position: Vector2, follow: Node2D = null) -> SpellEffect:
+## the effect, or null. follow: the unit it stays on as that unit moves. fade:
+## above 0 it fades out over that many seconds instead of playing once through.
+func impact(art_id: String, position: Vector2, follow: Node2D = null, fade := 0.0) -> SpellEffect:
 	if _impacts >= _impacts_max or not AssetDB.has_texture(art_id):
 		return null
 	var node := take_effect(art_id, position, Vector2.ZERO)
@@ -286,7 +364,7 @@ func impact(art_id: String, position: Vector2, follow: Node2D = null) -> SpellEf
 	# Art anchored at its bottom stands on the ground.
 	if node.stands_on_ground():
 		node.lift(0.0)
-	_add_flash(node, node.play_once(), false, true, follow)
+	_add_flash(node, fade if fade > 0.0 else node.play_once(), fade > 0.0, true, follow)
 	_impacts += 1
 	return node
 
@@ -323,6 +401,8 @@ func effects_idle() -> int:
 func clear() -> void:
 	for id: String in _spells.keys():
 		remove(id)
+	_from_artifacts.clear()
+	_artifacts_seen = -1
 	for entry in _scroll_spells:
 		(entry["spell"] as SpellBase).clear()
 	_scroll_spells.clear()
@@ -332,9 +412,29 @@ func clear() -> void:
 	_impacts = 0
 
 
-# Each frame: Wisdom's bonus, each spell's update, the scroll spells' time,
+# A spell a worn artifact casts (Titan's Thunder, Ironfist of the Ogre) is in
+# the Spellbook while the artifact is worn, at the level the artifact gives,
+# and leaves with it. One the Hero knew already stays as it was.
+func _keep_artifact_spells() -> void:
+	if _hero == null or _hero.artifacts == null or _hero.artifacts.revision == _artifacts_seen:
+		return
+	_artifacts_seen = _hero.artifacts.revision
+	var cast := _hero.artifacts.cast_spells()
+	for id: String in _from_artifacts.duplicate():
+		if not id in cast:
+			_from_artifacts.erase(id)
+			remove(id)
+	for id: String in cast:
+		if not _spells.has(id) and acquire(id):
+			_from_artifacts.append(id)
+			for i in cast[id] - _spells[id].level:
+				_spells[id].level_up()
+
+
+# Each frame: the artifacts' spells, Wisdom's bonus, each spell's update, the scroll spells' time,
 # mana coming in (and casting), and the timed effects fading or following.
 func _process(delta: float) -> void:
+	_keep_artifact_spells()
 	# Wisdom may reach Expert or Ultimate at any time (a level-up, the Witch Hut).
 	give_level_bonus()
 	for spell: SpellBase in _spells.values():
@@ -347,10 +447,17 @@ func _process(delta: float) -> void:
 		else:
 			scrolled.update(delta)
 	var income := mana_per_second() * delta
+	mana_in += income
 	if mana_mode == "shared":
 		_cast_from_shared_meter(income)
 	else:
 		_cast_from_own_meters(income)
+	update_effects()
+
+
+## Moves the effects shown for a time on, fades them and takes away those done:
+## every frame in a run, and by the editors' films, which cast by hand.
+func update_effects() -> void:
 	var now := GameClock.now()
 	for i in range(_flashes.size() - 1, -1, -1):
 		var flashing: Dictionary = _flashes[i]
@@ -374,26 +481,65 @@ func _process(delta: float) -> void:
 			(flashing["node"] as Node2D).global_position = _on_unit(follow as Node2D)
 
 
-# A left click on the map goes to the spells that take one (Dimension Door).
+# Counts mana that came in over a full meter as lost (mana_wasted).
+func _waste(id: String, over: float) -> void:
+	if over > 0.0:
+		mana_wasted[id] = float(mana_wasted.get(id, 0.0)) + over
+
+
+# A left click on the map goes to the thing under it (Ultimate Scouting), else
+# to the spells that take one (Dimension Door).
 # Clicks on the windows and buttons never come here.
 func _unhandled_input(event: InputEvent) -> void:
 	if _hero == null or not event.is_action_pressed(CLICK_ACTION):
 		return
 	var spot := _hero.get_global_mouse_position()
+	if click_first.is_valid() and click_first.call(spot):
+		get_viewport().set_input_as_handled()
+		return
 	for spell: SpellBase in _spells.values():
 		if spell.has_method("click") and spell.click(spot):
 			get_viewport().set_input_as_handled()
 			return
 
 
-# Separate mode: each spell's own meter fills, and it casts when full.
+# Separate mode: each spell's own meter fills, and it casts when full. The
+# income is shared among the spells still filling (filling_share()); with every
+# meter full it is lost, in equal parts.
 func _cast_from_own_meters(income: float) -> void:
+	var share := income * filling_share()
+	var filling := filling_count()
 	for spell: SpellBase in _spells.values():
 		var cost := spell.mana_cost()
-		# The next cast fills while the last one is still working.
-		spell.mana = minf(spell.mana + income, cost)
+		var seen: float = _costs_seen.get(spell.id, cost)
+		if seen > 0.0 and not is_equal_approx(seen, cost):
+			spell.mana *= cost / seen
+		_costs_seen[spell.id] = cost
+		if spell.mana >= cost:
+			if filling == 0:
+				_waste(spell.id, income / _spells.size())
+		else:
+			_waste(spell.id, spell.mana + share - cost)
+			# The next cast fills while the last one is still working.
+			spell.mana = minf(spell.mana + share, cost)
 		if spell.mana >= cost and _may_cast(spell) and spell.cast():
 			spell.mana -= cost
+
+
+## Separate mode: the spells whose meter isn't full yet.
+func filling_count() -> int:
+	var filling := 0
+	for spell: SpellBase in _spells.values():
+		if spell.mana < spell.mana_cost():
+			filling += 1
+	return filling
+
+
+## Separate mode: the share of the regeneration each filling spell gets now
+## (1 / filling ^ mana.split; 1 with one or none filling).
+func filling_share() -> float:
+	var filling := filling_count()
+	return 1.0 / pow(float(filling), _split) if filling > 1 else 1.0
 
 
 # The spell whose turn it is waits for the meter to hold its cost, so cheap
@@ -405,6 +551,7 @@ func _cast_from_shared_meter(income: float) -> void:
 	var most := 0.0
 	for spell: SpellBase in spells:
 		most = maxf(most, spell.mana_cost())
+	_waste("shared", shared_mana + income - most)
 	shared_mana = minf(shared_mana + income, most)
 	for step in spells.size():
 		var index := (_turn + step) % spells.size()

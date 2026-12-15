@@ -10,6 +10,12 @@ class OffScreen extends Spawner:
 		return Vector2.ZERO
 
 
+## As if single_limit enemies were out.
+class Crowded extends OffScreen:
+	func crowded() -> bool:
+		return true
+
+
 func before_each() -> void:
 	spawner = autofree(Spawner.new())
 	spawner.setup(null, func(_stats: Dictionary, _at: Vector2) -> void: pass)
@@ -95,6 +101,25 @@ func test_weeks_aim_at_a_rising_ai_value_without_repeating() -> void:
 		assert_false(creature["upgraded"])
 		assert_false(seen.has(creature["id"]))
 		seen[creature["id"]] = true
+		events.choose(creature)
+
+
+func test_a_creature_and_its_upgrade_share_one_week() -> void:
+	var events := _events([50, 50, 300])
+	assert_eq(events.plain_id(_creature("halberdier")), "pikeman")
+	assert_eq(events.plain_id(_creature("pikeman")), "pikeman")
+	assert_eq(events.plain_id(_creature("troll")), "troll", "of no Town")
+	events._upgraded_from = 0.0
+	var pool: Array = events.candidates(2)
+	assert_true(pool.any(func(c: Dictionary) -> bool: return c["upgraded"]), "upgraded ones may come")
+	var seen: Dictionary = {}
+	var lines: Dictionary = {}
+	for creature: Dictionary in pool:
+		lines[events.plain_id(creature)] = true
+	for i in lines.size():
+		var creature := events._draw(2)
+		assert_false(seen.has(events.plain_id(creature)), creature["id"])
+		seen[events.plain_id(creature)] = true
 		events.choose(creature)
 
 
@@ -230,6 +255,74 @@ func test_red_stacks_grow_with_the_weeks_and_the_difficulty() -> void:
 	Calendar.week = week
 
 
+func test_past_the_single_limit_every_buy_is_a_stack_where_the_week_allows() -> void:
+	var crowd: Spawner = autofree(Crowded.new())
+	crowd.setup(null, func(_stats: Dictionary, _at: Vector2) -> void: pass)
+	crowd._rules = {"crowded_red": 0.5, "stacks": {"from_week": {"blue": 2, "red": 4}}}
+	var week := Calendar.week
+	var seen := {}
+	Calendar.week = 1
+	for i in 50:
+		seen[crowd.stack_tier()] = true
+	assert_eq(seen.keys(), [""], "none before stacks' Weeks, even on Normal")
+	seen.clear()
+	Calendar.week = 2
+	for i in 50:
+		seen[crowd.stack_tier()] = true
+	assert_eq(seen.keys(), ["blue"], "on Normal too, blue before red's Week")
+	seen.clear()
+	Calendar.week = 4
+	for i in 200:
+		seen[crowd.stack_tier()] = true
+	assert_true(seen.has("red") and seen.has("blue") and not seen.has(""), str(seen))
+	Calendar.week = week
+
+
+func test_red_stacks_pass_a_throng_only_on_impossible_plus() -> void:
+	spawner._rules = {"stacks": {"from_week": {"red": 1},
+			"red_count": {"start": {"impossible": 5000}, "most_by_plus": [[0, 100], [4, 250], [12, 1000]]}}}
+	var week := Calendar.week
+	var plus := Settings.impossible_plus
+	var won := SaveData.won_on("impossible")
+	var was_plus: Dictionary = SaveData._plus_won.duplicate()
+	SaveData._plus_won = {}
+	SaveData.add_difficulty_won("impossible")
+	Settings.difficulty = "impossible"
+	Calendar.week = 1
+	Settings.impossible_plus = 0
+	assert_eq(spawner.stack_count("red"), 100, "a Throng at most on Impossible")
+	Settings.impossible_plus = 4
+	assert_eq(spawner.stack_count("red"), 250, "a Swarm on Impossible+4")
+	SaveData.add_plus_won("test_hero", 20)
+	Settings.impossible_plus = 12
+	assert_eq(spawner.stack_count("red"), 1000, "a Legion further up")
+	Settings.impossible_plus = plus
+	Settings.difficulty = "normal"
+	SaveData._plus_won = was_plus
+	if not won:
+		SaveData._difficulties_won.erase("impossible")
+	Calendar.week = week
+
+
+func test_experience_falls_as_heads_rise_above_normals() -> void:
+	spawner._rules = {"xp_heads_power": 1.0, "pandora": {"per_wave": 40}}
+	var week := Calendar.week
+	Calendar.week = 1
+	assert_eq(spawner.xp_factor(), 1.0, "Normal")
+	assert_eq(spawner.horde_size(), 40, "Pandora's horde as written on Normal")
+	Settings.difficulty = "easy"
+	assert_eq(spawner.xp_factor(), 1.0, "Easy keeps its own")
+	Settings.difficulty = "impossible"
+	var heads := Settings.heads(1)
+	assert_almost_eq(spawner.xp_factor(), Settings.heads(1, "normal") / heads, 0.0001)
+	assert_gt(spawner.horde_size(), 40, "the horde scales with the difficulty's heads")
+	Calendar.week = 9
+	assert_gt(Settings.heads(9), heads, "more heads each Week above Normal")
+	assert_eq(Settings.heads(9, "normal"), Settings.heads(1, "normal"), "Normal's stay flat")
+	Settings.difficulty = "normal"
+	Calendar.week = week
+
+
 func test_a_stack_is_made_of_far_weaker_creatures_and_costs_them_all() -> void:
 	var sent: Array = []
 	var waves: Spawner = autofree(OffScreen.new())
@@ -273,7 +366,12 @@ func test_late_bosses_come_upgraded() -> void:
 	var events: WeekMonthEvents = autofree(WeekMonthEvents.new())
 	var sent: Array = []
 	var off_screen: Spawner = autofree(OffScreen.new())
-	events.setup(off_screen, func(stats: Dictionary, _at: Vector2) -> void: sent.append(stats["id"]))
+	var escorts: Array = []
+	events.setup(off_screen, func(stats: Dictionary, _at: Vector2) -> void:
+		if stats.get("elite", "") == "boss":
+			sent.append(stats["id"])
+		elif stats.get("stack_tier", "") == "red":
+			escorts.append(stats["id"]))
 	off_screen.week_creature = _creature("pikeman")
 	events._upgraded_bosses_from = 3
 	var month := Calendar.month
@@ -285,6 +383,8 @@ func test_late_bosses_come_upgraded() -> void:
 	assert_eq(sent.size(), 2)
 	assert_false(_creature(sent[0])["upgraded"], "Month 2's boss is the plain one")
 	assert_true(_creature(sent[1])["upgraded"], "Month 3's boss is upgraded")
+	assert_eq(escorts.size(), WeekMonthEvents.escort_count(2) + WeekMonthEvents.escort_count(3),
+			"from Month 2 each comes with its escort of red stacks")
 
 
 func test_the_weeks_mini_boss_is_its_upgrade() -> void:
@@ -363,3 +463,71 @@ func test_the_rare_dragons_never_come_in_the_first_month_and_seldom_after() -> v
 	var expected := 4000.0 * rare_count * 0.25 / (level_7.size() - rare_count + rare_count * 0.25)
 	assert_almost_eq(float(rare), expected, expected * 0.25)
 	Calendar.month = month
+
+
+func test_a_difficulty_may_have_its_own_worth_for_blue_stacks() -> void:
+	var creature := spawner.week_creature
+	spawner.week_creature = {"id": "any", "ai_value": 100}
+	spawner._rules = {"stacks": {"max_worth": {"blue": 2.5, "red": 8}, "blue_growth": {"impossible": {"max_worth": 5}}}}
+	Settings.difficulty = "impossible"
+	assert_eq(spawner._stack_worth("blue"), 500.0)
+	assert_eq(spawner._stack_worth("red"), 800.0)
+	Settings.difficulty = "hard"
+	assert_eq(spawner._stack_worth("blue"), 250.0, "the common one where none is named")
+	spawner.week_creature = creature
+
+
+func test_blue_stacks_come_more_often_as_the_weeks_go_by() -> void:
+	spawner._rules = {"stacks": {"from_week": {"blue": 2}, "chance": {"hard": {"blue": 0.1}, "impossible": {"blue": 0.1}},
+			"blue_growth": {"impossible": {"per_week": 0.1, "most": 0.35}}}}
+	var week := Calendar.week
+	Settings.difficulty = "impossible"
+	for pair: Array in [[2, 0.1], [3, 0.2], [4, 0.3], [9, 0.35]]:
+		Calendar.week = pair[0]
+		assert_almost_eq(spawner.blue_chance(), float(pair[1]), 0.0001, "Week %d" % pair[0])
+	Settings.difficulty = "hard"
+	assert_almost_eq(spawner.blue_chance(), 0.1, 0.0001, "the same every Week where none grows")
+	Settings.difficulty = "normal"
+	assert_eq(spawner.blue_chance(), 0.0)
+	Calendar.week = week
+
+
+func test_red_stacks_may_grow_with_the_weeks_too() -> void:
+	spawner._rules = {"stacks": {"from_week": {"red": 4}, "chance": {"impossible": {"red": 0.04}, "hard": {"red": 0.02}},
+			"red_growth": {"impossible": {"per_week": 0.01, "most": 0.06}}}}
+	var week := Calendar.week
+	Settings.difficulty = "impossible"
+	for pair: Array in [[4, 0.04], [5, 0.05], [6, 0.06], [12, 0.06]]:
+		Calendar.week = pair[0]
+		assert_almost_eq(spawner.red_chance(), float(pair[1]), 0.0001, "Week %d" % pair[0])
+	Settings.difficulty = "hard"
+	assert_almost_eq(spawner.red_chance(), 0.02, 0.0001, "the same every Week where none grows")
+	Settings.difficulty = "normal"
+	Calendar.week = week
+
+
+func test_a_difficulty_may_crowd_sooner_with_more_red() -> void:
+	spawner._rules = {"single_limit": 350, "crowded_red": 0.35, "crowded": {"impossible": {"single_limit": 200, "red": 0.55}}}
+	Settings.difficulty = "impossible"
+	assert_eq(int(spawner._crowded_rule("single_limit", "single_limit")), 200)
+	assert_almost_eq(float(spawner._crowded_rule("red", "crowded_red")), 0.55, 0.0001)
+	Settings.difficulty = "hard"
+	assert_eq(int(spawner._crowded_rule("single_limit", "single_limit")), 350, "the common one where none is named")
+	assert_almost_eq(float(spawner._crowded_rule("red", "crowded_red")), 0.35, 0.0001)
+	Settings.difficulty = "normal"
+
+
+func test_blue_stacks_may_take_only_dear_enough_creatures() -> void:
+	var creature := spawner.week_creature
+	spawner.week_creature = {"id": "any", "ai_value": 100}
+	spawner._rules = {"stacks": {"max_worth": {"blue": 6}, "blue_growth": {"impossible": {"max_worth": 6, "least_worth": 0.6}}}}
+	var cheap := {"id": "cheap", "ai_value": 20}
+	var dear := {"id": "dear", "ai_value": 100}
+	Settings.difficulty = "impossible"
+	assert_eq(spawner._dear_enough([cheap, dear], "blue", 5), [dear], "5 x 100 = 500 is at least 0.6 of 600")
+	assert_eq(spawner._dear_enough([cheap], "blue", 5), [cheap], "all where none is dear enough")
+	assert_eq(spawner._dear_enough([cheap, dear], "red", 5), [cheap, dear], "red stacks pick as before")
+	Settings.difficulty = "hard"
+	assert_eq(spawner._dear_enough([cheap, dear], "blue", 5), [cheap, dear], "any where none is named")
+	Settings.difficulty = "normal"
+	spawner.week_creature = creature

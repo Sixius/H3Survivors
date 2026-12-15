@@ -711,6 +711,13 @@ func _test_towns() -> void:
 	await _frames(1)
 	_check(card.call("dwelling_2_upgraded") != null, "a built dwelling's box offers its upgrade")
 	screen.close_hall()
+	var beside: String = screen.army_spots.keys()[0]
+	screen.army_spots[beside].pressed.emit()
+	await _frames(1)
+	_check(screen.card_window != null and screen._fort == null, "a creature beside the Hero opens its own window: " + beside)
+	if screen.card_window != null:
+		screen.card_window.queue_free()
+	await _frames(2)
 	screen.open_fort()
 	await _frames(1)
 	_check(screen._fort.boxes.size() == 7 and "Fort" in labels_of.call(screen._fort),
@@ -734,7 +741,7 @@ func _test_towns() -> void:
 	screen.queue_free()
 
 	_check(growth.weekly(town, 1) == 1.0 and rules.build(town, "unearthed_graves")
-			and growth.weekly(town, 1) == 2.0 and growth.weekly(town, 2) == 2.0 / 3.0,
+			and growth.weekly(town, 1) == 2.0 and growth.weekly(town, 2) == growth.per_keep_level(2),
 			"the Fort gives each tier its growth, and a horde adds to its own")
 	var drawn: Array = rules.standing(town).filter(func(e: Dictionary) -> bool:
 		return e.get("drawn_with", "") == "unearthed_graves")

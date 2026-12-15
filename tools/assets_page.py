@@ -22,6 +22,10 @@ tools/main_editor.py (python tools/main_editor.py assets).
 - Not in H3 Survivors yet: HoMM3's spells, skills, artifacts, Heroes,
   specialties, creatures and Town buildings the game doesn't use, from the
   data files (tools/unused_content.py).
+- Terminology: the names of the game's own systems and what they mean, from
+  docs/TERMINOLOGY.md (tools/terminology.py).
+- Enabled in H3S: a checkbox for every spell, artifact and creature ability,
+  which switches it on or off in the game's data (tools/content_switches.py).
 
 An animation is one entry: its still picture (beside its folder) and its DEF's
 mask are parts of it, not entries of their own.
@@ -41,6 +45,8 @@ from functools import lru_cache
 from pathlib import Path
 from urllib.parse import unquote
 
+import content_switches
+import terminology
 import unused_content
 from homm3_names import HOTA_PROGRAMS, Names
 from page_server import ART, COMMON, REPO, Tool, godot
@@ -1070,6 +1076,10 @@ def file(path: str):
     """The page's other requests: rescan, a raw install file, or an imported file; None for
     anything else."""
     path = unquote(path)
+    if path == "content":
+        return json.dumps(content(), ensure_ascii=False).encode("utf-8"), "application/json"
+    if path.startswith("terms/"):
+        return terminology.file(path)
     if path == "rescan":
         catalog(rescan=True)
         return b"{}", "application/json"
@@ -1085,9 +1095,14 @@ def file(path: str):
     return None
 
 
+def content() -> dict:
+    """HoMM3's content the game doesn't use yet, what can be switched on or off, and the terms."""
+    return {"content": unused_content.content(), "switches": content_switches.state(), "terms": terminology.terms()}
+
+
 def state() -> dict:
-    """The page's data: the catalog, and HoMM3's content the game doesn't use yet."""
-    return {**catalog(), "content": unused_content.content()}
+    """The page's data: the catalog, and the game's content."""
+    return {**catalog(), **content()}
 
 
 def problem() -> str:
@@ -1102,4 +1117,4 @@ def problem() -> str:
 
 
 TOOL = Tool("assets", "Assets", lambda: (COMMON / "assets_page.html").read_text(encoding="utf-8"), state,
-            file=file, problem=problem)
+            content_switches.save, file=file, problem=problem)

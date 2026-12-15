@@ -47,6 +47,7 @@
     "allies",
     "growth",
     "damage_formula",
+    "hero_defense",
     "victory_days",
     "resources",
     "chests",
@@ -188,6 +189,11 @@
       "minimum": 1,
       "description": "How many finished runs the High Scores' Recent Runs keep, with their stats and graphs."
     },
+    "records_from": {
+      "type": "string",
+      "pattern": "^[0-9]+(\\.[0-9]+)*$",
+      "description": "The first game version whose runs count as records: High Scores rank them first and show older runs below, marked with their version, as Recent Runs does."
+    },
     "left_runs_from_day": {
       "type": "integer",
       "minimum": 1,
@@ -199,12 +205,12 @@
       "required": ["easy", "normal", "hard", "expert", "impossible"],
       "additionalProperties": false,
       "properties": {
-        "easy": { "type": "object", "required": ["name", "spawn_rate", "gold_mult", "mana_regen"], "additionalProperties": false, "properties": { "name": { "type": "string" }, "locked": { "type": "boolean", "description": "A new save starts with this difficulty shut; a Victory on the difficulty below opens it for that save." }, "spawn_rate": { "type": "number", "minimum": 0 }, "gold_mult": { "type": "number", "minimum": 0 }, "mana_regen": { "type": "number" } } },
-        "normal": { "type": "object", "required": ["name", "spawn_rate", "gold_mult", "mana_regen"], "additionalProperties": false, "properties": { "name": { "type": "string" }, "locked": { "type": "boolean", "description": "A new save starts with this difficulty shut; a Victory on the difficulty below opens it for that save." }, "spawn_rate": { "type": "number", "minimum": 0 }, "gold_mult": { "type": "number", "minimum": 0 }, "mana_regen": { "type": "number" } } },
-        "hard": { "type": "object", "required": ["name", "spawn_rate", "gold_mult", "mana_regen"], "additionalProperties": false, "properties": { "name": { "type": "string" }, "locked": { "type": "boolean", "description": "A new save starts with this difficulty shut; a Victory on the difficulty below opens it for that save." }, "spawn_rate": { "type": "number", "minimum": 0 }, "gold_mult": { "type": "number", "minimum": 0 }, "mana_regen": { "type": "number" } } },
-        "expert": { "type": "object", "required": ["name", "spawn_rate", "gold_mult", "mana_regen"], "additionalProperties": false, "properties": { "name": { "type": "string" }, "locked": { "type": "boolean", "description": "A new save starts with this difficulty shut; a Victory on the difficulty below opens it for that save." }, "spawn_rate": { "type": "number", "minimum": 0 }, "gold_mult": { "type": "number", "minimum": 0 }, "mana_regen": { "type": "number" } } },
-        "impossible": { "type": "object", "required": ["name", "spawn_rate", "gold_mult", "mana_regen"], "additionalProperties": false, "properties": { "name": { "type": "string" }, "locked": { "type": "boolean", "description": "A new save starts with this difficulty shut; a Victory on the difficulty below opens it for that save." }, "spawn_rate": { "type": "number", "minimum": 0 }, "gold_mult": { "type": "number", "minimum": 0 }, "mana_regen": { "type": "number" },
-          "plus": { "type": "object", "description": "Impossible+ tiers: each adds these to Impossible's numbers", "required": ["max", "spawn_rate", "gold_mult", "mana_regen"], "additionalProperties": false, "properties": { "max": { "type": "integer", "minimum": 0 }, "spawn_rate": { "type": "number", "minimum": 0 }, "gold_mult": { "type": "number", "minimum": 0 }, "mana_regen": { "type": "number" } } } } }
+        "easy": { "type": "object", "required": ["name", "heads", "gold_mult", "mana_regen"], "additionalProperties": false, "properties": { "name": { "type": "string" }, "locked": { "type": "boolean", "description": "A new save starts with this difficulty shut; a Victory on the difficulty below opens it for that save." }, "heads": { "type": "number", "minimum": 0, "description": "How many creatures come: each wave's AI value budget is multiplied by this in Week 1." }, "heads_per_week": { "type": "number", "minimum": 0, "description": "Each Week after the first adds this share of heads, so creatures come faster than an army slays them late in the run; 0 keeps heads flat." }, "wave_weeks": { "type": "array", "items": { "type": "number", "minimum": 0 }, "description": "What a wave's size is multiplied by in each Week from the first on this difficulty, beside heads; a Week past the list counts 1. Experience and banks' guards go by heads alone." }, "crowd_blows": { "type": "number", "minimum": 0, "description": "What the blows and shots of plain creatures and of blue and red stacks are multiplied by on this difficulty; bosses and mini bosses keep their own. 1 when left out." }, "crowd_shots": { "type": "number", "minimum": 0, "description": "What the shots alone of plain creatures and of blue and red stacks are multiplied by on this difficulty, beside crowd_blows; bosses, mini bosses, banks' guards and garrisons keep their own. 1 when left out." }, "town_note": { "type": "string", "description": "The Town the difficulty is meant for, in a line on New Game's status bar and the difficulty's right-click card." }, "gold_mult": { "type": "number", "minimum": 0 }, "mana_regen": { "type": "number" } } },
+        "normal": { "type": "object", "required": ["name", "heads", "gold_mult", "mana_regen"], "additionalProperties": false, "properties": { "name": { "type": "string" }, "locked": { "type": "boolean", "description": "A new save starts with this difficulty shut; a Victory on the difficulty below opens it for that save." }, "heads": { "type": "number", "minimum": 0, "description": "How many creatures come: each wave's AI value budget is multiplied by this in Week 1." }, "heads_per_week": { "type": "number", "minimum": 0, "description": "Each Week after the first adds this share of heads, so creatures come faster than an army slays them late in the run; 0 keeps heads flat." }, "wave_weeks": { "type": "array", "items": { "type": "number", "minimum": 0 }, "description": "What a wave's size is multiplied by in each Week from the first on this difficulty, beside heads; a Week past the list counts 1. Experience and banks' guards go by heads alone." }, "crowd_blows": { "type": "number", "minimum": 0, "description": "What the blows and shots of plain creatures and of blue and red stacks are multiplied by on this difficulty; bosses and mini bosses keep their own. 1 when left out." }, "crowd_shots": { "type": "number", "minimum": 0, "description": "What the shots alone of plain creatures and of blue and red stacks are multiplied by on this difficulty, beside crowd_blows; bosses, mini bosses, banks' guards and garrisons keep their own. 1 when left out." }, "town_note": { "type": "string", "description": "The Town the difficulty is meant for, in a line on New Game's status bar and the difficulty's right-click card." }, "gold_mult": { "type": "number", "minimum": 0 }, "mana_regen": { "type": "number" } } },
+        "hard": { "type": "object", "required": ["name", "heads", "gold_mult", "mana_regen"], "additionalProperties": false, "properties": { "name": { "type": "string" }, "locked": { "type": "boolean", "description": "A new save starts with this difficulty shut; a Victory on the difficulty below opens it for that save." }, "heads": { "type": "number", "minimum": 0, "description": "How many creatures come: each wave's AI value budget is multiplied by this in Week 1." }, "heads_per_week": { "type": "number", "minimum": 0, "description": "Each Week after the first adds this share of heads, so creatures come faster than an army slays them late in the run; 0 keeps heads flat." }, "wave_weeks": { "type": "array", "items": { "type": "number", "minimum": 0 }, "description": "What a wave's size is multiplied by in each Week from the first on this difficulty, beside heads; a Week past the list counts 1. Experience and banks' guards go by heads alone." }, "crowd_blows": { "type": "number", "minimum": 0, "description": "What the blows and shots of plain creatures and of blue and red stacks are multiplied by on this difficulty; bosses and mini bosses keep their own. 1 when left out." }, "crowd_shots": { "type": "number", "minimum": 0, "description": "What the shots alone of plain creatures and of blue and red stacks are multiplied by on this difficulty, beside crowd_blows; bosses, mini bosses, banks' guards and garrisons keep their own. 1 when left out." }, "town_note": { "type": "string", "description": "The Town the difficulty is meant for, in a line on New Game's status bar and the difficulty's right-click card." }, "gold_mult": { "type": "number", "minimum": 0 }, "mana_regen": { "type": "number" } } },
+        "expert": { "type": "object", "required": ["name", "heads", "gold_mult", "mana_regen"], "additionalProperties": false, "properties": { "name": { "type": "string" }, "locked": { "type": "boolean", "description": "A new save starts with this difficulty shut; a Victory on the difficulty below opens it for that save." }, "heads": { "type": "number", "minimum": 0, "description": "How many creatures come: each wave's AI value budget is multiplied by this in Week 1." }, "heads_per_week": { "type": "number", "minimum": 0, "description": "Each Week after the first adds this share of heads, so creatures come faster than an army slays them late in the run; 0 keeps heads flat." }, "wave_weeks": { "type": "array", "items": { "type": "number", "minimum": 0 }, "description": "What a wave's size is multiplied by in each Week from the first on this difficulty, beside heads; a Week past the list counts 1. Experience and banks' guards go by heads alone." }, "crowd_blows": { "type": "number", "minimum": 0, "description": "What the blows and shots of plain creatures and of blue and red stacks are multiplied by on this difficulty; bosses and mini bosses keep their own. 1 when left out." }, "crowd_shots": { "type": "number", "minimum": 0, "description": "What the shots alone of plain creatures and of blue and red stacks are multiplied by on this difficulty, beside crowd_blows; bosses, mini bosses, banks' guards and garrisons keep their own. 1 when left out." }, "town_note": { "type": "string", "description": "The Town the difficulty is meant for, in a line on New Game's status bar and the difficulty's right-click card." }, "gold_mult": { "type": "number", "minimum": 0 }, "mana_regen": { "type": "number" } } },
+        "impossible": { "type": "object", "required": ["name", "heads", "gold_mult", "mana_regen"], "additionalProperties": false, "properties": { "name": { "type": "string" }, "locked": { "type": "boolean", "description": "A new save starts with this difficulty shut; a Victory on the difficulty below opens it for that save." }, "heads": { "type": "number", "minimum": 0, "description": "How many creatures come: each wave's AI value budget is multiplied by this in Week 1." }, "heads_per_week": { "type": "number", "minimum": 0, "description": "Each Week after the first adds this share of heads, so creatures come faster than an army slays them late in the run; 0 keeps heads flat." }, "wave_weeks": { "type": "array", "items": { "type": "number", "minimum": 0 }, "description": "What a wave's size is multiplied by in each Week from the first on this difficulty, beside heads; a Week past the list counts 1. Experience and banks' guards go by heads alone." }, "crowd_blows": { "type": "number", "minimum": 0, "description": "What the blows and shots of plain creatures and of blue and red stacks are multiplied by on this difficulty; bosses and mini bosses keep their own. 1 when left out." }, "crowd_shots": { "type": "number", "minimum": 0, "description": "What the shots alone of plain creatures and of blue and red stacks are multiplied by on this difficulty, beside crowd_blows; bosses, mini bosses, banks' guards and garrisons keep their own. 1 when left out." }, "town_note": { "type": "string", "description": "The Town the difficulty is meant for, in a line on New Game's status bar and the difficulty's right-click card." }, "gold_mult": { "type": "number", "minimum": 0 }, "mana_regen": { "type": "number" },
+          "plus": { "type": "object", "description": "Impossible+ tiers: each multiplies Impossible's heads, bordered creatures' Hit Points and the score by the _mult factors (compounding), and adds gold_mult and mana_regen to Impossible's.", "required": ["max", "heads_mult", "gold_mult", "mana_regen"], "additionalProperties": false, "properties": { "max": { "type": "integer", "minimum": 0, "description": "The highest tier there can be." }, "open_above": { "type": "integer", "minimum": 0, "description": "A Victory on a tier (Impossible itself as tier 0) opens this many tiers above it for the save." }, "heads_mult": { "type": "number", "minimum": 1, "description": "Each tier multiplies the creatures coming by this." }, "bordered_hp_mult": { "type": "number", "minimum": 1, "description": "Each tier multiplies the Hit Points of bosses, mini bosses and blue and red stacks by this." }, "score_mult": { "type": "number", "minimum": 1, "description": "Each tier multiplies a run's score (its Days, or a goal's or Pandora's score) by this." }, "gold_mult": { "type": "number", "minimum": 0 }, "mana_regen": { "type": "number" } } } } }
       }
     },
     "skills": {
@@ -257,6 +263,16 @@
             "keep_apart": { "type": "number", "minimum": 0, "description": "While it rolls, it keeps at least this many pixels from the other war machines riding with the Hero (the second Ballista, the catapult)." },
             "still_seconds": { "type": "number", "minimum": 0, "description": "The Ballista stands still this long before a wave's shooting starts and after its bolts leave." },
             "group_radius": { "type": "number", "minimum": 0, "description": "It aims at the enemy in range with the most enemies within this many pixels of it. 0: at the one with the most Hit Points." },
+            "partner_apart": {
+              "type": "object",
+              "description": "With two Ballistas: an enemy within `within` pixels of the one the other is shooting at counts only `share` of its crowd (group_radius), so they mostly shoot at different crowds.",
+              "additionalProperties": false,
+              "required": ["within", "share"],
+              "properties": {
+                "within": { "type": "number", "minimum": 0 },
+                "share": { "type": "number", "minimum": 0, "maximum": 1 }
+              }
+            },
             "side_delay": { "type": "number", "minimum": 0, "description": "It changes sides only once the Hero has faced the other way this many seconds." },
             "rolling_speed": { "type": "number", "minimum": 0, "description": "Pixels a second above which it counts as rolling: its aim then tips and turns at aim.rolling_share." },
             "flip_speed": { "type": "number", "minimum": 0, "description": "It flips to face the way it rolls only when it rolls sideways at this many pixels a second or more." },
@@ -344,6 +360,22 @@
             "sound_hit": { "type": "string" }
           }
         },
+        "scouting": {
+          "type": "object",
+          "required": ["click_slack"],
+          "additionalProperties": false,
+          "properties": {
+            "click_slack": { "type": "number", "minimum": 0, "description": "Pixels past a thing's picture at which Ultimate Scouting's click still counts as on it." }
+          }
+        },
+        "first_aid": {
+          "type": "object",
+          "required": ["mend_seconds"],
+          "additionalProperties": false,
+          "properties": {
+            "mend_seconds": { "type": "number", "minimum": 0.1, "description": "Seconds over which Ultimate First Aid heals back its share (wound_mend) of a blow." }
+          }
+        },
         "diplomacy": {
           "type": "object",
           "required": ["own_town_factor", "max_at_once", "reach", "leave_seconds"],
@@ -358,11 +390,12 @@
         },
         "necromancy": {
           "type": "object",
-          "required": ["scale", "raises"],
+          "required": ["scale", "raises", "heal_scale"],
           "additionalProperties": false,
           "properties": {
             "scale": { "type": "number", "minimum": 0 },
-            "raises": { "type": "string" }
+            "raises": { "type": "string" },
+            "heal_scale": { "type": "number", "minimum": 0, "description": "Each living creature slain heals the Hero its HoMM3 Hit Points x the Hero's raise_percent x this, at once; 0 turns the healing off." }
           }
         }
       }
@@ -370,7 +403,7 @@
     "morale_luck": {
       "description": "How Morale and Luck work: the dice, what good and bad Morale and Luck do, and what counts for Morale.",
       "type": "object",
-      "required": ["note", "dice", "good_morale", "bad_morale", "good_luck", "bad_luck", "enemy_bad_luck", "lucky_mult", "unlucky_mult", "extra_strike_gap", "one_town", "undead_in_army", "army_morale", "undead_ignore_morale"],
+      "required": ["note", "dice", "good_morale", "bad_morale", "good_luck", "bad_luck", "enemy_bad_luck", "lucky_mult", "unlucky_mult", "extra_strike_gap", "multi_from", "double_share", "triple_share", "double_luck_mult", "triple_luck_mult", "one_town", "undead_in_army", "army_morale", "undead_ignore_morale"],
       "additionalProperties": false,
       "properties": {
         "note": { "type": "string" },
@@ -383,6 +416,11 @@
         "lucky_mult": { "type": "number", "minimum": 0 },
         "extra_strike_gap": { "type": "number", "minimum": 0, "description": "Seconds from a strike to good morale's extra strike at the same enemy." },
         "unlucky_mult": { "type": "number", "minimum": 0 },
+        "multi_from": { "type": "integer", "minimum": 1, "description": "From this much morale or luck (only Ultimate Leadership or Luck reaches past 3) some of good morale's and luck's wins count double or triple: two or three extra strikes instead of one, or double_luck_mult and triple_luck_mult instead of lucky_mult." },
+        "double_share": { "type": "array", "minItems": 1, "items": { "type": "number", "minimum": 0, "maximum": 1 }, "description": "The share of the wins that count double, at multi_from and for each point more; the last one holds from there on." },
+        "triple_share": { "type": "array", "minItems": 1, "items": { "type": "number", "minimum": 0, "maximum": 1 }, "description": "The share of the wins that count triple, at multi_from and for each point more; the last one holds from there on." },
+        "double_luck_mult": { "type": "number", "minimum": 0, "description": "What a lucky strike that counts double multiplies the damage by." },
+        "triple_luck_mult": { "type": "number", "minimum": 0, "description": "What a lucky strike that counts triple multiplies the damage by." },
         "one_town": { "type": "number" },
         "undead_in_army": { "type": "number" },
         "army_morale": { "type": "boolean" },
@@ -423,14 +461,19 @@
             "resist_chance",
             "momentum_max",
             "study_spell_level",
+            "visit_by_click",
+            "study_choice",
             "spell_level_bonus",
             "tactics_seconds",
+            "tactics_day",
             "scroll_chance",
             "scroll_spell_level",
-            "double_damage_chance",
             "bolt_pierce",
+            "contact_counter",
+            "shot_chain",
             "join_chance",
             "join_max_level",
+            "join_own_level",
             "contact_damage_reduction",
             "shot_damage_reduction",
             "contact_reflect_chance",
@@ -438,11 +481,15 @@
             "raise_percent",
             "scenery_cut",
             "ally_speed",
+            "ally_speed_mult",
             "ally_range_mult",
             "dragon_bonus",
             "spell_duration_mult",
             "gold_per_day",
-            "interact_speed"
+            "interact_speed",
+            "wound_mend",
+            "blow_grace_mult",
+            "xp_growth_cut"
           ],
           "additionalProperties": false,
           "properties": {
@@ -523,11 +570,16 @@
             "scroll_spell_level": {
               "type": "number"
             },
-            "double_damage_chance": {
-              "type": "number"
-            },
             "bolt_pierce": {
               "type": "number"
+            },
+            "shot_chain": {
+              "type": "number",
+              "description": "Ultimate Archery: chance, for each point of the Hero's Attack, that a creature's shot that hit flies on once to the nearest other enemy within allies.shot_chain_range, without its cloud or other abilities; 0 never."
+            },
+            "contact_counter": {
+              "type": "number",
+              "description": "Ultimate Offense: an enemy whose blow lands on the Hero is struck back at once for this x (the Hero's Attack + 1), by the Hero's Attack against its Defense (damage_formula); 0 strikes nothing back."
             },
             "join_chance": {
               "type": "number"
@@ -581,6 +633,45 @@
               "type": "number",
               "minimum": 0.01,
               "description": "Intelligence: how fast the Hero's flags rise, on mines and the castle's keep (1 is plain speed)."
+            },
+            "ally_speed_mult": {
+              "type": "number",
+              "minimum": 0,
+              "description": "What the pace of the Hero's creatures is multiplied by (Logistics)."
+            },
+            "join_own_level": {
+              "type": "number",
+              "minimum": 0,
+              "description": "Ultimate Diplomacy: the highest creature level of the Hero's own Town that may join, where it is above join_max_level."
+            },
+            "visit_by_click": {
+              "type": "number",
+              "minimum": 0,
+              "description": "Ultimate Scouting: 1 lets a click on a place, chest, artifact or resource pile on the screen visit or take it from afar."
+            },
+            "study_choice": {
+              "type": "number",
+              "minimum": 0,
+              "description": "Ultimate Scholar: 1 has the player choose the spell that rises each Monday; 0 leaves it to chance."
+            },
+            "tactics_day": {
+              "type": "number",
+              "minimum": 0,
+              "description": "Ultimate Tactics: 1 freezes the horde for all of Monday, whatever tactics_seconds says."
+            },
+            "blow_grace_mult": {
+              "type": "number",
+              "description": "Multiplies the moment after a creature's blow in which no other blow or shot hurts the Hero (hero_hit.invulnerable_seconds in feel.json); Ultimate Armorer doubles it."
+            },
+            "wound_mend": {
+              "type": "number",
+              "minimum": 0,
+              "description": "Ultimate First Aid: the share of each blow's damage that heals back over skills.first_aid.mend_seconds."
+            },
+            "xp_growth_cut": {
+              "type": "number",
+              "minimum": 0,
+              "description": "Ultimate Learning: taken off progression.json's experience.growth_after, so each level past the table needs less more Experience than the last."
             }
           }
         },
@@ -788,7 +879,7 @@
     "autoplay": {
       "description": "The test bot that plays runs by itself (tools/autoplay-seeds.ps1): how often it thinks, how far it looks and what it avoids.",
       "type": "object",
-      "required": ["think_interval", "sight", "look_ahead", "far_ahead", "directions", "safe_gap", "danger_weight", "crowd_radius", "crowd_weight", "shot_seconds", "shot_gap", "shot_weight", "slow_weight", "edge_margin", "edge_weight", "goal_weight", "goal_clear", "crowd_cost", "pickup_first", "place_range", "retry_seconds", "visit", "hold_weight", "keep_weight", "picks", "stress_seconds", "warmup_seconds", "target_fps"],
+      "required": ["think_interval", "sight", "look_ahead", "far_ahead", "directions", "safe_gap", "danger_weight", "crowd_radius", "crowd_weight", "shot_seconds", "shot_gap", "shot_weight", "slow_weight", "edge_margin", "edge_weight", "goal_weight", "goal_clear", "crowd_cost", "pickup_first", "place_range", "retry_seconds", "visit", "hold_weight", "keep_weight", "defender_weight", "defender_near", "picks", "stress_seconds", "warmup_seconds", "target_fps"],
       "additionalProperties": false,
       "properties": {
         "note": { "type": "string" },
@@ -801,6 +892,23 @@
         "danger_weight": { "type": "number", "minimum": 0 },
         "crowd_radius": { "type": "number", "minimum": 1 },
         "crowd_weight": { "type": "number", "minimum": 0 },
+        "slowed_weight": { "type": "number", "minimum": 0, "description": "How much the bot wants to ride away from the enemies touching the Hero, times the share of slow_limit their molasses takes." },
+        "defender_weight": { "type": "number", "minimum": 0, "description": "With enemies in sight, how much the bot minds riding further than defender_near from the middle of its defenders, a step's worth for each defender_near past it (up to twice), so their Defend stands between it and the crowd." },
+        "defender_near": { "type": "number", "minimum": 1, "description": "Pixels from the middle of its defenders within which the bot rides freely." },
+        "worth_pull": { "type": "number", "minimum": 0, "description": "How much nearer lying Experience counts for what it is worth: its distance is divided by 1 plus this times its share of what the next level still needs (at most the whole)." },
+        "goal_keep": { "type": "number", "minimum": 0.01, "maximum": 1, "description": "What the distance of the thing the bot already rides for is multiplied by, so it turns to another only when that is clearly nearer." },
+        "goal_same": { "type": "number", "minimum": 0, "description": "Pixels within which a thing to fetch counts as the one the bot rode for at its last think." },
+        "round_reach": { "type": "number", "minimum": 1, "description": "Pixels ahead (no farther than the goal) within which creatures block the bot's way to its goal, so it rides round them." },
+        "round_width": { "type": "number", "minimum": 0, "description": "Pixels to either side of a way within which a creature blocks it." },
+        "round_block": { "type": "number", "minimum": 0, "description": "Radians of turning away from the goal that each creature blocking a way is as bad as." },
+        "wall_reach": { "type": "number", "minimum": 1, "description": "Pixels ahead within which the bot sees the enemy castle's walls." },
+        "wall_weight": { "type": "number", "minimum": 0, "description": "How much the bot minds a step that a wall cuts short, at most (a wall right in front)." },
+        "wall_block": { "type": "number", "minimum": 0, "description": "Radians of turning away from the goal that a wall across a way to it is as bad as, so the bot rides along the wall." },
+        "site_patience": { "type": "number", "minimum": 1, "description": "Seconds the bot rides for one place before it gives it up as one it can't get to (tried again after retry_seconds)." },
+        "hard_share": { "type": "number", "minimum": 0.001, "description": "The share of the Hero's Hit Points left that a creature's blow must take for the bot to mind it in full as a hard hitter; lesser blows count in proportion." },
+        "hard_berth": { "type": "number", "minimum": 0, "description": "Pixels added to safe_gap for a hard hitter in full, so the bot keeps farther from it." },
+        "hard_more": { "type": "number", "minimum": 0, "description": "How much more a hard hitter in full counts as danger: its danger is multiplied by 1 plus this." },
+        "round_keep": { "type": "number", "minimum": 0, "description": "How much turning from the way ridden at the last think counts, times the radians turned, so the bot keeps to one side of a crowd." },
         "shot_seconds": { "type": "number", "minimum": 0.1 },
         "shot_gap": { "type": "number", "minimum": 1 },
         "shot_weight": { "type": "number", "minimum": 0 },
@@ -832,7 +940,28 @@
         },
         "stress_seconds": { "type": "number", "minimum": 1 },
         "warmup_seconds": { "type": "number", "minimum": 0 },
-        "target_fps": { "type": "number", "minimum": 1 }
+        "target_fps": { "type": "number", "minimum": 1 },
+        "towns": {
+          "description": "Town profiles the bot can start from (--town=<name>, tools\\autoplay-seeds.ps1 -Town): what the Hero's Town has built and wears, as a new, half-built or fully built Town.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "required": ["buildings", "artifacts"],
+            "additionalProperties": false,
+            "properties": {
+              "buildings": {
+                "type": "array",
+                "items": { "type": "string" },
+                "description": "Building ids built in the bot's save before the run; ids the Hero's Town doesn't have are left out."
+              },
+              "artifacts": {
+                "type": "array",
+                "items": { "type": "string" },
+                "description": "Artifact ids put in the Town's collection and worn as its chosen preset."
+              }
+            }
+          }
+        }
       }
     },
     "spatial_grid": {
@@ -1061,6 +1190,11 @@
             "shared"
           ]
         },
+        "split": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Separate mode: the regeneration is shared among the Spells still filling (a full Spell waiting to be cast takes none), each getting the regeneration / (Spells filling ^ split). 1 gives equal shares; 0 gives every Spell the whole regeneration."
+        },
         "min_gap": {
           "type": "number",
           "minimum": 0
@@ -1094,6 +1228,44 @@
         "damage_scale": {
           "type": "number",
           "minimum": 0
+        },
+        "bordered_resist": {
+          "type": "object",
+          "additionalProperties": { "type": "number", "minimum": 0, "maximum": 1 },
+          "description": "Per difficulty id: the share of slowing (spells, friendly creatures, the ground) and of Blind's and Berserk's time that bosses, mini bosses and blue and red stacks shrug off; none for a difficulty not listed."
+        },
+        "life": {
+          "type": "object",
+          "required": ["army_dps", "week_one", "boss_seconds", "mini_boss_seconds"],
+          "additionalProperties": false,
+          "description": "Bosses' and mini bosses' Hit Points from how long they should live: the damage a second a typical army deals a boss on the difficulty that Week (army_dps), times the kind's seconds, over the creature's danger (boss.by_value.danger), times Impossible+'s bordered_hp_mult. Replaces boss.by_value's ratio and mini_boss.hp for the Hit Points on the difficulties listed; blows are unchanged.",
+          "properties": {
+            "army_dps": { "type": "object", "description": "Difficulty id -> damage a second dealt a boss for Months 1, 2, 3, each at its boss's Week (4, 8, 12); straight lines between, flat after the last.", "additionalProperties": { "type": "array", "minItems": 1, "items": { "type": "number", "minimum": 0 } } },
+            "week_one": { "type": "number", "minimum": 0, "description": "Week 1's damage a second as a share of Month 1's; straight up to Week 4." },
+            "boss_seconds": { "type": "object", "description": "Difficulty id -> seconds a Month's boss should live, one per Month from Month 1 (the last stands for later Months); a difficulty left out keeps boss.by_value.", "additionalProperties": { "type": "array", "minItems": 1, "items": { "type": "number", "minimum": 0 } } },
+            "mini_boss_seconds": { "type": "object", "description": "Difficulty id -> seconds each mini boss should live (several come at once above Normal, mini_boss.count); a difficulty left out keeps mini_boss.hp.", "additionalProperties": { "type": "number", "minimum": 0 } }
+          }
+        },
+        "slow_life": {
+          "type": "object",
+          "required": ["above_hero", "below_hero", "by_difficulty"],
+          "additionalProperties": false,
+          "description": "Extra Hit Points for slow bosses and mini bosses, as a share of their own, for each 10 pixels a second of speed: above_hero for what they lack from speed_curve's fastest down to the Hero's base speed (stats.base.move_speed), below_hero for what they lack below that. The sum is divided by the creature's danger (boss.by_value.danger) and multiplied by by_difficulty's share. Left out, speed doesn't matter.",
+          "properties": {
+            "above_hero": { "type": "number", "minimum": 0 },
+            "below_hero": { "type": "number", "minimum": 0 },
+            "by_difficulty": { "type": "object", "description": "Difficulty id -> the share of the bonus it gives; none for a difficulty left out. Impossible+ takes Impossible's.", "additionalProperties": { "type": "number", "minimum": 0 } }
+          }
+        },
+        "resist_cut": {
+          "type": "object",
+          "required": ["per_spell_power", "most"],
+          "additionalProperties": false,
+          "description": "The Hero's Spell Power against bordered_resist when they cast Blind or Berserk: the resistance is cut by per_spell_power of itself for each point of Spell Power, at most by the share most.",
+          "properties": {
+            "per_spell_power": { "type": "number", "minimum": 0 },
+            "most": { "type": "number", "minimum": 0, "maximum": 1 }
+          }
         },
         "xp_scale": {
           "type": "number",
@@ -1160,6 +1332,32 @@
             "scale": {
               "type": "number",
               "minimum": 0
+            },
+            "by_value": {
+              "description": "A Month's boss scaled by AI value: its Hit Points times a ratio and its blows times the ratio ^ damage_power. The ratio is the mean AI value of the Towns' level 7 creatures (upgraded ones once bosses come upgraded) times the difficulty's factor for the Month, over the boss creature's own AI value times its danger, within least and most. Left out, bosses are as HoMM3's creature times hp and damage.",
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["by_difficulty", "damage_power", "least", "most", "danger"],
+              "properties": {
+                "blows_by_month": { "description": "Difficulty id -> the boss's blows are multiplied by this, one per Month from Month 1 (the last stands for later Months); 1 for a difficulty left out.", "type": "object", "additionalProperties": { "type": "array", "minItems": 1, "items": { "type": "number", "minimum": 0 } } },
+                "by_difficulty": { "description": "Difficulty id -> the factor for Months 1, 2, 3 and on (the last stands for later Months); Impossible+ takes Impossible's.", "type": "object", "additionalProperties": { "type": "array", "minItems": 1, "items": { "type": "number", "minimum": 0 } } },
+                "damage_power": { "description": "How much of the ratio goes into the boss's blows: 0 none, 1 all of it.", "type": "number", "minimum": 0 },
+                "least": { "description": "The smallest ratio.", "type": "number", "minimum": 0 },
+                "most": { "description": "The largest ratio.", "type": "number", "minimum": 0 },
+                "danger": { "description": "Creature id -> how much deadlier than its AI value says it is as a boss (fast flyers with breath or fire), so it comes weaker; 1 for any not listed. Also divides the Hit Points enemies.life gives.", "type": "object", "additionalProperties": { "type": "number", "minimum": 0.1 } }
+              }
+            },
+            "escort": {
+              "description": "From from_month on the Month's boss comes with by_difficulty's count of red stacks of its Town's plain creatures up to top_level (of no Town for a boss of none), each as large as the Week's red stacks and hitting as its own creature's red stack, set spread pixels round it. A difficulty left out sends none.",
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["from_month", "by_difficulty", "top_level", "spread"],
+              "properties": {
+                "from_month": { "type": "integer", "minimum": 1 },
+                "by_difficulty": { "type": "object", "additionalProperties": { "type": "integer", "minimum": 0 } },
+                "top_level": { "type": "integer", "minimum": 1, "maximum": 7 },
+                "spread": { "type": "number", "minimum": 0 }
+              }
             }
           }
         },
@@ -1199,6 +1397,15 @@
             "scale": {
               "type": "number",
               "minimum": 0
+            },
+            "count": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "How many mini bosses come at once, each from its own side: by_difficulty's (1 for a difficulty left out), and one more for every plus_every Impossible+ tiers (0: none).",
+              "properties": {
+                "by_difficulty": { "type": "object", "additionalProperties": { "type": "integer", "minimum": 1 } },
+                "plus_every": { "type": "integer", "minimum": 0 }
+              }
             }
           }
         }
@@ -1315,13 +1522,14 @@
         "shoot_distance": { "type": "array", "minItems": 7, "maxItems": 7, "items": { "type": "number", "minimum": 0 } },
         "cheaty_oneshot_protection": {
           "type": "object",
-          "description": "An enemy of from_level or above, and every boss, mini-boss, bank guard and stack whatever its level, takes share of its Hit Points from one blow in full, and over of what the blow has above that. It shows its defending when this cuts a blow.",
+          "description": "An enemy of from_level or above, and every boss, mini-boss, bank guard and stack whatever its level (blue and red stacks only with stacks), takes share of its Hit Points from one blow in full, and over of what the blow has above that. It shows its defending when this cuts a blow.",
           "additionalProperties": false,
           "required": ["from_level", "share", "over"],
           "properties": {
             "from_level": { "type": "integer", "minimum": 1, "maximum": 8 },
             "share": { "type": "number", "minimum": 0.01, "maximum": 1 },
-            "over": { "type": "number", "minimum": 0, "maximum": 1 }
+            "over": { "type": "number", "minimum": 0, "maximum": 1 },
+            "stacks": { "type": "boolean", "description": "Whether a wave's blue and red stacks (Pandora's and a boss's escort too) are covered; false leaves them to every blow in full. Left out: covered." }
           }
         },
         "shoot_fuzz": {
@@ -1355,25 +1563,39 @@
           "type": "number",
           "minimum": 0
         },
+        "hero_slow_limit": {
+          "type": "object",
+          "description": "Per difficulty id: the most enemies may slow the Hero, molasses (shove) and their abilities' slowing added up; Impossible+ keeps Impossible's. 1 (no limit) for a difficulty not listed.",
+          "additionalProperties": { "type": "number", "minimum": 0, "maximum": 1 }
+        },
         "shove": {
           "type": "object",
-          "description": "The Hero rides slower while pressing into enemies at the edge of hero_clearance: slow_per_creature for each one within margin pixels of that edge and ahead of the Hero (cone: the least dot product of the riding direction and the way to it), up to max_slow.",
-          "required": ["slow_per_creature", "max_slow", "margin", "cone"],
+          "description": "Molasses: every enemy within margin pixels of the edge of hero_clearance slows the riding Hero, whichever way, by the crowd's weight (its Hit Points, a stack's whole count): hero_slow_limit x most_share x weight / (weight + half_weight x (1 + per_defense x the Hero's Defense)).",
+          "required": ["half_weight", "per_defense", "margin"],
           "additionalProperties": false,
           "properties": {
-            "slow_per_creature": { "type": "number", "minimum": 0, "maximum": 1 },
-            "max_slow": { "type": "number", "minimum": 0, "maximum": 1 },
+            "half_weight": { "type": "number", "minimum": 0.001, "description": "The crowd's Hit Points that slow a Hero without Defense half of hero_slow_limit." },
+            "per_defense": { "type": "number", "minimum": 0, "description": "How much each point of the Hero's Defense raises half_weight; 0 lets Defense not matter." },
+            "most_share": { "type": "number", "minimum": 0, "maximum": 1, "description": "The share of hero_slow_limit molasses may reach at most, however heavy the crowd; enemies' slowing abilities still go up to the whole limit. Left out: 1." },
             "margin": { "type": "number", "minimum": 0 },
-            "cone": { "type": "number", "minimum": -1, "maximum": 1 },
             "straight": { "type": "number", "minimum": 0, "maximum": 1, "description": "How much of the way an enemy ahead of a riding Hero is shoved straight on, the way the Hero rides, in place of straight out from the Hero (which lets it slip round to the side): 0 is straight out, 1 straight on. The number is made up." }
           }
         },
         "collision": {
           "type": "object",
-          "description": "Collision damage (every number made up): every tick seconds each enemy within margin pixels of the edge of hero_clearance (the nearest most of them) does share of one of its blows to the Hero, times by_difficulty's number for the difficulty (none where it has no number) plus per_plus for each Impossible+ tier. Apart from the enemies' blows; Settings.collision_damage switches it off.",
+          "description": "Collision damage (every number made up): every tick seconds each enemy within margin pixels of the edge of hero_clearance (the nearest most of them) does share of one of its blows to the Hero, times by_difficulty's number for the difficulty (none where it has no number) plus per_plus for each Impossible+ tier. Each enemy's share is set against the Hero's Defense by hero_defense. Apart from the enemies' blows.",
           "required": ["tick", "share", "margin", "most", "by_difficulty", "per_plus"],
           "additionalProperties": false,
           "properties": {
+            "crowd": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "The crowd round the Hero makes its pressing harder: the ticks are multiplied by 1 + growth for the difficulty x the enemies within reach pixels of the edge of hero_clearance.",
+              "properties": {
+                "reach": { "type": "number", "minimum": 0, "description": "Pixels past the edge of hero_clearance that count as the crowd." },
+                "growth": { "type": "object", "description": "Per difficulty id: the share each enemy in the crowd adds; none for a difficulty not listed.", "additionalProperties": { "type": "number", "minimum": 0 } }
+              }
+            },
             "tick": { "type": "number", "minimum": 0.05 },
             "share": { "type": "number", "minimum": 0 },
             "margin": { "type": "number", "minimum": 0 },
@@ -1454,7 +1676,7 @@
           "properties": {
             "max_alive": { "type": "integer", "minimum": 1, "description": "The most enemies out at once: as many as the game can hold." },
             "interval": { "type": "number", "minimum": 0.01, "description": "Seconds between waves." },
-            "per_wave": { "type": "integer", "minimum": 0, "description": "Creatures each wave brings whatever their AI value, on top of its usual budget." },
+            "per_wave": { "type": "integer", "minimum": 0, "description": "Creatures each wave brings on Normal whatever their AI value, on top of its usual budget; other difficulties scale it by their heads against Normal's." },
             "stacks": {
               "type": "object",
               "additionalProperties": false,
@@ -1482,6 +1704,16 @@
             "max_alive_cap": { "type": "integer", "minimum": 1, "description": "The most enemies out at once in overtime." }
           }
         },
+        "road_clearance": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Tiles round a road where enemies don't come in: a spot just off screen this near a road is rolled again (0: roads don't matter)."
+        },
+        "road_tries": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "How often a spot near a road is rolled again before it is taken anyway."
+        },
         "relocate_margin": {
           "type": "number",
           "minimum": 0,
@@ -1493,16 +1725,14 @@
           "description": "Seconds between checks for enemies left behind."
         },
         "ahead_chance": {
-          "type": "number",
-          "minimum": 0,
-          "maximum": 1,
-          "description": "While the Hero moves, the chance an enemy comes in ahead of them instead of anywhere round the view, so fewer gather behind (made up)."
+          "type": "object",
+          "additionalProperties": { "type": "number", "minimum": 0, "maximum": 1 },
+          "description": "Per difficulty id: while the Hero moves, the chance an enemy comes in ahead of them instead of anywhere round the view, so riding off means riding into them; 0 for a difficulty not listed."
         },
         "ahead_spread": {
-          "type": "number",
-          "minimum": 0,
-          "maximum": 180,
-          "description": "Degrees either side of the Hero's way that an enemy coming in ahead may be (made up)."
+          "type": "object",
+          "additionalProperties": { "type": "number", "minimum": 0, "maximum": 180 },
+          "description": "Per difficulty id: degrees either side of the Hero's way that an enemy coming in ahead may be; wider brings them on the flanks too."
         },
         "first_delay": {
           "type": "number",
@@ -1526,6 +1756,30 @@
         "max_alive": {
           "type": "integer",
           "minimum": 1
+        },
+        "single_limit": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Once this many enemies are out, every creature a wave buys comes in a blue or red stack where its Week allows one, so Hit Points on the field keep rising while the bodies stay within what the game can hold."
+        },
+        "crowded_red": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Past single_limit, the share of those stacks that are red (where red stacks may come yet); the rest are blue."
+        },
+        "crowded": {
+          "type": "object",
+          "description": "Per difficulty id: its own single_limit and red (crowded_red's share) in place of the common ones, so a difficulty may turn its crowd into stacks sooner; the common ones for a difficulty not listed.",
+          "additionalProperties": { "type": "object", "additionalProperties": false, "properties": {
+            "single_limit": { "type": "integer", "minimum": 1, "description": "Once this many enemies are out, every creature bought comes in a stack." },
+            "red": { "type": "number", "minimum": 0, "maximum": 1, "description": "The share of those stacks that are red." }
+          } }
+        },
+        "xp_heads_power": {
+          "type": "number",
+          "minimum": 0,
+          "description": "A creature's Experience is multiplied by Normal's heads over the difficulty's (that Week), to this power, never above 1: the more come, the less each gives, so a Hero is about the same level on the same Day; 0 leaves it."
         },
         "margin": {
           "type": "number",
@@ -1564,7 +1818,7 @@
           "type": "object",
           "required": ["max_worth", "chance"],
           "additionalProperties": false,
-          "description": "Stacks that waves may buy in place of single creatures.",
+          "description": "Mustering: Warbands (blue) and Warhosts (red), stacks that waves may buy in place of single creatures.",
           "properties": {
             "from_week": { "type": "object", "description": "Per tier (blue, red): the first Week it may come; 1 when missing.", "additionalProperties": { "type": "integer", "minimum": 1 } },
             "max_worth": { "type": "object", "description": "Per tier: the most AI value a stack may be worth, as a share of the Week's creature's.", "additionalProperties": { "type": "number", "minimum": 0 } },
@@ -1575,13 +1829,32 @@
               "properties": {
                 "start": { "type": "object", "description": "Per difficulty id: the count in red stacks' first Week.", "additionalProperties": { "type": "number", "minimum": 1 } },
                 "per_week": { "type": "number", "minimum": 1, "description": "Multiplied in each Week after." },
-                "per_plus": { "type": "number", "minimum": 0, "description": "This share more for each level of Impossible+." }
+                "per_plus": { "type": "number", "minimum": 0, "description": "This share more for each level of Impossible+." },
+                "most_by_plus": { "type": "array", "items": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "number" } }, "description": "[Impossible+ tier, most creatures] points, in straight lines between and flat past the ends: the largest a red stack may grow (Swarms, Zounds, Legions only as the tiers rise); enemies.stacks.red's largest count where it is less." }
               }
             },
             "chance": {
               "type": "object",
               "description": "Per difficulty id, per tier: the chance that a creature a wave buys is such a stack; none for a difficulty not listed.",
               "additionalProperties": { "type": "object", "additionalProperties": { "type": "number", "minimum": 0, "maximum": 1 } }
+            },
+            "blue_growth": {
+              "type": "object",
+              "description": "Warband growth, per difficulty id: blue's chance rises by per_week each Week after its first, up to most, so more of a wave comes as fewer, stronger bodies as the run goes on; none for a difficulty not listed.",
+              "additionalProperties": { "type": "object", "required": ["per_week", "most"], "additionalProperties": false, "properties": {
+                "per_week": { "type": "number", "minimum": 0, "maximum": 1, "description": "Added to the chance each Week." },
+                "most": { "type": "number", "minimum": 0, "maximum": 1, "description": "The highest the chance grows to." },
+                "max_worth": { "type": "number", "minimum": 0, "description": "The most AI value a blue stack may be worth on this difficulty, as a share of the Week's creature's, in place of stacks.max_worth's: the higher, the stronger the creatures in it and the fewer bodies the same wave brings." },
+                "least_worth": { "type": "number", "minimum": 0, "maximum": 1, "description": "A blue stack is made of a creature worth at least this share of the most it may be, where any is, so each takes the place of more single creatures; 0 or missing: any creature cheap enough." }
+              } }
+            },
+            "red_growth": {
+              "type": "object",
+              "description": "Warhost growth, per difficulty id: red's chance rises by per_week each Week after its first, up to most; none for a difficulty not listed.",
+              "additionalProperties": { "type": "object", "required": ["per_week", "most"], "additionalProperties": false, "properties": {
+                "per_week": { "type": "number", "minimum": 0, "maximum": 1, "description": "Added to the chance each Week." },
+                "most": { "type": "number", "minimum": 0, "maximum": 1, "description": "The highest the chance grows to." }
+              } }
             }
           }
         },
@@ -1652,6 +1925,7 @@
         "hunt_radius",
         "guard_radius",
         "guard_distance",
+        "guard",
         "shoot_range",
         "attack_interval",
         "shoot_interval",
@@ -1662,6 +1936,7 @@
         "defender_slow_bonus",
         "slow_reach",
         "slow_linger",
+        "defend",
         "fly_height",
         "fly_climb_speed",
         "takeoff_distance",
@@ -1726,7 +2001,60 @@
         "leash_pull_from": {
           "type": "number",
           "minimum": 0,
-          "description": "Distance from the Hero at which the leash starts to pull an ally back, more the further out, until leash."
+          "description": "Distance from the Hero at which the leash starts to pull an ally back, more the further out, until leash. At or above hunt_radius x chase_slack, so an attacker can reach every enemy it may hunt."
+        },
+        "guard_leash": {
+          "type": "object",
+          "description": "The leash of defenders and shooters, who stay by the Hero: past pull_from pixels from the Hero it pulls them back, more the further out, and past leash they hurry straight back. leash and leash_pull_from are the attackers'.",
+          "additionalProperties": false,
+          "required": ["leash", "pull_from"],
+          "properties": {
+            "leash": { "type": "number", "minimum": 0 },
+            "pull_from": { "type": "number", "minimum": 0 }
+          }
+        },
+        "hero_threat": {
+          "type": "object",
+          "description": "When an attacker or shooter picks an enemy, one within `within` pixels of the Hero counts up to `pull` pixels nearer (all of it at the Hero, none at `within`), and hunt_apart doesn't send others away from it, so a crowd closing on the Hero is fought first.",
+          "additionalProperties": false,
+          "required": ["within", "pull"],
+          "properties": {
+            "within": { "type": "number", "minimum": 0 },
+            "pull": { "type": "number", "minimum": 0 },
+            "all_within": { "type": "number", "minimum": 0, "description": "An enemy within this many pixels of the Hero counts no farther for the stacks already after it, so every attacker and shooter in reach goes for it. Not for bosses and bordered stacks." }
+          }
+        },
+        "strong_first": {
+          "type": "object",
+          "description": "When an attacker picks an enemy, the strongest of those it may choose (the most full Hit Points, a stack's whole count) counts `pull` pixels nearer and a weaker one its share of that, so attackers go for the stronger enemies first. Left out: strength counts for nothing.",
+          "additionalProperties": false,
+          "required": ["pull"],
+          "properties": {
+            "pull": { "type": "number", "minimum": 0 }
+          }
+        },
+        "guard": {
+          "type": "object",
+          "description": "How a defender picks the enemy it guards against, among those within guard_radius of the Hero: the one that would reach the Hero soonest, in seconds at its own pace. It then stands in that enemy's way, guard_distance out from the Hero.",
+          "additionalProperties": false,
+          "required": ["look_ahead", "unheld_seconds", "apart_seconds", "crowd_seconds", "switch_seconds"],
+          "properties": {
+            "look_ahead": { "type": "number", "minimum": 0, "description": "Seconds: the way to the Hero is measured to where a riding Hero will be this much later, so enemies they ride toward count sooner than those behind." },
+            "unheld_seconds": { "type": "number", "minimum": 0, "description": "Seconds added for an enemy the stack can only slow, not stop (too heavy, too strong, a boss or a bordered stack)." },
+            "apart_seconds": { "type": "number", "minimum": 0, "description": "Seconds added for an enemy on the side another defender guards, fading to none defender_spread radians off that defender's enemy; twice this for that very enemy." },
+            "crowd_seconds": { "type": "number", "minimum": 0, "description": "Seconds taken off for an enemy on the side where the crowd round the Hero weighs most, in full when the whole crowd is on that side." },
+            "switch_seconds": { "type": "number", "minimum": 0, "description": "Seconds another enemy must be sooner than the one guarded against for the defender to turn to it." }
+          }
+        },
+        "retarget_seconds": {
+          "type": "number",
+          "minimum": 0,
+          "description": "How often an attacker on its way to an enemy looks again for a nearer one. Left out: never while its enemy is worth chasing."
+        },
+        "retarget_margin": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Pixels nearer to the attacker a newly found enemy must be than the one it is after for it to switch, so it doesn't flick between two."
         },
         "defender_ties_up_to_level": {
           "type": "number",
@@ -1737,10 +2065,12 @@
           "minimum": 0
         },
         "guard_radius": {
+          "description": "A defender guards against enemies within this many pixels of the Hero.",
           "type": "number",
           "minimum": 0
         },
         "guard_distance": {
+          "description": "How far out from the Hero a defender stands in the way of the enemy it guards against; nearer once that enemy is nearer.",
           "type": "number",
           "minimum": 0
         },
@@ -1777,6 +2107,42 @@
         "slow_linger": {
           "type": "number",
           "minimum": 0
+        },
+        "defend": {
+          "description": "Defend: a stack stops the enemies touching it whose weight together is below its own, and slows the rest by slow_per_defense. A stack's weight is its count x Hit Points x (1 + per_defense x its Defense with the Hero's) x its role's share; an enemy's is its Hit Points left, in HoMM3's (a stack's whole count). Bosses, mini bosses, blue and red stacks, bank guards and a siege's garrison are never stopped, only slowed.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["per_defense", "role", "levels_above", "zone", "break", "free_seconds", "held_first", "crowd_reach"],
+          "properties": {
+            "per_defense": { "description": "What each point of the creature's Defense and the Hero's adds to its weight, as a share.", "type": "number", "minimum": 0 },
+            "role": {
+              "description": "The share of its weight each role defends with. 0 holds nothing; slowing is left as it is.",
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["defender", "attacker", "support"],
+              "properties": {
+                "defender": { "type": "number", "minimum": 0 },
+                "attacker": { "type": "number", "minimum": 0 },
+                "support": { "type": "number", "minimum": 0 }
+              }
+            },
+            "zone": { "description": "Pixels past touching within which a stack may stop enemies; slowing still needs a touch. 0 stops only those it touches.", "type": "number", "minimum": 0 },
+            "levels_above": { "description": "An enemy more than this many levels above the stack's creature is never stopped, only slowed, so a wall of level 1 creatures can't pin a Dragon.", "type": "integer", "minimum": 0 },
+            "break": {
+              "description": "Seconds until a stopped enemy breaks free: least x (the stack's weight / the weight it holds up to and with this enemy) ^ power, at most most.",
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["least", "power", "most"],
+              "properties": {
+                "least": { "type": "number", "minimum": 0 },
+                "power": { "type": "number", "minimum": 0 },
+                "most": { "type": "number", "minimum": 0 }
+              }
+            },
+            "free_seconds": { "description": "Seconds after breaking free in which no stack can stop it again.", "type": "number", "minimum": 0 },
+            "held_first": { "description": "Pixels nearer an attacker or shooter counts a stopped enemy when choosing whom to strike, so a hold is used before it breaks.", "type": "number", "minimum": 0 },
+            "crowd_reach": { "description": "Defenders stand toward where the enemies within this many pixels of the Hero weigh most, spreading round as the crowd does.", "type": "number", "minimum": 0 }
+          }
         },
         "fly_height": {
           "type": "number",
@@ -1837,11 +2203,6 @@
             "pull": { "type": "number", "minimum": 0 }
           }
         },
-        "defender_front": {
-          "type": "number",
-          "minimum": 0,
-          "description": "A defender picking an enemy counts one behind the Hero (against the way the Hero faces) up to this many pixels farther, nothing for one straight ahead, so defenders lean toward fighting in front of the Hero."
-        },
         "taken_mult": {
           "type": "number",
           "minimum": 0,
@@ -1863,6 +2224,11 @@
             "within": { "type": "number", "minimum": 0 },
             "penalty": { "type": "number", "minimum": 0 }
           }
+        },
+        "shot_chain_range": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Ultimate Archery: how far from the enemy hit, in pixels, a shot may fly on to the next."
         },
         "arrow_gap": {
           "type": "number",
@@ -1942,9 +2308,23 @@
       "additionalProperties": false,
       "properties": {
         "note": { "type": "string" },
-        "per_keep_level": { "type": "array", "minItems": 7, "maxItems": 7, "items": { "type": ["number", "string"], "minimum": 0, "pattern": "^[0-9]+/[1-9][0-9]*$" } },
+        "per_keep_level": { "type": "array", "minItems": 7, "maxItems": 7, "items": { "type": "number", "minimum": 0 }, "description": "What each keep level built adds to a tier's weekly growth, tiers 1 to 7, as decimals. The game shows two places." },
         "horde_levels": { "type": "number", "minimum": 0 },
         "start_min": { "type": "number", "minimum": 0 }
+      }
+    },
+    "hero_defense": {
+      "description": "HoMM3's rule for damage to the Hero: a creature's blow, shot or pressing is multiplied by 1 - above for each point the Hero's Defense is over the creature's Attack (no lower than 1 - most_cut), or by 1 + below for each point under it (no higher than most_mult). A blow or shot then deals at least least_blow and at most most_share of the Hero's life before Armorer, artifacts and spells cut it. Siege towers, the moat, mines and enemy spells skip it. above and below 0 turn it off.",
+      "type": "object",
+      "required": ["above", "most_cut", "below", "most_mult", "most_share", "least_blow"],
+      "additionalProperties": false,
+      "properties": {
+        "above": { "type": "number", "minimum": 0, "description": "Damage taken off for each point of Defense over the creature's Attack." },
+        "most_cut": { "type": "number", "minimum": 0, "maximum": 1, "description": "The most Defense takes off a blow." },
+        "below": { "type": "number", "minimum": 0, "description": "Damage added for each point of Defense under the creature's Attack." },
+        "most_mult": { "type": "object", "description": "Per difficulty id: the most a blow can be multiplied by when the creature's Attack is far over the Hero's Defense; Impossible+ takes Impossible's, 1 where none is listed.", "additionalProperties": { "type": "number", "minimum": 1 } },
+        "most_share": { "type": "object", "description": "Per difficulty id: the most one blow or shot takes, as a share of the Hero's most Hit Points, before Armorer, artifacts and spells; 1 (none) where none is listed.", "additionalProperties": { "type": "number", "minimum": 0.01, "maximum": 1 } },
+        "least_blow": { "type": "number", "minimum": 0, "description": "The least damage a creature's blow or shot does, before Armorer, artifacts and spells; not the crowd's pressing." }
       }
     },
     "damage_formula": {
@@ -2192,6 +2572,93 @@
       "description": "An orbiting Spell is cast when creatures come within this many times its radius.",
       "type": "number",
       "minimum": 1
+    },
+    "targets": {
+      "description": "What a run should look like on each difficulty, for tools/run_report.py --targets and the editors' Difficulty tab. The game doesn't read it.",
+      "type": "object",
+      "required": ["good_players", "seeds", "by_difficulty"],
+      "additionalProperties": false,
+      "properties": {
+        "note": {"type": "string"},
+        "good_players": {
+          "type": "array",
+          "items": {"type": "string"},
+          "description": "Export player ids whose runs the win rates are set for; the report shows them apart from the rest."
+        },
+        "seeds": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "How many seeds the bot plays for each difficulty and Town."
+        },
+        "by_difficulty": {
+          "type": "object",
+          "description": "Each difficulty's targets, by difficulty id.",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["towns", "alive_last_month", "low_hit_points", "low_days", "danger_months", "boss_seconds", "wins"],
+            "properties": {
+              "towns": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": "The autoplay.towns profiles the difficulty is meant for; the bot plays it with each."
+              },
+              "alive_last_month": {
+                "type": ["number", "null"],
+                "minimum": 0,
+                "description": "Enemies alive in the last Month, a stack counted as one body (the average of the Days' end counts); null: as now."
+              },
+              "low_hit_points": {
+                "type": ["number", "null"],
+                "minimum": 0,
+                "maximum": 1,
+                "description": "The share of the most Hit Points a dangerous moment takes the Hero below; null: as now."
+              },
+              "low_days": {
+                "type": ["integer", "null"],
+                "minimum": 0,
+                "description": "How many Days should see the Hero below low_hit_points; null: as now."
+              },
+              "danger_months": {
+                "type": "array",
+                "items": {"type": "integer", "minimum": 1},
+                "description": "The Months that should each hold such a Day."
+              },
+              "boss_seconds": {
+                "type": ["array", "null"],
+                "items": {"type": "number", "minimum": 0},
+                "minItems": 2,
+                "maxItems": 2,
+                "description": "How long a Month's boss should live, the shortest and longest, in seconds; null: as now."
+              },
+              "wins": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "The share of runs a good player should win."
+              },
+              "bot": {
+                "type": "object",
+                "required": ["wins_gap", "lowest_gap", "days_today"],
+                "additionalProperties": false,
+                "description": "The bot against the good players on today's game, from the calibration (tools/run_report.py --calibrate). The bot's runs are judged against the targets moved by these gaps; where the moved win share is 0 or less, by how long it lasts instead.",
+                "properties": {
+                  "wins_gap": {"type": "number", "description": "The bot's win share less the good players'."},
+                  "lowest_gap": {
+                    "type": "number",
+                    "description": "The bot's average lowest Hit Points share in runs won, less the good players'; added to low_hit_points for the bot."
+                  },
+                  "days_today": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "The Day the bot's runs reached, the median, on today's game: what its survival is set beside."
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
     }
   }
 }

@@ -44,7 +44,9 @@ func wrap_lines() -> void:
 
 ## Shows a hint; source is what showed it, so only that can clear it.
 func show_hint(text: String, source: Object = null) -> void:
-	_label.text = text
+	# One line only, unless it wraps: a text's line breaks become pauses.
+	_label.text = text.replace(":\n", ": ").replace(",\n", ", ").replace(".\n", ". ").replace("\n", "; ") \
+			if _label.clip_text else text
 	_source = source
 	GoldWords.check(_label)
 

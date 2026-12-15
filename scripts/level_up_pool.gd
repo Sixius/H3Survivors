@@ -12,6 +12,8 @@ extends RefCounted
 const PATH := "res://data/progression.json"
 const CLASSES_PATH := "res://data/classes.json"
 const LEVEL_NAMES: Array[String] = ["Basic", "Advanced", "Expert", "Ultimate"]
+## The schools of magic: a spell of all of them looks for the Hero's highest.
+const SCHOOLS: Array[String] = ["air", "earth", "fire", "water"]
 ## The Ultimate one has no art of its own: AssetDB marks the Expert picture with a U.
 const SKILL_ICON_SUFFIXES: Array[String] = ["", "_advanced", "_expert", "_ultimate"]
 
@@ -32,7 +34,7 @@ static func gain_primary(hero: Hero, level: int) -> String:
 	var entry := class_of(hero)
 	if entry.is_empty():
 		return ""
-	var odds: Dictionary = entry["primary_gain"]["to_level_9" if level <= 9 else "from_level_10"]
+	var odds: Dictionary = entry["primary_gain"]["to_level_9" if level <= 9 or Settings.class_odds_all_levels else "from_level_10"]
 	var names := odds.keys()
 	var chosen := _pick(names.map(func(n: String) -> float: return odds[n]), _roll(level, "primary"))
 	if chosen < 0:
@@ -99,6 +101,25 @@ static func redraw(hero: Hero, level: int, shown: Array, which: Array, attempt: 
 ## the slots researched in the Hero's Town's Mage Guild.
 static func skill_cap(hero: Hero) -> int:
 	return int(JsonFile.load_dict(PATH).get("skill_cap", 0)) + int(MageGuild.total(hero.town, "skill_slots"))
+
+
+## The picture of the magic skill the Hero has that a spell belongs to ("Earth
+## Magic" for Slow), at the Hero's level of it; "" without one. A spell of all
+## schools goes by the Hero's highest.
+static func school_mark(spell_id: String, hero: Hero) -> String:
+	var school := String(SpellData.find(spell_id).get("school", ""))
+	if hero == null or school.is_empty():
+		return ""
+	var best := ""
+	var level := 0
+	for one: String in (SCHOOLS if school == "all" else [school]):
+		var has := hero.skills.level(one + "_magic")
+		if has > level:
+			level = has
+			best = one
+	if level == 0:
+		return ""
+	return "skill/%s_magic%s" % [best, SKILL_ICON_SUFFIXES[mini(level, Ultimate.BASE_LEVELS) - 1]]
 
 
 ## How many cards a level-up shows at most: fewer when no spell can rise.
@@ -178,11 +199,16 @@ static func _draw_skills(hero: Hero, pool: Array, count: int, rules: Dictionary,
 static func candidates(hero: Hero, rules: Dictionary) -> Array:
 	var result: Array = []
 	var known := hero.spellbook.ids()
+	# A spell an artifact casts takes no room in the Spellbook.
+	var learned := known.filter(func(id: String) -> bool: return not SpellData.is_artifact_only(SpellData.find(id)))
 	var banned := ContentFilter.banned_spells(hero.town)
 	for spell: Dictionary in SpellData.all():
-		if spell["status"] != "enabled":
+		if spell["status"] != "enabled" or SpellData.is_artifact_only(spell):
 			continue
 		var id: String = spell["id"]
+		# A spell held back is never taught; one already had can still rise.
+		if not SpellData.is_offered(spell) and not id in known:
+			continue
 		var chance: float = spell["chance"].get(hero.town, 0)
 		# A spell the Town bans (its chance there is 0): with Settings.town_spell_bans
 		# off it can be offered too, as seldom as the rarest.
@@ -194,7 +220,7 @@ static func candidates(hero: Hero, rules: Dictionary) -> Array:
 			# level, so it is learned once and never offered again.
 			if level < SpellBase.top_level(spell) and not SpellData.is_name_only(spell):
 				result.append(_offer("spell", spell, level, maxf(chance, 1.0) * rules["owned_weight"]))
-		elif (chance > 0 or SpellData.is_always_offered(spell)) and known.size() < int(rules["spell_cap"]) \
+		elif (chance > 0 or SpellData.is_always_offered(spell)) and learned.size() < int(rules["spell_cap"]) \
 				and int(spell["spell_level"]) <= hero.stats.get_stat("max_spell_level"):
 			result.append(_offer("spell", spell, 0, maxf(chance, 1.0)))
 

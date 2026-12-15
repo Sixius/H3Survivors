@@ -85,6 +85,8 @@ async function load() {
       row.linked = !!box && row.value[0] === box.w && row.value[1] === box.h;
     }
     saved = snapshot();
+    // The pictures so far are of the files as they were before a Save.
+    shots = {}; told = {}; failed = {};
   }
   if (!$('wins').options.length) {
     $('wins').replaceChildren(...D.windows.map(w => el('option', {value: w.id, textContent: w.name + (Object.keys(w.places).length ? '' : ' (words only)')})));
@@ -122,8 +124,7 @@ function changes() {
 }
 
 // -------------------------------------------------------------------- the picture
-const shots = {}, told = {};
-let shown = null, shotWait = null, failed = {};
+let shots = {}, told = {}, shown = null, shotWait = null, failed = {};
 function shotCode() {
   return btoa(unescape(encodeURIComponent(JSON.stringify(changes())))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
@@ -147,11 +148,14 @@ function fetchShot(base) {
   img.dataset.window = win().id;
   shots[base] = img;
   img.onload = async () => {
-    try { told[base] = await (await fetch(base + '.json')).json(); } catch (e) { told[base] = null; }
+    let answer = null;
+    try { answer = await (await fetch(base + '.json')).json(); } catch (e) { /* none */ }
+    if (shots[base] !== img) return;
+    told[base] = answer;
     if (base === 'shot/' + win().id + '/' + shotCode()) { said = told[base]; words(); }
     draw();
   };
-  img.onerror = () => { delete shots[base]; failed[base] = true; draw(); };
+  img.onerror = () => { if (shots[base] !== img) return; delete shots[base]; failed[base] = true; draw(); };
   img.src = base + '.png';
 }
 function draw() {
@@ -326,6 +330,7 @@ function side() {
 // One field for the code's words, one for each data text a word is made from.
 function field(label, current, original, set, check) {
   const box = el('textarea', {value: current});
+  box.dataset.field = label;
   box.classList.toggle('changed', current !== original);
   const bad = el('div', {className: 'bad'});
   const test = () => { bad.textContent = check ? check(box.value) : ''; };
@@ -339,14 +344,38 @@ const keep = (old, now) => {
 };
 function codeField(code) {
   const now = D.edits.texts[code] ?? D.texts[code] ?? code;
-  return field(`The code's words (${D.texts[code] ? 'rewritten' : 'as the code has them'})`, now, D.texts[code] ?? code,
+  const parts = field(`The code's words (${D.texts[code] ? 'rewritten' : 'as the code has them'})`, now, D.texts[code] ?? code,
     v => { D.edits.texts[code] = v; }, v => keep(code, v));
+  parts[1].dataset.field = 'code:' + code;
+  return parts;
 }
 function dataField(d) {
   const key = dataKey(d), now = D.edits.data[key]?.value ?? d.text;
-  return field(`${d.file} ${d.path.join('.')}`, now, d.text, v => { D.edits.data[key] = {file: d.file, path: d.path, value: v}; }, v => keep(d.text, v));
+  return field(`${d.file} ${d.path.join('.')}`, now, d.text, v => { D.edits.data[key] = {file: d.file, path: d.path, value: v, was: d.text, window: win().id}; }, v => keep(d.text, v));
 }
+// A new picture makes the boxes again: the one being written in keeps its cursor,
+// and each keeps the height it was dragged to.
 function words() {
+  const boxes = () => {
+    const seen = {};
+    return [...document.querySelectorAll('#words textarea, #heard textarea')].map(box => {
+      const n = seen[box.dataset.field] = (seen[box.dataset.field] || 0) + 1;
+      return [box.dataset.field + '#' + n, box];
+    });
+  };
+  const before = new Map(boxes()), active = document.activeElement;
+  const pane = $('right'), scroll = pane.scrollTop;
+  const at = active?.tagName === 'TEXTAREA' ? [active.selectionStart, active.selectionEnd, active.scrollTop] : null;
+  makeWords();
+  for (const [key, box] of boxes()) {
+    const old = before.get(key);
+    if (!old) continue;
+    box.style.height = old.style.height;
+    if (old === active && at) { box.focus({preventScroll: true}); box.setSelectionRange(at[0], at[1]); box.scrollTop = at[2]; }
+  }
+  pane.scrollTop = scroll;
+}
+function makeWords() {
   if (!said) { $('words').replaceChildren(el('p', {className: 'note', textContent: 'Waiting for the game\'s picture...'})); $('heard').replaceChildren(); return; }
   $('words').replaceChildren(...said.words.map((w, i) => {
     const parts = [el('div', {className: 'shown', textContent: w.text})];
@@ -357,6 +386,11 @@ function words() {
     box.onclick = () => { if (pickedWord !== i) { pickedWord = i; draw(); document.querySelectorAll('.word').forEach((n, j) => n.classList.toggle('sel', j === i)); } };
     return box;
   }));
+  // A text changed so far that the picture no longer shows it (emptied, say) keeps its box.
+  const found = new Set(said.words.flatMap(w => w.data.map(dataKey)));
+  for (const d of Object.values(D.edits.data)) if (d.window === win().id && d.value !== d.was && !found.has(dataKey(d)))
+    $('words').append(el('div', {className: 'word'}, el('div', {className: 'shown', textContent: '(changed, not found on the picture)'}),
+      ...dataField({file: d.file, path: d.path, text: d.was})));
   const onPicture = new Set(said.words.map(w => w.code).filter(Boolean));
   $('heard').replaceChildren(...said.heard.filter(h => !onPicture.has(h) && /\s/.test(h)).map(h => el('div', {className: 'word'}, el('div', {className: 'shown', textContent: h}), ...codeField(h))));
 }

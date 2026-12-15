@@ -18,6 +18,7 @@
       "required": ["reach", "spacing", "start_clear", "tries", "visited_tint", "drift", "flag", "bank"],
       "additionalProperties": false,
       "properties": {
+        "leave_margin": {"type": "number", "minimum": 0, "description": "Pixels the Hero must ride clear of a place after a visit before touching it visits it again, so riding along its edge doesn't open its window twice."},
         "hero_top_cut": {"type": "number", "minimum": 0, "maximum": 0.9, "description": "Share of the Hero's body box (Hero.body_box) left off its top when touching places, so the head and lance tip don't count."},
         "reach": {"type": "number", "minimum": 0, "description": "Pixels between a place's body and the Hero's (each the box round its picture's solid pixels, shadows left out) at which the Hero visits it, unless the place sets its own; 0: when they overlap."},
         "spacing": {"type": "number", "minimum": 0, "description": "Fewest tiles between two places laid with the map."},
@@ -94,6 +95,7 @@
             "post": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "number"}, "description": "Where the guard waits, in pixels from the bank's foot."},
             "scale": {"type": "number", "minimum": 0, "description": "How much larger the guard is drawn (and its body) than one creature."},
             "guard_scale": {"type": "number", "minimum": 0, "description": "HoMM3's guard count is multiplied by this (at least 1 creature)."},
+            "least_waves_per_level": {"type": "number", "minimum": 0, "description": "Each bank level above the first raises a bank's least_waves by this share of it. 0 when missing."},
             "guard_growth_per_week": {"type": "number", "minimum": 0, "description": "Each Week after the first adds this share of the Week 1 guard count, for a guard that first appears in that Week; a guard still standing grows to the new count as each Week starts. 0 when missing."},
             "damage_per_guard": {"type": "number", "minimum": 0, "description": "The guard's blow grows by this share of one creature's for each creature left past the first, at first; less with each more (see damage_max_mult)."},
             "damage_max_mult": {"type": "number", "minimum": 1, "description": "The most the guard's blow can be, times one creature's: a big stack nears it but never reaches it."},
@@ -252,6 +254,7 @@
               "line": {"type": "string", "description": "free_hero: the joke for a Hero without one in lines."},
               "guard": {"type": "string", "description": "creature_bank: the guard's creature id (for levels with guards)."},
               "guard_scale": {"type": "number", "minimum": 0, "description": "creature_bank: this bank's own rules.bank.guard_scale. Made up."},
+              "least_waves": {"type": "number", "minimum": 0, "description": "creature_bank: the guard is worth at least this many of the Week's waves in AI value (a wave's budget times the difficulty's heads), more by rules.bank.least_waves_per_level for higher bank levels; HoMM3's counts are raised alike until it is. Left out: HoMM3's counts alone. Made up."},
               "tight_leash": {"type": "number", "minimum": 0, "description": "creature_bank: a shorter leash for this bank's guards, in pixels; the full rules.bank.leash counts for rules.bank.tight_leash_hold seconds after each hurt. Made up."},
               "hurt_leash": {"type": "number", "minimum": 0, "description": "creature_bank: the leash that counts for tight_leash_hold seconds after each hurt, in pixels, in place of rules.bank.leash (never shorter than it): guards being hurt keep after the Hero. Made up."},
               "tight_leash_hold": {"type": "number", "minimum": 0, "description": "creature_bank: this bank's own rules.bank.tight_leash_hold. Made up."},

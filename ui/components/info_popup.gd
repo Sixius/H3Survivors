@@ -8,6 +8,8 @@ const GROUP := &"homm_info_popup"
 const PAUSE_SOURCE := "info_popup"
 ## Above every screen, the run's own layer included.
 const LAYER := 50
+## Kept free between a card and the screen's edges.
+const MARGIN := 8.0
 ## On a control with a card: what makes it, and whether it pauses the game.
 const CONTENT_META := &"info_content"
 const PAUSES_META := &"info_pauses"
@@ -45,6 +47,8 @@ static func open(source: Node, content: Control, pause_game := false) -> InfoPop
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	center.add_child(content)
+	content.resized.connect(popup._fit.bind(center, content))
+	center.resized.connect(popup._fit.bind(center, content))
 	content.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_let_through(content)
 	popup.add_child(center)
@@ -68,6 +72,18 @@ static func open_under(root: Node, at: Vector2) -> InfoPopup:
 		if shown != null:
 			return open(control, shown, control.get_meta(PAUSES_META, false))
 	return null
+
+
+# Keeps all of what is shown on the screen: a card, or cards side by side, too
+# large for it are drawn smaller, in the middle.
+func _fit(center: Control, content: Control) -> void:
+	if not content.is_inside_tree():
+		return
+	var view := content.get_viewport_rect().size
+	var room := view - Vector2.ONE * MARGIN * 2.0
+	var shrunk := minf(1.0, minf(room.x / maxf(content.size.x, 1.0), room.y / maxf(content.size.y, 1.0)))
+	center.scale = Vector2.ONE * shrunk
+	center.position = ((view - center.size * shrunk) / 2.0).round()
 
 
 # Lets the mouse pass through every control under parent.

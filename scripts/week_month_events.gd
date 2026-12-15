@@ -79,8 +79,8 @@ func begin() -> void:
 ## Give the Week to this creature. Also used by the debug console.
 func choose(creature: Dictionary) -> void:
 	_spawner.week_creature = creature
-	_spawner.week_value = value_range(Calendar.week)[1]
-	_had[creature["id"]] = true
+	_spawner.week_value = value_range(Calendar.curve_week())[1]
+	_had[plain_id(creature)] = true
 	week_creature_chosen.emit(creature)
 
 
@@ -113,9 +113,8 @@ func _step(week: int) -> int:
 # that have one, and announces it all in one message.
 func _on_week_started(week: int) -> void:
 	var lines: PackedStringArray = []
-	var chosen := _draw(week)
+	var chosen := _draw(Calendar.curve_week(week))
 	if not chosen.is_empty():
-		_had[chosen["id"]] = true
 		if not chosen["upgraded"] and _upgraded_chance > 0.0 and Rng.randf() < _upgraded_chance:
 			chosen = upgraded_week(chosen)
 		choose(chosen)
@@ -138,8 +137,31 @@ func _on_day_started(_day: int) -> void:
 	if Calendar.day_of_week() != _upgraded_day or featured.is_empty():
 		return
 	var raw := upgrade_of(featured)
-	_spawn.call(EnemyFactory.create(raw, "mini_boss"), _spawner.edge_position())
+	send_mini_bosses(raw)
 	announced.emit(UIText.t("A mighty %s approaches") % raw["name"])
+
+
+## The Week's mini bosses of raw, each from its own side of the field: as many
+## as mini_boss_count() says, their Hit Points by enemies.life.
+func send_mini_bosses(raw: Dictionary) -> int:
+	var count := mini_boss_count()
+	for i in count:
+		var stats := EnemyFactory.create(raw, "mini_boss")
+		EnemyFactory.scale_mini_boss(stats, raw, Calendar.curve_week())
+		_spawn.call(stats, _spawner.edge_position())
+	return count
+
+
+## How many mini bosses come at once on the run's difficulty
+## (enemies.mini_boss.count: by_difficulty, 1 when not listed, and one more for
+## every plus_every Impossible+ tiers).
+static func mini_boss_count() -> int:
+	var rules: Dictionary = JsonFile.cached_field(BALANCE_PATH, "enemies")["mini_boss"].get("count", {})
+	var count := int(rules.get("by_difficulty", {}).get(Settings.difficulty, 1))
+	var every := int(rules.get("plus_every", 0))
+	if every > 0:
+		count += Settings.plus_tier() / every
+	return maxi(count, 1)
 
 
 ## The creature's upgraded form for a Week, worth the plain form's Experience:
@@ -162,6 +184,15 @@ func upgrade_of(creature: Dictionary) -> Dictionary:
 	return creature
 
 
+## The id of the creature's plain form, or its own when it is plain or of no Town.
+func plain_id(creature: Dictionary) -> String:
+	if creature["upgraded"] and creature["town"] != ContentFilter.NEUTRAL:
+		for other: Dictionary in ContentFilter.creatures(creature["town"]):
+			if not other["upgraded"] and int(other["level"]) == int(creature["level"]):
+				return other["id"]
+	return creature["id"]
+
+
 ## The creatures a Week may draw: those that may come now with an AI value in
 ## the Week's range, upgraded ones only once the aim has reached
 ## spawner.upgraded_from_value. When none is in range, the one nearest the aim.
@@ -182,14 +213,14 @@ func candidates(week: int) -> Array:
 	return pool
 
 
-# One of the Week's candidates that has not had a Week yet, as long as there is
-# one.
+# One of the Week's candidates that has not had a Week yet, as a plain creature
+# or upgraded, as long as there is one.
 func _draw(week: int) -> Dictionary:
 	var pool := candidates(week)
 	if pool.is_empty():
 		push_error("WeekMonthEvents: no creature for Week %d" % week)
 		return {}
-	var fresh: Array = pool.filter(func(creature: Dictionary) -> bool: return not _had.has(creature["id"]))
+	var fresh: Array = pool.filter(func(creature: Dictionary) -> bool: return not _had.has(plain_id(creature)))
 	# Once every common one has had its Week, the rare ones left would be sure to
 	# come; they stay at their weight against all the rest instead.
 	if not fresh.is_empty() and (fresh.any(_is_common) or not pool.any(_is_common)):
@@ -205,7 +236,7 @@ func _is_common(creature: Dictionary) -> bool:
 ## The creatures that may come now: the rare ones (spawner.rare_creatures) only
 ## from their Month on.
 func allowed(creatures: Array) -> Array:
-	if _rare.is_empty() or Calendar.month >= int(_rare["from_month"]):
+	if _rare.is_empty() or Calendar.curve_month() >= int(_rare["from_month"]):
 		return creatures
 	return creatures.filter(func(creature: Dictionary) -> bool: return not creature["id"] in _rare["ids"])
 
@@ -222,7 +253,8 @@ func draw_from(creatures: Array) -> Dictionary:
 
 
 # A base level 7 creature that is kin to the Week's, upgraded from Month
-# upgraded_bosses_from_month on when it has an upgrade. Returns its name, or "".
+# upgraded_bosses_from_month on when it has an upgrade, scaled by AI value for
+# the Month and difficulty. Returns its name, or "".
 # A Week of a creature of no Town may bring any level 7: kin only among those of
 # no Town, it drew the Crystal Dragon every time in the first Month, when the
 # other neutral Dragons (all rare) can't come yet.
@@ -240,7 +272,54 @@ func _send_boss() -> String:
 	if candidates.is_empty():
 		return ""
 	var raw: Dictionary = draw_from(candidates)
-	if _upgraded_bosses_from > 0 and Calendar.month >= _upgraded_bosses_from:
+	var upgraded := _upgraded_bosses_from > 0 and Calendar.curve_month() >= _upgraded_bosses_from
+	if upgraded:
 		raw = upgrade_of(raw)
-	_spawn.call(EnemyFactory.create(raw, "boss"), _spawner.edge_position())
+	send_boss(raw, upgraded)
 	return raw["name"]
+
+
+## The Month's boss of raw, scaled by AI value for the Month and difficulty
+## (enemies.boss.by_value, enemies.life), with its escort. Returns the boss.
+func send_boss(raw: Dictionary, upgraded: bool) -> Variant:
+	var stats := EnemyFactory.create(raw, "boss")
+	EnemyFactory.scale_boss(stats, raw, Calendar.curve_month(), upgraded, Calendar.curve_week())
+	var at := _spawner.edge_position()
+	var boss: Variant = _spawn.call(stats, at)
+	_send_escort(raw, at)
+	return boss
+
+
+## How many red stacks escort the Month's boss now (enemies.boss.escort: from
+## from_month on, by_difficulty's count, none where not listed).
+static func escort_count(month: int) -> int:
+	var escort: Dictionary = JsonFile.cached_field(BALANCE_PATH, "enemies")["boss"].get("escort", {})
+	if escort.is_empty() or month < int(escort.get("from_month", 1)):
+		return 0
+	return int(escort.get("by_difficulty", {}).get(Settings.difficulty, 0))
+
+
+## The creatures a boss of raw may be escorted by: its Town's plain creatures
+## up to enemies.boss.escort.top_level (those of no Town for one of none).
+static func escort_creatures(raw: Dictionary) -> Array:
+	var escort: Dictionary = JsonFile.cached_field(BALANCE_PATH, "enemies")["boss"].get("escort", {})
+	var top := int(escort.get("top_level", 3))
+	return ContentFilter.creatures(raw["town"]).filter(func(creature: Dictionary) -> bool:
+		return not creature["upgraded"] and int(creature["level"]) <= top)
+
+
+# The boss's escort: red stacks of its Town's low creatures, as many as the
+# Week's red stacks hold, round where it comes in. Their blows are their own
+# creature's as a red stack's (not tied to the Week's creature).
+func _send_escort(raw: Dictionary, at: Vector2) -> void:
+	var count := escort_count(Calendar.curve_month())
+	var kin := escort_creatures(raw)
+	if count <= 0 or kin.is_empty():
+		return
+	var spread := float(JsonFile.cached_field(BALANCE_PATH, "enemies")["boss"]["escort"].get("spread", 60.0))
+	var size := _spawner.stack_count("red")
+	for i in count:
+		var creature: Dictionary = kin[Rng.randi_range(0, kin.size() - 1)]
+		var stats := EnemyFactory.create_stack(creature, "red", size, creature)
+		if not stats.is_empty():
+			_spawn.call(stats, at + Vector2.from_angle(TAU * i / count) * spread)

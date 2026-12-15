@@ -3,13 +3,20 @@
     python -I tools/run_logs.py                      # every exports/runs-*.json, listed
     python -I tools/run_logs.py --out exports/merged.json --min-version 0.5.14 --difficulty impossible
     python -I tools/run_logs.py some/folder file.json --list-only
+    python -I tools/run_logs.py --new --mark-seen --out exports/new.json   # only runs not looked at yet
 
 Reads files and folders (a folder's runs-*.json; exports/ when none is named; files
 this tool wrote are skipped), from any number of players. The same run in several
 exports counts once (player, start time, seed, Hero), the copy from the newest export
 kept. Each run is pruned: `history` goes when the run has a log (its log's `days` holds
-the same and more), and only one Day sample in N is kept (`--days-every`, default 7;
-the last always stays; 1 keeps all, 0 drops them). Then the filters, then the sort.
+the same and more), and the Day samples are cut as the game cuts them since log format
+11: every Day of the first Week and of the last 28 Days before the end, between them
+each Week's last Day and the Day of the lowest Hit Points (`--days-every N` keeps one
+in N instead, the last always; 1 keeps all, 0 drops them). Then the filters, then the sort.
+
+--new keeps only the runs not in the seen list (exports/seen.json, or --seen), and
+--mark-seen adds the runs kept to it once written or listed, so the next --new skips
+them: export files that repeat runs, from older games, cost nothing twice.
 
 Prints one line per run kept and writes, with --out, a file in RunExport's own shape
 that tools/run_report.py reads: each run carries its `player` and `export` (the file it
@@ -25,6 +32,9 @@ REPO = Path(__file__).resolve().parent.parent
 MERGED_FORMAT = "run_logs"
 SORTS = ("started", "version", "difficulty", "hero", "days", "level", "kills", "player")
 DIFFICULTIES = ("easy", "normal", "hard", "expert", "impossible")
+SEEN_FILE = REPO / "exports" / "seen.json"
+DAYS_PER_WEEK = 7
+DAYS_ALL_LAST = 28  # the last Days before the end that keep a sample each, as RunLog
 
 
 def version_key(text):
@@ -80,13 +90,27 @@ def read_exports(files):
     return exports
 
 
+def kept_days(days):
+    """The Day samples RunLog keeps since log format 11: every Day of the first Week and
+    of the last DAYS_ALL_LAST before the end, each Week's last Day and the lowest Day."""
+    if not days:
+        return days
+    last = days[-1]["day"]
+    low_key = "hit_points_low" if "hit_points_low" in days[0] else "hit_points"
+    lowest = min(days, key=lambda d: d.get(low_key, 0) / max(d.get("max_hit_points", 1), 1))["day"]
+    return [d for d in days if d["day"] <= DAYS_PER_WEEK or d["day"] > last - DAYS_ALL_LAST
+            or d["day"] % DAYS_PER_WEEK == 0 or d["day"] == lowest]
+
+
 def prune(run, days_every):
     log = run.get("log")
     if log:
         run.pop("history", None)
         days = log.get("days")
         if isinstance(days, list):
-            if days_every <= 0:
+            if days_every is None:
+                log["days"] = kept_days(days)
+            elif days_every <= 0:
                 log.pop("days")
             elif days_every > 1:
                 log["days"] = [day for index, day in enumerate(days)
@@ -133,8 +157,27 @@ def sort_key(name):
     }[name]
 
 
+def seen_key(run):
+    """run_key as JSON can hold it."""
+    return json.dumps(run_key(run))
+
+
+def read_seen(path):
+    path = Path(path)
+    return set(json.loads(path.read_text(encoding="utf-8"))) if path.exists() else set()
+
+
+def mark_seen(path, runs):
+    path = Path(path)
+    keys = read_seen(path) | {seen_key(run) for run in runs}
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(sorted(keys), indent=0), encoding="utf-8")
+    print("seen list %s: %d runs" % (path, len(keys)))
+
+
 def merge(exports, args):
     runs, seen, scores, progress, players = [], set(), [], {}, []
+    looked_at = read_seen(args.seen) if args.new else set()
     for path, data in exports:
         player = data.get("player", "unknown")
         if player not in players:
@@ -148,7 +191,7 @@ def merge(exports, args):
             if key in seen:
                 continue
             seen.add(key)
-            if wanted(run, args):
+            if wanted(run, args) and seen_key(run) not in looked_at:
                 runs.append(prune(run, args.days_every))
     runs.sort(key=sort_key(args.sort), reverse=not args.ascending)
     players = [player for player in players if any(run["player"] == player for run in runs)]
@@ -186,7 +229,8 @@ def parse(argv):
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("paths", nargs="*", help="export files or folders (default exports/)")
     parser.add_argument("--out", help="write the merged, pruned file here")
-    parser.add_argument("--days-every", type=int, default=7, help="keep one Day sample in N (1 all, 0 none)")
+    parser.add_argument("--days-every", type=int, help="keep one Day sample in N (1 all, 0 none); "
+                        "default: as the game keeps them since log format 11")
     parser.add_argument("--sort", choices=SORTS, default="version", help="default: version, then start time")
     parser.add_argument("--ascending", action="store_true", help="oldest or smallest first")
     parser.add_argument("--version", nargs="+", help="only these game versions")
@@ -199,6 +243,9 @@ def parse(argv):
     parser.add_argument("--since", help="only runs started on or after this date (YYYY-MM-DD)")
     parser.add_argument("--logged", action="store_true", help="only runs with a log")
     parser.add_argument("--list-only", action="store_true", help="print the list, write nothing")
+    parser.add_argument("--new", action="store_true", help="only runs not in the seen list")
+    parser.add_argument("--mark-seen", action="store_true", help="add the runs kept to the seen list")
+    parser.add_argument("--seen", default=str(SEEN_FILE), help="the seen list (default exports/seen.json)")
     return parser.parse_args(argv)
 
 
@@ -212,6 +259,8 @@ def main(argv=None):
         with open(out, "w", encoding="utf-8") as file:
             json.dump(merged, file, separators=(",", ":"))
         print("wrote %s (%d KB)" % (out, out.stat().st_size // 1024))
+    if args.mark_seen:
+        mark_seen(args.seen, merged["runs"])
     return merged
 
 

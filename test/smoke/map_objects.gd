@@ -146,6 +146,14 @@ func _test_catapults(run: Node2D) -> void:
 	for step in 40:
 		catapults._process(0.1)
 	_check(catapults.stones_flying() == 0, "the stones land")
+	var cyclops_raw: Dictionary = _node("ContentFilter").all_creatures().filter(
+			func(creature: Dictionary) -> bool: return creature["id"] == "cyclops")[0]
+	var cyclops: Node2D = run.allies.add_guest(cyclops_raw, run.hero.position)
+	_check(catapults.throw_from(1) and catapults.stones_flying() == 3,
+			"a Cyclops with the Hero throws a stone whenever a catapult does")
+	run.allies.dismiss_guests(0.01, func(ally: Node2D) -> bool: return ally == cyclops)
+	for step in 40:
+		catapults._process(0.1)
 	_check(catapults.timers(1)[0] == 0.0, "a catapult reloads with no Hero near")
 	run.hero.position = catapults.site_points()[1]
 	for step in 20:
@@ -803,7 +811,7 @@ func _test_mines(run: Node2D, places: Node, clock: Node) -> void:
 	_check(stats["mines_captured"] == 1 and stats["mine_bonus"].get("ore", 0) == roundi(ore * 0.1)
 			and stats["resources"]["ore"] == ore + roundi(ore * 0.1), "a mine adds to the run's ore: " + str(stats["mine_bonus"]))
 	var held: Dictionary = stats["mines_held"].get("ore", {})
-	var sum: Label = run._end_screen.mine_bonus_table().get_child(0).get_child(3)
+	var sum: Label = run._end_screen.mine_bonus_table().get_child(0).get_child(5)
 	_check(held.get("mines") == 1 and is_equal_approx(held.get("share", 0.0), 0.1) and held.get("found") == ore
 			and sum.text == "%d found + 10%% from 1 mine = %d" % [ore, ore + roundi(ore * 0.1)],
 			"the end screen shows how the mine bonus is worked out: " + sum.text)
@@ -823,10 +831,12 @@ func _test_mines(run: Node2D, places: Node, clock: Node) -> void:
 	var many := {}
 	for id: String in ["pikeman", "archer", "griffin", "swordsman", "monk", "cavalier", "angel"]:
 		many["creature/" + id] = 5.0
+	for id: String in ["magic_arrow", "fire_ball", "lightning_bolt", "chain_lightning", "meteor_shower", "ice_bolt"]:
+		many["spell/" + id] = 3.0
 	run._end_screen.stats["damage"] = many
 	damage_scroll = run._end_screen.damage_table().find_child("Scroll", true, false)
 	_check(damage_scroll.vertical_scroll_mode == ScrollContainer.SCROLL_MODE_SHOW_ALWAYS
-			and damage_scroll.custom_minimum_size.y > 0.0, "past 6 rows the damage table scrolls")
+			and damage_scroll.custom_minimum_size.y > 0.0, "past DAMAGE_ROWS rows the damage table scrolls")
 
 
 # Digging for the Grail: moving or a window stops a dig without using the Day's;
@@ -867,7 +877,7 @@ func _test_grail_dig(run: Node2D, clock: Node, save: Node) -> void:
 	while clock.now() < until:
 		await _frames(1)
 	_check(hunt.holes.size() == 1 and not hunt.carried and not hunt.can_dig_today()
-			and hud._dig_picture.texture == _node("AssetDB").get_texture("ui/dig_used"),
+			and hud._dig_picture.texture.atlas == _node("AssetDB").get_texture("ui/dig_used"),
 			"a finished dig away from the Grail leaves a hole and uses the Day's dig")
 	await _action("dig")
 	_check(not hunt.is_digging() and hunt.holes.size() == 1, "a second dig the same Day is refused")

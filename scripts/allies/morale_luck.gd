@@ -36,7 +36,7 @@ static func forget_rules() -> void:
 ## several, and undead in it, behind army_morale; creatures that raise morale
 ## (Angels) always. creatures are entries from ContentFilter.
 static func army_parts(creatures: Array) -> Array:
-	var raised := AllyAbilities.morale_parts(creatures)
+	var raised := AllyAbilities.morale_parts(creatures) + EnemyAbilities.hero_morale_parts()
 	if creatures.is_empty() or rules().is_empty() or not rules().get("army_morale", true):
 		return raised
 	var towns := {}
@@ -98,28 +98,58 @@ static func undead_ignore() -> bool:
 	return bool(rules().get("undead_ignore_morale", true))
 
 
-## The luck the Hero's creatures fight with, held within its limits.
+## The luck the Hero's creatures fight with, held within its limits, less what
+## living enemies take from it (Devils).
 static func luck_of(stats: StatBlock) -> int:
-	return clampi(roundi(stats.get_stat("luck")), -LIMIT, most(stats, "luck"))
+	return clampi(roundi(stats.get_stat("luck")) + EnemyAbilities.hero_luck(), -LIMIT, most(stats, "luck"))
 
 
-## 1 for an extra strike now, -1 to lose the next strike, 0 for neither. roll is
-## from 0 up to 1.
+## How many extra strikes now (1, or from multi_from on sometimes 2 or 3), -1 to
+## lose the next strike, 0 for neither. roll is from 0 up to 1.
 static func morale_roll(morale: int, roll: float) -> int:
-	if morale > 0 and roll * float(rules()["dice"]) < _sides("good_morale", morale):
-		return 1
-	if morale < 0 and roll * float(rules()["dice"]) < _sides("bad_morale", -morale):
-		return -1
-	return 0
+	if morale < 0:
+		return -1 if roll * float(rules()["dice"]) < _sides("bad_morale", -morale) else 0
+	return wins("good_morale", morale, roll)
 
 
 ## What a strike's damage is multiplied by. roll is from 0 up to 1.
 static func luck_mult(luck: int, roll: float) -> float:
-	if luck > 0 and roll * float(rules()["dice"]) < _sides("good_luck", luck):
-		return float(rules()["lucky_mult"])
-	if luck < 0 and roll * float(rules()["dice"]) < _sides("bad_luck", -luck):
-		return float(rules()["unlucky_mult"])
+	if luck < 0:
+		return float(rules()["unlucky_mult"]) if roll * float(rules()["dice"]) < _sides("bad_luck", -luck) else 1.0
+	match wins("good_luck", luck, roll):
+		1:
+			return float(rules()["lucky_mult"])
+		2:
+			return float(rules()["double_luck_mult"])
+		3:
+			return float(rules()["triple_luck_mult"])
 	return 1.0
+
+
+## What a roll of good morale or luck (key: "good_morale" or "good_luck") wins at
+## points of it: 0 nothing, 1 an ordinary win, 2 one that counts double, 3
+## triple. The triples are the lowest part of the winning rolls, then the doubles,
+## so no second roll is needed. roll is from 0 up to 1.
+static func wins(key: String, points: int, roll: float) -> int:
+	var sides := _sides(key, points)
+	var rolled := roll * float(rules()["dice"])
+	if rolled >= sides:
+		return 0
+	var triple := share("triple_share", points)
+	if rolled < sides * triple:
+		return 3
+	return 2 if rolled < sides * (triple + share("double_share", points)) else 1
+
+
+## The share of good morale's or luck's wins that count double or triple (kind:
+## "double_share" or "triple_share") at points of it: none below multi_from (only
+## Ultimate Leadership or Luck reaches past 3); past the list's end, its last.
+static func share(kind: String, points: int) -> float:
+	var from := int(rules().get("multi_from", UNCAPPED))
+	var listed: Array = rules().get(kind, [])
+	if points < from or listed.is_empty():
+		return 0.0
+	return float(listed[mini(points - from, listed.size() - 1)])
 
 
 ## What an enemy's blow is multiplied by: good luck as the Hero's creatures'

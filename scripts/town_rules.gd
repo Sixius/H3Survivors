@@ -14,8 +14,16 @@ const GRAIL := "grail"
 ## What a Grail building needs, in place of other buildings.
 const GRAIL_NEEDED := "The Grail, brought home from a won run"
 
+## What a special building may give a run, as its keys in buildings.json (TownSpecials).
+const SPECIAL_GIVES: Array[String] = ["primary", "start_effects", "siege_effects", "start_experience", "start_boost",
+		"mana_fill_weeks", "spell_choices", "interest_per_week", "random_income_per_week"]
+
 ## Debug (town_unused): standing() also lists the unused buildings that have a place.
 static var show_unused := false
+## Debug (town_held_back) and tests: the held-back buildings (unused ones with a
+## cost) count as the Town's own, so they show in the Town Hall, can be built
+## and give what they give. Off, a held-back building gives nothing, built or not.
+static var use_held_back := false
 ## Tests point this at a file of their own. The file is read once (JsonFile's
 ## cache); setting the path reads it again.
 static var path := PATH:
@@ -44,9 +52,18 @@ static func town(town_id: String) -> Dictionary:
 	return {}
 
 
-## The Town's buildings as buildings.json lists them (not the unused ones).
+## The Town's buildings as buildings.json lists them (not the unused ones;
+## the held-back ones only with use_held_back).
 static func buildings(town_id: String) -> Array:
-	return town(town_id).get("buildings", [])
+	var own: Array = town(town_id).get("buildings", [])
+	return own + held_back(town_id) if use_held_back else own
+
+
+## The unused buildings that are ready to be built (they have a cost), but
+## held back from the game.
+static func held_back(town_id: String) -> Array:
+	return town(town_id).get("unused", []).filter(func(entry: Dictionary) -> bool:
+		return entry.has("cost"))
 
 
 ## One building's entry, or {} when the Town has none of that id.
@@ -147,7 +164,7 @@ static func standing(town_id: String) -> Array:
 	# The town_unused debug command: the buildings the game leaves out, where they would stand.
 	if show_unused:
 		result.append_array(town(town_id).get("unused", []).filter(func(entry: Dictionary) -> bool:
-			return entry.has("x")))
+			return entry.has("x") and not (use_held_back and entry.has("cost"))))
 	var replaced := buildings(town_id).filter(func(entry: Dictionary) -> bool:
 		return entry.has("upgrades") and is_built(town_id, entry["id"])).map(
 			func(entry: Dictionary) -> String: return entry["upgrades"])

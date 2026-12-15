@@ -62,6 +62,24 @@ class MergedRuns(unittest.TestCase):
         self.assertEqual(versions, sorted(versions))
         self.assertEqual(merged["players"], ["aaaa"])
 
+    def test_new_skips_the_runs_seen(self):
+        seen = str(self.dir / "seen.json")
+        first = self.merge("--new", "--seen", seen, "--mark-seen", "--player", "aaaa")
+        self.assertEqual(len(first["runs"]), self.count, "nothing seen yet: every run")
+        self.assertEqual(len(self.merge("--new", "--seen", seen, "--player", "aaaa")["runs"]), 0,
+                         "the runs marked are skipped next time")
+        self.assertEqual(len(self.merge("--new", "--seen", seen)["runs"]), self.count, "another player's still come")
+        self.assertEqual(len(self.merge("--seen", seen, "--player", "aaaa")["runs"]), self.count,
+                         "without --new the seen list changes nothing")
+
+    def test_days_kept_as_the_game_keeps_them(self):
+        days = [{"day": day, "hit_points_low": 20.0 if day == 20 else 80.0, "max_hit_points": 100.0}
+                for day in range(1, 61)]
+        kept = [d["day"] for d in run_logs.kept_days(days)]
+        self.assertEqual(kept, [1, 2, 3, 4, 5, 6, 7, 14, 20, 21, 28] + list(range(33, 61)))
+        self.assertEqual(run_logs.kept_days(run_logs.kept_days(days)), run_logs.kept_days(days),
+                         "a log of format 11 is cut no further")
+
     def test_version_order_is_numeric(self):
         self.assertLess(run_logs.version_key("0.5.9"), run_logs.version_key("0.5.14"))
 

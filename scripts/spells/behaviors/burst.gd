@@ -1,13 +1,15 @@
 extends SpellBase
 ## Marks a spot, waits delay, then damages everything within area of it. The spot
-## is a random creature within range, or a random point if there is none. With a
+## is a random creature within range (the most crowded of aim_picks random ones,
+## where the spell has it), or a random point if there is none. With a
 ## hole the middle is spared, and the spot is set beside the creature so that it
 ## stands in the ring. With no_mark, or Settings.spell_circles off, the spot isn't
 ## shown before it lands. Ultimate: with burn, the ground burns for that many
 ## seconds after, hurting those on it every burn_interval for burn_mult of the
 ## damage (Fireball); a Fire Field (the spell's "burn" art) lies there meanwhile,
 ## fading in and out (feel.json spells.burn_width, burn_fade). With echo, a second blast follows echo_delay later at the
-## same spot, its animation played backwards (Frost Ring).
+## same spot, its animation played backwards (Frost Ring). With repeat, that many
+## more blasts land on the same spot, repeat_delay apart (Inferno).
 
 var _pending: Array[Dictionary] = []
 ## Ground left burning: {"spot", "from", "until", "next", "field"} (field: its Fire Field, or null).
@@ -31,14 +33,31 @@ func fire() -> bool:
 		if targets.is_empty():
 			spot = hero.position + Vector2.from_angle(Rng.randf() * TAU) * Rng.randf() * stat("range")
 		else:
-			spot = targets[Rng.randi_range(0, targets.size() - 1)].position
+			spot = _aim(targets)
 			if stat("hole") > 0.0:
 				spot += Vector2.from_angle(Rng.randf() * TAU) * (stat("hole") + stat("area")) / 2.0
 		var mark: Variant = null
 		if stat("no_mark") <= 0.0 and Settings.spell_circles:
 			mark = manager.take_effect(art("area"), spot, Vector2.ONE * stat("area") * 2.0, true)
-		_pending.append({"spot": spot, "at": GameClock.now() + stat("delay"), "mark": mark})
+		_pending.append({"spot": spot, "at": GameClock.now() + stat("delay"), "mark": mark,
+				"repeat": int(stat("repeat"))})
 	return true
+
+
+# Where to drop it: on a random creature, or with aim_picks on the one of that
+# many random ones with the most enemies within area of it.
+func _aim(targets: Array[Creature]) -> Vector2:
+	var best := targets[Rng.randi_range(0, targets.size() - 1)].position
+	var most := -1
+	for i in int(stat("aim_picks")) - 1:
+		if most < 0:
+			most = SpatialGrid.overlap_circle(best, stat("area")).size()
+		var other := targets[Rng.randi_range(0, targets.size() - 1)].position
+		var caught := SpatialGrid.overlap_circle(other, stat("area")).size()
+		if caught > most:
+			most = caught
+			best = other
+	return best
 
 
 # Burning ground hurts; each blast due lands, hitting what stands in its area
@@ -70,6 +89,9 @@ func update(_delta: float) -> void:
 		if stat("echo") > 0.0 and not blast.get("echo", false):
 			_pending.append({"spot": blast["spot"], "at": GameClock.now() + stat("echo_delay"), "mark": null,
 					"echo": true})
+		if int(blast.get("repeat", 0)) > 0:
+			_pending.append({"spot": blast["spot"], "at": GameClock.now() + stat("repeat_delay"), "mark": null,
+					"repeat": int(blast["repeat"]) - 1})
 
 
 # The ground a blast left burning, with its Fire Field on the ground under the creatures.

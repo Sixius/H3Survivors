@@ -180,7 +180,12 @@ func touches(box: Rect2) -> bool:
 
 ## Where on the map a box must reach to touch it: its body grown by reach.
 func touch_area() -> Rect2:
-	return Rect2(position + _body.position, _body.size).grow(reach)
+	return body_area().grow(reach)
+
+
+## Its body, where it stands on the map.
+func body_area() -> Rect2:
+	return Rect2(position + _body.position, _body.size)
 
 
 ## Its body, from its foot.

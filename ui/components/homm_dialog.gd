@@ -9,6 +9,8 @@ signal cancelled
 
 var ok_button := _answer_button("ui/ok", "OK")
 var cancel_button := _answer_button("ui/cancel", "Cancel")
+## Set before adding the dialog: it starts on Cancel, the answer suggested.
+var start_on_cancel := false
 
 var _previous_focus: Control
 var _window: HommWindow
@@ -50,6 +52,26 @@ static func _answer_button(art: String, text: String) -> HommButton:
 	return button
 
 
+## Words on the two answers in place of the check and cross, for a choice
+## between two named things ("Playtest save", "Stable save"). Before adding it.
+func use_words(ok_text: String, cancel_text: String) -> void:
+	for answer: Array in [[ok_button, ok_text, confirmed], [cancel_button, cancel_text, cancelled]]:
+		var old: HommButton = answer[0]
+		var button := HommButton.new(answer[1])
+		# Both answers as tall as the taller one.
+		button.size_flags_vertical = Control.SIZE_FILL
+		button.pressed.connect(_answer.bind(answer[2]))
+		if old.get_parent() == _row:
+			_row.add_child(button)
+			_row.move_child(button, old.get_index())
+			_row.remove_child(old)
+		old.free()
+		if old == ok_button:
+			ok_button = button
+		else:
+			cancel_button = button
+
+
 ## Extra content, such as pictures, between the message and the buttons.
 func add_content(node: Control) -> void:
 	_window.add_content(node)
@@ -61,7 +83,8 @@ func _ready() -> void:
 	_previous_focus = get_viewport().gui_get_focus_owner()
 	_trap_focus()
 	# A caller may have disabled OK before the dialog was shown.
-	(cancel_button if ok_button.disabled else ok_button).grab_focus()
+	var on_cancel := ok_button.disabled or (start_on_cancel and cancel_button.is_inside_tree())
+	(cancel_button if on_cancel else ok_button).grab_focus()
 
 
 # Escape answers Cancel.

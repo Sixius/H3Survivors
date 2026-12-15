@@ -73,7 +73,7 @@ func update(_delta: float) -> void:
 		return
 	_pointer_shown = ready
 	if ready and AssetDB.has_texture(DOOR_ART):
-		var picture := AssetDB.get_texture(DOOR_ART)
+		var picture := UIKit.cursor_picture(DOOR_ART)
 		Input.set_custom_mouse_cursor(picture, Input.CURSOR_ARROW, picture.get_size() / 2.0)
 	else:
 		UIKit.apply_cursor()

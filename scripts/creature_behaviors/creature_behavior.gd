@@ -50,6 +50,11 @@ var _blink_checked := false
 var _shots_fired := 0
 ## Whether its first shot has been put off yet.
 var _first_shot_set := false
+## When the second blow or shot of one that attacks twice is due, on GameClock;
+## negative for none.
+var _second_at := -1.0
+## A Harpy flies back from the Hero until then, after its blow.
+var _retreat_until := 0.0
 
 
 ## Puts off a shooter's first shot by up to shoot_fuzz.first seconds, a
@@ -110,7 +115,10 @@ static func forget_rules() -> void:
 func update(creature: Creature, delta: float) -> void:
 	var to_hero := creature.target.position - creature.position
 	var velocity := Vector2.ZERO
-	if to_hero.length() > _reach(creature) + 1.0:
+	if GameClock.now() < _retreat_until:
+		# Strike and return: away again, as far as its seconds take it.
+		velocity = -to_hero.normalized() * _speed(creature)
+	elif to_hero.length() > _reach(creature) + 1.0:
 		velocity = _heading(creature, to_hero.normalized()) * _speed(creature) * _ground(creature)
 	else:
 		_attack_by_contact(creature)
@@ -119,7 +127,8 @@ func update(creature: Creature, delta: float) -> void:
 
 # As close as the creature's middle can come to the Hero.
 func _reach(creature: Creature) -> float:
-	var reach: float = creature.radius + rules()["hero_clearance"]
+	# Breath reaches a hex past the creature struck.
+	var reach: float = creature.radius + rules()["hero_clearance"] + creature.ability_reach
 	# In the air they are drawn higher up, so they hold further off.
 	return reach + rules()["fly_height"] if creature.airborne else reach
 
@@ -219,7 +228,20 @@ func bump(creature: Creature) -> bool:
 
 # A blow at the Hero when its next one is due, unless bad morale lets it go by.
 func _attack_by_contact(creature: Creature) -> void:
-	if GameClock.now() < _next_attack or (_blink != null and _blink.busy()):
+	if _blink != null and _blink.busy():
+		return
+	# Held by a stack's Defend, with the option on: no blows.
+	if Settings.held_no_contact and creature.held_by_allies():
+		return
+	# The second blow of one that strikes twice (a Crusader) comes through the
+	# short safety its first blow gave the Hero.
+	if _second_at >= 0.0 and GameClock.now() >= _second_at:
+		# Not one left over from before the Hero rode out of reach.
+		var late := GameClock.now() - _second_at > float(rules()["contact_interval"])
+		_second_at = -1.0
+		if not late:
+			_strike(creature, true)
+	if GameClock.now() < _next_attack:
 		return
 	_next_attack = GameClock.now() + rules()["contact_interval"]
 	# Bad morale may let the blow go by; good morale wins a quick extra one.
@@ -228,9 +250,25 @@ func _attack_by_contact(creature: Creature) -> void:
 		return
 	if morale > 0:
 		_next_attack = GameClock.now() + extra_blow_gap()
-	creature.sprite.attack_at(creature.target.position - creature.position, float(rules()["contact_interval"]))
+	_strike(creature, false)
+	var gap := EnemyAbilities.second_attack_gap(creature, "double_strike")
+	if gap >= 0.0:
+		_second_at = GameClock.now() + gap
+	if "strike_and_return" in creature.abilities:
+		_retreat_until = GameClock.now() + float(EnemyAbilities.entry("strike_and_return")["seconds"])
+
+
+# One blow at the Hero, with what the creature's abilities add to it.
+func _strike(creature: Creature, follow_up: bool) -> void:
+	var hero := creature.target
+	creature.sprite.attack_at(hero.position - creature.position, float(rules()["contact_interval"]))
 	AudioDB.play_sfx("sfx/creature/%s/attack" % creature.creature_id)
-	creature.target.take_damage(creature.blow(), true, false, "contact/" + creature.log_name(), creature)
+	var damage := creature.blow() * EnemyAbilities.blow_mult(creature, hero, true)
+	var taken := hero.take_damage(damage, true, false, "contact/" + creature.log_name(), creature, follow_up,
+			creature.attack)
+	if follow_up and taken > 0.0:
+		EnemyAbilities.count("double_strike", taken)
+	EnemyAbilities.on_hit(creature, hero, taken, true)
 
 
 ## Seconds to good morale's extra blow or shot, as for the Hero's creatures.

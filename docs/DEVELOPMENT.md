@@ -54,7 +54,7 @@ godot --path . -- --autoplay=1                             # one Month in a wind
 godot --path . -- --stress=500                             # 500 creatures at once for 30 seconds
 ```
 
-Options after `--`: `--difficulty=<id>`, `--seed=<n>`, `--hero=<id>` (the first Hero in `heroes.json` unless given), `--god` (the Hero can't die), `--seconds=<n>` (stress test length) and `--slot=<name>` (a save folder of its own, for several bots at once; `autoplay-seeds.ps1` uses it). Stretches below 60 FPS are flagged. The bot's settings are under `autoplay` in `data/balance.json`.
+Options after `--`: `--difficulty=<id>`, `--seed=<n>`, `--hero=<id>` (the first Hero in `heroes.json` unless given), `--god` (the Hero can't die), `--seconds=<n>` (stress test length) and `--slot=<name>` (a save folder of its own, for several bots at once; `autoplay-seeds.ps1` uses it). Stretches below 60 FPS are flagged. The bot's settings are under `autoplay` in `data/balance.json`. `--tune=<key:n,...>` changes those numbers for one run (e.g. `--tune=goal_weight:1.2,sight:400`), to try a setting on several seeds before writing it down. `--hitches=<ms>` prints, in a window, each frame slower than that, with the Day, the script time and the render pipelines prepared (to tell a slow frame of the game's from one Windows or another program caused).
 
 ## Debug commands
 
@@ -90,7 +90,7 @@ The rules the rule check (`tools/check_rules.py`) holds the code to:
 
 - All content and tuning live in JSON under `data/`, each file with its schema.
 - Textures go through `AssetDB`, sound through `AudioDB`, UI through `UIKit`; time comes from `GameClock`, randomness from `Rng`, input from Input Map actions, and cross-system signals go through `Events`.
-- The game goes online only for the update check (`UpdateCheck`), once a session, after the player says yes.
+- The game goes online only for the update check (`UpdateCheck`), once a session, after the player says yes, and to download an update the player asks for. An installed game updates itself: the release's .exe (its size and SHA-256 from GitHub's `digest` checked) goes into the install's `update/` folder and is started with `--finish-update`; it waits for the old game to close, installs over it as the install screen would, and starts the updated game (`GameUpdates`, `ui/update_finish.gd`). A release can only be installed this way when its .exe keeps the build's name, `H3Survivors-beta-<version>.exe` or `H3Survivors-playtest-<version>.exe`.
 - Creatures, projectiles, pickups and effects are pooled; creatures use `SpatialGrid`, not physics bodies.
 - No HoMM3 files, or anything extracted from them, are ever committed.
 

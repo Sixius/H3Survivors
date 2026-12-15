@@ -26,9 +26,12 @@ Tabs, by group:
   (Experience per level, pickups, level-up cards), Balance (difficulties,
   enemies, waves, the map, resources, stats), Feel (effects, numbers, bars,
   the minimap, the camera, music); each field's description is shown under it.
+  Difficulty (each difficulty's waves by Week: AI value, heads, stacks, bosses'
+  Hit Points, beside the 0.6 rebalance's targets; the numbers changed in place).
 - Everything: Texts (every text the game shows from data/), Window texts
   (every sentence the code writes, rewritten in data/ui_texts.json), Assets (imported
-  and unimported art, sound and music; used or not), Sounds (every sound and
+  and unimported art, sound and music, used or not; spells, artifacts and creature
+  abilities switched on or off), Sounds (every sound and
   music by the moment the game plays it, heard as it is and swapped for another
   of the install's in tools/importer/asset_map.json), New Game (the mini Tavern,
   the difficulty text, the Victory and Loss boxes' height), Windows (the game's
@@ -39,7 +42,9 @@ Spells, Skills, Heroes (the specialty), Creatures and Creature abilities have a
 box for change notes on each entry, kept in docs/CHANGE-NOTES.md.
 Each tab keeps its unsaved changes while another is shown; a dot marks the
 ones not saved. The header has Save, Revert, Undo, Redo and the tab's History,
-and Aa sets the interface and text size. Saving writes the data file, checked against its
+Gold (Ctrl+G) puts {braces} round
+the selected words of a text box, which the game writes in gold, and Aa sets the
+interface and text size. Saving writes the data file, checked against its
 schema; run tools\\check.ps1 afterwards.
 
 Serves on this computer only (127.0.0.1); see tools/page_server.py.
@@ -50,6 +55,7 @@ import sys
 import abilities_page
 import assets_page
 import change_notes
+import difficulty_page
 import grail_page
 import hero_creature_pages
 import mage_guild_page
@@ -112,7 +118,7 @@ GROUPS = {
                             odds_page.TOOL, ultimate_notes_page.TOOL],
     "Siege": [siege_dwelling_page.tool(), siege_shooters_page.TOOL],
     "Runs": [settings_pages.MAP_PLACES, settings_pages.MAP_RULES, settings_pages.PROGRESSION, settings_pages.BALANCE,
-             settings_pages.FEEL],
+             settings_pages.FEEL, difficulty_page.TOOL],
     "Everything": [text_pages.TEXTS, ui_texts_page.TOOL, assets_page.TOOL, sounds_page.TOOL, new_game_page.TOOL,
                    windows_page.TOOL, options_page.TOOL],
 }
@@ -139,9 +145,10 @@ ABOUT = {
     "hero_levels": "Experience per level, pickups, level-up cards",
     "balance": "Difficulties, enemies, waves, map, resources, stats",
     "feel": "Effects, damage numbers, bars, minimap, camera, music",
+    "difficulty": "Waves by Week and difficulty, bosses, beside the targets",
     "texts": "Every text the game shows from data/",
     "ui_texts": "The code's sentences, rewritten in ui_texts.json",
-    "assets": "Install art, sound and music; used or not; HoMM3 content not in the game yet",
+    "assets": "Enable or disable spells, artifacts, creature abilities; install art, sound and music, used or not; the terms",
     "sounds": "Every sound and music by the moment it plays; hear, swap",
     "new_game": "The mini Tavern, difficulty text, Victory and Loss boxes",
     "windows": "Windows drawn by the game: move their places, change their words",

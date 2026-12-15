@@ -2,7 +2,9 @@ extends GutTest
 ## Runs saved by every earlier game version (test/fixtures/runs/old-runs.json:
 ## each RunLog format, a run given up, a run from before the log existed, and
 ## older High Scores) all go into Export Runs, each log as it was saved: a run
-## without the later keys, such as Pandora's Box, is still exported whole.
+## without the later keys, such as Pandora's Box, is still exported whole. A run
+## with a log goes without its history; a second export holds only the runs
+## begun since the first.
 
 const OLD_RUNS := "res://test/fixtures/runs/old-runs.json"
 const SAVES := "res://test/fixtures/saves/"
@@ -24,6 +26,9 @@ func after_each() -> void:
 	if not _written.is_empty():
 		DirAccess.remove_absolute(_written)
 		_written = ""
+	RunExport.folder_override = ""
+	for file in DirAccess.get_files_at(_folder.path_join("exports")):
+		DirAccess.remove_absolute(_folder.path_join("exports").path_join(file))
 	for file in DirAccess.get_files_at(_folder):
 		DirAccess.remove_absolute(_folder.path_join(file))
 
@@ -42,6 +47,8 @@ func test_every_old_run_is_exported_as_saved() -> void:
 			continue
 		for i: int in old["runs"].size():
 			var saved: Dictionary = _same(old["runs"][i])
+			if saved.has("log"):
+				saved.erase("history")
 			assert_eq(exported["runs"][i], saved, "%s: %s's run (log format %s) is exported as it was saved" % [
 					save, saved["hero"], saved.get("log", {}).get("format", "none")])
 		var with_pandora: Array = exported["runs"].filter(func(run: Dictionary) -> bool:
@@ -54,12 +61,34 @@ func test_export_runs_writes_the_old_runs() -> void:
 	_load_with(old, SAVES + "save-v%d.json" % SaveData.VERSION)
 	var board: Control = autofree(load("res://ui/high_scores.tscn").instantiate())
 	add_child(board)
+	RunExport.folder_override = _folder.path_join("exports")
 	_written = board.export_runs()
 	assert_false(_written.is_empty(), "the file is written")
 	var file: Variant = JSON.parse_string(FileAccess.get_file_as_string(_written))
 	assert_true(file is Dictionary, "and reads back as JSON")
 	if file is Dictionary:
 		assert_eq(file["runs"].size(), old["runs"].size(), "with every run")
+		assert_eq(file["since"], "", "the first export from a folder holds every run")
+		assert_false(file["runs"].any(func(run: Dictionary) -> bool:
+			return run.has("log") and run.has("history")), "a run with a log goes without its history")
+	DirAccess.remove_absolute(_written)
+	# A new run after the first export: the next file holds only it.
+	var newest := ""
+	for run: Dictionary in old["runs"]:
+		var started := str(run.get("log", {}).get("started", ""))
+		newest = started if started > newest else newest
+	SaveData.add_recent_run({"hero": "sandro", "days": 5, "level": 2, "victory": false,
+			"log": {"format": RunLog.FORMAT, "started": newest + "x"}})
+	_written = RunExport.write()
+	file = JSON.parse_string(FileAccess.get_file_as_string(_written))
+	assert_eq(file["since"], newest, "the next export starts after the newest run exported")
+	assert_eq(file["runs"].size(), 1, "and holds only the run since")
+	DirAccess.remove_absolute(_written)
+	_written = RunExport.write(true)
+	file = JSON.parse_string(FileAccess.get_file_as_string(_written))
+	assert_eq(file["runs"].size(), SaveData.recent_runs().size(),
+			"export_runs all holds every run again")
+	RunExport.folder_override = ""
 
 
 # A real save, with the old runs and High Scores in it, read by SaveData.

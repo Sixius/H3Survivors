@@ -98,3 +98,18 @@ func test_each_tier_takes_its_tint_and_bigger_is_larger() -> void:
 	assert_eq(sprite.material == null, String(tiers[1]["tint"]).is_empty())
 	assert_ne(sprite.material, first, "the next tier looks different")
 	assert_gt(sprite.scale.x, small.x)
+
+
+func test_ultimate_learning_lowers_the_growth_past_the_table_and_keeps_the_level() -> void:
+	var table: Array = JsonFile.load_dict(ExperienceManager.PATH)["experience"]["table"]
+	var plain := manager.threshold(table.size() + 10)
+	manager.gain(manager.threshold(table.size() + 5))
+	var before := manager.level
+	manager.gain(0.25 * (manager.threshold(before + 1) - manager.threshold(before)))
+	hero.stats.add_modifier("skill_learning", "xp_growth_cut", "flat", 0.06)
+	assert_lt(manager.threshold(table.size() + 10), plain, "each level past the table needs less")
+	assert_eq(manager.threshold(table.size()), manager.threshold(table.size(), 1.2), "the table itself stays")
+	manager.gain(0.0)
+	assert_eq(manager.level, before, "no sudden level-ups")
+	var share := (manager.experience - manager.threshold(before)) / (manager.threshold(before + 1) - manager.threshold(before))
+	assert_almost_eq(share, 0.25, 0.001, "the share of the level done is kept")

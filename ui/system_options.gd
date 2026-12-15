@@ -1,7 +1,8 @@
 extends Control
 ## HoMM3's System Options, opened with Escape during a run. Left of it, in a
 ## box taller than wide, the run's Tavern quest and how far along it is, when
-## one was chosen.
+## one was chosen. Over that, level
+## with the window's top, the run's difficulty.
 
 signal resumed
 signal restart_requested
@@ -12,6 +13,8 @@ const OPTIONS_SCRIPT := preload("res://ui/options.gd")
 ## Pixels between the quest's box and the window, and the box's size.
 const QUEST_GAP := 12.0
 const QUEST_SIZE := Vector2(210, 320)
+## The difficulty's box, as wide as the quest's.
+const DIFFICULTY_HEIGHT := 72.0
 
 ## The window itself.
 var options: Control
@@ -19,6 +22,10 @@ var options: Control
 var quest: VictoryGoal
 ## The quest's box left of the window, while there is one.
 var quest_box: PanelContainer
+## The run's difficulty ("Impossible+3"); set before adding. Nothing shows without it.
+var difficulty := ""
+## The difficulty's box, over the quest's place.
+var difficulty_box: PanelContainer
 ## The message box asking to confirm, while it is up.
 var _asking: HommDialog
 
@@ -39,7 +46,18 @@ func _ready() -> void:
 			func() -> void: main_menu_requested.emit()))
 	options.quit_requested.connect(_ask.bind(GameText.line(GameText.GENERAL, "quit", "Leave the game?"),
 			func() -> void: get_tree().quit()))
+	_add_difficulty()
 	_add_quest()
+
+
+# The run's difficulty in a box left of the window, level with its top.
+func _add_difficulty() -> void:
+	if difficulty.is_empty():
+		return
+	difficulty_box = _side_box(-OPTIONS_SCRIPT.SIZE.y / 2.0, DIFFICULTY_HEIGHT)
+	var lines := _side_lines(difficulty_box)
+	_quest_line(lines, UIText.t("Difficulty"), &"HommHeading")
+	_quest_line(lines, difficulty, &"")
 
 
 # The Tavern quest in a box left of the window, taller than wide: a heading,
@@ -48,19 +66,9 @@ func _ready() -> void:
 func _add_quest() -> void:
 	if quest == null or not quest.is_active():
 		return
-	quest_box = PanelContainer.new()
-	quest_box.add_theme_stylebox_override("panel", theme.get_stylebox("panel", "HommPanel"))
-	quest_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	quest_box.set_anchors_preset(Control.PRESET_CENTER)
-	quest_box.offset_right = -OPTIONS_SCRIPT.SIZE.x / 2.0 - QUEST_GAP
-	quest_box.offset_left = quest_box.offset_right - QUEST_SIZE.x
-	quest_box.offset_top = -QUEST_SIZE.y / 2.0
-	quest_box.offset_bottom = QUEST_SIZE.y / 2.0
-	add_child(quest_box)
-	var lines := VBoxContainer.new()
-	lines.alignment = BoxContainer.ALIGNMENT_CENTER
+	quest_box = _side_box(-QUEST_SIZE.y / 2.0, QUEST_SIZE.y)
+	var lines := _side_lines(quest_box)
 	lines.add_theme_constant_override("separation", UIKit.size("separation") * 2)
-	quest_box.add_child(lines)
 	_quest_line(lines, UIText.t("Tavern quest"), &"HommHeading")
 	var icon_id: String = quest.goal.get("icon", "")
 	if AssetDB.has_texture(icon_id):
@@ -75,6 +83,28 @@ func _add_quest() -> void:
 	_quest_line(lines, TavernGoals.reward_text(quest.goal), &"HommHeading")
 
 
+# A box left of the window, its top that far from the screen's middle.
+func _side_box(top: float, height: float) -> PanelContainer:
+	var box := PanelContainer.new()
+	box.add_theme_stylebox_override("panel", theme.get_stylebox("panel", "HommPanel"))
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.set_anchors_preset(Control.PRESET_CENTER)
+	box.offset_right = -OPTIONS_SCRIPT.SIZE.x / 2.0 - QUEST_GAP
+	box.offset_left = box.offset_right - QUEST_SIZE.x
+	box.offset_top = top
+	box.offset_bottom = top + height
+	add_child(box)
+	return box
+
+
+# The column of lines in such a box.
+func _side_lines(box: PanelContainer) -> VBoxContainer:
+	var lines := VBoxContainer.new()
+	lines.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_child(lines)
+	return lines
+
+
 # "640/2500", "Not yet" or "Met".
 func _progress() -> String:
 	if quest.is_met:
@@ -84,7 +114,7 @@ func _progress() -> String:
 	return "%d/%d" % [mini(quest.progress, quest.count()), quest.count()]
 
 
-# One centred, wrapped line of the quest box; nothing for no text.
+# One centred, wrapped line of a side box; nothing for no text.
 func _quest_line(lines: VBoxContainer, text: String, variation: StringName) -> void:
 	if text.is_empty():
 		return

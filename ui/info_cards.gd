@@ -7,25 +7,26 @@ extends RefCounted
 const KEYWORD_OPEN := "{"
 const KEYWORD_CLOSE := "}"
 const PRIMARY := {
-	"attack": ["Attack", "Every 2 points add 1 to the Attack of your creatures."],
-	"defense": ["Defense", "You take less damage, and your creatures slow enemies more."],
-	"spell_power": ["Spell Power", "Your spells deal more damage and cover more ground. Above 12, each point counts 0.6 for damage."],
-	"knowledge": ["Knowledge", "Mana comes in faster, so you cast more often."],
+	"attack": ["Attack", "Each point adds 1 to the Attack of your creatures and your Ballista."],
+	"defense": ["Defense", "Foes whose Attack is below it strike you softly, those above it hard; crowds drag you less, and your creatures slow enemies more."],
+	"spell_power": ["Spell Power", "Your spells deal more damage and cover more ground, and bordered enemies shrug off less of your Blind and Berserk. Above 12, each point counts 0.6 for damage."],
+	"knowledge": ["Knowledge", "Spell Points come in faster, so you cast more often. The spells still filling share it; a full one waiting to be cast takes none."],
 }
 ## Heads a worn artifact's card beside the one compared with it.
-const COMPARED := "Equipped"
+const COMPARED := "Worn"
 ## What the spell and skill browsers say at an Ultimate level the player hasn't
 ## had in a run yet, in place of what it does.
 const ULTIMATE_UNSEEN := "Not seen yet: reach it in a run to learn what it does."
-## Worn cards a column holds beside the compared one before another column starts.
-const COMPARED_STACK := 3
+## The size of a small picture in a larger one's corner (mark_corner()): half
+## the skill pictures'.
+const CORNER_MARK := Vector2(22, 22)
 ## The gap between compared cards.
 const COMPARED_GAP := 8
 ## The worded effects; a stat not named here shows as its id.
 const EFFECT_NAMES := {
 	"luck": "Luck", "morale": "Morale", "raise_percent": "With Necromancy: raising power",
 	"ranged_damage_mult": "Shooting creatures: damage", "resist_chance": "Chance a hit on you does nothing",
-	"damage_mult": "Spells: damage", "move_speed": "Riding speed", "mana_regen": "Mana each second", "interact_speed": "Capture rate",
+	"damage_mult": "Spells: damage", "move_speed": "Riding speed", "mana_regen": "Spell Points each second", "interact_speed": "Capture rate",
 	"pickup_radius": "Pickup range", "scroll_chance": "With Eagle Eye: Spell Scroll chance",
 	"join_chance": "With Diplomacy: chance to join", "ally_speed": "Your creatures' Speed",
 	"max_hp": "Hit Points", "hp_regen": "Healing each second", "spell_duration_mult": "Spell duration",
@@ -41,13 +42,15 @@ const PERCENT_STATS: Array[String] = ["raise_percent", "resist_chance", "scroll_
 ## left out. A line with {keywords} has those written in the headings' gold
 ## (keyword_label()). Flavor goes below a rule, in its own color,
 ## so it can't be read as part of what the thing does. width is that of the
-## text; 0 for the usual one.
-static func card(title: String, icon: Texture2D, lines: Array, flavor := "", width := 0) -> HommWindow:
+## text; 0 for the usual one. mark is a small picture for the icon's corner.
+static func card(title: String, icon: Texture2D, lines: Array, flavor := "", width := 0,
+		mark := "") -> HommWindow:
 	var window := HommWindow.new(title)
 	if icon != null:
 		var picture := TextureRect.new()
 		picture.texture = icon
 		picture.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+		mark_corner(picture, icon.get_size(), mark)
 		window.add_content(picture)
 	var words: Array[String] = []
 	var rows: Array = []
@@ -135,7 +138,7 @@ static func building_notes(town_id: String, building_id: String) -> Array[String
 	elif MageGuild.is_guild(building_id):
 		notes.append(UIText.t(MageGuild.DESCRIPTION))
 	if entry.has("mana_regen"):
-		notes.append(UIText.t("{+%s Mana} each second.") % short_number(float(entry["mana_regen"])))
+		notes.append(UIText.t("{+%s Spell Points} each second.") % short_number(float(entry["mana_regen"])))
 	if entry.has("gold_per_day"):
 		notes.append(UIText.t("Earns your kingdom {%d Gold each Day} of a run with this Town's Hero.") % int(entry["gold_per_day"]))
 	if entry.has("income_per_week"):
@@ -147,8 +150,8 @@ static func building_notes(town_id: String, building_id: String) -> Array[String
 	return notes
 
 
-## A centred row of pictures, each with its words under it: entries are
-## [art id, caption]. Art that is missing leaves only the words.
+## A centred row of pictures, each with its words under it, in columns of one
+## width: entries are [art id, caption]. Art that is missing leaves only the words.
 static func icon_row(entries: Array, box := Vector2(44, 44)) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -171,6 +174,16 @@ static func icon_row(entries: Array, box := Vector2(44, 44)) -> HBoxContainer:
 		caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		column.add_child(caption)
 		row.add_child(column)
+	# Every column as wide as the widest, so the pictures stand evenly apart.
+	var font := UIKit.theme().get_font("font", "Label")
+	var font_size := UIKit.theme().get_font_size("font_size", "Label")
+	var widest := box.x
+	if font != null:
+		for entry: Array in entries:
+			widest = maxf(widest, ceilf(font.get_multiline_string_size(entry[1],
+					HORIZONTAL_ALIGNMENT_CENTER, -1, font_size).x))
+	for column: Control in row.get_children():
+		column.custom_minimum_size.x = widest
 	return row
 
 
@@ -213,14 +226,34 @@ static func spell(id: String, level: int, hero: Hero = null) -> HommWindow:
 	var lines: Array = ["%s, %s" % [LevelUpPool.LEVEL_NAMES[level - 1],
 			UIText.t("all schools of magic") if school == "all" else school.capitalize() + " Magic"],
 			levels[level - 1] if levels.size() >= level else SpellData.side(data)["description"]]
+	lines.append(SpellData.power_note(data))
 	var known: SpellBase = hero.spellbook.get_spell(id) if hero != null else null
 	if known != null and known.level == level:
-		lines.append(UIText.t("Mana cost: %d") % roundi(known.mana_cost()))
+		lines.append(UIText.t("Spell Points: %d") % roundi(known.mana_cost()))
 		if data["base"].has("damage"):
 			lines.append("Damage: %d" % roundi(known.stat("damage")))
 	else:
-		lines.append(UIText.t("Mana cost: %d") % roundi(data["mana_cost"] * SpellManager.cost_mult()))
-	return card(data["name"], AssetDB.get_texture("spell/" + id), lines)
+		lines.append(UIText.t("Spell Points: %d") % roundi(data["mana_cost"] * SpellManager.cost_mult()))
+	return card(data["name"], AssetDB.get_texture("spell/" + id), lines, "", 0, LevelUpPool.school_mark(id, hero))
+
+
+## Sets a small picture in the bottom right corner of a larger one that shows
+## in the middle of a control; shown is the larger one's size on the screen.
+static func mark_corner(control: Control, shown: Vector2, art: String) -> void:
+	if art.is_empty() or not AssetDB.has_texture(art):
+		return
+	var mark := TextureRect.new()
+	mark.name = "Mark"
+	mark.texture = AssetDB.get_texture(art)
+	mark.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	mark.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	control.add_child(mark)
+	mark.set_anchors_preset(Control.PRESET_CENTER)
+	mark.offset_right = floorf(shown.x / 2.0)
+	mark.offset_bottom = floorf(shown.y / 2.0)
+	mark.offset_left = mark.offset_right - CORNER_MARK.x
+	mark.offset_top = mark.offset_bottom - CORNER_MARK.y
 
 
 ## A spell at all three levels, for the spell browser. Spells that don't work
@@ -235,7 +268,7 @@ static func spell_reference(id: String) -> HommWindow:
 	var school: String = data["school"]
 	var lines: Array = ["Level %d, %s" % [int(data["spell_level"]),
 			UIText.t("all schools of magic") if school == "all" else school.capitalize() + " Magic"],
-			UIText.t("Mana cost: %d") % roundi(data["mana_cost"] * SpellManager.cost_mult()), spell_status(data)]
+			UIText.t("Spell Points: %d") % roundi(data["mana_cost"] * SpellManager.cost_mult()), spell_status(data)]
 	var levels: Array = SpellData.level_texts(data)
 	if data["status"] != "enabled":
 		levels = AssetDB.get_texts("text/spells").get(id, [])
@@ -248,17 +281,26 @@ static func spell_reference(id: String) -> HommWindow:
 		levels = _marked_levels(levels).slice(0, maxi(SpellBase.top_level(data), Ultimate.BASE_LEVELS))
 		if levels.size() > Ultimate.BASE_LEVELS and ultimate_hidden("spells", id, Ultimate.BASE_LEVELS + 1):
 			levels[Ultimate.BASE_LEVELS] = UIText.t(ULTIMATE_UNSEEN)
+	# Each level its own paragraph, as most have more than one line.
+	var paragraphs: Array = []
 	for i in levels.size():
-		lines.append("%s: %s" % [LevelUpPool.LEVEL_NAMES[i], levels[i]])
-	return card(data["name"], AssetDB.get_texture("spell/" + id), lines, "", UIKit.size("reference_width"))
+		paragraphs.append("%s: %s" % [LevelUpPool.LEVEL_NAMES[i], levels[i]])
+	var width := UIKit.size("reference_width")
+	var window := card(data["name"], AssetDB.get_texture("spell/" + id), lines, "", width)
+	for text: String in paragraphs:
+		window.add_content(keyword_label(text, width) if KEYWORD_OPEN in text else _text(UIText.t(text), width))
+	if data["status"] == "enabled" and SpellData.power_note(data) != "":
+		window.add_content(_text(SpellData.power_note(data), width))
+	return window
 
 
 ## The words of ultimate that Expert's text hasn't, as {keywords}, so the card
 ## shows what Ultimate adds in gold. Words are compared
 ## without their trailing commas and stops; each run of new words is one keyword.
 static func ultimate_marked(expert: String, ultimate: String) -> String:
-	var old := expert.split(" ", false)
-	var fresh := ultimate.split(" ", false)
+	# Line breaks stand as words of their own, which are never new.
+	var old := expert.replace("\n", " \n ").split(" ", false)
+	var fresh := ultimate.replace("\n", " \n ").split(" ", false)
 	# The longest common run of words, from the end, so it can be walked forward.
 	var common: Array[Array] = []
 	for i in fresh.size() + 1:
@@ -284,6 +326,8 @@ static func ultimate_marked(expert: String, ultimate: String) -> String:
 			added.append(true)
 			i += 1
 	_slide_to_phrases(fresh, added)
+	for k in fresh.size():
+		added[k] = added[k] and fresh[k] != "\n"
 	var words: Array[String] = []
 	for k in fresh.size():
 		var word: String = fresh[k]
@@ -292,7 +336,7 @@ static func ultimate_marked(expert: String, ultimate: String) -> String:
 		if added[k] and (k == fresh.size() - 1 or not added[k + 1]):
 			word += KEYWORD_CLOSE
 		words.append(word)
-	return " ".join(words)
+	return " ".join(words).replace(" \n ", "\n")
 
 
 # A run of added words that can shift along repeated words ("and your own
@@ -388,7 +432,7 @@ static func artifact(id: String) -> HommWindow:
 
 ## An artifact beside what is worn in its slot, for the Artifacts screen's
 ## right-click: its own card, then a card of each worn one of the same slot,
-## headed "Equipped", stacked in columns beside it (the misc slots hold several). Just the artifact's card when none is worn
+## headed "Worn", stacked in columns beside it (the misc slots hold several). Just the artifact's card when none is worn
 ## there, or when it is worn itself or held by what is worn.
 static func artifact_compared(id: String, worn: Array) -> Control:
 	var data := ArtifactManager.find(id)
@@ -410,16 +454,19 @@ static func artifact_compared(id: String, worn: Array) -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", COMPARED_GAP)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	own.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	own.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(own)
-	var column: VBoxContainer
-	for i in others.size():
-		if i % COMPARED_STACK == 0:
-			column = VBoxContainer.new()
-			column.add_theme_constant_override("separation", COMPARED_GAP)
-			column.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-			row.add_child(column)
-		column.add_child(others[i])
+	# As many worn ones under each other as the screen's height has room for, then
+	# another column. Should the columns be too wide, InfoPopup draws all smaller.
+	var columns := VFlowContainer.new()
+	columns.add_theme_constant_override("h_separation", COMPARED_GAP)
+	columns.add_theme_constant_override("v_separation", COMPARED_GAP)
+	columns.alignment = FlowContainer.ALIGNMENT_CENTER
+	columns.tree_entered.connect(func() -> void:
+		columns.custom_minimum_size.y = columns.get_viewport_rect().size.y - InfoPopup.MARGIN * 2.0)
+	for other in others:
+		columns.add_child(other)
+	row.add_child(columns)
 	return row
 
 
@@ -432,27 +479,46 @@ static func war_machine(id: String) -> HommWindow:
 			[data["description"], UIText.t(WarMachines.ONE_RUN)])
 
 
-## What an artifact does, a line each.
+## What an artifact does, a line each. A combination artifact's card tells
+## apart what the combination itself adds and what it gives in all, its parts'
+## included.
 static func artifact_lines(id: String) -> Array:
 	var data := ArtifactManager.find(id)
 	var lines: Array = []
 	var parts: Array = data.get("parts", [])
+	# Parts first, then what the combination adds.
+	var entries := ArtifactManager.contents(id)
+	entries.reverse()
 	if not parts.is_empty():
 		lines.append(UIText.t("Made of: %s") % ", ".join(parts.map(func(part: String) -> String:
 				return ArtifactManager.find(part).get("name", part))))
-		lines.append(UIText.t("Gives what its parts give, in all:"))
-	if not data.get("forged", []).is_empty():
-		lines.append(UIText.t("%s: every part works in full") % ArtifactForge.NAMES[ArtifactForge.kind(id)])
-	# A combination artifact's parts count too: the same kinds are added up.
+		var own := _gift_lines([data])
+		if own.is_empty():
+			lines.append(UIText.t("Combined, it adds nothing more than its parts give."))
+		else:
+			lines.append(UIText.t("Combined, it adds:"))
+			lines.append_array(own)
+		lines.append(UIText.t("With its parts, it gives in all:"))
+		lines.append_array(_gift_lines(entries))
+	else:
+		if not data.get("forged", []).is_empty():
+			lines.append(UIText.t("%s: every part works in full") % ArtifactForge.NAMES[ArtifactForge.kind(id)])
+		lines.append_array(_gift_lines(entries))
+	if not ArtifactManager.is_working(id):
+		lines.append(UIText.t("Not working yet in this game"))
+	return lines
+
+
+# What these artifact entries give together, a line each: the same kinds added up.
+static func _gift_lines(entries: Array) -> Array:
+	var lines: Array = []
 	var bonuses := {}
 	var effects := {}
 	var income := {"income_per_day": {}, "income_per_week": {}}
 	var growth := {}
 	var growth_percent := 0
 	var specials: Array = []
-	# Parts first, then what the combination adds.
-	var entries := ArtifactManager.contents(id)
-	entries.reverse()
+	var named: Array[String] = []
 	for entry: Dictionary in entries:
 		for skill: String in entry.get("bonuses", {}):
 			bonuses[skill] = int(bonuses.get(skill, 0)) + int(entry["bonuses"][skill])
@@ -469,6 +535,14 @@ static func artifact_lines(id: String) -> Array:
 			growth[tier] = int(growth.get(tier, 0)) + int(entry["growth"][tier])
 		growth_percent += int(entry.get("growth_percent", 0))
 		specials.append_array(entry.get("specials", []))
+		if entry.has("casts"):
+			var cast: Dictionary = entry["casts"]
+			var school := String(cast["school"]).capitalize()
+			lines.append(UIText.t("Every %d Days it casts a spell of %s Magic that you don't know, for no Spell Points, at your level of %s Magic") \
+					% [int(cast["every_days"]), school, school])
+		for spell: String in entry.get("casts_spells", []):
+			named.append(("%s %s" % [LevelUpPool.LEVEL_NAMES[int(entry["casts_level"]) - 1], SpellData.find(spell)["name"]])
+					if entry.has("casts_level") else String(SpellData.find(spell)["name"]))
 	for skill: String in bonuses:
 		lines.append("%+d %s" % [int(bonuses[skill]), PRIMARY[skill][0]])
 	for key: String in effects:
@@ -481,10 +555,10 @@ static func artifact_lines(id: String) -> Array:
 		lines.append(UIText.t("Level %s creatures: +%d each Week") % [tier, int(growth[tier])])
 	if growth_percent > 0:
 		lines.append(UIText.t("Every creature's weekly growth: +%d%%") % growth_percent)
+	if not named.is_empty():
+		lines.append(UIText.t("In your Spell Book while worn: %s") % ", ".join(named))
 	if "full_mana_each_day" in specials:
 		lines.append(UIText.t("Every spell is ready to cast at the start of each Day"))
-	if not ArtifactManager.is_working(id):
-		lines.append(UIText.t("Not working yet in this game"))
 	return lines
 
 
@@ -533,7 +607,7 @@ static func knowledge_totals(stats: StatBlock) -> Array:
 		else:
 			other += float(part["value"])
 	var each := from_knowledge / points if points != 0 else 0.0
-	rows.append([UIText.t("Mana each second"), "%d x %s = %s" % [points, short_number(each), short_number(from_knowledge)]])
+	rows.append([UIText.t("Spell Points each second"), "%d x %s = %s" % [points, short_number(each), short_number(from_knowledge)]])
 	if not is_zero_approx(named["mage_guild"]):
 		rows.append([UIText.t("Mage Guild"), "+" + short_number(named["mage_guild"])])
 	if not is_zero_approx(named["difficulty"]):
@@ -564,16 +638,26 @@ static func primary_totals(id: String, stats: StatBlock) -> Array:
 		rows.append([UIText.t("Your creatures' Attack"), ("+" if points >= 0.0 else "") + short_number(points)])
 		rows.append([UIText.t("Your creatures' damage"), UIText.t("up to %+d%%") % roundi((AllyManager.damage_bonus(points) - 1.0) * 100.0)])
 		return rows
-	var cut := 0.0
-	for part: Dictionary in stats.flat_sources("damage_reduction"):
-		if part["source"] == StatBlock.PRIMARY_SOURCE:
-			cut += float(part["value"])
-	rows.append([UIText.t("Damage you take"), "-%d%%" % roundi(cut * 100.0)])
-	var all_cut := stats.get_stat("damage_reduction")
-	if not is_equal_approx(all_cut, cut):
-		rows.append([UIText.t("With your other bonuses"), "-%d%%" % roundi(all_cut * 100.0)])
+	# HoMM3's rule against each foe's own Attack (Hero.defense_mult).
+	var rule: Variant = JsonFile.cached_field(StatBlock.BALANCE_PATH, "hero_defense")
+	if rule is Dictionary:
+		rows.append([UIText.t("Each point over a foe's Attack"), UIText.t("-%s%% damage, to -%d%%")
+				% [short_number(float(rule["above"]) * 100.0), roundi(float(rule["most_cut"]) * 100.0)]])
+		rows.append([UIText.t("Each point under it"), UIText.t("+%s%% damage, to x%s")
+				% [short_number(float(rule["below"]) * 100.0), short_number(Hero.for_difficulty(rule, "most_mult", 1.0))]])
+		rows.append([UIText.t("One blow takes at most"), UIText.t("%d%% of your Hit Points")
+				% roundi(Hero.for_difficulty(rule, "most_share", 1.0) * 100.0)])
+	var cut := stats.get_stat("damage_reduction")
+	if cut > 0.0:
+		rows.append([UIText.t("Armorer and the like"), "-%d%%" % roundi(cut * 100.0)])
+	# Molasses: Defense raises the weight a crowd needs to drag the Hero (Hero.molasses).
+	var behavior: Variant = JsonFile.cached_field(StatBlock.BALANCE_PATH, "enemy_behavior")
+	if behavior is Dictionary and behavior.get("shove") is Dictionary and points > 0.0:
+		var heavier := 1.0 + float(behavior["shove"]["per_defense"]) * points
+		rows.append([UIText.t("Crowds drag you"), "-%d%%" % roundi((1.0 - 1.0 / heavier) * 100.0)])
 	rows.append([UIText.t("Your creatures' Defense"), "%+d" % roundi(points)])
 	var rules := AllyManager.rules()
+	rows.append([UIText.t("Their Hold"), "%+d%%" % roundi(points * float(rules["defend"]["per_defense"]) * 100.0)])
 	var slow := points * float(rules["slow_per_defense"])
 	rows.append([UIText.t("Enemies they touch: slower"), "%+d%%" % roundi(slow * 100.0)])
 	rows.append([UIText.t("Touching defenders: slower"), "%+d%%" % roundi(slow * float(rules["defender_slow_bonus"]) * 100.0)])
@@ -603,7 +687,7 @@ static func building(town_id: String, building_id: String) -> HommWindow:
 	if not growth.is_empty():
 		lines.append(UIText.t(AllyGrowth.GROWTH_KEYWORDS) + ":")
 		lines.append_array(growth)
-		lines.append(AllyGrowth.fraction_note(growth))
+		lines.append(AllyGrowth.part_note(growth))
 	if entry.has("creature"):
 		lines.append(UIText.t("%s {joins you in every run}.") % String(entry["creature"]).capitalize())
 	lines.append_array(building_notes(town_id, building_id))
@@ -635,14 +719,33 @@ static func morale_luck(kind: String, hero: Hero, allies: AllyManager) -> HommWi
 		lines.append([part[0], "%+d" % part[1]])
 	if parts.is_empty():
 		lines.append(UIText.t("Nothing changes it."))
-	var event := UIText.t("an extra strike") if kind == "morale" else UIText.t("double damage")
-	if value < 0:
-		event = UIText.t("a lost strike") if kind == "morale" else UIText.t("half damage")
 	var odds := MoraleLuck.chance(kind, value)
-	lines.append(UIText.t("Chance of %s: %d%%") % [event, roundi(odds * 100.0)] if odds > 0.0 else UIText.t("No effect at this value."))
+	if odds <= 0.0:
+		lines.append(UIText.t("No effect at this value."))
+	elif value < 0:
+		var event := UIText.t("a lost strike") if kind == "morale" else UIText.t("half damage")
+		lines.append(UIText.t("Chance of %s: %d%%") % [event, roundi(odds * 100.0)])
+	else:
+		lines.append_array(_win_lines(kind, odds, value))
 	if kind == "morale" and MoraleLuck.undead_ignore():
 		lines.append(UIText.t("The undead ignore morale."))
 	return card("%s %+d" % [kind.capitalize(), value], AssetDB.get_texture(MoraleLuck.icon(kind, value)), lines)
+
+
+# The chance of each size of a good morale or luck win (odds: of any), a line
+# each. Past +3 some count double or triple (MoraleLuck.wins).
+static func _win_lines(kind: String, odds: float, value: int) -> Array:
+	var double := MoraleLuck.share("double_share", value)
+	var triple := MoraleLuck.share("triple_share", value)
+	var names := [UIText.t("Chance to strike twice: %d%%"), UIText.t("Chance to strike 3 times: %d%%"),
+			UIText.t("Chance to strike 4 times: %d%%")] if kind == "morale" else [UIText.t("Chance of double damage: %d%%"),
+			UIText.t("Chance of triple damage: %d%%"), UIText.t("Chance of quad damage: %d%%")]
+	var shares := [1.0 - double - triple, double, triple]
+	var lines: Array = []
+	for i in shares.size():
+		if shares[i] > 0.0:
+			lines.append(String(names[i]) % roundi(odds * float(shares[i]) * 100.0))
+	return lines
 
 
 ## A resource: how much is owned, and where it comes from.

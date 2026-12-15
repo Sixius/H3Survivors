@@ -478,8 +478,9 @@ func test_xsi_stone_skin_and_cuthbert_weakness_grow_with_level() -> void:
 	var weakness: SpellBase = cuthbert.spellbook.get_spell("weakness")
 	var creature: Creature = autofree(Creature.new())
 	creature.level = 1
+	creature.damage = 1.0
 	weakness._affect(creature)
-	assert_almost_eq(creature._weak_cut, weakness.stat("effect") * 1.3, 0.0001, "level 10 on level 1: +30%")
+	assert_almost_eq(1.0 - creature.damage_dealt(), weakness.stat("effect") * 1.3, 0.0001, "level 10 on level 1: +30%")
 
 
 func test_a_war_machine_specialty_starts_with_the_machine_and_its_skill() -> void:
@@ -930,7 +931,8 @@ func test_artifacts_found_in_a_run_dont_repeat_while_the_class_has_others() -> v
 	var artifacts := ArtifactManager.new()
 	artifacts.setup(StatBlock.new())
 	var working := ArtifactManager.all().filter(func(a: Dictionary) -> bool:
-		return a["class"] == "treasure" and a.get("status", "") == ArtifactManager.WORKING)
+		return a["class"] == "treasure" and a.get("status", "") == ArtifactManager.WORKING \
+				and ArtifactManager.is_offered(a) and a.get("parts", []).is_empty())
 	var seen: Dictionary = {}
 	for i in working.size():
 		var id := artifacts.pick("treasure")

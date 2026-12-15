@@ -9,6 +9,10 @@ const RUN := preload("res://scenes/run.tscn")
 const FIRST_RUN := preload("res://ui/first_run.tscn")
 const INSTALL_PLACE := preload("res://ui/install_place.gd")
 const LOADING := preload("res://ui/loading_screen.gd")
+const UPDATE_FINISH := preload("res://ui/update_finish.gd")
+## Also on the screens between the menu and a run: the last run's battle music
+## would go on over them.
+const MENU_MUSIC := "music/main_menu"
 
 var _screen: Node
 ## Kept across screens, so the player can use the menus while it runs.
@@ -24,6 +28,11 @@ func _ready() -> void:
 		validator.report()
 	if OS.is_debug_build() and AutoplayBot.requested():
 		add_child(AutoplayBot.new())
+		return
+	# A downloaded update installing itself: it neither claims nor reads the save.
+	var finishing := GameUpdates.finish_args()
+	if not finishing.is_empty() and OS.has_feature("template"):
+		_show_update_finish(finishing)
 		return
 	# Before anything reads the settings: claiming reads the save again.
 	var claimed := SaveData.claim_save()
@@ -80,12 +89,28 @@ func _after_install_place() -> void:
 
 # Imports first when the art is missing or out of date, else the main menu.
 func _start() -> void:
+	if ImporterRunner.is_needed() and _take_playtest_art():
+		AssetDB.refresh_roots()
+		AudioDB.refresh_roots()
+		# The theme and cursor were made before the art was there.
+		UIKit.reload()
+		UIKit.apply_cursor()
 	if not ImporterRunner.is_needed():
 		_show_main_menu()
 	elif _start_update():
 		_show_main_menu()
 	else:
 		_show_first_run()
+
+
+## Before an import: a finished playtest's newer art and sound (ArtPack.take_set),
+## so the stable game that ends it needn't import them again. True when taken;
+## an import then runs only if the asset map changed since, on top of them.
+func _take_playtest_art() -> bool:
+	if not PlaytestHandover.enabled or not ArtPack.is_used():
+		return false
+	var playtest := PlaytestHandover.finished_playtest()
+	return not playtest.is_empty() and not ArtPack.take_set(playtest).is_empty()
 
 
 ## After the asset map has changed, imports again from the folder of the last
@@ -119,7 +144,7 @@ func _on_import_failed(error: String) -> void:
 # says; the answer comes in a note.
 func _debug_update_check() -> String:
 	if not UpdateCheck.can_check():
-		return "No https version_url in data/updates.json: nothing to check."
+		return "No https address in data/updates.json: nothing to check."
 	var check := UpdateCheck.new()
 	add_child(check)
 	var tell := func(text: String) -> void:
@@ -139,7 +164,10 @@ func _debug_update_check() -> String:
 # to update: its window, buttons and fonts come from that install's art.
 func _show_install_place() -> void:
 	var existing := GameFolder.find_install([], "") if AssetDB.import_report().is_empty() else ""
-	var art := ArtPack.art_of(existing) if not existing.is_empty() else ""
+	# A first playtest borrows the look of the stable install it goes inside.
+	var first_playtest := GameFolder.playtest and existing.is_empty() and AssetDB.import_report().is_empty()
+	var looks := GameFolder.find_stable("") if first_playtest else existing
+	var art := ArtPack.art_of(looks) if not looks.is_empty() else ""
 	if not art.is_empty():
 		AssetDB.add_stand_in_root(art)
 		UIKit.reload()
@@ -151,6 +179,58 @@ func _show_install_place() -> void:
 	screen.can_install = OS.has_feature("template") and not GameFolder.is_installed()
 	_show(screen)
 	_screen.closed.connect(_after_install_place, CONNECT_DEFERRED)
+
+
+# The newly downloaded build installs itself over the install it was given,
+# in that install's look when its art is there.
+func _show_update_finish(finishing: Dictionary) -> void:
+	var art := ArtPack.art_of(finishing["folder"])
+	if not art.is_empty():
+		AssetDB.add_stand_in_root(art)
+		UIKit.reload()
+	UIKit.apply_cursor()
+	var screen := UPDATE_FINISH.new()
+	screen.folder = finishing["folder"]
+	screen.wait_for = finishing["wait_for"]
+	screen.return_to = finishing["return_to"]
+	add_child(screen)
+
+
+# The update_from_file command: updates this install from a build in Downloads
+# (its file name, or with none the newest of this kind there), as from a
+# download, so the hand-over can be tried without a release.
+func _debug_update_from_file(name := "") -> String:
+	if not GameUpdates.can_update_itself():
+		return "Only an exported game run from its install can update itself."
+	if name.is_empty():
+		var builds: Array = Array(DirAccess.get_files_at(GameUpdates.downloads())).filter(func(file: String) -> bool:
+			return file == GameUpdates.build_name(file.get_basename().get_slice("-", 2)))
+		builds.sort_custom(func(a: String, b: String) -> bool:
+			return GameFolder.version_newer(a.get_basename().get_slice("-", 2), b.get_basename().get_slice("-", 2)))
+		name = builds[0] if not builds.is_empty() else ""
+	var file := GameUpdates.downloads().path_join(name)
+	if name.is_empty() or not FileAccess.file_exists(file):
+		return "No build in Downloads: update_from_file %s" % GameUpdates.build_name("<version>")
+	var copy := GameUpdates.download_path(file.get_file())
+	DirAccess.make_dir_recursive_absolute(copy.get_base_dir())
+	if DirAccess.copy_absolute(file, copy) != OK:
+		return "Could not copy it to %s" % copy
+	var why := GameUpdates.start_finishing(copy)
+	if not why.is_empty():
+		return why
+	get_tree().quit.call_deferred()
+	return "Started %s to finish the update; closing." % copy
+
+
+# The playtest_handover command: where the hand-over from a finished playtest
+# stands (PlaytestHandover.describe); "again" forgets the answers to its offers,
+# so the next main menu asks them again.
+func _debug_playtest_handover(again := "") -> String:
+	if again == "again":
+		GameFolder.set_last_value(PlaytestHandover.SAVE_ASKED_KEY, "")
+		GameFolder.set_last_value(PlaytestHandover.SHORTCUTS_ASKED_KEY, "")
+		GameFolder.set_last_value(PlaytestHandover.REMOVE_ASKED_KEY, "")
+	return PlaytestHandover.describe()
 
 
 # Debug console commands about the install, the save and updates.
@@ -172,6 +252,8 @@ func _register_commands() -> void:
 		return ArtPack.describe() if ArtPack.is_used() else "Not used: this build reads %s" % AssetDB.PROJECT_IMPORTED)
 	DebugConsole.register_command("updates", func() -> String: return GameUpdates.describe())
 	DebugConsole.register_command("update_check", _debug_update_check)
+	DebugConsole.register_command("update_from_file", _debug_update_from_file)
+	DebugConsole.register_command("playtest_handover", _debug_playtest_handover)
 	DebugConsole.register_command("install_screen", func() -> String:
 		_show_install_place()
 		return "Install screen shown; Install works only in the exported game")
@@ -232,6 +314,7 @@ func _show_hero_select() -> void:
 
 # The New Game screen itself.
 func _show_lobby() -> void:
+	AudioDB.play_music(MENU_MUSIC)
 	_show(HERO_SELECT.instantiate())
 	_screen.closed.connect(_show_main_menu, CONNECT_DEFERRED)
 	_screen.begin_requested.connect(_start_run, CONNECT_DEFERRED)
@@ -240,6 +323,7 @@ func _show_lobby() -> void:
 
 # The first New Game's choice of starting Town.
 func _show_town_pick() -> void:
+	AudioDB.play_music(MENU_MUSIC)
 	_show(TOWN_PICK.new())
 	_screen.closed.connect(_show_main_menu, CONNECT_DEFERRED)
 	_screen.town_chosen.connect(_show_hero_pick, CONNECT_DEFERRED)
@@ -248,6 +332,7 @@ func _show_town_pick() -> void:
 # Back goes to the Town pick while the Town isn't saved yet; else to the New
 # Game screen when another Town has a Hero, or the menu. It asks again next time.
 func _show_hero_pick(town_id: String) -> void:
+	AudioDB.play_music(MENU_MUSIC)
 	var screen := HERO_PICK.new()
 	screen.town_id = town_id
 	_show(screen)

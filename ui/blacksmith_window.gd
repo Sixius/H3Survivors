@@ -105,7 +105,7 @@ func _init(close_hint := "Return to the town", hero: Hero = null, most := 1, tit
 		InfoPopup.attach(spot, InfoCards.war_machine.bind(id))
 		slots[id] = spot
 		_add_price(id, Rect2(at + PRICE.position, PRICE.size))
-	_description = _wrapped(DESCRIPTION, &"")
+	_description = _wrapped(DESCRIPTION, &"HommOutlinedLabel")
 	_state = _wrapped(STATE, &"HommOutlinedLabel")
 	status_bar(STATUS)
 	buy_button = image_button("ui/buy", "Buy", BUY, UIText.t("Buy it for this run") if _hero != null else UIText.t("Buy it for your next run"))

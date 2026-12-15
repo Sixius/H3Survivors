@@ -19,13 +19,19 @@ func before_each() -> void:
 
 func after_each() -> void:
 	Tactics.frozen_until = 0.0
+	for town: String in TownRules.town_ids():
+		SaveData.reset_town(town)
 
 
-# A skill at that level.
+# A skill at that level; Ultimate opens the Grail buildings it needs.
 func _give(skill: String, level: int) -> void:
+	if level > Ultimate.BASE_LEVELS:
+		for town: String in TownRules.town_ids():
+			SaveData.add_building(town, TownRules.GRAIL, {})
 	hero.skills.acquire(skill)
-	while hero.skills.level(skill) < level:
-		hero.skills.level_up(skill)
+	while hero.skills.level(skill) < level and hero.skills.level_up(skill):
+		pass
+	assert_eq(hero.skills.level(skill), level, skill)
 
 
 # How many of that many blows did nothing, as a share.
@@ -109,6 +115,128 @@ func test_scholar_never_passes_expert_or_its_spell_level() -> void:
 	assert_string_contains(Scholar.study(hero, 4), "Fireball")
 
 
+func test_ultimate_scholar_asks_which_spell_rises() -> void:
+	_give("scholar", 3)
+	hero.spellbook.acquire("fireball")
+	assert_false(Scholar.asks(hero, 2), "below Ultimate chance decides")
+	_give("scholar", 4)
+	assert_false(Scholar.asks(hero, 1), "Week 1 is the run's start")
+	assert_true(Scholar.asks(hero, 2))
+	var cards: Array = Scholar.request(hero)["choices"]
+	assert_eq(cards.map(func(c: Dictionary) -> String: return c["id"]), ["slow", "fireball"])
+	assert_eq(cards[1]["detail"], "Advanced")
+	assert_string_contains(Scholar.raise(hero, "fireball"), "Fireball rises to Advanced")
+	assert_eq(hero.spellbook.get_spell("slow").level, 1)
+	for id: String in hero.spellbook.ids():
+		if id != "slow":
+			hero.spellbook.remove(id)
+	assert_false(Scholar.asks(hero, 2), "one spell needs no choice")
+
+
+func test_ultimate_scholar_leaves_it_to_chance_once_ticked() -> void:
+	_give("scholar", 4)
+	hero.spellbook.acquire("fireball")
+	hero.spellbook.acquire("haste")
+	var before := _spell_levels()
+	var window := MapObjectWindow.new()
+	window.setup(Scholar.request(hero))
+	add_child_autofree(window)
+	assert_not_null(window.skip_button, "a box to tick")
+	assert_eq(Scholar.request(hero)["skip_text"], "Choose randomly for me")
+	window._armed = true
+	window.skip_button.button_pressed = true
+	window._confirm()
+	assert_true(hero.study_by_chance)
+	assert_string_contains(Scholar.answered(hero, "slow"), "Scholar: ")
+	assert_eq(_spell_levels(), before + 1)
+	assert_false(Scholar.asks(hero, 3), "it isn't asked again")
+	assert_string_contains(Scholar.study(hero, 3), "Scholar: ")
+	assert_eq(_spell_levels(), before + 2)
+	hero.setup(HeroData.find("sandro"))
+	assert_false(hero.study_by_chance, "a new run asks again")
+
+
+# The Hero's spells' levels added up.
+func _spell_levels() -> int:
+	return hero.spellbook.ids().reduce(func(sum: int, id: String) -> int: return sum + hero.spellbook.get_spell(id).level, 0)
+
+
+func test_ultimate_tactics_freezes_the_horde_for_all_of_monday() -> void:
+	var tactics: Tactics = add_child_autofree(Tactics.new())
+	tactics.setup(hero, self, 0.0)
+	_give("tactics", 4)
+	tactics.begin_week(2)
+	assert_almost_eq(Tactics.frozen_until - GameClock.now(), Calendar.day_seconds(), 0.01)
+
+
+func test_ultimate_diplomacy_wins_level_six_of_the_heros_town_only() -> void:
+	_give("diplomacy", 4)
+	var allies: AllyManager = add_child_autofree(AllyManager.new())
+	allies.setup(hero, add_child_autofree(Node2D.new()))
+	var diplomacy: Diplomacy = add_child_autofree(Diplomacy.new())
+	diplomacy.setup(hero, allies)
+	var limits := {}
+	for id: String in [ContentFilter.creatures(hero.town)[0]["id"],
+			ContentFilter.creatures("castle" if hero.town != "castle" else "rampart")[0]["id"]]:
+		var creature: Creature = add_child_autofree(CREATURE.instantiate())
+		creature.setup(id, 10.0, 10.0)
+		creature.set_process(false)
+		limits[id] = diplomacy.level_limit(creature)
+	assert_eq(limits.values(), [6, 5])
+
+
+func test_ultimate_first_aid_heals_a_fifth_of_a_blow_back() -> void:
+	hero.set_process(false)
+	_give("first_aid", 4)
+	hero.stats.add_modifier("test", "hp_regen", "flat", -hero.stats.get_stat("hp_regen"))
+	var taken := hero.take_damage(20.0)
+	assert_gt(taken, 0.0)
+	var low := hero.hp
+	for i in 100:
+		GameClock._elapsed += 0.05
+		hero._process(0.05)
+	assert_almost_eq(hero.hp - low, taken * 0.2, taken * 0.02)
+
+
+func test_only_the_strongest_first_aid_healing_runs() -> void:
+	hero.set_process(false)
+	_give("first_aid", 4)
+	hero.stats.add_modifier("test", "hp_regen", "flat", -hero.stats.get_stat("hp_regen"))
+	hero.hp = hero.max_hp() * 0.1
+	for amounts: Array in [[20.0, 8.0], [8.0, 20.0]]:
+		for amount: float in amounts:
+			hero._start_mend(amount)
+		var low := hero.hp
+		for i in 120:
+			GameClock._elapsed += 0.05
+			hero._process(0.05)
+		assert_almost_eq(hero.hp - low, 20.0 * 0.2, 0.4, "the weaker blow's healing adds nothing")
+
+
+func test_ultimate_armorer_doubles_the_moment_after_a_blow() -> void:
+	var moment := float(JsonFile.feel("hero_hit")["invulnerable_seconds"])
+	for level: int in [3, 4]:
+		_give("armorer", level)
+		hero.set("_safe_until", 0.0)
+		assert_gt(hero.take_damage(5.0, true), 0.0)
+		var start := GameClock.now()
+		var safe := moment * (2.0 if level == 4 else 1.0)
+		GameClock._elapsed = start + safe - 0.02
+		assert_eq(hero.take_damage(5.0, true), 0.0, "still safe")
+		GameClock._elapsed = start + safe + 0.02
+		assert_gt(hero.take_damage(5.0, true), 0.0, "struck again")
+	var said := SkillManager.level_text(SkillManager.find("armorer"), 4)
+	assert_string_contains(said, "%s seconds, not %s" % [moment * 2.0, moment])
+
+
+func test_logistics_speeds_creatures_by_half_and_ultimate_mysticism_cuts_costs() -> void:
+	_give("logistics", 4)
+	assert_almost_eq(hero.stats.get_stat("ally_speed_mult"), 1.2, 0.001)
+	var plain := hero.spellbook.get_spell("slow").mana_cost()
+	_give("mysticism", 4)
+	assert_almost_eq(hero.spellbook.get_spell("slow").mana_cost(), plain * 0.9, 0.001)
+
+
 func test_tactics_freezes_the_horde_from_week_two() -> void:
 	var tactics: Tactics = add_child_autofree(Tactics.new())
 	tactics.setup(hero, self, 0.0)
@@ -172,7 +300,7 @@ func test_a_scroll_with_nothing_to_cast_gives_experience() -> void:
 	assert_string_contains(scrolls.read(), "Experience")
 
 
-func test_the_ballista_rides_only_with_artillery_and_doubles_its_damage() -> void:
+func test_the_ballista_rides_only_with_artillery() -> void:
 	var ballista: Ballista = add_child_autofree(Ballista.new())
 	ballista.setup(hero)
 	assert_false(ballista.is_present())
@@ -182,8 +310,6 @@ func test_the_ballista_rides_only_with_artillery_and_doubles_its_damage() -> voi
 	var attack := hero.stats.get_stat("attack")
 	var expected := 2.0 * (attack + 1.0) * AllyManager.damage_bonus(float(rules["attack"]) + attack - 5.0)
 	assert_almost_eq(ballista.damage_against(5.0, 2), expected, 0.001)
-	_give("artillery", 3)
-	assert_eq(hero.stats.get_stat("double_damage_chance"), 1.0)
 
 
 func test_the_ballista_fires_straight_waves_by_level() -> void:
@@ -231,6 +357,27 @@ func test_a_shooter_run_into_strikes_by_contact() -> void:
 	var hp := hero.hp
 	archer.behavior.update(archer, 0.016)
 	assert_lt(hero.hp, hp, "touching the Hero, a shooter hurts them too")
+
+
+func test_ultimate_offense_strikes_back_at_a_blow_that_lands() -> void:
+	var offense: Dictionary = SkillManager.find("offense")
+	assert_true(offense["levels"][3].any(func(e: Dictionary) -> bool: return e["stat"] == "contact_counter"),
+			"Ultimate Offense's own stat")
+	var pikeman: Creature = add_child_autofree(CREATURE.instantiate())
+	var raw: Dictionary = ContentFilter.creatures("castle").filter(
+			func(c: Dictionary) -> bool: return c["id"] == "pikeman")[0]
+	pikeman.launch(EnemyFactory.create(raw), hero, null)
+	pikeman.set_process(false)
+	var full := pikeman.hp
+	hero.take_damage(1.0, true, false, "", pikeman)
+	assert_eq(pikeman.hp, full, "without the stat nothing strikes back")
+	hero.stats.add_modifier("test", "contact_counter", "flat", 2.0)
+	hero.set("_safe_until", 0.0)
+	var attack := hero.stats.get_stat("attack")
+	var expected := maxf(2.0 * (attack + 1.0) * AllyManager.damage_bonus(attack - pikeman.defense_now()), 1.0)
+	hero.take_damage(1.0, true, false, "", pikeman)
+	assert_lt(pikeman.hp, full, "a blow that lands is struck back")
+	assert_gte(pikeman.hp, full - expected - 0.001, "at most 2 x (Attack + 1), by Attack against Defense")
 
 
 func test_the_ballistas_bar_fills_until_the_next_volley() -> void:
@@ -289,8 +436,8 @@ func test_diplomacy_doubles_the_chance_for_the_heros_town_and_spares_strong_ones
 	own.launch(EnemyFactory.create(ContentFilter.creatures("necropolis")[0]), hero, null)
 	var other: Creature = add_child_autofree(CREATURE.instantiate())
 	other.launch(EnemyFactory.create(ContentFilter.creatures("castle")[0]), hero, null)
-	assert_almost_eq(diplomacy.chance_for(own), 0.1, 0.0001)
-	assert_almost_eq(diplomacy.chance_for(other), 0.05, 0.0001)
+	assert_almost_eq(diplomacy.chance_for(own), 0.2, 0.0001)
+	assert_almost_eq(diplomacy.chance_for(other), 0.1, 0.0001)
 	assert_true(diplomacy.may_join(other, 2))
 	other.level = 3
 	assert_false(diplomacy.may_join(other, 2))
@@ -334,6 +481,18 @@ func test_expert_necromancy_raises_three_times_basic() -> void:
 	var basic := necromancy.owed_for("angel", [])
 	_give("necromancy", 3)
 	assert_almost_eq(necromancy.owed_for("angel", []), basic * 3.0, 0.0001)
+
+
+func test_necromancy_heals_from_the_living_only() -> void:
+	var necromancy := _necromancy()
+	var heal_scale: float = JsonFile.load_field("res://data/balance.json", "skills")["necromancy"]["heal_scale"]
+	assert_gt(heal_scale, 0.0)
+	# A Pikeman has 10 Hit Points; Sandro starts at Basic, 10%.
+	assert_almost_eq(necromancy.heal_for("pikeman", []), 10.0 * 0.1 * heal_scale, 0.0001)
+	assert_eq(necromancy.heal_for("zombie", ["undead"]), 0.0, "undead")
+	assert_eq(necromancy.heal_for("iron_golem", ["non_living"]), 0.0, "non-living")
+	assert_almost_eq(necromancy.heal_for("pikeman", []) * necromancy.hp_per_healed() / 10.0, 1.0, 0.0001)
+	assert_string_contains(necromancy.tally_text(), "Heals you 1 Hit Point for every")
 
 
 func test_raised_skeletons_join_at_dawn_and_the_rest_waits() -> void:
@@ -507,9 +666,8 @@ func test_the_blacksmiths_ballista_rides_without_artillery_but_fires_less() -> v
 	assert_true(ballista.fire())
 	GameClock._elapsed += 5.0
 	ballista._process(0.0)
-	# One bolt against Basic Artillery's two, and never double damage.
+	# One bolt against Basic Artillery's two.
 	assert_eq(ballista.bolts_flying(), 1)
-	assert_eq(hero.stats.get_stat("double_damage_chance"), 0.0)
 
 
 func test_the_first_aid_tent_and_ammo_cart_add_their_stats_for_the_run() -> void:
@@ -801,3 +959,170 @@ func test_intelligence_raises_the_capture_rate() -> void:
 	assert_almost_eq(hero.stats.get_stat("interact_speed"), 1.25, 0.0001)
 	_give("intelligence", 3)
 	assert_almost_eq(hero.stats.get_stat("interact_speed"), 1.75, 0.0001, "Expert: +75%")
+
+
+
+func test_ultimate_intelligence_captures_at_once() -> void:
+	var ultimate: Array = SkillManager.find("intelligence")["levels"][3]
+	assert_gte(1.0 + float(ultimate[0]["value"]), 100.0, "a flag rises at a hundred times its speed or more")
+
+
+func test_diplomacy_wins_twice_as_many_creatures() -> void:
+	_give("diplomacy", 1)
+	assert_almost_eq(hero.stats.get_stat("join_chance"), 0.1, 0.0001, "Basic: 10%")
+	_give("diplomacy", 3)
+	assert_almost_eq(hero.stats.get_stat("join_chance"), 0.3, 0.0001, "Expert: 30%")
+
+
+func test_from_four_morale_and_luck_some_wins_count_double_or_triple() -> void:
+	var rules := MoraleLuck.rules()
+	assert_eq(MoraleLuck.share("double_share", 3) + MoraleLuck.share("triple_share", 3), 0.0, "never below multi_from")
+	assert_eq(MoraleLuck.share("triple_share", 4), float(rules["triple_share"][0]))
+	assert_eq(MoraleLuck.share("triple_share", 50), float(rules["triple_share"][-1]), "the last holds")
+	for points: int in [3, 4, 7, 50]:
+		var won := [0, 0, 0, 0]
+		var rolls := 24000
+		for i in rolls:
+			won[MoraleLuck.wins("good_luck", points, float(i) / rolls)] += 1
+		var chance := minf(points, 24) / 24.0
+		assert_almost_eq(1.0 - float(won[0]) / rolls, chance, 0.001, "the chance to win is the same as ever")
+		assert_almost_eq(float(won[2]) / rolls, chance * MoraleLuck.share("double_share", points), 0.001)
+		assert_almost_eq(float(won[3]) / rolls, chance * MoraleLuck.share("triple_share", points), 0.001)
+	assert_eq(MoraleLuck.morale_roll(4, 0.0), 3, "three strikes more")
+	assert_eq(MoraleLuck.morale_roll(3, 0.0), 1)
+	assert_eq(MoraleLuck.luck_mult(4, 0.0), float(rules["triple_luck_mult"]))
+	assert_eq(MoraleLuck.luck_mult(4, 1.0 / 24.0), float(rules["double_luck_mult"]))
+	assert_eq(MoraleLuck.luck_mult(4, 3.9 / 24.0), float(rules["lucky_mult"]))
+
+
+func test_the_luck_and_leadership_texts_give_the_real_chances() -> void:
+	for skill: Array in [["luck", "luck"], ["leadership", "morale"]]:
+		for level in range(1, 5):
+			var text := SkillManager.level_text(SkillManager.find(skill[0]), level)
+			for line: String in InfoCards._win_lines(skill[1], MoraleLuck.chance(skill[1], level), level):
+				assert_string_contains(text, line)
+
+
+func test_more_morale_or_luck_is_always_worth_more() -> void:
+	var before := 0.0
+	for points in range(1, 25):
+		var won := 0.0
+		for i in 2400:
+			won += MoraleLuck.luck_mult(points, i / 2400.0) - 1.0
+		assert_gt(won, before, "+%d" % points)
+		before = won
+
+
+func test_an_extra_strike_goes_to_another_enemy_once_its_own_fell() -> void:
+	var allies: AllyManager = add_child_autofree(AllyManager.new())
+	allies.setup(hero, add_child_autofree(Node2D.new()))
+	allies.add("skeleton")
+	var ally := allies.in_tier(1)
+	ally.set_process(false)
+	var enemies: Array[Creature] = []
+	for i in 2:
+		var enemy: Creature = add_child_autofree(CREATURE.instantiate())
+		enemy.launch(EnemyFactory.create(ContentFilter.creatures("castle")[6], "boss"), hero, null)
+		enemy.set_process(false)
+		enemy.move_to(ally.position + Vector2(4.0 * i, 0.0))
+		enemies.append(enemy)
+	for i in 2:
+		ally._follow_ups.append({"at": 0.0 if i == 0 else INF, "enemy": enemies[0], "double": false, "gap": 0.0, "or_another": true})
+	enemies[0].hp = 0.0
+	enemies[0].take_damage(1.0)
+	assert_false(AllyTargeting.alive(enemies[0]))
+	var hp := enemies[1].hp
+	ally._strike_follow_ups()
+	assert_eq(ally._follow_ups[0]["enemy"], enemies[1], "the strike after it stays on the new one")
+	ally._land_blow()
+	assert_lt(enemies[1].hp, hp, "the extra strike landed on the other")
+
+
+func test_a_blow_tells_how_much_the_armour_blocked() -> void:
+	watch_signals(hero)
+	hero.take_damage(10.0, true, false, "", null, false, hero.stats.get_stat("defense") + 1.0)
+	assert_signal_not_emitted(hero, "blocked", "an attacker above the Hero's Defense isn't blocked")
+	hero._safe_until = 0.0
+	hero.hp = hero.max_hp()
+	hero.stats.add_modifier("test", "defense", "flat", 40.0)
+	var taken := hero.take_damage(10.0, true, false, "", null, false, 0.0)
+	assert_signal_emitted(hero, "blocked")
+	var sent: Array = get_signal_parameters(hero, "blocked")
+	assert_almost_eq(float(sent[0]) + taken, 10.0, 0.001, "blocked and taken make the whole blow")
+	assert_eq(sent[1], 10.0)
+
+
+func test_only_a_well_blocked_blow_is_shown_and_the_option_hides_it() -> void:
+	var feel: FeelEffects = add_child_autofree(FeelEffects.new())
+	feel.setup(hero)
+	feel.set_process(false)
+	var rules: Dictionary = feel._rules["hero_block"]
+	var most := 100.0 * float(rules["share"])
+	feel._on_hero_blocked(most - 1.0, 100.0)
+	assert_eq(feel._shown_numbers.size(), 0, "too small a part of it")
+	feel._on_hero_blocked(float(rules["least"]) - 0.5, float(rules["least"]))
+	assert_eq(feel._shown_numbers.size(), 0, "too few Hit Points")
+	Settings.blocked_hits_shown = false
+	feel._on_hero_blocked(most + 1.0, 100.0)
+	assert_eq(feel._shown_numbers.size(), 0, "switched off")
+	Settings.blocked_hits_shown = true
+	feel._on_hero_blocked(most + 1.0, 100.0)
+	feel._on_hero_blocked(most + 1.0, 100.0)
+	assert_eq(feel._shown_numbers.size(), 1, "one at a time")
+
+
+func test_meteor_shower_leans_to_the_thickest_crowd() -> void:
+	hero.spellbook.acquire("meteor_shower")
+	var meteor := hero.spellbook.get_spell("meteor_shower")
+	for at: Vector2 in [Vector2(200, 0), Vector2(205, 5), Vector2(195, 5), Vector2(200, 10),
+			Vector2(-200, 0), Vector2(0, 220), Vector2(0, -220), Vector2(-150, 150)]:
+		var creature: Creature = add_child_autofree(CREATURE.instantiate())
+		creature.launch(EnemyFactory.create(_raw("pikeman")), hero, null)
+		creature.set_process(false)
+		creature.position = hero.position + at
+	for creature in SpatialGrid.all():
+		SpatialGrid.update(creature)
+	var targets := SpatialGrid.in_radius(hero.position, 270.0)
+	assert_eq(targets.size(), 8)
+	var crowd := 0
+	for i in 1000:
+		if meteor._aim(targets).x > hero.position.x + 100.0:
+			crowd += 1
+	# Half the creatures stand in the crowd: a random pick lands there half the time.
+	assert_between(crowd, 820, 930, "1 - 0.5^3 of the time with three picks")
+
+
+func test_archery_does_not_help_war_machines() -> void:
+	var plain := WarMachines.shot_damage(hero, 10.0, 5.0, 3)
+	_give("archery", 3)
+	assert_eq(WarMachines.shot_damage(hero, 10.0, 5.0, 3), plain, "a Ballista gains nothing")
+	assert_gt(WarMachines.shot_damage(hero, 10.0, 5.0, 3, true), plain, "archers on a tower do")
+	hero.stats.add_modifier("test_bow", "ranged_damage_mult", "percent", 0.15)
+	assert_almost_eq(WarMachines.shot_damage(hero, 10.0, 5.0, 3), plain * 1.15, 0.01, "a worn bow still helps a war machine")
+
+
+func test_ultimate_archery_chains_a_shot_once_without_its_cloud() -> void:
+	var archery: Dictionary = SkillManager.find("archery")
+	assert_true(archery["levels"][3].any(func(e: Dictionary) -> bool: return e["stat"] == "shot_chain"))
+	var manager: AllyManager = add_child_autofree(AllyManager.new())
+	manager.setup(hero, add_child_autofree(Node2D.new()))
+	manager.set_process(false)
+	manager.add("lich")
+	var lich := manager.army_ally("lich")
+	lich.set_process(false)
+	var enemies: Array[Creature] = []
+	# The second stands outside the cloud, the third near the second.
+	for x: float in [100.0, 220.0, 250.0]:
+		var enemy: Creature = add_child_autofree(CREATURE.instantiate())
+		enemy.setup("pikeman", 100000.0, 10.0)
+		enemy.set_process(false)
+		enemy.move_to(hero.position + Vector2(x, 0.0))
+		enemies.append(enemy)
+	hero.stats.add_modifier("test", "shot_chain", "flat", 10.0)
+	hero.stats.add_modifier("test", "attack", "flat", 1.0)
+	manager.shoot(hero.position, enemies[0], 50.0, lich, 11)
+	for i in 400:
+		manager._process(1.0 / 60.0)
+	assert_lt(enemies[0].hp, 100000.0, "the shot hits")
+	assert_lt(enemies[1].hp, 100000.0, "and flies on to the nearest other enemy")
+	assert_eq(enemies[2].hp, 100000.0, "once only, and the second hit has no cloud")

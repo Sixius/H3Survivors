@@ -1,6 +1,6 @@
 {
   "_meta": {
-    "sources": "VCMI (a development reference): the glow of lava and water (0.18 s), tile_frames, edge_frames, sand_edge_frames and dirt_edge_frames (config/terrainViewPatterns.json), the decorated share 0.24, the minimap's colours (config/terrains.json, Graphics.cpp) and its area (HoMM3's 144x144 at 630,26); the Lich's death cloud SP04_.DEF and DEATHCLD.wav (config/spells/ability.json). frame_angles: CRANIM.TXT. The Magog's burst: C13SPF.DEF. confetti_colors: HoMM3's player colours and gold.",
+    "sources": "VCMI (a development reference): the glow of lava and water (0.18 s), tile_frames, edge_frames, sand_edge_frames and dirt_edge_frames (config/terrainViewPatterns.json), the decorated share 0.24, the minimap's colours (config/terrains.json, Graphics.cpp) and its area (HoMM3's 144x144 at 630,26); the Lich's death cloud SP04_.DEF and DEATHCLD.wav (config/spells/ability.json). frame_angles: CRANIM.TXT. The Magog's burst: C13SPF.DEF. confetti_colors: HoMM3's player colours and gold. field_lean, field_lean_long and shot_slants: measured from HoMM3's art (C15SPE*.DEF, C20SPX0-4.DEF, C08SPW0-4.DEF), as VCMI picks among them (config/spells, BattleAnimationClasses.cpp).",
     "design": "The effects themselves, as designed (their numbers made up unless named here): outlines by elite, blue for the Weeks' mighty creatures; the Hero's and the dwellings' bars; the Victory and Defeat slow-downs, and their lengths (Defeat 2.05 s, Victory 1.85 s); the Prison show (1-3 Heroes, the rider off to the left, Magic Arrow's burst for the extra cells); attack_spin (chance 0.2, once in 0.3 s); popup_input_guard; immune_text at scale 2; the Gog's and Magog's lobbed fireballs; the Mage's zigzag; the Cyclops' spin; the Lich's death cloud; guest_color blue; stat_change and spell_upgrade; the Shield and Cure lifts; Chain Lightning's leap_gap 0.09-0.15; the Secondary Hero riding beside the Hero; Gold, resources and artifacts on the screen flying into the Hero as the run is won, Experience left.",
     "made_up": "Every other number.",
     "history": "Why a number is what it is: git log of this file."
@@ -30,6 +30,8 @@
     "view_dash": 2
   },
   "immune_text": {"text": "Immune", "every": 1.0, "seconds": 1.2, "rise": 24, "height": 56, "color": "7fe4ff", "scale": 2},
+  "hero_effect_text": {"seconds": 1.4, "rise": 28, "height": 64, "color": "c8ff7a", "scale": 2, "tint": "c9e89a"},
+  "hero_block": {"share": 0.5, "least": 4, "every": 0.6, "sound": "sfx/creature/crusader/defend", "seconds": 0.9, "rise": 22, "height": 30, "aside": 46, "color": "a9bfd6", "scale": 1},
   "damage_numbers": {"enabled": true, "seconds": 0.7, "rise": 30, "height": 44, "spread": 12, "color": "ffe45a", "hero_color": "ff6050", "max": 60,
     "scale": 1.5, "pop": 1.6, "pop_seconds": 0.12},
   "turning": {"hold_seconds": 0.4, "hero_hold_seconds": 0.0, "min_sideways": 0.25, "settle_seconds": 0.15, "dead_zone": 8},
@@ -38,7 +40,7 @@
   "spell_upgrade": {"text": "Upgraded", "seconds": 1.8, "rise": 30, "height": 64, "color": "ffe680", "icon_scale": 0.5},
   "creature_flash": {"seconds": 0.08, "color": "ffffffb8"},
   "death_effect": {"seconds": 0.35, "color": "f4ead0", "count": 10, "radius": 34, "dot": 4, "height": 16, "max": 60},
-  "hero_hit": {"flash_seconds": 0.12, "color": "ff3020c0", "invulnerable_seconds": 0.3},
+  "hero_hit": {"flash_seconds": 0.12, "color": "ff3020c0", "invulnerable_seconds": 0.3, "shot_invulnerable_seconds": 0.3},
   "experience_pop": {"seconds": 0.2, "color": "90d8ff", "count": 6, "radius": 16, "dot": 3, "height": 24, "max": 12},
   "camera_shake": {"seconds": 0.2, "intensity": 4, "speed": 40},
   "loading": {"min_seconds": 0.5},
@@ -49,6 +51,8 @@
   "hero_death": {"seconds": 2.05, "time_scale": 0.2, "zoom": 1.8, "tint": [1.0, 0.4, 0.4]},
   "hero_victory": {"seconds": 1.85, "time_scale": 0.3, "zoom": 1.6, "tint": [1.0, 0.92, 0.55], "sweep_seconds": 0.9, "sweep_hold": 0.9, "sweep_margin": 0},
   "popup_input_guard": {"seconds": 0.25},
+  "cursor_scale": {"normal": 1.0, "large": 1.5, "huge": 2.0},
+  "all_around_ring": {"creatures": ["psychic_elemental", "magic_elemental"], "seconds": 0.3, "color": "d8c4ffc0", "count": 18, "dot": 3, "height": 6, "max": 12},
   "attack_spin": {"creatures": ["master_gremlin"], "groups": ["shoot"], "seconds": 0.3, "turns": 1, "chance": 0.2},
   "grail_puzzle": {"cross_min": 0.05, "cross_max": 0.2, "seer_size": [400, 220]},
   "grail_dig": {"ring_radius": 20, "ring_lift": 12, "ring_color": "ffd95a", "ring_back": "00000080", "hole_color": "2a1e14c0", "stillness": 1.0,
@@ -61,7 +65,8 @@
     "wind_trail": {"seconds": 0.3, "width": 9, "color": "e8f4ff", "alpha": 0.4, "min_wind": 0.05},
     "tactics": {"tint": "b4b4c4", "outline": "e8f0ff", "outline_width": 1, "below": 64},
     "white_flag": {"seconds": 1.0, "height": 34, "size": 10},
-    "morale_luck": {"max": 4, "height": 30}
+    "morale_luck": {"max": 4, "height": 30, "rise": 24, "delay": 0.14, "colors": ["59a6ff", "ff3329"],
+      "sparks": {"good_morale": {"white": -42, "all": -20}, "good_luck": {"white": -14, "all": -8}}}
   },
   "world_bars": {
     "ballista": {"width": 26, "height": 2, "below": 3, "fill": "e8c050", "back": "201810", "border": "000000", "z_index": 3},
@@ -84,7 +89,7 @@
       "mini_boss": {"color": "3c8cff"}
     }
   },
-  "ally_marker": {"width": 2.4, "height": 1.2, "color": "6eff8c", "guest_color": "6eaaff"},
+  "ally_marker": {"width": 2.4, "height": 1.2, "color": "6eff8c", "guest_color": "6eaaff", "given_up_alpha": 0.35},
   "stack_count": {"gap": 1, "z_index": 2, "tint": "b478f0", "color": "ffffff", "enemy_tint": "e85050", "enemy_below": 0.3},
   "shots": {
     "width": 18,
@@ -235,6 +240,7 @@
     "hero_animation_alpha": 0.65,
     "stack_hit_alphas": {"prayer": 0.55},
     "projectile_width": 5.0,
+    "shot_slants": {"magic_arrow": [0.6, 15.4, 33.5, 55.4, 82.4], "ice_bolt": [-0.5, 15.6, 33.6, 55.4, 82.6]},
     "projectile_gap": 22,
     "orbit_width": 1.5,
     "blast_width": 2.2,
@@ -242,9 +248,15 @@
     "burn_fade": 0.35,
     "ring_width": 2.2,
     "beam_width": 4.0,
-    "patch_width": 2.2, "sand_width": 3.2,
+    "patch_width": 2.2, "field_lean": 19, "field_lean_long": 1.1, "sand_width": 3.2,
     "chain_ray": { "outer": "#6fa8ff", "core": "#ffffff", "width": 3.0, "first_scale": 0.7, "jag": 9, "flicker": 0.05,
       "sparks": 3, "spark_length": 26, "leap_gap": 0.32 },
+    "sweep_ray": { "piece": 58, "gap": 18 },
+    "waves": {
+      "death_ripple": { "copies": 1, "alpha": 0.7, "fade_from": 0.7 },
+      "destroy_undead": { "copies": 10, "size": 50, "alpha": 0.6, "fade_from": 0.75 }
+    },
+    "strike_fades": { "titans_lightning_bolt": 0.7 },
     "berserk_tint": "#ff9a8a"
   }
 }

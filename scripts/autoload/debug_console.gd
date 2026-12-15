@@ -250,6 +250,11 @@ func _register_builtins() -> void:
 		Settings.minimap_seer_area = not Settings.minimap_seer_area
 		return "Seer's treasure area on the minimap %s" % ("on" if Settings.minimap_seer_area else "off"))
 	register_command("spell_bans", _spell_bans_command)
+	register_command("cursor_size", func(size: String) -> String:
+		if not size in Settings.CURSOR_SIZES:
+			return "cursor_size: one of %s" % ", ".join(Settings.CURSOR_SIZES)
+		Settings.cursor_size = size
+		return "mouse pointer %s" % size)
 	register_command("damage_numbers", func() -> String:
 		Settings.damage_numbers = not Settings.damage_numbers
 		return "damage numbers %s" % ("on" if Settings.damage_numbers else "off"))
@@ -262,6 +267,12 @@ func _register_builtins() -> void:
 	register_command("focus_pause", func() -> String:
 		Settings.pause_on_focus_loss = not Settings.pause_on_focus_loss
 		return "pause when the window loses focus %s" % ("on" if Settings.pause_on_focus_loss else "off"))
+	register_command("class_odds", func() -> String:
+		Settings.class_odds_all_levels = not Settings.class_odds_all_levels
+		return "class odds up to level 9 at every level %s" % ("on" if Settings.class_odds_all_levels else "off"))
+	register_command("focus_mute", func() -> String:
+		Settings.mute_on_focus_loss = not Settings.mute_on_focus_loss
+		return "mute when the window loses focus %s" % ("on" if Settings.mute_on_focus_loss else "off"))
 	register_command("screen", func(mode: String) -> String:
 		if not mode in Settings.SCREEN_MODES:
 			return "choose one of: " + ", ".join(Settings.SCREEN_MODES)
@@ -283,8 +294,9 @@ func _register_builtins() -> void:
 	register_command("impossible_plus", func(tier: String) -> String:
 		if not tier.is_valid_int():
 			return "usage: impossible_plus <0-%d>" % Settings.impossible_plus_max()
-		# Unlocks it, as a Victory on Impossible would.
+		# Unlocks it, and every tier up to the one asked, as Victories would.
 		SaveData.add_difficulty_won("impossible")
+		SaveData.add_plus_won("debug", maxi(tier.to_int() - 1, 0))
 		SaveData.save()
 		Settings.difficulty = "impossible"
 		Settings.impossible_plus = tier.to_int()
@@ -340,6 +352,16 @@ func _register_builtins() -> void:
 		TownRules.show_unused = not TownRules.show_unused
 		return "unused buildings on the Town screen: %s (open a Town to see them)" % (
 				"on" if TownRules.show_unused else "off"))
+	# The buildings held back from the game (buildings.json unused, with a cost)
+	# count as the Town's own until the game closes: in the Town Hall, to build,
+	# and giving what they give in a run.
+	register_command("town_held_back", func() -> String:
+		TownRules.use_held_back = not TownRules.use_held_back
+		var names: Array = []
+		for town_id: String in TownRules.town_ids():
+			for entry: Dictionary in TownRules.held_back(town_id):
+				names.append("%s (%s)" % [entry["name"], town_id])
+		return "held-back buildings: %s\n%s" % ["on" if TownRules.use_held_back else "off", ", ".join(names)])
 	register_command("ultimate", func() -> String:
 		var lines: Array[String] = ["Grail buildings: %d" % Ultimate.grail_buildings()]
 		var open: Array = Ultimate.unlocked().map(func(entry: Dictionary) -> String: return entry["id"])

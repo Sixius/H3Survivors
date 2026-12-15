@@ -76,7 +76,7 @@ var _rules: Dictionary = {}
 ## Settings.castle_courtyard is on; null without its art.
 var _courtyard: Texture2D
 ## The dwellings standing in the courtyard, by creature level.
-var _dwellings: Dictionary[int, Sprite2D] = {}
+var _dwellings: Dictionary[int, AnimatedSprite2D] = {}
 ## Where defenders come out of each, on the map, by creature level.
 var _dwelling_doors: Dictionary[int, Vector2] = {}
 ## The bar under each, filling until its next defender, by creature level.
@@ -224,12 +224,17 @@ func raise_dwellings(top := 0) -> void:
 		# own mirrored picture, whose flag still flies to the left.
 		var flipped := level in (settings.get("flipped", []) as Array).map(func(each: Variant) -> int: return int(each))
 		var whole_flip := flipped and not AssetDB.has_texture(art_id + "_mirrored")
-		var art := AssetDB.get_texture(art_id + "_mirrored" if flipped and not whole_flip else art_id)
+		var shown := art_id + "_mirrored" if flipped and not whole_flip else art_id
+		var art := AssetDB.get_texture(shown)
 		# Sorted with the walls and units by its picture's bottom edge.
 		var foot := float(spots[level - 1][1]) + art.get_height()
-		var sprite := Sprite2D.new()
-		sprite.texture = art
+		# Moving as on HoMM3's map where it does there; each a frame further on,
+		# so they don't move in step.
+		var sprite := AnimatedSprite2D.new()
+		sprite.sprite_frames = AssetDB.get_frames(shown)
 		sprite.centered = false
+		sprite.play("idle")
+		sprite.frame = level % maxi(sprite.sprite_frames.get_frame_count("idle"), 1)
 		sprite.flip_h = whole_flip
 		sprite.scale = Vector2.ONE * _scale
 		sprite.position = _map.siege_point(Vector2(spots[level - 1][0], foot))

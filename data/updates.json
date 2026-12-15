@@ -1,9 +1,12 @@
 {
   "_meta": {
-    "design": "version_url: GitHub's latest release of the game's repo (Sixius/H3Survivors).",
-    "made_up": "timeout_sec.",
+    "design": "version_url: GitHub's latest release of the game's repo (Sixius/H3Survivors); playtest_url: the same repo's newest releases, pre-releases among them.",
+    "made_up": "timeout_sec, download_timeout_sec, finish_wait_sec.",
     "history": "Why a number is what it is: git log of this file."
   },
   "version_url": "https://api.github.com/repos/Sixius/H3Survivors/releases/latest",
-  "timeout_sec": 5
+  "playtest_url": "https://api.github.com/repos/Sixius/H3Survivors/releases?per_page=30",
+  "timeout_sec": 5,
+  "download_timeout_sec": 1800,
+  "finish_wait_sec": 30
 }

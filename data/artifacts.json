@@ -1,8 +1,8 @@
 {
   "_meta": {
     "sources": "Names, costs, classes, slots, primary-skill bonuses and combination parts: ARTRAITS.TXT and HoMM3's rules. Ironfist of the Ogre's and Diplomat's Suit's parts follow Horn of the Abyss.",
-    "design": "Gold per Day 5/10/15; rare resources 1 a Week (HoMM3: a Day); Eagle Eye artifacts +1/2/3 points of scroll chance, only with Eagle Eye; Speed artifacts give allies HoMM3's Speed points; Necromancy artifacts only with the skill; school orbs +20% spell damage of their school (HoMM3: +50%); Ironfist of the Ogre planned until Counterstrike is built.",
-    "made_up": "Every effect size that isn't a primary skill: luck, morale, Necromancy, Archery, magic resistance, riding speed, mana, pickup range, the combination artifacts' extras, Diplomat's Suit's +6.",
+    "design": "Gold per Day 5/10/15; rare resources 1 a Week (HoMM3: a Day); Eagle Eye artifacts +1/2/3 points of scroll chance, only with Eagle Eye; Speed artifacts give allies HoMM3's Speed points; Necromancy artifacts only with the skill; school orbs +20% spell damage of their school (HoMM3: +50%); Ironfist of the Ogre built with Counterstrike (2026-12-09): its four spells are in the Spellbook at Expert while it is worn and cost mana as any other (Horn of the Abyss casts them free as a battle starts). The Tomes cast instead of teaching (2026-12-09): one spell of the school that the Hero doesn't know, for no mana, at the level of the Hero's skill in that school.",
+    "made_up": "Every effect size that isn't a primary skill: luck, morale, Necromancy, Archery, magic resistance, riding speed, mana, pickup range, the combination artifacts' extras, Diplomat's Suit's +6. The Tomes' every_days and linger.",
     "history": "Why a number is what it is: git log of this file."
   },
   "slots": {"head": 1, "shoulders": 1, "neck": 1, "right_hand": 1, "left_hand": 1, "torso": 1, "ring": 2, "feet": 1, "misc": 5},
@@ -89,10 +89,10 @@
     {"id": "recanters_cloak", "name": "Recanter's Cloak", "slot": "shoulders", "class": "major", "cost": 8000, "status": "planned"},
     {"id": "spirit_of_oppression", "name": "Spirit of Oppression", "slot": "misc", "class": "treasure", "cost": 2000, "status": "planned"},
     {"id": "hourglass_of_the_evil_hour", "name": "Hourglass of the Evil Hour", "slot": "misc", "class": "treasure", "cost": 2000, "status": "planned"},
-    {"id": "tome_of_fire_magic", "name": "Tome of Fire Magic", "slot": "misc", "class": "relic", "cost": 20000, "status": "planned"},
-    {"id": "tome_of_air_magic", "name": "Tome of Air Magic", "slot": "misc", "class": "relic", "cost": 20000, "status": "planned"},
-    {"id": "tome_of_water_magic", "name": "Tome of Water Magic", "slot": "misc", "class": "relic", "cost": 20000, "status": "planned"},
-    {"id": "tome_of_earth_magic", "name": "Tome of Earth Magic", "slot": "misc", "class": "relic", "cost": 20000, "status": "planned"},
+    {"id": "tome_of_fire_magic", "name": "Tome of Fire Magic", "slot": "misc", "class": "relic", "cost": 20000, "casts": {"school": "fire", "every_days": 2, "linger": 1.0}, "status": "working"},
+    {"id": "tome_of_air_magic", "name": "Tome of Air Magic", "slot": "misc", "class": "relic", "cost": 20000, "casts": {"school": "air", "every_days": 2, "linger": 1.0}, "status": "working"},
+    {"id": "tome_of_water_magic", "name": "Tome of Water Magic", "slot": "misc", "class": "relic", "cost": 20000, "casts": {"school": "water", "every_days": 2, "linger": 1.0}, "status": "working"},
+    {"id": "tome_of_earth_magic", "name": "Tome of Earth Magic", "slot": "misc", "class": "relic", "cost": 20000, "casts": {"school": "earth", "every_days": 2, "linger": 1.0}, "status": "working"},
     {"id": "boots_of_levitation", "name": "Boots of Levitation", "slot": "feet", "class": "relic", "cost": 10000, "effects": [{"stat": "scenery_cut", "kind": "flat", "value": 0.5}], "status": "working"},
     {"id": "golden_bow", "name": "Golden Bow", "slot": "misc", "class": "major", "cost": 8000, "effects": [{"stat": "ally_range_mult", "kind": "percent", "value": 0.25}], "status": "working"},
     {"id": "sphere_of_permanence", "name": "Sphere of Permanence", "slot": "misc", "class": "major", "cost": 7500, "status": "planned"},
@@ -138,13 +138,13 @@
     {"id": "armor_of_the_damned", "name": "Armor of the Damned", "slot": "torso", "class": "relic", "parts": ["blackshard_of_the_dead_knight", "shield_of_the_yawning_dead", "skull_helmet", "rib_cage"], "status": "working"},
     {"id": "statue_of_legion", "name": "Statue of Legion", "slot": "misc", "class": "relic", "growth_percent": 50, "parts": ["legs_of_legion", "loins_of_legion", "torso_of_legion", "arms_of_legion", "head_of_legion"], "status": "working"},
     {"id": "power_of_the_dragon_father", "name": "Power of the Dragon Father", "slot": "torso", "class": "relic", "parts": ["still_eye_of_the_dragon", "quiet_eye_of_the_dragon", "red_dragon_flame_tongue", "dragon_scale_shield", "dragon_scale_armor", "dragonbone_greaves", "dragon_wing_tabard", "necklace_of_dragonteeth", "crown_of_dragontooth"], "status": "working"},
-    {"id": "titans_thunder", "name": "Titan's Thunder", "slot": "right_hand", "class": "relic", "parts": ["titans_gladius", "sentinels_shield", "thunder_helmet", "titans_cuirass"], "status": "working"},
+    {"id": "titans_thunder", "name": "Titan's Thunder", "slot": "right_hand", "class": "relic", "parts": ["titans_gladius", "sentinels_shield", "thunder_helmet", "titans_cuirass"], "casts_spells": ["titans_lightning_bolt"], "status": "working"},
     {"id": "admirals_hat", "name": "Admiral's Hat", "slot": "head", "class": "relic", "parts": ["necklace_of_ocean_guidance", "sea_captains_hat"], "status": "planned"},
     {"id": "bow_of_the_sharpshooter", "name": "Bow of the Sharpshooter", "slot": "misc", "class": "relic", "effects": [{"stat": "ally_range_mult", "kind": "percent", "value": 0.25}], "parts": ["bow_of_elven_cherrywood", "bowstring_of_the_unicorns_mane", "angel_feather_arrows"], "status": "working"},
     {"id": "wizards_well", "name": "Wizard's Well", "slot": "misc", "class": "relic", "specials": ["full_mana_each_day"], "parts": ["charm_of_mana", "talisman_of_mana", "mystic_orb_of_mana"], "status": "working"},
     {"id": "ring_of_the_magi", "name": "Ring of the Magi", "slot": "ring", "class": "relic", "effects": [{"stat": "spell_duration_mult", "kind": "percent", "value": 0.4}], "parts": ["collar_of_conjuring", "ring_of_conjuring", "cape_of_conjuring"], "status": "working"},
     {"id": "cornucopia", "name": "Cornucopia", "slot": "misc", "class": "relic", "income_per_week": {"crystal": 1, "gems": 1, "mercury": 1, "sulfur": 1}, "parts": ["everflowing_crystal_cloak", "ring_of_infinite_gems", "everpouring_vial_of_mercury", "eversmoking_ring_of_sulfur"], "status": "working"},
-    {"id": "ironfist_of_the_ogre", "name": "Ironfist of the Ogre", "slot": "right_hand", "class": "relic", "parts": ["ogres_club_of_havoc", "targ_of_the_rampaging_ogre", "crown_of_the_supreme_magi", "tunic_of_the_cyclops_king"], "status": "planned"},
+    {"id": "ironfist_of_the_ogre", "name": "Ironfist of the Ogre", "slot": "right_hand", "class": "relic", "parts": ["ogres_club_of_havoc", "targ_of_the_rampaging_ogre", "crown_of_the_supreme_magi", "tunic_of_the_cyclops_king"], "casts_spells": ["haste", "bloodlust", "fire_shield", "counterstrike"], "casts_level": 3, "status": "working"},
     {"id": "diplomats_suit", "name": "Diplomat's Suit", "slot": "shoulders", "class": "relic", "effects": [{"stat": "join_chance", "kind": "flat", "value": 0.06}], "parts": ["statesmans_medal", "ambassadors_sash", "diplomats_ring"], "status": "working"}
   ]
 }

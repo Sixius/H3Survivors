@@ -26,6 +26,36 @@ static func needs(_data: Dictionary) -> Array[String]:
 	return ["damage", "count", "area", "speed", "lifetime"]
 
 
+# A shot's picture flying at angle (radians). Art drawn at several slants
+# (feel spells.shot_slants: effect, effect_1, ...) gives the one nearest the
+# way it flies, at the same scale, mirrored and turned the rest of the way.
+func _take_shot(at: Vector2, size: Vector2, angle: float) -> SpellEffect:
+	var node := manager.take_effect(art("effect"), at, size)
+	var slants: Array = (JsonFile.feel("spells").get("shot_slants", {}) as Dictionary).get(id, [])
+	if slants.is_empty():
+		node.turn_to(angle)
+		return node
+	var way := Vector2.from_angle(angle)
+	var drop := absf(atan2(way.y, absf(way.x)))
+	var best := 0
+	for k in slants.size():
+		if k > 0 and not AssetDB.has_texture(art("effect_%d" % k)):
+			continue
+		if absf(deg_to_rad(float(slants[k])) - drop) < absf(deg_to_rad(float(slants[best])) - drop):
+			best = k
+	if best > 0:
+		var drawn := _drawn_width(art("effect"))
+		var part := art("effect_%d" % best)
+		node.show_art(part, size * (_drawn_width(part) / drawn if drawn > 0.0 else 1.0), false,
+				manager.effect_height)
+	node.turn_slanted(angle, deg_to_rad(float(slants[best])))
+	return node
+
+
+static func _drawn_width(art_id: String) -> float:
+	return AssetDB.get_frames(art_id).get_frame_texture("idle", 0).get_size().x
+
+
 # A creature within the shots' reach.
 func has_target() -> bool:
 	return _target() != null
@@ -46,8 +76,7 @@ func fire() -> bool:
 	for i in count:
 		var angle := aim + deg_to_rad(stat("spread")) * (i - (count - 1) / 2.0)
 		var direction := Vector2.from_angle(angle)
-		var node := manager.take_effect(art("effect"), hero.position + direction * start, size)
-		node.turn_to(angle)
+		var node := _take_shot(hero.position + direction * start, size, angle)
 		node.z_index = ShotArt.FLYING_Z
 		var shot := {
 			"node": node,
@@ -190,8 +219,7 @@ func _fork(shot: Dictionary, at: Vector2) -> bool:
 		var high := low + 2.0 * spread / more
 		var turn := _fork_turn(shot, at, way, low, high, gap, reach)
 		var angle := way + turn
-		var node := manager.take_effect(art("effect"), at, size)
-		node.turn_to(angle)
+		var node := _take_shot(at, size, angle)
 		node.z_index = ShotArt.FLYING_Z
 		_shots.append({"node": node, "direction": Vector2.from_angle(angle),
 				"until": GameClock.now() + reach / maxf(stat("speed"), 1.0), "pierce": int(stat("pierce")),
@@ -235,8 +263,7 @@ func _shatter(shot: Dictionary, at: Vector2) -> void:
 	var way: float = (shot["direction"] as Vector2).angle()
 	for i in count:
 		var angle := way + deg_to_rad(stat("shard_spread")) * (i - (count - 1) / 2.0)
-		var node := manager.take_effect(art("effect"), at, size)
-		node.turn_to(angle)
+		var node := _take_shot(at, size, angle)
 		node.z_index = ShotArt.FLYING_Z
 		_shots.append({"node": node, "direction": Vector2.from_angle(angle),
 				"until": GameClock.now() + stat("shard_life"), "pierce": 0,

@@ -22,9 +22,10 @@ var difficulty: String = "normal":
 			difficulty = value
 			changed.emit()
 
-## Impossible+ tier: each one past Impossible brings more creatures and a little
-## more gold (balance.json difficulties.impossible.plus). Counts only on
-## Impossible, and only once a run has been won on Impossible.
+## Impossible+ tier: each one past Impossible brings more creatures, tougher
+## bordered ones and a little more gold (balance.json difficulties.impossible.plus).
+## Counts only on Impossible, once a run has been won there, and only up to the
+## tiers that are open (impossible_plus_open()).
 var impossible_plus: int = 0:
 	set(value):
 		value = clampi(value, 0, impossible_plus_max())
@@ -80,6 +81,14 @@ var pause_on_focus_loss: bool = true:
 			pause_on_focus_loss = value
 			changed.emit()
 
+## The sound goes silent while the game's window is in the background (AudioDB),
+## in a run or in the menus, and comes back with the focus. On by default.
+var mute_on_focus_loss: bool = true:
+	set(value):
+		if value != mute_on_focus_loss:
+			mute_on_focus_loss = value
+			changed.emit()
+
 ## Once a session the main menu checks online whether a newer version is out
 ## (UpdateCheck). Off until the player says yes.
 var check_updates: bool = false:
@@ -100,6 +109,30 @@ var damage_numbers: bool = true:
 	set(value):
 		if value != damage_numbers:
 			damage_numbers = value
+			changed.emit()
+
+## A blow the Hero's Defense stopped much of rings on their shield, with how
+## much was blocked beside them. Off: neither.
+var blocked_hits_shown: bool = true:
+	set(value):
+		if value != blocked_hits_shown:
+			blocked_hits_shown = value
+			changed.emit()
+
+## A double or triple Morale or Luck win's added symbols show in colours of their own
+## (Ultimate Skills; AllyManager.show_effect). Off: gold, as an ordinary one's.
+var ultimate_procs_recoloured: bool = true:
+	set(value):
+		if value != ultimate_procs_recoloured:
+			ultimate_procs_recoloured = value
+			changed.emit()
+
+## A double or triple Morale or Luck win shows its symbol two or three times in a column
+## (Ultimate Skills). Off: once.
+var ultimate_procs_stacked: bool = true:
+	set(value):
+		if value != ultimate_procs_stacked:
+			ultimate_procs_stacked = value
 			changed.emit()
 
 ## The spell boxes show how charged each spell is, in numbers (0 to 100).
@@ -221,6 +254,16 @@ var grail_hunt: bool = true:
 			changed.emit()
 
 
+## The primary skill a level-up raises follows the class's odds up to level 9
+## (classes.json primary_gain.to_level_9) at every level. Off: HoMM3's, the
+## from_level_10 odds from level 10 on.
+var class_odds_all_levels: bool = true:
+	set(value):
+		if value != class_odds_all_levels:
+			class_odds_all_levels = value
+			changed.emit()
+
+
 ## A level-up offers, besides secondary skills, a rise of a spell already known
 ## when there is one to raise. Off: secondary skills only.
 var level_up_spells: bool = false:
@@ -250,13 +293,11 @@ var enemy_morale_luck: bool = false:
 			changed.emit()
 
 
-## Enemies pressing on the Hero hurt them a little all the while, apart from
-## their blows (enemy_behavior.collision in balance.json).
-## Off: only blows and shots hurt.
-var collision_damage: bool = true:
+## Enemies stopped by a stack's Defend strike no blows at the Hero while held. Off (the default): they still strike when they touch.
+var held_no_contact: bool = false:
 	set(value):
-		if value != collision_damage:
-			collision_damage = value
+		if value != held_no_contact:
+			held_no_contact = value
 			changed.emit()
 
 
@@ -303,6 +344,16 @@ var scaling: String = "sharp":
 	set(value):
 		if value != scaling and value in SCALING_CHOICES:
 			scaling = value
+			changed.emit()
+
+
+## How big the mouse pointer is drawn: "normal", "large" or "huge" (sizes in
+## feel.json's cursor_scale).
+const CURSOR_SIZES: Array[String] = ["normal", "large", "huge"]
+var cursor_size: String = "normal":
+	set(value):
+		if value != cursor_size and value in CURSOR_SIZES:
+			cursor_size = value
 			changed.emit()
 
 
@@ -471,18 +522,86 @@ func impossible_plus_unlocked() -> bool:
 	return SaveData.won_on("impossible")
 
 
+## The highest Impossible+ tier open: plus.open_above tiers past the highest
+## won (Impossible itself counting as tier 0), within plus.max; 0 while locked.
+func impossible_plus_open() -> int:
+	var plus: Variant = _impossible_plus_block()
+	if not impossible_plus_unlocked() or not plus is Dictionary:
+		return 0
+	return mini(maxi(SaveData.best_plus_won(), 0) + int(plus.get("open_above", 0)), impossible_plus_max())
+
+
 ## The Impossible+ tier that counts now: 0 below Impossible or while locked.
 func plus_tier() -> int:
-	return impossible_plus if difficulty == "impossible" and impossible_plus_unlocked() else 0
+	return mini(impossible_plus, impossible_plus_open()) if difficulty == "impossible" else 0
+
+
+## A compounding Impossible+ factor (plus.heads_mult, bordered_hp_mult,
+## score_mult) to the power of the tier that counts now: 1 below Impossible+.
+func plus_mult(key: String) -> float:
+	var plus: Variant = _impossible_plus_block()
+	var tier := plus_tier()
+	if tier <= 0 or not plus is Dictionary:
+		return 1.0
+	return pow(float(plus.get(key, 1.0)), tier)
+
+
+## What a wave's size is multiplied by in a Week on the current difficulty (its
+## wave_weeks, one for each Week from the first); 1 for a Week past the list
+## and where there is none. Experience, banks' guards and the other
+## difficulties' measures go by heads() alone.
+func wave_week(week: int) -> float:
+	var blocks: Variant = JsonFile.cached_field(BALANCE_PATH, "difficulties")
+	if not blocks is Dictionary or not blocks.get(difficulty) is Dictionary:
+		return 1.0
+	var weeks: Array = blocks[difficulty].get("wave_weeks", [])
+	return float(weeks[week - 1]) if week >= 1 and week <= weeks.size() else 1.0
+
+
+## What the blows and shots of plain creatures and of blue and red stacks are
+## multiplied by on the current difficulty (its crowd_blows); 1 where not given.
+func crowd_blows() -> float:
+	var blocks: Variant = JsonFile.cached_field(BALANCE_PATH, "difficulties")
+	if not blocks is Dictionary or not blocks.get(difficulty) is Dictionary:
+		return 1.0
+	return float(blocks[difficulty].get("crowd_blows", 1.0))
+
+
+## What the crowd's shots alone are multiplied by on the current difficulty,
+## beside crowd_blows() (its crowd_shots); 1 where not given.
+func crowd_shots() -> float:
+	var blocks: Variant = JsonFile.cached_field(BALANCE_PATH, "difficulties")
+	if not blocks is Dictionary or not blocks.get(difficulty) is Dictionary:
+		return 1.0
+	return float(blocks[difficulty].get("crowd_shots", 1.0))
+
+
+## How many come on a difficulty in a Week, as a multiple of a wave's budget:
+## its heads, grown by heads_per_week for each Week after the first, and on the
+## current difficulty times plus.heads_mult for each Impossible+ tier. 1 for an
+## unknown difficulty.
+func heads(week: int, id := difficulty) -> float:
+	var blocks: Variant = JsonFile.cached_field(BALANCE_PATH, "difficulties")
+	if not blocks is Dictionary or not blocks.get(id) is Dictionary:
+		return 1.0
+	var block: Dictionary = blocks[id]
+	var result := float(block.get("heads", 1.0)) * (1.0 + float(block.get("heads_per_week", 0.0)) * maxi(week - 1, 0))
+	return result * plus_mult("heads_mult") if id == difficulty else result
 
 
 ## The difficulty's name, with its Impossible+ tier: "Impossible+3".
 func difficulty_name(id := difficulty) -> String:
+	if id == "impossible" and impossible_plus_unlocked():
+		return plus_name(mini(impossible_plus, impossible_plus_open()))
 	var blocks: Variant = JsonFile.cached_field(BALANCE_PATH, "difficulties")
-	var title := String(blocks.get(id, {}).get("name", id)) if blocks is Dictionary else id
-	if id == "impossible" and impossible_plus > 0 and impossible_plus_unlocked():
-		title += "+%d" % impossible_plus
-	return title
+	return String(blocks.get(id, {}).get("name", id)) if blocks is Dictionary else id
+
+
+## An Impossible+ tier's name: "Impossible+3", or "Impossible" for tier 0.
+func plus_name(tier: int) -> String:
+	var blocks: Variant = JsonFile.cached_field(BALANCE_PATH, "difficulties")
+	var title := String(blocks.get("impossible", {}).get("name", "impossible")) if blocks is Dictionary else "impossible"
+	return title + ("+%d" % tier if tier > 0 else "")
 
 
 # balance.json's difficulties.impossible.plus block, or null when there is none.
@@ -493,8 +612,9 @@ func _impossible_plus_block() -> Variant:
 	return blocks["impossible"].get("plus")
 
 
-## spawn_rate, gold_mult and mana_regen of the current difficulty, with each
-## Impossible+ tier's share added. {} after an error.
+## heads (Week 1's; see heads() for a Week), gold_mult and mana_regen of the
+## current difficulty, with each Impossible+ tier's: heads compound by
+## plus.heads_mult, the others add plus' share. {} after an error.
 func difficulty_multipliers() -> Dictionary:
 	var blocks: Variant = JsonFile.cached_field(BALANCE_PATH, "difficulties")
 	if not blocks is Dictionary:
@@ -503,7 +623,7 @@ func difficulty_multipliers() -> Dictionary:
 		push_error("%s: missing field 'difficulties.%s'" % [BALANCE_PATH, difficulty])
 		return {}
 	var result := {}
-	for key: String in ["spawn_rate", "gold_mult", "mana_regen"]:
+	for key: String in ["heads", "gold_mult", "mana_regen"]:
 		var value: Variant = blocks[difficulty].get(key)
 		if not value is float:
 			push_error("%s: missing number 'difficulties.%s.%s'" % [BALANCE_PATH, difficulty, key])
@@ -512,8 +632,9 @@ func difficulty_multipliers() -> Dictionary:
 	var tier := plus_tier()
 	var plus: Variant = _impossible_plus_block()
 	if tier > 0 and plus is Dictionary:
-		for key: String in result:
+		for key: String in ["gold_mult", "mana_regen"]:
 			result[key] += tier * float(plus.get(key, 0.0))
+		result["heads"] *= plus_mult("heads_mult")
 	return result
 
 

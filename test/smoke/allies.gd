@@ -36,7 +36,7 @@ func _test_allies() -> void:
 	var ally_rules: Dictionary = load("res://scripts/json_file.gd").load_dict("res://data/balance.json")["allies"]
 	var wider: float = minf(1.0 + float(ally_rules["attacker_roam"]["per_ally"]) * (allies.fighters().size() - 1),
 			float(ally_rules["attacker_roam"]["max"]))
-	_check(wider > 1.0 and is_equal_approx(knight.roam(), wider) and zombie.roam() == 1.0,
+	_check(wider > 1.0 and is_equal_approx(knight.movement.roam(), wider) and zombie.movement.roam() == 1.0,
 			"attackers hunt further with more stacks beside the Hero, defenders don't")
 	var zombie_was := zombie.position
 	var knight_was := knight.position
@@ -46,9 +46,9 @@ func _test_allies() -> void:
 	run.hero._moving_since = now - 1.0
 	zombie.position = run.hero.position + Vector2(float(ally_rules["defender_trail_distance"]) + 40.0, 0)
 	knight.position = zombie.position
-	_check(zombie.trailing() and not knight.trailing(), "a defender far behind a riding Hero is trailing, an attacker never")
+	_check(zombie.movement.trailing() and not knight.movement.trailing(), "a defender far behind a riding Hero is trailing, an attacker never")
 	zombie.position = run.hero.position + Vector2(float(ally_rules["defender_trail_distance"]) - 40.0, 0)
-	_check(not zombie.trailing(), "close by it is not")
+	_check(not zombie.movement.trailing(), "close by it is not")
 	zombie.position = zombie_was
 	knight.position = knight_was
 	run.hero._moved_at = moved[0]
@@ -213,9 +213,10 @@ func _test_abilities() -> void:
 			and abilities.damage_mult("black_knight", always) == 1.0, "only the Dread Knight strikes double")
 	_check(abilities.damage_mult("angel", never, "arch_devil") == 1.5
 			and abilities.damage_mult("angel", never, "imp") == 1.0, "Angels hate Devils")
-	_check(is_equal_approx(abilities.damage_mult("champion", never, "imp", 4.0), 1.2)
+	_check(is_equal_approx(abilities.damage_mult("champion", never, "imp", 4.0),
+			1.0 + float(abilities.entry("jousting")["per_hex"]) * 4.0)
 			and abilities.damage_mult("champion", never, "halberdier", 4.0) == 1.0,
-			"jousting adds 5% a hex, not against Pikemen")
+			"jousting adds per_hex a hex charged, not against Pikemen")
 	_check(abilities.damage_mult("master_genie", never, "efreet_sultan") == 1.5
 			and abilities.damage_mult("titan", never, "black_dragon") == 1.5
 			and abilities.damage_mult("titan", never, "red_dragon") == 1.0, "Genies and Titans hate their foes")
@@ -293,6 +294,73 @@ func _test_abilities() -> void:
 	while clock.now() < until:
 		await process_frame
 	_check(crusader._attacks == 2, "a Crusader strikes twice")
+	run.queue_free()
+	await _frames(1)
+
+
+# Enemy creatures' abilities in a run: a blow leaves its effect on the Hero,
+# the Hero's creatures feel it, and the run log counts it.
+func _test_enemy_abilities() -> void:
+	var run: Node2D = load("res://scenes/run.tscn").instantiate()
+	root.add_child(run)
+	run.start("sandro")
+	run.set_spawning(false)
+	run.hero.spellbook.set_process(false)
+	var abilities: GDScript = load("res://scripts/enemy_abilities.gd")
+	var Factory: Script = load("res://scripts/enemy_factory.gd")
+	var clock := _node("GameClock")
+	_check(abilities.names("dread_knight") == ["Curses enemies", "Death blow"]
+			and run.debug._command_enemy_abilities("zombie") == "zombie: Disease", "enemy_abilities names a creature's")
+	var dendroid: Node2D = run.spawn_creature(Factory.create(abilities.raw_of("dendroid_guard")),
+			run.hero.position + Vector2(40, 0))
+	_check(dendroid.abilities == ["binding"], "a spawned enemy has its abilities")
+	var until: float = clock.now() + 5.0
+	while not run.hero.effects.any() and clock.now() < until:
+		await process_frame
+	_check(run.hero.effects.has("hold") and run.hero.effects.slow() > 0.0 and run.hero.slow_limit() < 1.0,
+			"a Dendroid's blow binds the Hero: slower, not stopped")
+	_check(run.hero.sprite.modulate != Color.WHITE, "the Hero is tinted while it lasts")
+	dendroid.take_damage(dendroid.hp, true)
+	until = clock.now() + abilities.seconds("binding") + 0.5
+	while run.hero.effects.any() and clock.now() < until:
+		await process_frame
+	_check(not run.hero.effects.any() and run.hero.effects.slow() == 0.0
+			and run.hero.sprite.modulate == Color.WHITE, "it wears off")
+	var skeleton: Node2D = run.allies.all()[0]
+	_check(run.debug._command_afflict("curse").begins_with("on the Hero: Cursed") and skeleton._roll() == int(skeleton.raw["dmg_min"])
+			and skeleton._roll() == int(skeleton.raw["dmg_min"]), "cursed, the Hero's creatures deal their least")
+	run.debug._command_afflict("fear")
+	_check(run.hero.effects.has("fear"), "afflict lands Fear")
+	run.hero.effects.clear()
+	# On the Hero's creatures, in the HUD's list, and off again with Cure's rule.
+	skeleton.position = run.hero.position + Vector2(20, 0)
+	_check(run.debug._command_afflict("curse", "creatures").begins_with("on 1 of the Hero's creatures")
+			and skeleton.is_afflicted() and not run.hero.effects.any(), "afflict lands Curse on a stack near the Hero")
+	run.debug._command_afflict("poison")
+	var lines: Array = run._hud.effect_lines()
+	_check(lines.size() == 2 and lines[0].begins_with("Poisoned") and "Cursed" in lines[1],
+			"the HUD lists what is on the Hero and their creatures: %s" % [lines])
+	await _frames(2)
+	_check(run._hud.effects_box.get_child_count() == 2 and skeleton.sprite.modulate != Color.WHITE,
+			"a line each, and the stack is tinted")
+	abilities.cure(run.hero)
+	await _frames(2)
+	_check(run._hud.effects_box.get_child_count() == 0 and skeleton.sprite.modulate == Color.WHITE, "Cure takes all off")
+	_check("off" in run.debug._command_enemy_ability("curse", "off") and abilities.of("black_knight") == []
+			and "curse" in run.debug._command_enemy_abilities(), "enemy_ability switches one off")
+	run.debug._command_enemy_ability("death_blow", "chance", "1")
+	_check(is_equal_approx(abilities.entry("death_blow")["chance"], 1.0), "and changes a number")
+	run.debug._command_enemy_ability("reset")
+	_check(abilities.of("black_knight") == ["curse"] and abilities.entry("death_blow")["chance"] < 1.0, "reset undoes both")
+	var card: Control = load("res://ui/components/creature_card.gd").new("necropolis", "black_knight")
+	_check("As an enemy: Curses enemies." in card.description, "the creature window says what it does as an enemy")
+	card.free()
+	var report: Dictionary = run.log.finish()
+	_check(report["format"] == RunLog.FORMAT and int(report["enemy_abilities"]["landed"].get("binding", 0)) >= 1
+			and report["enemy_abilities"].has("hatred"), "the run log counts what landed, and hatred")
+	_check(int(report["enemy_abilities"]["tally"]["binding"]["creatures"]) == 1
+			and int(report["enemy_abilities"]["landed_creatures"].get("curse", 0)) == 1
+			and report["enemy_abilities"]["off"] == [], "and what every ability did")
 	run.queue_free()
 	await _frames(1)
 

@@ -93,7 +93,11 @@ function card(c) {
   const slow = Math.min(c.def * a.slow_per_defense * (role(c) === 'defender' ? a.defender_slow_bonus : 1), D().max_slow);
   const lines = rows.map(([k, v]) => `${k}: {${v}}`);
   if (traits.length) lines.push(traits.join('. ') + '.');
-  lines.push(fmt(T('Slows enemies it touches by %d%%.'), Math.round(slow * 100)));
+  // CreatureCard._describe and AllyManager.defend_weight: one creature's Hold.
+  const defend = a.defend ? c.hp * Math.max(1 + a.defend.per_defense * c.def, 0) * (a.defend.role[role(c)] || 0) : 0;
+  if (defend > 0) lines.push('Hold' + fmt(T(': %s a creature. Slows the enemies it touches by %d%%.'),
+    String(Math.round(defend)), Math.round(slow * 100)));
+  else lines.push(fmt(T('Slows enemies it touches by %d%%.'), Math.round(slow * 100)));
   return Entries.card(c.name, 'art/ui/creature_big/' + c.id + '.png', lines);
 }
 Entries.init({

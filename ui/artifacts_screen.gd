@@ -6,6 +6,8 @@ extends Control
 ## shows what the chosen preset wears, and the run starts in it.
 ## An artifact in the collection is put on with a click, and a worn one taken off
 ## the same way. Copies are never worn together: one of each can be worn.
+## Each copy goes in one preset only: one worn in another
+## preset is locked here unless a spare copy is left.
 ## During a run (in_run, from the hero screen) it can only be looked at: what is
 ## worn and the presets change only before a run.
 
@@ -76,7 +78,7 @@ static var TOWN_NOTE: Rect2:
 ## Ultimate's Artifact Forge, in the title's row, once the Town has one.
 static var FORGE_BUTTON: Rect2:
 	get: return WindowLayout.rect(LAYOUT, "forge_button")
-## Opposite it: shows the collection's artifacts of one slot at a time.
+## Over the collection, as in the Forge: shows one slot's artifacts at a time.
 static var FILTER_BUTTON: Rect2:
 	get: return WindowLayout.rect(LAYOUT, "filter_button")
 const FILTER_ALL := ""
@@ -242,9 +244,25 @@ func choose_preset(index: int) -> void:
 	_refresh()
 
 
-## Puts a collected artifact on in the chosen preset.
+## Puts a collected artifact on in the chosen preset, unless every copy is worn
+## in the other presets.
 func put_on(artifact_id: String) -> void:
+	if not artifact_id in worn() and locked_by(artifact_id).size() > 0:
+		return
 	_set_worn(ArtifactManager.put_on(worn(), artifact_id))
+
+
+## The other presets (numbered from 1) wearing an artifact, when they wear every
+## copy of it; empty while a copy is free for the chosen preset.
+func locked_by(artifact_id: String) -> Array[int]:
+	var chosen := SaveData.chosen_artifact_preset(town_id)
+	var others: Array[int] = []
+	for i in SaveData.ARTIFACT_PRESETS:
+		if i != chosen and artifact_id in SaveData.artifact_preset(town_id, i):
+			others.append(i + 1)
+	if others.size() < int(SaveData.artifacts(town_id).get(artifact_id, 0)):
+		others.clear()
+	return others
 
 
 ## Takes an artifact off in the chosen preset.
@@ -374,6 +392,9 @@ func _build_collection() -> void:
 		var data := ArtifactManager.find(id)
 		var number := int(owned[id])
 		var is_worn: bool = id in ids
+		var locked: Array[int] = []
+		if not is_worn:
+			locked = locked_by(id)
 		var hint: String = data["name"]
 		if number > 1:
 			hint += " (%d copies)" % number
@@ -384,10 +405,13 @@ func _build_collection() -> void:
 		elif not ArtifactManager.is_working(id):
 			hint += UIText.t(": not working yet in this game")
 			action = func() -> void: pass
+		elif not locked.is_empty():
+			hint += UIText.t(": worn in preset %s") % ", ".join(locked.map(func(n: int) -> String: return str(n)))
+			action = func() -> void: pass
 		if in_run:
 			action = func() -> void: pass
 		var spot := _spot(Rect2(at, HERO_SCREEN.SLOT), "artifact/" + id, hint, id, action, not is_worn)
-		if is_worn or not ArtifactManager.is_working(id):
+		if is_worn or not locked.is_empty() or not ArtifactManager.is_working(id):
 			spot.modulate.a = 0.4
 		if number > 1:
 			_label(Rect2(at + COUNT.position, COUNT.size), str(number), HORIZONTAL_ALIGNMENT_RIGHT)

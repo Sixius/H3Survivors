@@ -10,8 +10,12 @@ extends Control
 ## rewards: [{icon, caption}], a row of what is given (a creature bank's
 ## resources), each picture with its amount under it, as in HoMM3; and maybe
 ## skip_setting: a switch of Settings that shows such windows. The window then
-## has a "Don't show again" box, and closing it ticked turns that switch off.
+## has a "Don't show again" box, and closing it ticked turns that switch off;
+## on_skip: a Callable called in that switch's place, for a box of other meaning;
+## skip_text and skip_hint are other words for the box and its hint.
 ## cost_caption true: the caption is a cost, written in gold.
+## A choice's mark (an asset id) is a small picture in its corner: the Hero's
+## magic skill of a spell's school.
 ## A choice's price, when it has one, is written under its name but left out of
 ## its right-click card (costs stay out of those cards). per_row: at most that
 ## many cards a row, more rows below.
@@ -32,7 +36,7 @@ const SKIP_ART := ["ui/check_off", "ui/check_on"]
 var cards: Dictionary[String, ChoiceIcon] = {}
 var ok_button: HommButton
 var decline_button: HommButton
-## The "Don't show again" box, in a window with skip_setting.
+## The "Don't show again" box, in a window with skip_setting or on_skip.
 var skip_button: HommButton
 
 var _request: Dictionary = {}
@@ -129,11 +133,13 @@ func _add_choices(window: HommWindow) -> void:
 		var column := VBoxContainer.new()
 		var card := ChoiceIcon.new(_trimmed(AssetDB.get_texture(choice["icon"])), BOX, choice.get("description", ""))
 		card.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		InfoCards.mark_corner(card, AssetDB.get_texture(choice["icon"]).get_size().min(BOX), choice.get("mark", ""))
 		card.focus_entered.connect(_select.bind(choice["id"]))
 		card.pressed.connect(_pick.bind(choice["id"]))
 		var lines: Array = [choice.get("detail", ""), choice.get("description", "")].filter(
 				func(line: String) -> bool: return not line.is_empty())
-		InfoPopup.attach(card, InfoCards.card.bind(choice["name"], AssetDB.get_texture(choice["icon"]), lines))
+		InfoPopup.attach(card, InfoCards.card.bind(choice["name"], AssetDB.get_texture(choice["icon"]), lines,
+				"", 0, choice.get("mark", "")))
 		column.add_child(card)
 		column.add_child(_centered_label(choice["name"]))
 		for line: String in [choice.get("detail", ""), choice.get("price", "")]:
@@ -147,9 +153,9 @@ func _add_choices(window: HommWindow) -> void:
 
 # The "Don't show again" box of a window that can be left out from now on.
 func _add_skip(window: HommWindow) -> void:
-	if String(_request.get("skip_setting", "")).is_empty():
+	if not _request.has("skip_setting") and not _request.has("on_skip"):
 		return
-	skip_button = HommButton.new(UIText.t(SKIP_TEXT), UIText.t(SKIP_HINT))
+	skip_button = HommButton.new(_skip_text(), UIText.t(_request.get("skip_hint", SKIP_HINT)))
 	skip_button.toggle_mode = true
 	skip_button.flat = true
 	skip_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -164,7 +170,12 @@ func _show_skip() -> void:
 	if AssetDB.has_texture(art):
 		skip_button.icon = AssetDB.get_texture(art)
 	else:
-		skip_button.text = ("[X] " if skip_button.button_pressed else "[  ] ") + UIText.t(SKIP_TEXT)
+		skip_button.text = ("[X] " if skip_button.button_pressed else "[  ] ") + _skip_text()
+
+
+# The words of the tick box.
+func _skip_text() -> String:
+	return UIText.t(_request.get("skip_text", SKIP_TEXT))
 
 
 # OK and/or Decline. Call after _add_choices: the cards decide whether OK shows.
@@ -274,12 +285,15 @@ func _pick(id: String) -> void:
 	ok_button.grab_focus()
 
 
-# OK: answers with the card picked; a ticked box turns such windows off.
+# OK: answers with the card picked; a ticked box turns such windows off, or calls on_skip.
 func _confirm() -> void:
 	if _armed:
 		_armed = false
 		if skip_button != null and skip_button.button_pressed:
-			Settings.set(_request["skip_setting"], false)
+			if _request.has("on_skip"):
+				_request["on_skip"].call()
+			else:
+				Settings.set(_request["skip_setting"], false)
 		chosen.emit(_selected)
 
 
@@ -293,7 +307,7 @@ func _decline() -> void:
 # Keyboard and gamepad: across and down the rows of cards, then the buttons.
 func _link_focus() -> void:
 	var row: Array = cards.values()
-	var below: Control = ok_button if ok_button != null else decline_button
+	var below: Control = skip_button if skip_button != null else (ok_button if ok_button != null else decline_button)
 	var per_row := maxi(int(_request.get("per_row", row.size())), 1)
 	for i in row.size():
 		var card: ChoiceIcon = row[i]
@@ -305,9 +319,11 @@ func _link_focus() -> void:
 	for button: HommButton in [ok_button, decline_button]:
 		if button == null:
 			continue
-		if not row.is_empty():
-			button.focus_neighbor_top = button.get_path_to(row[0])
-		elif skip_button != null:
+		if skip_button != null:
 			button.focus_neighbor_top = button.get_path_to(skip_button)
 			skip_button.focus_neighbor_bottom = skip_button.get_path_to(button)
+			if not row.is_empty():
+				skip_button.focus_neighbor_top = skip_button.get_path_to(row[0])
+		elif not row.is_empty():
+			button.focus_neighbor_top = button.get_path_to(row[0])
 		button.focus_neighbor_bottom = NodePath(".")

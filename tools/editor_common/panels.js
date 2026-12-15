@@ -10,6 +10,8 @@
 //   tabs page's header; uiScale() is the zoom, for pointer maths.
 // - Undo: Undo.attach({snap, put, mark}) keeps a history of the page's data,
 //   one step per change, named after what changed. Ctrl+Z, Ctrl+Y.
+// - Gold: the header's button or Ctrl+G puts {braces} round the selected words
+//   of a text box, which the game writes in gold; on gold words, takes them off.
 // - Inside the tabs page: the page's own Save bar is hidden (the tabs page's
 //   header saves it), and the menu's keys are passed up.
 (() => {
@@ -253,6 +255,45 @@
   })();
   window.Undo = Undo;
 
+  // ------------------------------------------------------------ gold words
+  const isText = n => n && (n.tagName === 'TEXTAREA' || (n.tagName === 'INPUT' && n.type === 'text')) && !n.readOnly && !n.disabled;
+  // The selected part of a box as [from, to, gold already]: the word at the
+  // cursor when nothing is selected, without the spaces at its ends. Null when
+  // there is none.
+  function goldPart(box) {
+    const text = box.value;
+    let from = box.selectionStart, to = box.selectionEnd;
+    const open = text.lastIndexOf('{', from - 1), close = text.indexOf('}', to);
+    // Inside gold words, or all of them with a brace: the whole of them.
+    if (open >= 0 && close >= 0 && !text.slice(open + 1, close).match(/[{}]/)) return [open, close + 1, true];
+    if (from === to) {
+      while (from > 0 && /[^\s{}]/.test(text[from - 1])) from--;
+      while (to < text.length && /[^\s{}]/.test(text[to])) to++;
+    }
+    while (from < to && /\s/.test(text[from])) from++;
+    while (to > from && /\s/.test(text[to - 1])) to--;
+    if (from === to) return null;
+    const part = text.slice(from, to);
+    return [from, to, /^\{[^{}]*\}$/.test(part)];
+  }
+  function gild() {
+    const box = document.activeElement;
+    const part = isText(box) ? goldPart(box) : null;
+    if (!part) return;
+    const [from, to, was] = part;
+    const words = box.value.slice(from, to).replace(/[{}]/g, '');
+    box.focus();
+    box.setSelectionRange(from, to);
+    // As typed, so the page's own listeners and undo hear of it.
+    document.execCommand('insertText', false, was ? words : `{${words}}`);
+    if (document.activeElement === box) box.setSelectionRange(from, from + words.length + (was ? 0 : 2));
+  }
+  const tellGold = () => {
+    const box = document.activeElement, part = isText(box) ? goldPart(box) : null;
+    tell({gold: part ? (part[2] ? 'off' : 'on') : ''});
+  };
+  ['selectionchange', 'select', 'keyup', 'mouseup', 'focusin', 'focusout'].forEach(what => document.addEventListener(what, () => setTimeout(tellGold, 0)));
+
   // ------------------------------------------------------------ inside the tabs page
   function embed() {
     document.documentElement.classList.add('embedded');
@@ -270,6 +311,7 @@
       const d = e.data.do;
       if (d === 'save' && save && !save.disabled) save.click();
       if (d === 'revert' && revert && !revert.disabled) revert.click();
+      if (d === 'gold') gild();
       if (d === 'undo') Undo.undo();
       if (d === 'redo') Undo.redo();
       if (d === 'goto') Undo.go(e.data.to);
@@ -294,6 +336,7 @@
       if (save) { e.preventDefault(); if (!save.disabled) save.click(); }
       return;
     }
+    if (ctrl && k === 'g') { e.preventDefault(); gild(); return; }
     if (ctrl && Undo.attached() && (k === 'z' || k === 'y')) {
       e.preventDefault();
       (k === 'y' || e.shiftKey) ? Undo.redo() : Undo.undo();

@@ -89,11 +89,11 @@ const COMPARE = ['#ff7a4a', '#5ab4ff', '#8fd08f', '#ff8ad8', '#c8a060', '#a0f0f0
 const GEOMETRY = {
   projectile: {speed: 'pixels a second; the reach is speed x lifetime', lifetime: 'seconds a shot flies', area: 'how wide the shot strikes', count: 'shots a cast', spread: 'degrees between shots', lone_radius: 'how close another creature counts against a target (lone_aim)', fork_reach: 'Ultimate: how far a fork flies', shard_spread: 'Ultimate: degrees between shards'},
   burst: {range: 'targets are picked within it', area: 'the blast\'s radius', hole: 'the spared middle (a ring)', count: 'blasts a cast'},
-  aura: {area: 'the pulse\'s radius round the Hero'},
+  aura: {area: 'the pulse\'s radius round the Hero', constant: 'Ultimate: seconds between pulses, for good', radiate: 'Ultimate: seconds the wave takes to the edge'},
   orbit: {area: 'the orbit\'s radius', size: 'each orb\'s width (it strikes within half of it)', count: 'orbs', burst_reach: 'Ultimate: how far the orbs fly off at the end'},
-  effect: {range: 'enemies are looked for within it', area: 'the circle\'s radius, laid where most enemies stand', all: '0 one target, 1 every one', groups: 'Ultimate: more circles after the biggest', seek: 'how far a berserk creature looks for another'},
-  ground: {range: 'targets (or patches) within it', min_reach: 'the least distance from the Hero', area: 'each patch strikes within it', count: 'patches', gap: 'pixels between patches in a row', ring_radius: 'Ultimate: the ring round the Hero', ring_count: 'Ultimate: patches in the ring', blast: 'Ultimate: a mine\'s blast radius', chain_reach: 'Ultimate', chain_blast: 'Ultimate'},
-  chain: {range: 'the first strike is within it', jump: 'how far it leaps to the next', count: 'strikes', group_radius: 'the first strike counts the enemies within it'},
+  effect: {range: 'enemies are looked for within it', area: 'the circle\'s radius, laid where most enemies stand', all: '0 one target, 1 every one', groups: 'Ultimate: more circles after the biggest', sweep: 'Ultimate: the cone a ray sweeps, in degrees', seek: 'how far a berserk creature looks for another'},
+  ground: {range: 'targets (or patches) within it', min_reach: 'the least distance from the Hero', area: 'each patch strikes within it', count: 'patches', gap: 'pixels between patches in a row', more_walls: 'walls after the first (the second on the other side)', throw: 'Ultimate: how far a field throws back', ring_radius: 'Ultimate: the ring round the Hero', ring_count: 'Ultimate: patches in the ring', blast: 'Ultimate: a mine\'s blast radius', chain_reach: 'Ultimate', chain_blast: 'Ultimate'},
+  chain: {range: 'the first strike is within it', jump: 'how far it leaps to the next', count: 'strikes in each chain, the first among them', forks: 'Ultimate: more chains from the first enemy', group_radius: 'the first strike counts the enemies within it'},
   teleport: {range: 'how far the Hero is set down (half when near)', danger: 'enemies within it make a spot worse', door: 'Ultimate'},
   guest: {range: 'the creature is picked within it'},
 };
@@ -390,8 +390,12 @@ function drawSpell(s, lv, color, full, legend) {
       } else {
         const x = r * 0.6;
         enemy(x, 0); circle(x, 0, D.ally_radius + 6, color, {width: 2.5});
-        if (v('pierce') > 0) { band(0, 0, r, 0, D.ray_width, color, 0.3); L('ray width (code RAY_WIDTH)', D.ray_width); }
-        L('works on', 'one enemy');
+        if (v('sweep') > 0) {
+          const half = v('sweep') * Math.PI / 360;
+          for (const ang of [-half, 0, half]) band(0, 0, Math.cos(ang) * r, Math.sin(ang) * r, D.ray_width, color, 0.3);
+          L('cone (sweep)', v('sweep') + ' degrees'); L('ray width (code RAY_WIDTH)', D.ray_width);
+        }
+        L('works on', v('sweep') > 0 ? 'every enemy in the cone' : 'one enemy');
       }
     }
   } else if (b === 'ground') {
@@ -413,6 +417,7 @@ function drawSpell(s, lv, color, full, legend) {
       if (kind === 'field') mid = Math.max(mid / 2, mn);
       if (kind === 'wall') enemy(mid, 0); else enemy(r * 0.6, 0);
       for (let i = 0; i < n; i++) spots.push([mid, (i - (n - 1) / 2) * v('gap')]);
+      if (kind === 'field' && v('more_walls') > 0) for (const [x, y] of spots.slice()) spots.push([-x, -y]);
       L('gap', v('gap')); L('laid', kind === 'field' ? 'a row between the Hero and the nearest enemy' : 'a row across the nearest enemy');
       if (kind === 'wall' && v('ring') > 0) {
         const rc = Math.max(1, Math.round(v('ring_count'))); spots = [];

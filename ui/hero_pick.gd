@@ -107,6 +107,9 @@ static func hero_card(hero_id: String) -> HommWindow:
 				String(SkillManager.find(skill["id"]).get("name", String(skill["id"]).capitalize()))]])
 	if not starts.is_empty():
 		window.add_content(InfoCards.icon_row(starts))
+	var won := SaveData.plus_won(hero_id)
+	if won >= 0:
+		window.add_content(_centred_line(UIText.t("Highest Victory: %s") % Settings.plus_name(won)))
 	return window
 
 

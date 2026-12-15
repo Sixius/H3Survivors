@@ -336,7 +336,7 @@ func _build_values() -> void:
 			AssetDB.get_texture("ui/primary/experience"), ["Level %d" % _experience.level,
 			UIText.t("%s so far; the next level is at %d.") % [total, ceili(_experience.threshold(_experience.level + 1))]]))
 	var rate := "%.1f a second" % _hero.spellbook.mana_per_second()
-	_box(MANA, "ui/primary/spell_points", "Mana", rate, InfoCards.card.bind("Mana",
+	_box(MANA, "ui/primary/spell_points", "Spell Points", rate, InfoCards.card.bind("Spell Points",
 			AssetDB.get_texture("ui/primary/spell_points"),
 			[UIText.t("Comes in at %s.") % rate, UIText.t("A spell is cast once its cost has come in.")]))
 
@@ -469,7 +469,9 @@ func _build_army() -> void:
 		var creature := allies[i].creature_id
 		var rect := Rect2(ARMY_AT + Vector2(i * ARMY_STEP, 0), ARMY_SIZE)
 		_picture("ui/creature_big/" + creature, rect)
-		army_spots.append(_spot(rect, allies[i].raw["name"],
+		# The status bar names the stack's Hold (Ally.defend).
+		var hint := UIText.t("%s, Hold %s") % [allies[i].raw["name"], InfoCards.short_number(roundf(allies[i].defend()))]
+		army_spots.append(_spot(rect, hint,
 				func() -> Control: return _army_card(creature),
 				open_creature.bind(creature)))
 

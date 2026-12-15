@@ -11,11 +11,11 @@ func _test_artifacts() -> void:
 	var hero: Node2D = run.hero
 	var worn: RefCounted = hero.artifacts
 	var attack: float = hero.stats.get_stat("attack")
-	_check(worn.equip("blackshard_of_the_dead_knight") and hero.stats.get_stat("attack") == attack + 1.5,
+	_check(worn.equip("blackshard_of_the_dead_knight") and hero.stats.get_stat("attack") == attack + 3.0,
 			"an artifact adds to a primary skill")
 	_check(not worn.equip("centaurs_axe"), "a cheaper one is left where it is")
 	_check(worn.equip("sword_of_hellfire") and worn.ids() == ["sword_of_hellfire"]
-			and hero.stats.get_stat("attack") == attack + 3.0, "a dearer one takes its place")
+			and hero.stats.get_stat("attack") == attack + 6.0, "a dearer one takes its place")
 	_check(worn.equip("titans_cuirass") and hero.stats.primary_skills()["knowledge"] == 0
 			and hero.stats.base_primary_skills()["knowledge"] == 2, "a penalty never goes below nothing")
 	var save := _node("SaveData")
@@ -178,6 +178,12 @@ func _test_artifacts() -> void:
 	screen.choose_preset(0)
 	await _frames(1)
 	_check(save.chosen_artifact_preset("castle") == 0 and screen.worn_spots.is_empty(), "presets are picked there")
+	var taken: String = save.artifact_preset("castle", 2)[0]
+	screen.put_on(taken)
+	var copies := int(save.artifacts("castle")[taken])
+	_check((taken in save.artifact_preset("castle", 0)) == (copies > 1)
+			and screen.locked_by(taken).size() == (0 if copies > 1 else 1),
+			"a copy worn in another preset is locked there, unless a spare copy is left")
 	save.reset_artifacts()
 	screen.choose_preset(0)
 	await _frames(1)

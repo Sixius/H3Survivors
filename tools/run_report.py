@@ -1,6 +1,7 @@
 """A short report of exported run data (RunExport's runs-*.json), for balancing.
 
     python -I tools/run_report.py .runs/runs-2026-12-03_00-59-20.json [more files] [--min-came 20]
+    python -I tools/run_report.py exports/merged/runs-all.json .runs/calibration --targets [--calibrate]
 
 Prints one block per run that has a log, then tallies over all of them: which
 skills were taken when offered (offers passed by a reroll or banish count as
@@ -9,15 +10,41 @@ beside its share of the army's heads, and the enemy creatures by kind with what
 they did to the Hero per 100 come (log format 7 on): dealers first, fodder last;
 kinds fewer than --min-came come (default 20) are listed apart, by total harm. Runs are told apart by when they started,
 so the same run in two files counts once. Runs on different game versions or
-difficulties are listed together but named, never averaged.
+difficulties are listed together but named, never averaged. A folder stands for
+its *.json files.
+
+--brief prints a few lines per run in place of its block (how it ended, the
+build, what hurt the Hero and what dealt the damage, siege and banks, the worst
+Week, the last hits), and only the BRIEF_KINDS enemy kinds that harmed most per
+100 come: enough to judge many runs at once; read a run's whole block when its
+brief lines call for it.
+
+--targets prints, instead of the blocks and tallies, each difficulty's runs set
+against data/balance.json's targets: the good players
+(targets.good_players), the other players and the bot (exports with player
+"bot", from tools\autoplay-seeds.ps1 -Export) apart, the bot by Town profile.
+The bot is judged against the targets moved by its difficulty's calibration (the
+targets' bot block); where the moved win share is 0 or less (it loses almost every
+run there), by survival instead: the Day its runs reach, set beside the Day they
+reached on today's game, and how many fall before the first danger Month.
+--calibrate adds the gap between the bot and the good players on each difficulty,
+and the bot blocks it suggests.
 """
 
 import collections
 import json
+import statistics
 import sys
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent
+DIFFICULTIES = ("easy", "normal", "hard", "expert", "impossible")
+DAYS_PER_MONTH = 28
 
 MIN_CAME = 20  # an enemy kind is ranked by harm per 100 come only when this many came
 FEW_SHOWN = 10  # how many of the kinds too few to rank are listed
+BRIEF_TOP = 5  # sources listed per line in --brief
+BRIEF_KINDS = 20  # ranked enemy kinds listed in --brief
 
 
 def percent(part, whole):
@@ -30,20 +57,35 @@ def short(name):
     return name.split("/", 1)[-1]
 
 
-def load(paths):
-    """The runs of every export, each run once though it is in more than one."""
+def files(paths):
+    """The files named, a folder standing for its *.json files."""
+    result = []
+    for name in paths:
+        path = Path(name)
+        result.extend(sorted(path.glob("*.json")) if path.is_dir() else [path])
+    return result
+
+
+def load(paths, quiet=False):
+    """The runs of every export, each run once though it is in more than one. Each run
+    carries _player (its export's player, or its own in a merged file) and, from the
+    bot's exports, _town (the Town profile it started from)."""
     runs, seen = [], set()
-    for path in paths:
+    for path in files(paths):
         with open(path, encoding="utf-8") as file:
             data = json.load(file)
-        print("%s: player %s, game %s, exported %s, %d runs, %d High Scores" % (
-            path, data.get("player", "unknown"), data.get("game_version"), data.get("exported"), len(data["runs"]),
-            len(data.get("high_scores", []))))
+        if not quiet:
+            print("%s: player %s, game %s, exported %s, %d runs, %d High Scores" % (
+                path, data.get("player", "unknown"), data.get("game_version"), data.get("exported"),
+                len(data["runs"]), len(data.get("high_scores", []))))
         for run in data["runs"]:
             key = (run.get("player", data.get("player")), run.get("log", {}).get("started"), run.get("seed"),
                    run.get("hero"))
             if key not in seen:
                 seen.add(key)
+                run["_player"] = run.get("player", data.get("player", "unknown"))
+                if "bot" in data:
+                    run["_town"] = data["bot"].get("town") or "save"
                 runs.append(run)
     return runs
 
@@ -108,6 +150,28 @@ def one_run(index, run):
             print(" dealt most each Week: " + " | ".join("%d: %s" % (w["week"], ", ".join(
                 "%s %d%%" % (short(k), percent(v, sum(w["dealt_by"].values())))
                 for k, v in sorted(w["dealt_by"].items(), key=lambda kv: -kv[1])[:3])) for w in weeks))
+    abilities = log.get("enemy_abilities")
+    if abilities:
+        hatred = abilities["hatred"]
+        added = sum(v["damage"] for v in hatred.values())
+        print(" hatred: +%d damage (%d%% of all hurt) in %d blows%s" % (
+            added, percent(added, sum(v["damage"] for v in hurt.values())), sum(v["blows"] for v in hatred.values()),
+            "; " + ", ".join("%s x%s %d (%d)" % (k, v["mult"], v["damage"], v["blows"])
+                             for k, v in sorted(hatred.items(), key=lambda kv: -kv[1]["damage"])) if hatred else ""))
+        print(" enemy abilities landed: " + (", ".join(
+            "%s %d" % item for item in sorted(abilities["landed"].items(), key=lambda kv: -kv[1])) or "none"))
+        on_creatures = abilities.get("landed_creatures", {})
+        if on_creatures:
+            print(" landed on the Hero's creatures: " + ", ".join(
+                "%s %d" % item for item in sorted(on_creatures.items(), key=lambda kv: -kv[1])))
+        tally = abilities.get("tally", {})
+        if tally:
+            print(" enemy abilities (creatures/times/amount): " + ", ".join(
+                "%s %d/%d/%d" % (k, v["creatures"], v["times"], v["amount"])
+                for k, v in sorted(tally.items(), key=lambda kv: -kv[1]["times"])))
+        if abilities.get("off"):
+            print(" enemy abilities off: " + ", ".join(abilities["off"]))
+    log9(log)
     print(" weeks (kills/experience/hurt/dealt): " + " | ".join("%d: %d/%d/%d/%d" % (
         w["week"], w["kills"], w["experience"], w["hurt"], sum(w["dealt"].values())) for w in log["weeks"]))
     days = log["days"]
@@ -120,7 +184,7 @@ def one_run(index, run):
         "in a Day" if low_key == "hit_points_low" else "as a Day ended", percent(low[low_key], low["max_hit_points"]),
         low["day"], log["peak_enemies"], min(d["fps_low"] for d in days)))
     jumps = ["Day %d: %d>%d" % (b["day"], a["level"], b["level"])
-             for a, b in zip(days, days[1:]) if b["level"] - a["level"] >= 4]
+             for a, b in zip(days, days[1:]) if b["day"] == a["day"] + 1 and b["level"] - a["level"] >= 4]
     if jumps:
         print(" four levels or more in a Day: " + ", ".join(jumps))
     if not run.get("victory") and "left" not in run:
@@ -139,6 +203,246 @@ def one_run(index, run):
     print(" places: " + ", ".join("%s %d" % item for item in sorted(log["places"].items())))
     print(" slain most: " + ", ".join(
         "%s %d" % item for item in sorted(log["kills"].items(), key=lambda kv: -kv[1])[:8]))
+
+
+def shares(counts, top=BRIEF_TOP):
+    """The largest counts as "name share%", sources of one name (contact and shot) as one."""
+    merged = collections.Counter()
+    for name, value in counts.items():
+        merged[short(name)] += value
+    total = sum(merged.values())
+    return ", ".join("%s %d%%" % (name, percent(value, total))
+                     for name, value in sorted(merged.items(), key=lambda kv: -kv[1])[:top])
+
+
+def one_run_brief(index, run):
+    """Prints a few lines for one run: how it ended, the build, what hurt the Hero and
+    what dealt the damage, siege and banks, the worst Week and the last hits."""
+    log = run.get("log") or {}
+    goal = run.get("goal", {})
+    print("\n=== %d: %s, %s, %s on Day %s, level %s, %s slain, goal %s; game %s, log %s, player %s" % (
+        index, run["hero"], run.get("difficulty"),
+        "LEFT (%s)" % run["left"] if "left" in run else "VICTORY" if run.get("victory") else "DEFEAT", run["days"],
+        run.get("level"), run["creatures_defeated"], goal.get("name") if isinstance(goal, dict) else goal,
+        log.get("game_version", run.get("game_version", "?")), log.get("format", "none"), run.get("_player")))
+    print(" dealt %d: %s" % (sum(run.get("damage", {}).values()), shares(run.get("damage", {}))))
+    if not log:
+        return
+    start, end = log["start"], log["end"]
+    print(" %s %s; skills %s; spells %s; army %s" % (
+        start.get("town"), start.get("hero_class"),
+        " ".join("%s%d" % item for item in sorted(end["skills"].items())),
+        " ".join(sorted(end["spells"])) or "none",
+        " ".join("%s %d" % (a["id"], a["count"]) for a in end["army"])))
+    hurt = {name: entry["damage"] for name, entry in log["hurt"].items()}
+    print(" hurt %d, healed %d; most: %s" % (sum(hurt.values()), log.get("healed", 0), shares(hurt)))
+    days = log.get("days") or []
+    if days:
+        low_key = "hit_points_low" if "hit_points_low" in days[0] else "hit_points"
+        low = min(days, key=lambda d: d[low_key] / max(d["max_hit_points"], 1))
+        line = " lowest Hit Points %d%% on Day %d; most enemies %d" % (
+            percent(low[low_key], low["max_hit_points"]), low["day"], log.get("peak_enemies", 0))
+        siege = log.get("siege_fight")
+        if "siege_fight" in log:
+            line += "; siege %s" % ("not woken" if not siege else "taken Day %d" % siege["taken_day"]
+                                    if siege["taken"] else "woke Day %d, not taken" % siege["day"])
+        banks = log.get("bank_fights") or []
+        if banks:
+            line += "; banks %d/%d beaten, Hero hurt %d" % (
+                sum(1 for b in banks if b["beaten"]), len(banks), sum(b["hero_hurt"] for b in banks))
+        print(line)
+    weeks = log.get("weeks") or []
+    if weeks:
+        print(" hurt each Week: " + " ".join("%d:%d" % (w["week"], w["hurt"]) for w in weeks))
+        worst = max(weeks, key=lambda w: w["hurt"])
+        if worst.get("hurt_by"):
+            print(" worst Week %d: %s" % (worst["week"], shares(worst["hurt_by"], 3)))
+    if not run.get("victory") and "left" not in run and log.get("last_hits"):
+        last = collections.Counter()
+        for hit in log["last_hits"]:
+            last[hit["source"]] += hit["damage"]
+        print(" last hits: %s" % shares(last, 3))
+
+
+def log9(log):
+    """Prints what log format 9 added: the siege and bank fights, the Hero slowed, enemies
+    held, enemies alive as each Week ended, mana lost on full meters."""
+    if "slowed" not in log:
+        return
+    siege = log["siege_fight"]
+    if siege:
+        print(" siege: woke Day %d, %d defenders worth %d (top level %d); %d s near, Hero hurt %d there; %s" % (
+            siege["day"], siege["garrison"], siege["garrison_value"], siege["top_level"], siege["near_seconds"],
+            siege["hero_hurt"], "taken on Day %d after %d s" % (siege["taken_day"], siege["took"])
+            if siege["taken"] else "not taken"))
+    else:
+        print(" siege: the garrison never woke")
+    if log["bank_fights"]:
+        print(" bank fights: " + "; ".join("Day %d %s L%d worth %d, %d s awake, Hero hurt %d, %s" % (
+            b["day"], b["bank"], b["level"], b["guard_value"], b["awake_seconds"], b["hero_hurt"],
+            "beaten after %d s" % b["took"] if b["beaten"] else "not beaten") for b in log["bank_fights"]))
+    slowed = log["slowed"]
+    print(" slowed by enemies: %d s at %d%% on average (most %d%%); shoving %d s at %d%%, abilities %d s at %d%%" % (
+        slowed["all"]["seconds"], 100 * slowed["all"]["average"], 100 * slowed["most"],
+        slowed["molasses"]["seconds"], 100 * slowed["molasses"]["average"],
+        slowed["effects"]["seconds"], 100 * slowed["effects"]["average"]))
+    mana = log["mana"]
+    print(" mana: %d regenerated, %d lost on full meters%s" % (mana["regenerated"], mana["wasted"], (": " + ", ".join(
+        "%s %d" % item for item in sorted(mana["wasted_by"].items(), key=lambda kv: -kv[1]))) if mana["wasted_by"] else ""))
+    print(" each Week (alive at the end bodies/creatures, held average/most, slowed s): " + " | ".join(
+        "%d: %s/%s %s/%s %d" % (w["week"], w.get("alive_at_end", "-"), w.get("heads_at_end", "-"),
+                                 w.get("held_average", "-"), w.get("held_peak", "-"), w.get("slowed_seconds", 0))
+        for w in log["weeks"]))
+
+
+def difficulty_id(run):
+    """The run's difficulty id, its name lowered without an Impossible+ tier."""
+    return str(run.get("difficulty", "")).lower().split("+")[0].strip()
+
+
+def start_town(run):
+    """The Town profile a run's start is nearest: a bot's own, or by the Town's buildings
+    and artifacts (the bot's profiles have 0, 11, 23 and 24 buildings)."""
+    if "_town" in run:
+        return run["_town"]
+    start = run["log"]["start"]
+    buildings = len(start.get("town_buildings", []))
+    if buildings <= 5:
+        return "new"
+    if buildings <= 17:
+        return "half"
+    return "built_finds" if len(start["artifacts"]) >= 11 else "built"
+
+
+def measure(run, target):
+    """One run's numbers to set against a target: won, enemies alive in the last Month
+    (the average of the Days' end counts there), the lowest Hit Points share, how many
+    Days went below the target's low share, which Months held one, and how long each
+    boss lived."""
+    log = run["log"]
+    days = log["days"]
+    last_month = max(1, (int(run["days"]) - 1) // DAYS_PER_MONTH + 1)
+    month_days = [d for d in days if (d["day"] - 1) // DAYS_PER_MONTH + 1 == min(last_month, 3)]
+    low_key = "hit_points_low" if "hit_points_low" in days[0] else "hit_points"
+    shares = [(d["day"], d[low_key] / max(d["max_hit_points"], 1)) for d in days]
+    low = target.get("low_hit_points")
+    below = [day for day, share in shares if low is not None and share < low]
+    first_danger = min(target.get("danger_months") or [0])
+    return {"won": bool(run.get("victory")), "days": int(run["days"]),
+            "early": not run.get("victory") and first_danger > 0
+            and int(run["days"]) <= (first_danger - 1) * DAYS_PER_MONTH,
+            "alive": statistics.mean(d["enemies"] for d in month_days) if month_days and "enemies" in days[0] else None,
+            "peak": statistics.mean(d["enemies_peak"] for d in month_days) if month_days else None,
+            "lowest": min(share for _, share in shares),
+            "low_days": len(below),
+            "months": sorted({(day - 1) // DAYS_PER_MONTH + 1 for day in below}),
+            "bosses": [b["lived"] for b in log.get("bosses", []) if b.get("slain")],
+            "sampled": len(days) < int(run["days"])}
+
+
+def summary(measured):
+    """A group of runs' numbers: how many, the win share, the last Month's enemies alive
+    (Days' end counts and Days' most, averaged), the lowest Hit Points averaged over
+    the runs won (a Defeat's 0 would swamp it) and how many runs fell below the target's
+    low share, average Days below, and the bosses' median life."""
+    alive = [m["alive"] for m in measured if m["alive"] is not None]
+    peak = [m["peak"] for m in measured if m["peak"] is not None]
+    won = [m["lowest"] for m in measured if m["won"]]
+    bosses = [s for m in measured for s in m["bosses"]]
+    return {"runs": len(measured), "wins": sum(m["won"] for m in measured) / len(measured),
+            "days": statistics.median(m["days"] for m in measured), "early": sum(m["early"] for m in measured),
+            "alive": statistics.mean(alive) if alive else None,
+            "peak": statistics.mean(peak) if peak else None,
+            "lowest": statistics.mean(won) if won else None,
+            "dipped": sum(m["low_days"] > 0 for m in measured),
+            "low_days": statistics.mean(m["low_days"] for m in measured),
+            "bosses": statistics.median(bosses) if bosses else None,
+            "sampled": any(m["sampled"] for m in measured)}
+
+
+def show(label, line, target, bot=None, good_wins=None):
+    """Prints a group's summary beside its target. For the bot (bot: its difficulty's
+    calibration) the targets are moved by its gaps, and where the moved win share is
+    0 or less it is judged by survival: the Day reached against today's, which should
+    fall when the targets ask fewer wins of the good players than they have now
+    (good_wins), and the runs lost before the first danger Month."""
+    wins = target["wins"] + (bot["wins_gap"] if bot else 0.0)
+    low = target.get("low_hit_points")
+    if low is not None:
+        low = min(max(low + (bot["lowest_gap"] if bot else 0.0), 0.0), 1.0)
+    boss = target.get("boss_seconds")
+    if bot and wins <= 0.0:
+        way = "" if good_wins is None else ", should fall" if target["wins"] < good_wins \
+            else ", should rise" if target["wins"] > good_wins else ", should hold"
+        first = min(target.get("danger_months") or [0])
+        judged = "survival: reaches Day %d (today %d%s)%s" % (line["days"], bot["days_today"], way,
+                                                           ", %d lost before Month %d" % (line["early"], first)
+                                                           if first > 1 else "")
+    else:
+        judged = "won %3d%% (target %3d%%)" % (100 * line["wins"], 100 * min(max(wins, 0.0), 1.0))
+    print("  %-26s %3d runs  %s  alive last Month %s, most %s (target %s)  "
+          "lowest HP when won %s; below %s in %d runs, Days below %.1f (target %s)  boss lives %s (target %s)%s" % (
+              label, line["runs"], judged,
+              "-" if line["alive"] is None else "%d" % line["alive"],
+              "-" if line["peak"] is None else "%d" % line["peak"],
+              "as now" if target.get("alive_last_month") is None else target["alive_last_month"],
+              "-" if line["lowest"] is None else "%d%%" % (100 * line["lowest"]),
+              "-" if low is None else "%d%%" % (100 * low), line["dipped"], line["low_days"],
+              "as now" if target.get("low_days") is None else target["low_days"],
+              "-" if line["bosses"] is None else "%d s" % line["bosses"],
+              "as now" if boss is None else "%d-%d s" % tuple(boss),
+              ", Days sampled (lowest Hit Points and Days below miss some)" if line["sampled"] else ""))
+
+
+def targets_report(runs, calibrate=False):
+    """Each difficulty's runs against data/balance.json's targets: the good players, the
+    other players and the bot by Town profile, apart. Runs left from System Options and
+    runs without a log are left out."""
+    with open(REPO / "data" / "balance.json", encoding="utf-8") as file:
+        targets = json.load(file)["targets"]
+    good = set(targets["good_players"])
+    groups = collections.defaultdict(list)
+    for run in runs:
+        if not run.get("log") or "left" in run or difficulty_id(run) not in targets["by_difficulty"]:
+            continue
+        who = "bot" if run["_player"] == "bot" else "good" if run["_player"] in good else "other"
+        groups[(difficulty_id(run), who, start_town(run) if who == "bot" else "")].append(run)
+    gaps = {}
+    for difficulty in DIFFICULTIES:
+        target = targets["by_difficulty"].get(difficulty)
+        if target is None:
+            continue
+        print("\n=== %s, meant for a %s Town; danger in Month %s" % (
+            difficulty.capitalize(), " or ".join(target["towns"]),
+            ", ".join(map(str, target["danger_months"])) or "none"))
+        lines = {}
+        for who, label in (("good", "good players"), ("other", "other players")):
+            runs_here = groups.get((difficulty, who, ""), [])
+            if runs_here:
+                lines[who] = summary([measure(run, target) for run in runs_here])
+                towns = collections.Counter(start_town(run) for run in runs_here)
+                show("%s (%s)" % (label, ", ".join("%s %d" % item for item in sorted(towns.items()))),
+                     lines[who], target)
+        for town in sorted({key[2] for key in groups if key[0] == difficulty and key[1] == "bot"}):
+            line = summary([measure(run, target) for run in groups[(difficulty, "bot", town)]])
+            show("bot, %s Town" % town, line, target, target.get("bot", {"wins_gap": 0.0, "lowest_gap": 0.0, "days_today": 0}),
+                 lines["good"]["wins"] if "good" in lines else None)
+            if town in target["towns"]:
+                lines.setdefault("bot", line)
+        if calibrate and "bot" in lines and "good" in lines:
+            lowest = (lines["bot"]["lowest"] - lines["good"]["lowest"]) \
+                if lines["bot"]["lowest"] is not None and lines["good"]["lowest"] is not None else 0.0
+            gaps[difficulty] = {"wins": lines["bot"]["wins"] - lines["good"]["wins"], "low_hit_points": lowest,
+                                "days": lines["bot"]["days"], "runs": (lines["bot"]["runs"], lines["good"]["runs"])}
+    if calibrate:
+        print("\n=== The bot against the good players on today's game (bot less good players)")
+        for difficulty, entry in gaps.items():
+            print("  %-10s wins %+4d points, lowest Hit Points when won %+4d points (%d bot runs, %d good players' runs)" % (
+                difficulty, 100 * entry["wins"], 100 * entry["low_hit_points"], *entry["runs"]))
+        for difficulty, entry in gaps.items():
+            print("  suggested targets.by_difficulty.%s.bot: %s" % (difficulty, json.dumps(
+                {"wins_gap": round(entry["wins"], 2), "lowest_gap": round(entry["low_hit_points"], 2),
+                 "days_today": entry["days"]})))
 
 
 def tallies(runs):
@@ -166,6 +470,29 @@ def tallies(runs):
             dealt = damage.get("creature/" + stack["id"], 0)
             shares[(stack["tier"], stack["id"])].append(
                 "%d/%d" % (percent(dealt, by_creatures), percent(stack["count"], heads)))
+    hated = collections.defaultdict(lambda: [0, 0.0, 0.0])
+    for run in runs:
+        log = run.get("log") or {}
+        for name, entry in log.get("enemy_abilities", {}).get("hatred", {}).items():
+            hated[name][0] += entry["blows"]
+            hated[name][1] += entry["damage"]
+            hated[name][2] = entry["mult"]
+    if hated:
+        print("\n=== Hatred, all runs: creature, its multiplier, damage added, blows")
+        for name, (blows, damage, mult) in sorted(hated.items(), key=lambda kv: -kv[1][1]):
+            print("  %-20s x%s %6d %5d" % (name, mult, damage, blows))
+    counted = collections.defaultdict(lambda: [0, 0, 0.0, 0])
+    for run in runs:
+        for name, entry in ((run.get("log") or {}).get("enemy_abilities", {}).get("tally", {})).items():
+            counted[name][0] += entry["creatures"]
+            counted[name][1] += entry["times"]
+            counted[name][2] += entry["amount"]
+            counted[name][3] += 1
+    if counted:
+        print("\n=== Enemy abilities, all runs: creatures with it, times it did something, how much, runs it was in")
+        print("    (how much: Hit Points added to blows, healed, taken or kept off; mana; spells ended; creatures struck)")
+        for name, (creatures, times, amount, in_runs) in sorted(counted.items(), key=lambda kv: -kv[1][1]):
+            print("  %-26s %6d %6d %8d %4d" % (name, creatures, times, amount, in_runs))
     print("\n=== Taken when offered against something else (taken/offered)")
     for name, count in sorted(offered.items(), key=lambda kv: (-taken[kv[0]] / kv[1], -kv[1])):
         print("  %-24s %2d/%2d" % (short(name), taken[name], count))
@@ -174,7 +501,7 @@ def tallies(runs):
         print("  %d %-20s %s" % (tier, name, "  ".join(pairs)))
 
 
-def threats(runs, min_came=MIN_CAME):
+def threats(runs, min_came=MIN_CAME, ranked_shown=None):
     """Enemy creatures by kind over every run whose log counts them (format 7 on):
     how many came and died, what they did to the Hero by contact, shot and
     collision, and that per 100 come, the line between dealers and fodder."""
@@ -209,9 +536,11 @@ def threats(runs, min_came=MIN_CAME):
         "creature/kind", "came", "slain", "contact", "shot", "crowd", "per 100", "share"))
     ranked = [name for name in names if came[name] >= min_came]
     few = [name for name in names if came[name] < min_came]
-    for name in sorted(ranked, key=lambda name: (-harm[name] / came[name], name)):
+    for name in sorted(ranked, key=lambda name: (-harm[name] / came[name], name))[:ranked_shown]:
         row(name)
-    if few:
+    if ranked_shown is not None and len(ranked) > ranked_shown:
+        print("  and %d kinds more that did less" % (len(ranked) - ranked_shown))
+    if few and ranked_shown is None:
         print("  fewer than %d come, too few to rank: %d kinds, %d%% of the harm; the most harm first" % (
             min_came, len(few), percent(sum(harm[name] for name in few), total)))
         for name in sorted(few, key=lambda name: (-harm[name], name))[:FEW_SHOWN]:
@@ -225,15 +554,21 @@ def main():
         at = paths.index("--min-came")
         min_came = int(paths[at + 1])
         del paths[at:at + 2]
+    flags = {flag for flag in paths if flag in ("--targets", "--calibrate", "--brief")}
+    paths = [path for path in paths if path not in flags]
     if not paths:
         sys.exit(__doc__)
+    if flags - {"--brief"}:
+        targets_report(load(paths, quiet=True), "--calibrate" in flags)
+        return
     runs = load(paths)
     logged = [run for run in runs if run.get("log")]
     print("%d runs, %d with a log" % (len(runs), len(logged)))
+    brief = "--brief" in flags
     for index, run in enumerate(runs):
-        one_run(index, run)
+        (one_run_brief if brief else one_run)(index, run)
     tallies(runs)
-    threats(runs, min_came)
+    threats(runs, min_came, BRIEF_KINDS if brief else None)
 
 
 if __name__ == "__main__":

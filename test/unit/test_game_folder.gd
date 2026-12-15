@@ -21,6 +21,89 @@ func before_each() -> void:
 func after_each() -> void:
 	GameFolder._root = ""
 	GameFolder.outside = "user://"
+	GameFolder.playtest = false
+
+
+func test_the_playtest_goes_inside_the_stable_install_with_a_copy_of_its_save() -> void:
+	var stable := _fake_install("Stable", "0.5.18")
+	_write(stable.path_join(GameFolder.SAVE_FOLDER + SaveData.SAVE_FILE), "stable save")
+	_write(stable.path_join("imported/" + GameFolder.IMPORT_REPORT), "report")
+	_write(stable.path_join("imported/hero/sheet.png"), "art")
+	GameFolder.playtest = true
+	var folder := GameFolder.playtest_in(stable)
+	assert_eq(folder, stable.path_join(GameFolder.PLAYTEST_FOLDER))
+	assert_eq(GameFolder.problem(folder), "", "a Playtest folder inside the install is allowed")
+	assert_eq(GameFolder.begin_install(folder, stable, true), "")
+	var marker: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(folder.path_join(GameFolder.MARKER)))
+	assert_eq(marker[GameFolder.PLAYTEST_KEY], true, "its marker says it is the playtest")
+	assert_eq(marker[GameFolder.SAVES_OUTSIDE_KEY], false, "its saves always stay in its own folder")
+	assert_eq(FileAccess.get_file_as_string(folder.path_join(GameFolder.SAVE_FOLDER + SaveData.SAVE_FILE)), "stable save",
+			"with a copy of the stable save")
+	assert_eq(FileAccess.get_file_as_string(folder.path_join("imported/hero/sheet.png")), "art", "and of its art")
+	assert_eq(FileAccess.get_file_as_string(stable.path_join(GameFolder.SAVE_FOLDER + SaveData.SAVE_FILE)), "stable save",
+			"the stable save is left as it was")
+	assert_eq(GameFolder.root(), folder + "/", "from then on the playtest's own folder, imports and all")
+
+
+func test_a_playtest_update_keeps_its_own_save() -> void:
+	var stable := _fake_install("Stable", "0.5.18")
+	_write(stable.path_join(GameFolder.SAVE_FOLDER + SaveData.SAVE_FILE), "stable save")
+	GameFolder.playtest = true
+	var folder := GameFolder.playtest_in(stable)
+	assert_eq(GameFolder.begin_install(folder, stable), "")
+	_write(folder.path_join(GameFolder.SAVE_FOLDER + SaveData.SAVE_FILE), "playtest progress")
+	_touch(folder.path_join(GameFolder.EXE_NAME))
+	assert_eq(GameFolder.begin_install(folder, stable), "")
+	assert_eq(FileAccess.get_file_as_string(folder.path_join(GameFolder.SAVE_FOLDER + SaveData.SAVE_FILE)),
+			"playtest progress", "the stable save is copied only the first time")
+
+
+func test_the_stable_game_is_never_taken_for_a_playtest_and_back() -> void:
+	var stable := _fake_install("Stable", "0.5.18")
+	GameFolder.playtest = true
+	var folder := GameFolder.playtest_in(stable)
+	assert_eq(GameFolder.begin_install(folder, stable), "")
+	_touch(folder.path_join(GameFolder.EXE_NAME))
+	assert_true(GameFolder.is_playtest_install(folder))
+	assert_false(GameFolder.is_playtest_install(stable))
+	assert_eq(GameFolder.find_install([folder, stable]), folder)
+	assert_eq(GameFolder.last_install_file(), GameFolder.PLAYTEST_LAST_INSTALL,
+			"the playtest remembers its install apart from the stable game's")
+	assert_eq(GameFolder.default_folder().get_file(), GameFolder.PLAYTEST_NAME, "with no stable install, its own name")
+	GameFolder.playtest = false
+	assert_eq(GameFolder.last_install_file(), GameFolder.LAST_INSTALL)
+	assert_eq(GameFolder.default_folder().get_file(), GameFolder.FOLDER_NAME)
+	assert_false(GameFolder.is_playtest_place(folder), "only the playtest may go inside an install")
+
+
+func test_the_playtest_may_go_inside_a_stable_install_in_homm() -> void:
+	var homm := _fake_homm()
+	_write(homm.path_join("H3Survivors").path_join(GameFolder.MARKER), "{}")
+	_touch(homm.path_join("H3Survivors").path_join(GameFolder.EXE_NAME))
+	GameFolder.playtest = true
+	assert_eq(GameFolder.problem(homm.path_join("H3Survivors/Playtest")), "")
+	assert_eq(GameFolder.in_homm(homm), homm.path_join(GameFolder.PLAYTEST_HOMM_NAME))
+	assert_ne(GameFolder.problem(homm.path_join("H3Survivors/Other")), "", "but no other folder")
+
+
+func test_the_playtest_screen_offers_the_stable_installs_folder_first() -> void:
+	var stable := _fake_install("Stable", "0.5.18")
+	_write_save(stable, SaveData.VERSION)
+	GameFolder.playtest = true
+	var screen: Control = autofree(load(INSTALL_PLACE).new())
+	screen.look_for_install = false
+	screen.stable = stable
+	screen.can_install = true
+	add_child(screen)
+	assert_eq(screen.place, "playtest")
+	assert_eq(GameFolder.clean(screen.path_edit.text), GameFolder.playtest_in(stable))
+	assert_false(screen.path_edit.editable)
+	assert_eq(screen.install_button.text, "Install")
+	assert_false(screen.saves_button.visible, "its saves always stay in its own folder")
+	assert_true(screen.saves_inside())
+	assert_true(screen.save_row.visible, "the stable save is found")
+	assert_eq(screen.save_row.tooltip_text, screen.PLAYTEST_SAVE_HINT, "and copied")
+	assert_eq(screen.find_children("*", "HommWindow", true, false)[0].title, screen.PLAYTEST_TITLE)
 
 
 func after_all() -> void:
@@ -198,6 +281,16 @@ func test_the_import_screen_finds_homm_around_the_folder() -> void:
 	assert_eq(screen._homm_for("\"%s\\\"" % homm.replace("/", "\\")), homm)
 	assert_eq(screen._homm_for(GameFolder.in_homm(homm)), homm)
 	assert_eq(screen._homm_for(_base.path_join("Games")), _base.path_join("Games"))
+
+
+func test_enter_in_the_import_screens_folder_line_imports() -> void:
+	var screen: Control = autofree(load("res://ui/first_run.gd").new())
+	screen.importer = autofree(BackgroundImport.new())
+	add_child(screen)
+	screen._python = ["python"]
+	screen._path.text = _base.path_join("No HoMM3 here")
+	screen._path.text_submitted.emit(screen._path.text)
+	assert_eq(screen._status.text, "That folder does not exist.", "Enter didn't try the folder")
 
 
 func test_continue_after_the_install_goes_on_to_the_game() -> void:

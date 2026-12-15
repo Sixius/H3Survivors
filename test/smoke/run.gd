@@ -240,6 +240,11 @@ func _test_enemies() -> void:
 			and boss.get("id", "") == "angel" and boss.get("slain", true) == false and boss.has("lived")
 			and boss.has("hero_hurt") and not boss.has("hurt_before"),
 			"the log tells healing and Experience by source, and the boss left alive: " + str(boss))
+	var last_week: Dictionary = run_log["weeks"].back() if not run_log.get("weeks", []).is_empty() else {}
+	_check(run_log.get("slowed", {}).has("molasses") and run_log.get("mana", {}).get("regenerated", -1.0) >= 0.0
+			and run_log.get("siege_fight", null) is Dictionary and run_log.get("bank_fights", null) is Array
+			and last_week.has("held_peak") and last_week.has("alive_at_end") and last_week.has("slowed_seconds"),
+			"the log tells the Hero slowed, mana, sieges and banks, and each Week's held and alive: " + str(last_week))
 	_check(run_log.get("casts") is Dictionary and run_log.get("artifacts_found") is Array
 			and run_log.get("visits") is Array and run_log.get("banished") is Array and run_log.has("redraws")
 			and not run_log["weeks"].is_empty() and run_log["weeks"][0].get("dealt_by") is Dictionary
@@ -356,7 +361,7 @@ func _test_resources() -> void:
 		manager.drop("gold", 100, run.hero.position + Vector2(2000 + i, 0))
 	_check(manager.piles().size() == 12, "piles are limited")
 	run.hero.invulnerable = false
-	run.hero.take_damage(100000.0)
+	run.hero.lose(run.hero.hp + 1.0, "test")
 	await _frames(2)
 	_check(save.resources()[first["resource"]] == first["amount"], "resources are kept after a defeat")
 	run.queue_free()
@@ -529,6 +534,10 @@ func _test_hud_and_endings() -> void:
 	run.open_system_options()
 	await _frames(2)
 	_check(paused and run._options != null, "System Options pauses")
+	_check(run._options.difficulty_box != null and run._options.difficulty == _node("Settings").difficulty_name(),
+			"and names the run's difficulty")
+	_check(hud.mana_area.get_rect().encloses(hud.MANA_BOX) and hud.mana_area.position.y < hud.MANA_BOX.position.y - 10.0,
+			"the right click on spell points covers the scroll and its value")
 	run._options.resumed.emit()
 	await _frames(2)
 	_check(not paused and run._options == null, "Return to Game resumes")
@@ -537,7 +546,7 @@ func _test_hud_and_endings() -> void:
 	var on_end := func(result: String, stats: Dictionary) -> void: ended.append([result, stats["days"]])
 	_node("Events").run_ended.connect(on_end)
 	_node("Calendar").skip_to(5)
-	run.hero.take_damage(100000.0)
+	run.hero.lose(run.hero.hp + 1.0, "test")
 	await _frames(3)
 	_check(ended == [["defeat", 5]] and paused and run._end_screen != null, "Defeat screen after the last Hit Point")
 	var graphs: Control = run._end_screen.show_statistics()
@@ -627,14 +636,26 @@ func _test_effects() -> void:
 
 	var camera: Camera2D = hero.get_node("Camera2D")
 	await _frames(2)
-	_check(not settings.camera_shake and camera.offset == Vector2.ZERO, "camera shake is off by default")
+	_check(not settings.camera_shake and hero.camera_shake == Vector2.ZERO, "camera shake is off by default")
+	# Wherever between pixels the Hero stands, the view's corner sits a quarter
+	# pixel past a whole one, so what lies still keeps its place against the
+	# ground and no picture's edge falls on a pixel's edge.
+	var corners: Array[Vector2] = []
+	for spot: Vector2 in [hero.position + Vector2(0.37, 0.81), hero.position + Vector2(1.52, 0.09)]:
+		hero.position = spot
+		await _frames(2)
+		var corner := hero.get_viewport().get_canvas_transform().origin
+		corners.append(corner - corner.floor())
+	_check(camera.offset != Vector2.ZERO and corners[0].is_equal_approx(Vector2.ONE * 0.25)
+			and corners[1].is_equal_approx(Vector2.ONE * 0.25),
+			"the view stays a quarter pixel past whole pixels as the Hero rides between them")
 	settings.camera_shake = true
 	hero.take_damage(1.0)
 	var moved := false
 	for i in 4:
 		clock._elapsed = clock.now() + 0.03
 		await _frames(1)
-		moved = moved or camera.offset != Vector2.ZERO
+		moved = moved or hero.camera_shake != Vector2.ZERO
 	_node("SaveData").load_save()
 	_check(moved and settings.camera_shake, "camera shake can be turned on, and is saved")
 	settings.camera_shake = false

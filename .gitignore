@@ -18,6 +18,8 @@ test/runs/
 
 # Players' exported run data (RunExport), read with tools/run_report.py
 .runs/
+# The editors' pictures and films of spells and skills (tools/previews.py)
+.previews/
 # Runs exported from the game when run from Godot (RunExport.folder_path)
 exports/
 

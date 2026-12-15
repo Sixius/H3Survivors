@@ -7,7 +7,8 @@ extends RefCounted
 ## Catapult are weaker without Artillery or Ballistics, the First Aid Tent and
 ## the Ammo Cart add their stats (effects). What is sold is in buildings.json.
 ## The Weaponsmith on the map sells a second of each in a
-## run (most 2): a second Tent or Cart adds its stats again, a second Ballista
+## run (most 2), always, into the second slot (a Blacksmith
+## still sells the first beside it; Hero.second_war_machines): a second Tent or Cart adds its stats again, a second Ballista
 ## rides on the Hero's other side, a second Catapult sets up one more.
 ## Every buy can be undone for all it cost. Two tick boxes
 ## per war machine, both off at first: bought again each time New Game opens, and
@@ -27,10 +28,12 @@ const DESCRIPTION := "Sells a {First Aid Tent}, an {Ammo Cart}, a {Ballista} and
 
 ## One Ballista bolt's or Field Catapult stone's damage: roll times the Hero's
 ## Attack + 1, by the machine's own Attack plus the Hero's against the enemy's
-## Defense; Archery and the other shooting bonuses count, as for shooting creatures.
-static func shot_damage(hero: Hero, machine_attack: float, enemy_defense: float, roll: int) -> float:
+## Defense. The shooting bonuses count as for shooting creatures, but Archery's
+## doesn't, except for archers (archery: a taken castle's towers).
+static func shot_damage(hero: Hero, machine_attack: float, enemy_defense: float, roll: int, archery := false) -> float:
 	var hero_attack := hero.stats.get_stat("attack")
-	var shooting := hero.stats.get_stat("ranged_damage_mult")
+	var shooting := hero.stats.get_stat("ranged_damage_mult") if archery \
+			else hero.stats.get_stat_without("ranged_damage_mult", "skill_archery")
 	return maxf(roll * (hero_attack + 1.0) * AllyManager.damage_bonus(machine_attack + hero_attack - enemy_defense) * shooting, 1.0)
 
 
@@ -55,9 +58,13 @@ static func opens_shop(town_id: String, building_id: String) -> bool:
 
 
 ## "bought" (waiting for the next run; with a run's Hero, riding with them
-## now, most of them, Artillery's Ballista counted), "available" or "unaffordable".
+## now: a Blacksmith's slot, most 1, filled by one not bought at a Weaponsmith,
+## Artillery's Ballista counted; a Weaponsmith's, most 2, by one bought there or
+## two of them), "available" or "unaffordable".
 static func status(id: String, hero: Hero = null, most := 1) -> String:
-	if (owned(id, hero) if hero != null else SaveData.war_machines().count(id)) >= most:
+	var have := owned(id, hero) if hero != null else SaveData.war_machines().count(id)
+	var second := hero.second_war_machines.count(id) if hero != null else 0
+	if (have >= most or second > 0) if most > 1 else have - second >= most:
 		return "bought"
 	return "unaffordable" if not TownRules.missing_resources(find(id).get("cost", {})).is_empty() else "available"
 
@@ -103,6 +110,8 @@ static func buy(id: String, hero: Hero = null, most := 1) -> bool:
 	for resource: String in cost:
 		SaveData.add_resource(resource, -int(cost[resource]))
 	equip(hero, hero.war_machines + [id])
+	if most > 1:
+		hero.second_war_machines.append(id)
 	return true
 
 
@@ -136,6 +145,8 @@ static func undo(id: String, hero: Hero = null) -> bool:
 	var kept := hero.war_machines.duplicate()
 	kept.erase(id)
 	equip(hero, kept)
+	if hero.second_war_machines.count(id) > hero.war_machines.count(id):
+		hero.second_war_machines.erase(id)
 	return true
 
 

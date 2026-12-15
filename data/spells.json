@@ -1,16 +1,16 @@
 {
   "_meta": {
-    "sources": "Chain Lightning's first strike, HoMM3's reach: anywhere on the battlefield, at every level (15 hexes across, 528 px at our creature scale 0.8; VCMI's chain targeting). Names, schools, levels, mana costs, chances, per_power and each level's damage: SPTRAITS.TXT. Effect sizes from SPTRAITS.TXT: Shield 15/30%, Air Shield 25/50%, Bloodlust, Precision and Weakness 3/6, Disrupting Ray 3/4/5, Prayer 2/4, Slayer +8, Misfortune and Sorrow -1/-2, Fortune and Mirth +1/+2, Hypnotize 25 x Spell Power + 10/20/50, Clone's levels 5/6/7, Teleport's mana 12/6/3, Stone Skin +3/+6. VCMI's spell settings (a reference): Quicksand's 4/6/8 patches, Force Field's 2/3/3 hexes, Fire Wall's 2/3/3, Land Mine's 4/6/8, Chain Lightning's halving; Slayer's lists: VCMI's KING_1/2/3.",
-    "design": "Ultimate Teleport (Dimension Door only) costing 10 times Expert's mana; Chain Lightning's targets 4/5/6/10 (Basic to Ultimate) and its longest leap about half the screen (640 px of 1280); Effect spells: Basic one stack, Advanced every stack, Expert HoMM3's stronger number; 'All targets at: Expert' (HoMM3's order) by default; circles laid where most enemies stand; Town Portal ends the run (at Ultimate a Tactical retreat); Magic Arrow's, Ice Bolt's, Destroy Undead's and Chain Lightning's per_power a fifth higher (12, 24, 12, 48) and potency x1.05 for every damage spell but Death Ripple; Chain Lightning's 4/7/10 strikes, 15 at Ultimate in one chain; Cure heals Spell Power + 1/2/3/5 by level, its Spell Power with diminishing returns (half counted at power_half); Misfortune and Sorrow give enemies luck and morale; Berserk's circle growing each level; blast_mult 0.25.",
-    "made_up": "Every other number: Chain Lightning's jump_falloff, sizes, ranges, durations, timings, Cure's power_half 15. Damage is scaled by balance.json's spell_damage (made up); level texts show it after that scaling.",
+    "sources": "Chain Lightning's first strike, HoMM3's reach: anywhere on the battlefield, at every level (15 hexes across, 528 px at our creature scale 0.8; VCMI's chain targeting). Names, schools, levels, mana costs, chances, per_power and each level's damage: SPTRAITS.TXT. Effect sizes from SPTRAITS.TXT: Shield 15/30%, Air Shield 25/50%, Bloodlust, Precision and Weakness 3/6, Disrupting Ray 3/4/5, Prayer 2/4, Slayer +8, Misfortune and Sorrow -1/-2, Fortune and Mirth +1/+2, Hypnotize 25 x Spell Power + 10/20/50, Clone's levels 5/6/7, Teleport's mana 12/6/3, Stone Skin +3/+6. VCMI's spell settings (a reference): Quicksand's 4/6/8 patches, Force Field's 2/3/3 hexes, Fire Wall's 2/3/3, Land Mine's 4/6/8, Chain Lightning's halving; Slayer's lists: VCMI's KING_1/2/3. Inferno's, Meteor Shower's, Armageddon's and Implosion's damage, Resurrection's and Animate Dead's Hit Points (50 x Spell Power + 40/80/160 and 30/60/160), Sacrifice's formula and its 3/6/10, Frenzy's 100/150/200% of Defense, Counterstrike's 1/2/2 and the Elementals' 2/3/4 for each point of Spell Power: SPTRAITS.TXT. Titan's Lightning Bolt's 600 damage and only one kind of elemental at a time: HoMM3's rules.",
+    "design": "Ultimate Teleport (Dimension Door only) costing 72 Spell Points as shown; Chain Lightning's targets 4/5/7, at Ultimate two chains of 7 from the first enemy struck; Quicksand's patches a tenth larger (area 18.48, drawn at 11/8 of the art's width with feel.json's sand_width) and its longest leap about half the screen (640 px of 1280); Effect spells: Basic one stack, Advanced every stack, Expert HoMM3's stronger number; 'All targets at: Expert' (HoMM3's order) by default; circles laid where most enemies stand; Town Portal ends the run (at Ultimate a Tactical retreat); Magic Arrow's, Ice Bolt's, Destroy Undead's and Chain Lightning's per_power a fifth higher (12, 24, 12, 48) and potency x1.05 for every damage spell but Death Ripple; Cure heals Spell Power + 1/2/3/5 by level, its Spell Power with diminishing returns (half counted at power_half); Misfortune and Sorrow give enemies luck and morale; Berserk's circle growing each level; blast_mult 0.25. Resurrection and Animate Dead add creatures to a stack, since none are ever lost; Frenzy as a plain Attack spell, Counterstrike answering hits on the Hero, Sacrifice giving up the lowest stack for the highest; the Protection spells, Magic Mirror and Remove Obstacle have no use here (no_use); the Elementals fight as guests for a while; Armageddon held back from runs for now (not_offered). at Ultimate: Slayer's +8 Attack and +8 damage against level 7 creatures, Ice Bolt's 5 shards, Force Field's 2 walls (from Expert), Forgetfulness for good.",
+    "made_up": "Every other number: Meteor Shower's area growing with each level and its aim_picks, Land Mine's arm_gap and chain_delay, Quicksand's most_patches 12, Fire Wall's and Force Field's most_walls 4, Chain Lightning's jump_falloff, sizes, ranges, durations, timings, Cure's power_half 15. Damage is scaled by balance.json's spell_damage (made up); one point of Spell Power comes to a whole number; level texts show it after that scaling. Titan's Lightning Bolt's mana cost 25 (HoMM3: none); raised creatures staying only for the spell's duration and never more than the stack's own number; Counterstrike counted by the second; every new spell's Ultimate level. At Ultimate: attack_speed 0.5, Disrupting Ray's cone and time, Destroy Undead's 2 seconds and its smaller circle, Death Ripple's reach and the waves' times, Inferno's repeat and its delay, Force Field's throw_seconds.",
     "history": "Why a number is what it is: git log of this file."
   },
   "spells": [
     {
       "id": "magic_arrow",
       "name": "Magic Arrow",
-      "description": "Shoots a nearby enemy, rather one standing apart than one in a crowd.",
-      "level_descriptions": ["1 arrow: 8.8 x Spell Power + 7 damage", "1 arrow: 8.8 x Spell Power + 15 damage", "1 arrow: 8.8 x Spell Power + 22 damage", "1 arrow that flies through every enemy in its path: 8.8 x Spell Power + 22 damage"],
+      "description": "Shoots a nearby enemy, preferring one that stands alone.",
+      "level_descriptions": ["1 arrow:\n9 x Spell Power + 7 damage", "1 arrow:\n9 x Spell Power + 15 damage", "1 arrow:\n9 x Spell Power + 22 damage", "1 arrow that flies through every enemy in its path:\n9 x Spell Power + 22 damage"],
       "status": "enabled",
       "school": "all",
       "spell_level": 1,
@@ -42,7 +42,7 @@
       "id": "lightning_bolt",
       "name": "Lightning Bolt",
       "description": "A fast bolt that passes through everything in its way.",
-      "level_descriptions": ["1 bolt: 13.8 x Spell Power + 6 damage\nAimed where it passes through the most enemies", "Wider bolt: 13.8 x Spell Power + 11 damage", "Wider bolt: 13.8 x Spell Power + 28 damage", "Wider bolt that splits into 2 bolts at the first enemy it strikes, each for half: 13.8 x Spell Power + 28 damage"],
+      "level_descriptions": ["1 bolt:\n14 x Spell Power + 6 damage\nAimed where it passes through the most enemies", "Wider bolt:\n14 x Spell Power + 11 damage", "Wider bolt:\n14 x Spell Power + 28 damage", "Wider bolt that splits into 2 bolts at the first enemy it strikes, each for half:\n14 x Spell Power + 28 damage"],
       "status": "enabled",
       "school": "air",
       "spell_level": 2,
@@ -74,7 +74,7 @@
       "id": "fireball",
       "name": "Fireball",
       "description": "A blast where enemies stand.",
-      "level_descriptions": ["1 blast: 7.3 x Spell Power + 11 damage", "Larger blast: 7.3 x Spell Power + 22 damage", "2 larger blasts: 7.3 x Spell Power + 44 damage", "2 larger blasts that leave the ground burning for 3 seconds: 7.3 x Spell Power + 44 damage, a quarter of it each second after"],
+      "level_descriptions": ["1 blast:\n7 x Spell Power + 11 damage", "Larger blast:\n7 x Spell Power + 22 damage", "2 larger blasts:\n7 x Spell Power + 44 damage", "2 larger blasts that leave the ground burning for 3 seconds:\n7 x Spell Power + 44 damage,\na quarter of it each second after"],
       "status": "enabled",
       "school": "fire",
       "spell_level": 3,
@@ -102,7 +102,7 @@
       "id": "death_ripple",
       "name": "Death Ripple",
       "description": "A wave harms the living around you.",
-      "level_descriptions": ["7 x Spell Power + 14 damage", "Wider wave: 7 x Spell Power + 28 damage", "Widest wave: 7 x Spell Power + 42 damage", "Widest wave, which rolls back in and hits again: 7 x Spell Power + 42 damage"],
+      "level_descriptions": ["7 x Spell Power + 14 damage", "Wider wave:\n7 x Spell Power + 28 damage", "Widest wave:\n7 x Spell Power + 42 damage", "A wave that runs out far over the ground around you:\n7 x Spell Power + 42 damage"],
       "status": "enabled",
       "school": "earth",
       "spell_level": 2,
@@ -121,14 +121,14 @@
         "basic": {},
         "advanced": { "area": 14, "damage": 10 },
         "expert": { "area": 14, "damage": 10 },
-        "ultimate": { "returns": 1, "return_delay": 0.6 }
+        "ultimate": { "area": 102, "radiate": 0.75 }
       }
     },
     {
       "id": "fire_shield",
       "name": "Fire Shield",
       "description": "Flames circle you and burn what they touch.",
-      "level_descriptions": ["2 flames for 4 seconds: 21 damage", "3 flames for 4 seconds: 26 damage", "4 flames for 5 seconds: 32 damage", "4 flames for 5 seconds, which then fly outward through every enemy in their way: 32 damage"],
+      "level_descriptions": ["2 flames for 4 seconds:\n21 damage", "3 flames for 4 seconds:\n26 damage", "4 flames for 5 seconds:\n32 damage", "4 flames for 5 seconds,\nwhich then fly outward through every enemy in their way:\n32 damage"],
       "status": "enabled",
       "school": "fire",
       "spell_level": 4,
@@ -158,7 +158,7 @@
       "id": "haste",
       "name": "Haste",
       "description": "Your creatures move faster for a while.",
-      "level_descriptions": ["One stack moves 30% faster for 4 seconds", "All your stacks move 30% faster for 4 seconds", "All your stacks move 50% faster for 4 seconds", "All your stacks move 50% faster, for good"],
+      "level_descriptions": ["One stack moves 30% faster for 4 seconds", "All your stacks move 30% faster\nfor 4 seconds", "All your stacks move 50% faster\nfor 4 seconds", "All your stacks move 50% faster, for good"],
       "advanced_one_target": "One stack moves 50% faster for 4 seconds",
       "status": "enabled",
       "school": "air",
@@ -185,8 +185,8 @@
       "id": "slow",
       "name": "Slow",
       "description": "Enemies near you move slower.",
-      "level_descriptions": ["The nearest enemy moves 25% slower for 4 seconds", "Enemies in the biggest group near you move 25% slower for 4 seconds", "Enemies in the biggest group near you move 50% slower for 4 seconds", "Enemies in the two biggest groups near you move 50% slower for 4 seconds"],
-      "advanced_one_target": "The nearest enemy moves 50% slower for 4 seconds",
+      "level_descriptions": ["The nearest enemy moves 25% slower\nfor 4 seconds", "Enemies in the biggest group near you\nmove 25% slower for 4 seconds", "Enemies in the biggest group near you\nmove 50% slower for 4 seconds", "Enemies in the two biggest groups near you\nmove 50% slower for 4 seconds"],
+      "advanced_one_target": "The nearest enemy moves 50% slower\nfor 4 seconds",
       "status": "enabled",
       "school": "earth",
       "spell_level": 1,
@@ -215,7 +215,7 @@
       "id": "frost_ring",
       "name": "Frost Ring",
       "description": "A ring of frost that spares its middle.",
-      "level_descriptions": ["1 ring: 7.3 x Spell Power + 11 damage", "Larger ring: 7.3 x Spell Power + 22 damage", "Larger still: 7.3 x Spell Power + 44 damage", "Larger still, and a second ring closes in on the same spot: 7.3 x Spell Power + 44 damage each"],
+      "level_descriptions": ["1 ring:\n7 x Spell Power + 11 damage", "Larger ring:\n7 x Spell Power + 22 damage", "Larger still:\n7 x Spell Power + 44 damage", "Larger still, and a second ring closes in on the same spot:\n7 x Spell Power + 44 damage each"],
       "status": "enabled",
       "school": "water",
       "spell_level": 3,
@@ -259,8 +259,8 @@
       "on_creatures": {
         "target": "allies",
         "description": "Your creatures' skin turns hard as stone, and enemies touching them move slower.",
-        "level_descriptions": ["One stack: +3 Defense for 6 seconds", "All your stacks: +3 Defense for 6 seconds", "All your stacks: +6 Defense for 6 seconds", "All your stacks: +9 Defense for 6 seconds"],
-        "advanced_one_target": "One stack: +6 Defense for 6 seconds",
+        "level_descriptions": ["One stack:\n+3 Defense for 6 seconds", "All your stacks:\n+3 Defense for 6 seconds", "All your stacks:\n+6 Defense for 6 seconds", "All your stacks:\n+9 Defense for 6 seconds"],
+        "advanced_one_target": "One stack:\n+6 Defense for 6 seconds",
         "base": {
           "duration": 6.0,
           "all": 0,
@@ -287,8 +287,8 @@
     {
       "id": "shield",
       "name": "Shield",
-      "description": "A shield of earth turns the blows of creatures that reach you.",
-      "level_descriptions": ["Blows from creatures touching you: 15% less damage for 6 seconds", "Blows from creatures touching you: 30% less damage for 6 seconds", "Blows from creatures touching you: 30% less damage for 9 seconds", "Blows from creatures touching you: 30% less damage for 9 seconds, and 3 in 10 are thrown back at them"],
+      "description": "A shield of earth softens blows from enemies next to you.",
+      "level_descriptions": ["Blows from creatures touching you:\n15% less damage for 6 seconds", "Blows from creatures touching you:\n30% less damage for 6 seconds", "Blows from creatures touching you:\n30% less damage for 9 seconds", "Blows from creatures touching you:\n30% less damage for 9 seconds,\nand 3 in 10 are thrown back at them"],
       "status": "enabled",
       "school": "earth",
       "spell_level": 1,
@@ -303,8 +303,8 @@
       "on_creatures": {
         "target": "allies",
         "description": "A shield of earth on your creatures holds back the enemies touching them.",
-        "level_descriptions": ["One stack slows enemies touching it 15% more, for 6 seconds", "All your stacks slow enemies touching them 15% more, for 6 seconds", "All your stacks slow enemies touching them 30% more, for 6 seconds"],
-        "advanced_one_target": "One stack slows enemies touching it 30% more, for 6 seconds",
+        "level_descriptions": ["One stack slows enemies touching it 15% more,\nfor 6 seconds", "All your stacks slow enemies touching them 15% more,\nfor 6 seconds", "All your stacks slow enemies touching them 30% more,\nfor 6 seconds"],
+        "advanced_one_target": "One stack slows enemies touching it 30% more,\nfor 6 seconds",
         "base": {
           "duration": 6.0,
           "all": 0,
@@ -331,7 +331,7 @@
       "id": "air_shield",
       "name": "Air Shield",
       "description": "A wall of wind takes the force out of enemy shots.",
-      "level_descriptions": ["Enemy shots: 25% less damage for 8 seconds", "Enemy shots: 50% less damage for 8 seconds", "Enemy shots: 50% less damage for 12 seconds", "Enemy shots: 50% less damage for 12 seconds, and half of them are thrown back at the shooter"],
+      "level_descriptions": ["Enemy shots:\n25% less damage for 8 seconds", "Enemy shots:\n50% less damage for 8 seconds", "Enemy shots:\n50% less damage for 12 seconds", "Enemy shots:\n50% less damage for 12 seconds,\nand half of them are thrown back at the shooter"],
       "status": "enabled",
       "school": "air",
       "spell_level": 3,
@@ -346,8 +346,8 @@
       "on_creatures": {
         "target": "allies",
         "description": "Winds round your creatures catch flying enemies, even for those that can't fly.",
-        "level_descriptions": ["One stack that can't fly holds up flying enemies too, at 25% of its slowing, for 8 seconds", "All your stacks that can't fly hold up flying enemies, at 25% of their slowing, for 8 seconds", "All your stacks that can't fly hold up flying enemies, at 50% of their slowing, for 8 seconds"],
-        "advanced_one_target": "One stack that can't fly holds up flying enemies too, at 50% of its slowing, for 8 seconds",
+        "level_descriptions": ["One stack that can't fly holds up flying enemies too,\nat 25% of its slowing, for 8 seconds", "All your stacks that can't fly hold up flying enemies,\nat 25% of their slowing, for 8 seconds", "All your stacks that can't fly hold up flying enemies,\nat 50% of their slowing, for 8 seconds"],
+        "advanced_one_target": "One stack that can't fly holds up flying enemies too,\nat 50% of its slowing, for 8 seconds",
         "base": {
           "duration": 8.0,
           "all": 0,
@@ -374,8 +374,8 @@
       "id": "bless",
       "name": "Bless",
       "description": "Your creatures strike with all their might.",
-      "level_descriptions": ["One stack always deals its highest damage for 6 seconds", "All your stacks always deal their highest damage for 6 seconds", "All your stacks deal their highest damage +3% for 6 seconds", "All your stacks deal their highest damage +6% for 6 seconds"],
-      "advanced_one_target": "One stack deals its highest damage +3% for 6 seconds",
+      "level_descriptions": ["One stack always deals its highest damage\nfor 6 seconds", "All your stacks always deal their highest damage\nfor 6 seconds", "All your stacks deal their highest damage +3%\nfor 6 seconds", "All your stacks deal their highest damage +6%\nfor 6 seconds"],
+      "advanced_one_target": "One stack deals its highest damage +3%\nfor 6 seconds",
       "status": "enabled",
       "school": "water",
       "spell_level": 1,
@@ -401,8 +401,8 @@
       "id": "curse",
       "name": "Curse",
       "description": "Enemies near you strike feebly.",
-      "level_descriptions": ["The nearest enemy deals only its lowest damage for 4 seconds", "Enemies in the biggest group near you deal only their lowest damage for 4 seconds", "Enemies in the biggest group near you deal 20% under their lowest damage for 4 seconds", "Enemies in the two biggest groups near you deal 20% under their lowest damage for 4 seconds"],
-      "advanced_one_target": "The nearest enemy deals 20% under its lowest damage for 4 seconds",
+      "level_descriptions": ["The nearest enemy deals only its lowest damage\nfor 4 seconds", "Enemies in the biggest group near you\ndeal only their lowest damage\nfor 4 seconds", "Enemies in the biggest group near you\ndeal 20% less than their lowest damage\nfor 4 seconds", "Enemies in the two biggest groups near you\ndeal 20% less than their lowest damage\nfor 4 seconds"],
+      "advanced_one_target": "The nearest enemy deals 20% less than its lowest damage\nfor 4 seconds",
       "status": "enabled",
       "school": "fire",
       "spell_level": 1,
@@ -431,8 +431,8 @@
       "id": "bloodlust",
       "name": "Bloodlust",
       "description": "Your creatures who fight hand to hand thirst for blood.",
-      "level_descriptions": ["One melee stack: +3 Attack for 6 seconds", "All melee stacks: +3 Attack for 6 seconds", "All melee stacks: +6 Attack for 6 seconds", "All melee stacks: +6 Attack and your own Attack for 6 seconds"],
-      "advanced_one_target": "One melee stack: +6 Attack for 6 seconds",
+      "level_descriptions": ["One melee stack:\n+3 Attack for 6 seconds", "All melee stacks:\n+3 Attack for 6 seconds", "All melee stacks:\n+6 Attack for 6 seconds", "All melee stacks for 6 seconds:\n+6 Attack and your own Attack,\nand they strike 50% faster"],
+      "advanced_one_target": "One melee stack:\n+6 Attack for 6 seconds",
       "status": "enabled",
       "school": "fire",
       "spell_level": 1,
@@ -452,15 +452,15 @@
         "basic": {},
         "advanced": { "all": 1 },
         "expert": { "attack": 3 },
-        "ultimate": { "hero_attack": 1 }
+        "ultimate": { "hero_attack": 1, "attack_speed": 0.5 }
       }
     },
     {
       "id": "precision",
       "name": "Precision",
       "description": "Your shooters' aim grows true.",
-      "level_descriptions": ["One shooting stack: +3 Attack for 6 seconds", "All shooting stacks: +3 Attack for 6 seconds", "All shooting stacks: +6 Attack for 6 seconds", "All shooting stacks: +6 Attack and your own Attack for 6 seconds"],
-      "advanced_one_target": "One shooting stack: +6 Attack for 6 seconds",
+      "level_descriptions": ["One shooting stack:\n+3 Attack for 6 seconds", "All shooting stacks:\n+3 Attack for 6 seconds", "All shooting stacks:\n+6 Attack for 6 seconds", "All shooting stacks for 6 seconds:\n+6 Attack and your own Attack,\nand their shots {pierce}"],
+      "advanced_one_target": "One shooting stack:\n+6 Attack for 6 seconds",
       "status": "enabled",
       "school": "air",
       "spell_level": 2,
@@ -480,15 +480,15 @@
         "basic": {},
         "advanced": { "all": 1 },
         "expert": { "attack": 3 },
-        "ultimate": { "hero_attack": 1 }
+        "ultimate": { "hero_attack": 1, "pierce_shots": 1 }
       }
     },
     {
       "id": "weakness",
       "name": "Weakness",
       "description": "Enemies near you lose their strength.",
-      "level_descriptions": ["The nearest enemy: -3 Attack, 9% less damage to you, for 6 seconds", "Enemies in the biggest group near you: -3 Attack, 9% less damage to you, for 6 seconds", "Enemies in the biggest group near you: -6 Attack, 18% less damage to you, for 6 seconds", "Enemies in the two biggest groups near you: -6 Attack, 18% less damage to you, for 6 seconds"],
-      "advanced_one_target": "The nearest enemy: -6 Attack, 18% less damage to you, for 6 seconds",
+      "level_descriptions": ["The nearest enemy:\n-3 Attack, 9% less damage to you,\nfor 6 seconds", "Enemies in the biggest group near you:\n-3 Attack, 9% less damage to you,\nfor 6 seconds", "Enemies in the biggest group near you:\n-6 Attack, 18% less damage to you,\nfor 6 seconds", "Enemies in the two biggest groups near you:\n-6 Attack, 18% less damage to you,\nfor 6 seconds"],
+      "advanced_one_target": "The nearest enemy:\n-6 Attack, 18% less damage to you,\nfor 6 seconds",
       "status": "enabled",
       "school": "water",
       "spell_level": 2,
@@ -517,7 +517,7 @@
       "id": "disrupting_ray",
       "name": "Disrupting Ray",
       "description": "A ray strips the armor from the toughest enemy near you.",
-      "level_descriptions": ["The toughest enemy near you: -3 Defense for good, adding up with each cast", "The toughest enemy near you: -4 Defense for good, adding up with each cast", "The toughest enemy near you: -5 Defense for good, adding up with each cast", "Every enemy in the ray's line: -5 Defense for good, adding up with each cast"],
+      "level_descriptions": ["The toughest enemy near you:\n-3 Defense for good,\nadding up with each cast", "The toughest enemy near you:\n-4 Defense for good,\nadding up with each cast", "The toughest enemy near you:\n-5 Defense for good,\nadding up with each cast", "The ray sweeps across a wide cone.\nEvery enemy it passes:\n-5 Defense for good,\nadding up with each cast"],
       "status": "enabled",
       "school": "air",
       "spell_level": 2,
@@ -538,15 +538,15 @@
         "basic": {},
         "advanced": { "effect": 1 },
         "expert": { "effect": 1 },
-        "ultimate": { "pierce": 1 }
+        "ultimate": { "sweep": 80, "sweep_seconds": 0.6 }
       }
     },
     {
       "id": "prayer",
       "name": "Prayer",
       "description": "Your creatures fight with a blessing from on high.",
-      "level_descriptions": ["One stack: +2 Attack, +2 Defense and 20% faster for 10 seconds", "All your stacks: +2 Attack, +2 Defense and 20% faster for 10 seconds", "All your stacks: +4 Attack, +4 Defense and 40% faster for 10 seconds", "All your stacks: +4 Attack and your own Attack, +4 Defense and your own Defense, and 40% faster for 10 seconds"],
-      "advanced_one_target": "One stack: +4 Attack, +4 Defense and 40% faster for 10 seconds",
+      "level_descriptions": ["One stack:\n+2 Attack, +2 Defense and 20% faster\nfor 10 seconds", "All your stacks:\n+2 Attack, +2 Defense and 20% faster\nfor 10 seconds", "All your stacks:\n+4 Attack, +4 Defense and 40% faster\nfor 10 seconds", "All your stacks:\n+4 Attack and your own Attack,\n+4 Defense and your own Defense,\nand 40% faster for 10 seconds"],
+      "advanced_one_target": "One stack:\n+4 Attack, +4 Defense and 40% faster\nfor 10 seconds",
       "status": "enabled",
       "school": "water",
       "spell_level": 4,
@@ -574,8 +574,8 @@
       "id": "blind",
       "name": "Blind",
       "description": "Enemies near you are struck blind.",
-      "level_descriptions": ["The nearest enemy stands still and does nothing for 3 seconds, or until hurt", "Enemies in the biggest group near you stand still and do nothing for 3 seconds, or until hurt", "Enemies in the biggest group near you stand still and do nothing for 5 seconds, or until hurt", "Enemies in the two biggest groups near you stand still and do nothing for 5 seconds, or until hurt"],
-      "advanced_one_target": "The nearest enemy stands still and does nothing for 5 seconds, or until hurt",
+      "level_descriptions": ["The nearest enemy\nstands still and does nothing\nfor 3 seconds,\nor until hurt", "Enemies in the biggest group near you\nstand still and do nothing for 3 seconds,\nor until hurt", "Enemies in the biggest group near you\nstand still and do nothing for 5 seconds,\nor until hurt", "Enemies in the two biggest groups near you\nstand still and do nothing for 5 seconds,\nor until hurt"],
+      "advanced_one_target": "The nearest enemy\nstands still and does nothing\nfor 5 seconds,\nor until hurt",
       "status": "enabled",
       "school": "fire",
       "spell_level": 2,
@@ -603,8 +603,8 @@
       "id": "forgetfulness",
       "name": "Forgetfulness",
       "description": "Enemy shooters forget how to aim.",
-      "level_descriptions": ["The nearest enemy shooter: its shots do 50% less damage for 6 seconds", "Enemy shooters in the biggest group near you: their shots do 50% less damage for 6 seconds", "Enemy shooters in the biggest group near you forget to shoot and come to fight hand to hand, for 6 seconds", "Enemy shooters in the two biggest groups near you forget to shoot and come to fight hand to hand, for 6 seconds"],
-      "advanced_one_target": "The nearest enemy shooter forgets to shoot and comes to fight hand to hand, for 6 seconds",
+      "level_descriptions": ["The nearest enemy shooter:\nits shots do 50% less damage for 6 seconds", "Enemy shooters in the biggest group near you:\ntheir shots do 50% less damage\nfor 6 seconds", "Enemy shooters in the biggest group near you\nforget to shoot and come to fight hand to hand,\nfor 6 seconds", "Enemy shooters in the two biggest groups near you\nforget for good how to shoot\nand come to fight hand to hand"],
+      "advanced_one_target": "The nearest enemy shooter\nforgets to shoot and comes to fight hand to hand,\nfor 6 seconds",
       "status": "enabled",
       "school": "water",
       "spell_level": 3,
@@ -626,14 +626,14 @@
         "basic": {},
         "advanced": { "all": 1 },
         "expert": { "effect": 0.5 },
-        "ultimate": { "groups": 1 }
+        "ultimate": { "groups": 1, "permanent": 1 }
       }
     },
     {
       "id": "cure",
       "name": "Cure",
-      "description": "Your wounds close. It waits until you are hurt.",
-      "level_descriptions": ["Heals you 1 Hit Point + Spell Power, with less from each point past a few (half of it counts at 15)", "Heals you 2 Hit Points + Spell Power, with less from each point past a few (half of it counts at 15)", "Heals you 3 Hit Points + Spell Power, with less from each point past a few (half of it counts at 15)", "Heals you 5 Hit Points + Spell Power (half of it counts at 15), and as much again over 3 seconds"],
+      "description": "Heals your wounds. Only cast when you are hurt.",
+      "level_descriptions": ["Heals you 1 Hit Point + Spell Power.\nSpell Power counts for less the higher it is", "Heals you 2 Hit Points + Spell Power.\nSpell Power counts for less the higher it is", "Heals you 3 Hit Points + Spell Power.\nSpell Power counts for less the higher it is", "Heals you 5 Hit Points + Spell Power,\nand as much again over 3 seconds.\nSpell Power counts for less the higher it is"],
       "status": "enabled",
       "school": "water",
       "spell_level": 1,
@@ -659,8 +659,8 @@
       "id": "slayer",
       "name": "Slayer",
       "description": "Your creatures strike hardest at the mightiest foes.",
-      "level_descriptions": ["One stack: +8 Attack against Dragons, Behemoths, Hydras and Firebirds for 10 seconds", "All your stacks: +8 Attack against Dragons, Behemoths, Hydras and Firebirds for 10 seconds", "All your stacks: +8 Attack against those, Angels, Devils, Giants and Titans for 10 seconds", "All your stacks: +8 Attack and your own Attack against those, Angels, Devils, Giants and Titans for 10 seconds"],
-      "advanced_one_target": "One stack: +8 Attack against Dragons, Behemoths, Hydras, Firebirds, Angels, Devils, Giants and Titans for 10 seconds",
+      "level_descriptions": ["One stack:\n+8 Attack against Dragons, Behemoths, Hydras and Firebirds\nfor 10 seconds", "All your stacks:\n+8 Attack against Dragons, Behemoths, Hydras and Firebirds\nfor 10 seconds", "All your stacks:\n+8 Attack against those, Angels, Devils, Giants and Titans\nfor 10 seconds", "All your stacks:\n+8 Attack and +8 damage\nagainst every level 7 creature\nfor 10 seconds"],
+      "advanced_one_target": "One stack:\n+8 Attack against Dragons, Behemoths, Hydras, Firebirds, Angels, Devils, Giants and Titans\nfor 10 seconds",
       "status": "enabled",
       "school": "fire",
       "spell_level": 4,
@@ -681,14 +681,14 @@
         "basic": {},
         "advanced": { "all": 1 },
         "expert": { "slayer_kinds": 2 },
-        "ultimate": { "hero_attack": 1 }
+        "ultimate": { "slayer_level": 7, "slayer_damage": 8 }
       }
     },
     {
       "id": "ice_bolt",
       "name": "Ice Bolt",
       "description": "A heavy shard of ice at the nearest enemy.",
-      "level_descriptions": ["1 bolt: 17.6 x Spell Power + 7 damage", "1 bolt: 17.6 x Spell Power + 15 damage", "1 bolt: 17.6 x Spell Power + 37 damage", "1 bolt that shatters on its target into 3 shards flying on, for half each: 17.6 x Spell Power + 37 damage"],
+      "level_descriptions": ["1 bolt:\n18 x Spell Power + 7 damage", "1 bolt:\n18 x Spell Power + 15 damage", "1 bolt:\n18 x Spell Power + 37 damage", "1 bolt that shatters on its target into 5 shards flying on, for half each:\n18 x Spell Power + 37 damage"],
       "status": "enabled",
       "school": "water",
       "spell_level": 2,
@@ -711,14 +711,14 @@
         "basic": {},
         "advanced": { "damage": 10 },
         "expert": { "damage": 30 },
-        "ultimate": { "shards": 3, "shard_spread": 28, "shard_life": 0.35, "shard_mult": 0.5 }
+        "ultimate": { "shards": 5, "shard_spread": 28, "shard_life": 0.35, "shard_mult": 0.5 }
       }
     },
     {
       "id": "fire_wall",
       "name": "Fire Wall",
-      "description": "A wall of flames across the way of the nearest enemy.",
-      "level_descriptions": ["2 flames for 4 seconds, burning each second: 7.3 x Spell Power + 7 damage", "3 flames for 4 seconds, burning each second: 7.3 x Spell Power + 15 damage", "3 flames for 4 seconds, burning each second: 7.3 x Spell Power + 37 damage", "A ring of 10 flames round you for 4 seconds, burning each second: 7.3 x Spell Power + 37 damage"],
+      "description": "A wall of flames in the path of the nearest enemy.\nAt most 4 walls burn at once.",
+      "level_descriptions": ["2 flames for 4 seconds, burning each second:\n7 x Spell Power + 7 damage", "3 flames for 4 seconds, burning each second:\n7 x Spell Power + 15 damage", "3 flames for 4 seconds, burning each second:\n7 x Spell Power + 37 damage", "A ring of 10 flames round you for 4 seconds, burning each second:\n7 x Spell Power + 37 damage"],
       "status": "enabled",
       "school": "fire",
       "spell_level": 2,
@@ -728,6 +728,7 @@
       "ignores_flags": [],
       "chance": { "castle": 4, "rampart": 4, "tower": 4, "inferno": 12, "necropolis": 4, "dungeon": 4, "stronghold": 4, "fortress": 4, "conflux": 8 },
       "base": {
+        "most_walls": 4,
         "count": 2,
         "area": 16,
         "gap": 24,
@@ -747,8 +748,8 @@
     {
       "id": "land_mine",
       "name": "Land Mine",
-      "description": "Mines around you blow up under the first enemy to step on each.",
-      "level_descriptions": ["4 mines for 15 seconds: 7.3 x Spell Power + 18 damage each, a quarter to others beside it", "6 mines for 15 seconds: 7.3 x Spell Power + 37 damage each, a quarter to others beside it", "8 mines for 15 seconds: 7.3 x Spell Power + 74 damage each, a quarter to others beside it", "8 mines for 15 seconds, each blast setting off the mines near it: 7.3 x Spell Power + 74 damage each, a quarter to others beside it"],
+      "description": "Mines around you blow up when an enemy steps on one.",
+      "level_descriptions": ["4 mines for 15 seconds:\n7 x Spell Power + 18 damage each,\na quarter to others beside it", "6 mines for 15 seconds:\n7 x Spell Power + 37 damage each,\na quarter to others beside it", "8 mines for 15 seconds:\n7 x Spell Power + 74 damage each,\na quarter to others beside it", "8 mines for 15 seconds, each blast setting off the mines near it:\n7 x Spell Power + 74 damage each,\na quarter to others beside it"],
       "status": "enabled",
       "school": "fire",
       "spell_level": 3,
@@ -763,6 +764,7 @@
         "area": 12,
         "blast": 26,
         "blast_mult": 0.25,
+        "arm_gap": 0.12,
         "range": 160,
         "min_reach": 50,
         "duration": 15.0,
@@ -773,14 +775,14 @@
         "basic": {},
         "advanced": { "count": 2, "damage": 25 },
         "expert": { "count": 2, "damage": 50 },
-        "ultimate": { "chain": 1, "chain_reach": 80, "chain_blast": 34 }
+        "ultimate": { "chain": 1, "chain_delay": 0.15, "chain_reach": 80, "chain_blast": 34 }
       }
     },
     {
       "id": "destroy_undead",
       "name": "Destroy Undead",
-      "description": "Strikes every undead enemy near you. It waits while none are near.",
-      "level_descriptions": ["Every undead enemy near you: 8.8 x Spell Power + 7 damage", "Every undead enemy near you: 8.8 x Spell Power + 15 damage", "Every undead enemy near you: 8.8 x Spell Power + 37 damage", "Every enemy near you, living or undead: 8.8 x Spell Power + 37 damage"],
+      "description": "Strikes every undead enemy near you. Only cast when undead are near.",
+      "level_descriptions": ["Every undead enemy near you:\n9 x Spell Power + 7 damage", "Every undead enemy near you:\n9 x Spell Power + 15 damage", "Every undead enemy near you:\n9 x Spell Power + 37 damage", "A constant aura strikes every undead enemy near you\nevery 2 seconds:\n9 x Spell Power + 37 damage"],
       "status": "enabled",
       "school": "air",
       "spell_level": 3,
@@ -799,14 +801,14 @@
         "basic": {},
         "advanced": { "damage": 10 },
         "expert": { "damage": 30 },
-        "ultimate": { "all_kinds": 1 }
+        "ultimate": { "area": -120, "constant": 2.0, "radiate": 1.2 }
       }
     },
     {
       "id": "chain_lightning",
       "name": "Chain Lightning",
       "description": "Lightning strikes the nearest enemy and leaps on to the next, half as hard each time.",
-      "level_descriptions": ["Strikes 4 enemies: 35.3 x Spell Power + 18 damage, halved at each leap", "Strikes 5 enemies: 35.3 x Spell Power + 37 damage, halved at each leap", "Strikes 6 enemies: 35.3 x Spell Power + 74 damage, halved at each leap", "Strikes 10 enemies: 35.3 x Spell Power + 74 damage, halved at each leap"],
+      "level_descriptions": ["Strikes 4 enemies:\n35 x Spell Power + 18 damage,\nhalved at each leap", "Strikes 5 enemies:\n35 x Spell Power + 37 damage,\nhalved at each leap", "Strikes 7 enemies:\n35 x Spell Power + 74 damage,\nhalved at each leap", "Strikes an enemy, then leaps on from it\nin 2 chains of 7 more enemies each:\n35 x Spell Power + 74 damage,\nhalved at each leap"],
       "status": "enabled",
       "school": "air",
       "spell_level": 4,
@@ -829,16 +831,16 @@
       "levels": {
         "basic": {},
         "advanced": { "count": 1, "damage": 25 },
-        "expert": { "count": 1, "damage": 50 },
-        "ultimate": { "count": 4 }
+        "expert": { "count": 2, "damage": 50 },
+        "ultimate": { "count": 1, "forks": 1 }
       }
     },
     {
       "id": "fortune",
       "name": "Fortune",
       "description": "Luck smiles on your creatures.",
-      "level_descriptions": ["One stack: luck +1 for 10 seconds", "All your stacks: luck +1 for 10 seconds", "All your stacks: luck +2 for 10 seconds", "All your stacks: luck +3 for 10 seconds"],
-      "advanced_one_target": "One stack: luck +2 for 10 seconds",
+      "level_descriptions": ["One stack:\nluck +1 for 10 seconds", "All your stacks:\nluck +1 for 10 seconds", "All your stacks:\nluck +2 for 10 seconds", "All your stacks:\nluck +3 for 10 seconds"],
+      "advanced_one_target": "One stack:\nluck +2 for 10 seconds",
       "status": "enabled",
       "school": "air",
       "spell_level": 2,
@@ -864,8 +866,8 @@
       "id": "mirth",
       "name": "Mirth",
       "description": "Your creatures fight in high spirits.",
-      "level_descriptions": ["One stack: morale +1 for 10 seconds", "All your stacks: morale +1 for 10 seconds", "All your stacks: morale +2 for 10 seconds", "All your stacks: morale +3 for 10 seconds"],
-      "advanced_one_target": "One stack: morale +2 for 10 seconds",
+      "level_descriptions": ["One stack:\nmorale +1 for 10 seconds", "All your stacks:\nmorale +1 for 10 seconds", "All your stacks:\nmorale +2 for 10 seconds", "All your stacks:\nmorale +3 for 10 seconds"],
+      "advanced_one_target": "One stack:\nmorale +2 for 10 seconds",
       "status": "enabled",
       "school": "water",
       "spell_level": 3,
@@ -890,8 +892,8 @@
     {
       "id": "quicksand",
       "name": "Quicksand",
-      "description": "Patches of quicksand round you hold fast the enemies on foot that step in.",
-      "level_descriptions": ["4 patches for 15 seconds: an enemy on foot stepping in is stuck for 3 seconds", "6 patches for 15 seconds: an enemy on foot stepping in is stuck for 3 seconds", "8 patches for 15 seconds: an enemy on foot stepping in is stuck for 3 seconds", "8 patches for 15 seconds: any enemy stepping or flying in is stuck for 3 seconds"],
+      "description": "Patches of quicksand around you trap enemies on foot.\nAt most 12 patches lie at once.",
+      "level_descriptions": ["4 patches for 15 seconds:\nenemies on foot that step in\nare stuck for 3 seconds", "6 patches for 15 seconds:\nenemies on foot that step in\nare stuck for 3 seconds", "8 patches for 15 seconds:\nenemies on foot that step in\nare stuck for 3 seconds", "8 patches for 15 seconds:\nany enemy that steps or flies in\nis stuck for 3 seconds"],
       "status": "enabled",
       "school": "earth",
       "spell_level": 2,
@@ -903,7 +905,8 @@
       "base": {
         "hold": 3.0,
         "count": 4,
-        "area": 16.8,
+        "most_patches": 12,
+        "area": 18.48,
         "range": 160,
         "min_reach": 50,
         "duration": 15.0
@@ -918,8 +921,8 @@
     {
       "id": "force_field",
       "name": "Force Field",
-      "description": "A wall of force between you and the nearest enemy that those on foot can't cross.",
-      "level_descriptions": ["A wall 2 wide for 6 seconds", "A wall 3 wide for 6 seconds", "A wall 3 wide for 8 seconds", "A wall 3 wide for 8 seconds, which throws back those who touch it"],
+      "description": "A wall between you and the nearest enemy.\nEnemies on foot can't cross it.\nAt most 4 walls stand at once.",
+      "level_descriptions": ["1 wall, 2 wide, for 6 seconds", "1 wall, 3 wide, for 6 seconds", "2 walls, 3 wide, for 8 seconds:\none on each side of you", "2 walls, 3 wide, for 8 seconds:\none on each side of you.\nEnemies that touch them are thrown back"],
       "status": "enabled",
       "school": "earth",
       "spell_level": 3,
@@ -930,6 +933,7 @@
       "chance": { "castle": 4, "rampart": 4, "tower": 8, "inferno": 2, "necropolis": 8, "dungeon": 8, "stronghold": 4, "fortress": 4, "conflux": 8 },
       "base": {
         "block": 1,
+        "most_walls": 4,
         "count": 2,
         "area": 16,
         "gap": 24,
@@ -940,16 +944,16 @@
       "levels": {
         "basic": {},
         "advanced": { "count": 1 },
-        "expert": { "duration": 2.0 },
-        "ultimate": { "throw": 50 }
+        "expert": { "duration": 2.0, "more_walls": 1 },
+        "ultimate": { "throw": 50, "throw_seconds": 0.45 }
       }
     },
     {
       "id": "misfortune",
       "name": "Misfortune",
-      "description": "Enemies near you strike with bad luck: some blows land at half strength.",
-      "level_descriptions": ["The nearest enemy: luck -1 for 6 seconds", "Enemies in the biggest group near you: luck -1 for 6 seconds", "Enemies in the biggest group near you: luck -2 for 6 seconds", "Enemies in the two biggest groups near you: luck -2 for 6 seconds"],
-      "advanced_one_target": "The nearest enemy: luck -2 for 6 seconds",
+      "description": "Enemies near you lose luck, so their attacks sometimes do half damage.",
+      "level_descriptions": ["The nearest enemy:\nluck -1 for 6 seconds\nChance of half damage: 4%", "Enemies in the biggest group near you:\nluck -1 for 6 seconds\nChance of half damage: 4%", "Enemies in the biggest group near you:\nluck -2 for 6 seconds\nChance of half damage: 8%", "Enemies in the two biggest groups near you:\nluck -2 for 6 seconds\nChance of half damage: 8%"],
+      "advanced_one_target": "The nearest enemy:\nluck -2 for 6 seconds\nChance of half damage: 8%",
       "status": "enabled",
       "school": "fire",
       "spell_level": 3,
@@ -977,9 +981,9 @@
     {
       "id": "sorrow",
       "name": "Sorrow",
-      "description": "Enemies near you lose heart: some let a blow go by.",
-      "level_descriptions": ["The nearest enemy: morale -1 for 6 seconds", "Enemies in the biggest group near you: morale -1 for 6 seconds", "Enemies in the biggest group near you: morale -2 for 6 seconds", "Enemies in the two biggest groups near you: morale -2 for 6 seconds"],
-      "advanced_one_target": "The nearest enemy: morale -2 for 6 seconds",
+      "description": "Enemies near you lose morale, so they sometimes skip an attack.",
+      "level_descriptions": ["The nearest enemy:\nmorale -1 for 6 seconds\nChance of no attack: 8%", "Enemies in the biggest group near you:\nmorale -1 for 6 seconds\nChance of no attack: 8%", "Enemies in the biggest group near you:\nmorale -2 for 6 seconds\nChance of no attack: 17%", "Enemies in the two biggest groups near you:\nmorale -2 for 6 seconds\nChance of no attack: 17%"],
+      "advanced_one_target": "The nearest enemy:\nmorale -2 for 6 seconds\nChance of no attack: 17%",
       "status": "enabled",
       "school": "earth",
       "spell_level": 4,
@@ -1008,7 +1012,7 @@
       "id": "berserk",
       "name": "Berserk",
       "description": "Enemies where most stand turn on each other instead of you.",
-      "level_descriptions": ["Enemies within 30 of the biggest group's middle attack each other for 5 seconds", "Enemies within 50 of the biggest group's middle attack each other for 5 seconds", "Enemies within 75 of the biggest group's middle attack each other for 5 seconds", "Enemies within 75 of the biggest group's middle attack each other for 5 seconds, and those they strike go berserk too"],
+      "level_descriptions": ["Enemies within 30 of the biggest group's middle\nattack each other for 5 seconds", "Enemies within 50 of the biggest group's middle\nattack each other for 5 seconds", "Enemies within 75 of the biggest group's middle\nattack each other for 5 seconds", "Enemies within 75 of the biggest group's middle\nattack each other for 5 seconds,\nand those they strike go berserk too"],
       "status": "enabled",
       "school": "fire",
       "spell_level": 4,
@@ -1036,8 +1040,8 @@
     {
       "id": "teleport",
       "name": "Teleport",
-      "description": "When enemies close in round you, you vanish and appear where the fewest stand.",
-      "level_descriptions": ["With 6 or more enemies close by, you jump up to 200 away", "With 6 or more enemies close by, you jump up to 200 away, at half the mana", "With 6 or more enemies close by, you jump up to 200 away, at a quarter of the mana", "Becomes Dimension Door: when its mana is full, left click a spot on the map to jump there. You no longer jump from crowds by yourself"],
+      "description": "When enemies surround you, you jump to where the fewest stand.",
+      "level_descriptions": ["With 6 or more enemies close by,\nyou jump up to 200 away", "With 6 or more enemies close by,\nyou jump up to 200 away,\nfor half the Spell Points", "With 6 or more enemies close by,\nyou jump up to 200 away,\nfor a quarter of the Spell Points", "Becomes Dimension Door:\nwhen its Spell Points are full,\nleft click a spot on the map to jump there.\nYou no longer jump from crowds by yourself"],
       "status": "enabled",
       "school": "water",
       "spell_level": 3,
@@ -1058,14 +1062,14 @@
         "basic": { "mana_cost": -3 },
         "advanced": { "mana_cost": -6 },
         "expert": { "mana_cost": -3 },
-        "ultimate": { "door": 1, "mana_cost": 27 }
+        "ultimate": { "door": 1, "mana_cost": 19.5 }
       }
     },
     {
       "id": "hypnotize",
       "name": "Hypnotize",
       "description": "The toughest enemy near you that is weak enough fights for you for a while.",
-      "level_descriptions": ["An enemy with up to 25 x Spell Power + 10 Hit Points fights for you for 10 seconds", "An enemy with up to 25 x Spell Power + 20 Hit Points fights for you for 10 seconds", "An enemy with up to 25 x Spell Power + 50 Hit Points fights for you for 10 seconds", "Two enemies with up to 25 x Spell Power + 50 Hit Points each fight for you for 10 seconds"],
+      "level_descriptions": ["An enemy with up to 25 x Spell Power + 10 Hit Points\nfights for you for 10 seconds", "An enemy with up to 25 x Spell Power + 20 Hit Points\nfights for you for 10 seconds", "An enemy with up to 25 x Spell Power + 50 Hit Points\nfights for you for 10 seconds", "Two enemies with up to 25 x Spell Power + 50 Hit Points each\nfight for you for 10 seconds"],
       "status": "enabled",
       "school": "air",
       "spell_level": 3,
@@ -1093,7 +1097,7 @@
       "id": "clone",
       "name": "Clone",
       "description": "A copy of your strongest stack fights beside you for a while.",
-      "level_descriptions": ["A copy of your highest stack up to level 5 fights for 10 seconds", "A copy of your highest stack up to level 6 fights for 10 seconds", "A copy of your highest stack up to level 7 fights for 10 seconds", "Becomes Clones: once each Day, a copy of your highest stack up to level 7 that fights for 3 Days"],
+      "level_descriptions": ["A copy of your highest stack up to level 5\nfights for 10 seconds", "A copy of your highest stack up to level 6\nfights for 10 seconds", "A copy of your highest stack up to level 7\nfights for 10 seconds", "Becomes {Clones}:\nonce each Day, a copy of your highest stack up to level 7\nthat fights for 3 Days"],
       "status": "enabled",
       "school": "water",
       "spell_level": 4,
@@ -1135,50 +1139,413 @@
     },
     { "id": "earthquake",              "name": "Earthquake",                  "status": "unbuilt",  "school": "earth", "spell_level": 3,  "mana_cost": 20,  "max_level": 3, "ignores_flags": [],
       "chance": { "castle": 4, "rampart": 8, "tower": 4, "inferno": 6, "necropolis": 4, "dungeon": 4, "stronghold": 4, "fortress": 50, "conflux": 4 } },
-    { "id": "implosion",               "name": "Implosion",                   "status": "unbuilt",  "school": "earth", "spell_level": 5,  "mana_cost": 30,  "max_level": 3, "ignores_flags": [],
-      "chance": { "castle": 0, "rampart": 16, "tower": 14, "inferno": 16, "necropolis": 20, "dungeon": 12, "stronghold": 0, "fortress": 0, "conflux": 13 } },
-    { "id": "inferno",                 "name": "Inferno",                     "status": "unbuilt",  "school": "fire",  "spell_level": 4,  "mana_cost": 16,  "max_level": 3, "ignores_flags": [],
-      "chance": { "castle": 5, "rampart": 5, "tower": 5, "inferno": 10, "necropolis": 5, "dungeon": 5, "stronghold": 0, "fortress": 0, "conflux": 10 } },
-    { "id": "meteor_shower",           "name": "Meteor Shower",               "status": "unbuilt",  "school": "earth", "spell_level": 4,  "mana_cost": 16,  "max_level": 3, "ignores_flags": [],
-      "chance": { "castle": 10, "rampart": 10, "tower": 10, "inferno": 10, "necropolis": 10, "dungeon": 10, "stronghold": 0, "fortress": 0, "conflux": 10 } },
-    { "id": "armageddon",              "name": "Armageddon",                  "status": "unbuilt",  "school": "fire",  "spell_level": 4,  "mana_cost": 24,  "max_level": 3, "ignores_flags": [],
-      "chance": { "castle": 0, "rampart": 0, "tower": 0, "inferno": 5, "necropolis": 5, "dungeon": 10, "stronghold": 0, "fortress": 0, "conflux": 0 } },
-    { "id": "protection_from_air",     "name": "Protection from Air",         "status": "unbuilt",  "school": "air",   "spell_level": 2,  "mana_cost": 7,   "max_level": 3, "ignores_flags": [],
+    {
+      "id": "implosion",
+      "name": "Implosion",
+      "description": "Crushes the toughest enemy near you.",
+      "level_descriptions": ["The toughest enemy near you:\n55 x Spell Power + 74 damage", "The toughest enemy near you:\n55 x Spell Power + 147 damage", "The toughest enemy near you:\n55 x Spell Power + 220 damage", "The 2 toughest enemies near you:\n55 x Spell Power + 220 damage"],
+      "status": "enabled",
+      "school": "earth",
+      "spell_level": 5,
+      "mana_cost": 30,
+      "max_level": 4,
+      "behavior": "strike",
+      "ignores_flags": [],
+      "chance": {"castle": 0, "rampart": 16, "tower": 14, "inferno": 16, "necropolis": 20, "dungeon": 12, "stronghold": 0, "fortress": 0, "conflux": 13},
+      "base": {
+        "count": 1,
+        "range": 400,
+        "damage": 100,
+        "potency": 1.05,
+        "per_power": 75
+      },
+      "levels": {
+        "basic": {},
+        "advanced": { "damage": 100 },
+        "expert": { "damage": 100 },
+        "ultimate": { "count": 1 }
+      }
+    },
+    {
+      "id": "inferno",
+      "name": "Inferno",
+      "description": "A huge blast of fire where enemies stand.",
+      "level_descriptions": ["1 huge blast:\n7 x Spell Power + 15 damage", "1 huge blast:\n7 x Spell Power + 29 damage", "1 huge blast:\n7 x Spell Power + 59 damage", "2 blasts on the same spot, each 50% wider:\n7 x Spell Power + 59 damage"],
+      "status": "enabled",
+      "school": "fire",
+      "spell_level": 4,
+      "mana_cost": 16,
+      "max_level": 4,
+      "behavior": "burst",
+      "ignores_flags": [],
+      "chance": {"castle": 5, "rampart": 5, "tower": 5, "inferno": 10, "necropolis": 5, "dungeon": 5, "stronghold": 0, "fortress": 0, "conflux": 10},
+      "base": {
+        "count": 1,
+        "area": 80,
+        "delay": 0.6,
+        "range": 270,
+        "damage": 20,
+        "potency": 1.05,
+        "per_power": 10
+      },
+      "levels": {
+        "basic": {},
+        "advanced": { "damage": 20 },
+        "expert": { "damage": 40 },
+        "ultimate": { "area": 40, "repeat": 1, "repeat_delay": 0.7 }
+      }
+    },
+    {
+      "id": "meteor_shower",
+      "name": "Meteor Shower",
+      "description": "Meteors rain down where enemies stand.",
+      "level_descriptions": ["1 shower:\n18 x Spell Power + 18 damage", "1 wider shower:\n18 x Spell Power + 37 damage", "1 shower, wider still:\n18 x Spell Power + 74 damage", "3 showers, the widest:\n18 x Spell Power + 74 damage"],
+      "status": "enabled",
+      "school": "earth",
+      "spell_level": 4,
+      "mana_cost": 16,
+      "max_level": 4,
+      "behavior": "burst",
+      "ignores_flags": [],
+      "chance": {"castle": 10, "rampart": 10, "tower": 10, "inferno": 10, "necropolis": 10, "dungeon": 10, "stronghold": 0, "fortress": 0, "conflux": 10},
+      "base": {
+        "count": 1,
+        "area": 56,
+        "delay": 0.8,
+        "range": 270,
+        "aim_picks": 3,
+        "damage": 25,
+        "potency": 1.05,
+        "per_power": 25
+      },
+      "levels": {
+        "basic": {},
+        "advanced": { "area": 6, "damage": 25 },
+        "expert": { "area": 6, "damage": 50 },
+        "ultimate": { "area": 6, "count": 2 }
+      }
+    },
+    {
+      "id": "armageddon",
+      "name": "Armageddon",
+      "not_offered": true,
+      "description": "Fire rains on every enemy in sight.",
+      "level_descriptions": ["Every enemy in sight:\n37 x Spell Power + 22 damage", "Every enemy in sight:\n37 x Spell Power + 44 damage", "Every enemy in sight:\n37 x Spell Power + 88 damage", "Every enemy in sight, and again a second later:\n37 x Spell Power + 88 damage"],
+      "status": "enabled",
+      "school": "fire",
+      "spell_level": 4,
+      "mana_cost": 24,
+      "max_level": 4,
+      "behavior": "aura",
+      "ignores_flags": [],
+      "chance": {"castle": 0, "rampart": 0, "tower": 0, "inferno": 5, "necropolis": 5, "dungeon": 10, "stronghold": 0, "fortress": 0, "conflux": 0},
+      "base": {
+        "area": 700,
+        "effect_tile": 200,
+        "damage": 30,
+        "potency": 1.05,
+        "per_power": 50
+      },
+      "levels": {
+        "basic": {},
+        "advanced": { "damage": 30 },
+        "expert": { "damage": 60 },
+        "ultimate": { "returns": 1, "return_delay": 1.0 }
+      }
+    },
+    { "id": "protection_from_air",     "name": "Protection from Air",         "status": "no_use",   "school": "air",   "spell_level": 2,  "mana_cost": 7,   "max_level": 3, "ignores_flags": [],
       "chance": { "castle": 2, "rampart": 2, "tower": 2, "inferno": 4, "necropolis": 2, "dungeon": 2, "stronghold": 2, "fortress": 2, "conflux": 2 } },
-    { "id": "protection_from_fire",    "name": "Protection from Fire",        "status": "unbuilt",  "school": "fire",  "spell_level": 1,  "mana_cost": 5,   "max_level": 3, "ignores_flags": [],
+    { "id": "protection_from_fire",    "name": "Protection from Fire",        "status": "no_use",   "school": "fire",  "spell_level": 1,  "mana_cost": 5,   "max_level": 3, "ignores_flags": [],
       "chance": { "castle": 3, "rampart": 3, "tower": 3, "inferno": 3, "necropolis": 3, "dungeon": 3, "stronghold": 3, "fortress": 3, "conflux": 3 } },
-    { "id": "protection_from_water",   "name": "Prot. from Water",            "status": "unbuilt",  "school": "water", "spell_level": 1,  "mana_cost": 5,   "max_level": 3, "ignores_flags": [],
+    { "id": "protection_from_water",   "name": "Prot. from Water",            "status": "no_use",   "school": "water", "spell_level": 1,  "mana_cost": 5,   "max_level": 3, "ignores_flags": [],
       "chance": { "castle": 3, "rampart": 3, "tower": 3, "inferno": 3, "necropolis": 3, "dungeon": 3, "stronghold": 3, "fortress": 3, "conflux": 3 } },
-    { "id": "protection_from_earth",   "name": "Prot. from Earth",            "status": "unbuilt",  "school": "earth", "spell_level": 3,  "mana_cost": 12,  "max_level": 3, "ignores_flags": [],
+    { "id": "protection_from_earth",   "name": "Prot. from Earth",            "status": "no_use",   "school": "earth", "spell_level": 3,  "mana_cost": 12,  "max_level": 3, "ignores_flags": [],
       "chance": { "castle": 4, "rampart": 4, "tower": 4, "inferno": 2, "necropolis": 4, "dungeon": 4, "stronghold": 4, "fortress": 0, "conflux": 4 } },
     { "id": "anti_magic",              "name": "Anti-Magic",                  "status": "unbuilt",  "school": "earth", "spell_level": 3,  "mana_cost": 15,  "max_level": 3, "ignores_flags": [],
       "chance": { "castle": 12, "rampart": 8, "tower": 8, "inferno": 4, "necropolis": 8, "dungeon": 8, "stronghold": 12, "fortress": 10, "conflux": 12 } },
     { "id": "dispel",                  "name": "Dispel",                      "status": "unbuilt",  "school": "water", "spell_level": 1,  "mana_cost": 5,   "max_level": 3, "ignores_flags": [],
       "chance": { "castle": 10, "rampart": 10, "tower": 10, "inferno": 10, "necropolis": 10, "dungeon": 10, "stronghold": 10, "fortress": 10, "conflux": 10 } },
-    { "id": "magic_mirror",            "name": "Magic Mirror",                "status": "unbuilt",  "school": "air",   "spell_level": 5,  "mana_cost": 25,  "max_level": 3, "ignores_flags": [],
+    { "id": "magic_mirror",            "name": "Magic Mirror",                "status": "no_use",   "school": "air",   "spell_level": 5,  "mana_cost": 25,  "max_level": 3, "ignores_flags": [],
       "chance": { "castle": 0, "rampart": 16, "tower": 14, "inferno": 0, "necropolis": 0, "dungeon": 12, "stronghold": 0, "fortress": 0, "conflux": 13 } },
-    { "id": "resurrection",            "name": "Resurrection",                "status": "unbuilt",  "school": "earth", "spell_level": 4,  "mana_cost": 20,  "max_level": 3, "ignores_flags": [],
-      "chance": { "castle": 10, "rampart": 10, "tower": 10, "inferno": 10, "necropolis": 10, "dungeon": 10, "stronghold": 0, "fortress": 0, "conflux": 5 } },
-    { "id": "animate_dead",            "name": "Animate Dead",                "status": "unbuilt",  "school": "earth", "spell_level": 3,  "mana_cost": 15,  "max_level": 3, "ignores_flags": [],
-      "chance": { "castle": 0, "rampart": 0, "tower": 0, "inferno": 0, "necropolis": 16, "dungeon": 0, "stronghold": 0, "fortress": 0, "conflux": 0 } },
-    { "id": "sacrifice",               "name": "Sacrifice",                   "status": "unbuilt",  "school": "fire",  "spell_level": 5,  "mana_cost": 25,  "max_level": 3, "ignores_flags": [],
-      "chance": { "castle": 0, "rampart": 0, "tower": 0, "inferno": 20, "necropolis": 16, "dungeon": 12, "stronghold": 0, "fortress": 0, "conflux": 0 } },
-    { "id": "frenzy",                  "name": "Frenzy",                      "status": "unbuilt",  "school": "fire",  "spell_level": 4,  "mana_cost": 16,  "max_level": 3, "ignores_flags": [],
-      "chance": { "castle": 5, "rampart": 5, "tower": 5, "inferno": 5, "necropolis": 5, "dungeon": 5, "stronghold": 0, "fortress": 0, "conflux": 5 } },
-    { "id": "titans_lightning_bolt",   "name": "Titan's Lightning Bolt",      "status": "unbuilt",  "school": "air",   "spell_level": 5,  "mana_cost": 0,   "max_level": 3, "ignores_flags": [],
-      "chance": { "castle": 0, "rampart": 0, "tower": 0, "inferno": 0, "necropolis": 0, "dungeon": 0, "stronghold": 0, "fortress": 0, "conflux": 0 } },
-    { "id": "counterstrike",           "name": "Counterstrike",               "status": "unbuilt",  "school": "air",   "spell_level": 4,  "mana_cost": 24,  "max_level": 3, "ignores_flags": [],
-      "chance": { "castle": 5, "rampart": 10, "tower": 5, "inferno": 5, "necropolis": 5, "dungeon": 5, "stronghold": 0, "fortress": 0, "conflux": 5 } },
-    { "id": "remove_obstacle",         "name": "Remove Obstacle",             "status": "unbuilt",  "school": "water", "spell_level": 2,  "mana_cost": 7,   "max_level": 3, "ignores_flags": [],
+    {
+      "id": "resurrection",
+      "name": "Resurrection",
+      "description": "One of your living stacks grows for a while.",
+      "level_descriptions": ["One living stack grows for 10 seconds\nby 50 x Spell Power + 40 Hit Points of creatures,\nup to twice its size", "One living stack grows for 10 seconds\nby 50 x Spell Power + 80 Hit Points of creatures,\nup to twice its size", "One living stack grows for 10 seconds\nby 50 x Spell Power + 160 Hit Points of creatures,\nup to twice its size", "All your living stacks grow for 10 seconds\nby 50 x Spell Power + 160 Hit Points of creatures each,\nup to twice their size"],
+      "status": "enabled",
+      "school": "earth",
+      "spell_level": 4,
+      "mana_cost": 20,
+      "max_level": 4,
+      "behavior": "effect",
+      "target": "allies",
+      "not_stack_flags": ["undead", "non_living"],
+      "ignores_flags": [],
+      "chance": {"castle": 10, "rampart": 10, "tower": 10, "inferno": 10, "necropolis": 10, "dungeon": 10, "stronghold": 0, "fortress": 0, "conflux": 5},
+      "base": {
+        "duration": 10.0,
+        "all": 0,
+        "per_power": 50,
+        "raise": 40
+      },
+      "levels": {
+        "basic": {},
+        "advanced": { "raise": 40 },
+        "expert": { "raise": 80 },
+        "ultimate": { "all": 1 }
+      }
+    },
+    {
+      "id": "animate_dead",
+      "name": "Animate Dead",
+      "description": "One of your undead stacks grows for a while.",
+      "level_descriptions": ["One undead stack grows for 10 seconds\nby 50 x Spell Power + 30 Hit Points of creatures,\nup to twice its size", "One undead stack grows for 10 seconds\nby 50 x Spell Power + 60 Hit Points of creatures,\nup to twice its size", "One undead stack grows for 10 seconds\nby 50 x Spell Power + 160 Hit Points of creatures,\nup to twice its size", "All your undead stacks grow for 10 seconds\nby 50 x Spell Power + 160 Hit Points of creatures each,\nup to twice their size"],
+      "status": "enabled",
+      "school": "earth",
+      "spell_level": 3,
+      "mana_cost": 15,
+      "max_level": 4,
+      "behavior": "effect",
+      "target": "allies",
+      "only_stack_flags": ["undead"],
+      "ignores_flags": [],
+      "chance": {"castle": 0, "rampart": 0, "tower": 0, "inferno": 0, "necropolis": 16, "dungeon": 0, "stronghold": 0, "fortress": 0, "conflux": 0},
+      "base": {
+        "duration": 10.0,
+        "all": 0,
+        "per_power": 50,
+        "raise": 30
+      },
+      "levels": {
+        "basic": {},
+        "advanced": { "raise": 30 },
+        "expert": { "raise": 100 },
+        "ultimate": { "all": 1 }
+      }
+    },
+    {
+      "id": "sacrifice",
+      "name": "Sacrifice",
+      "description": "Your lowest stack steps out for a while, and your highest grows in its place.",
+      "level_descriptions": ["Your lowest stack steps out for 10 seconds.\nYour highest stack grows by the Hit Points given up,\n+ Spell Power + 3 for each creature,\nup to twice its size", "Your lowest stack steps out for 10 seconds.\nYour highest stack grows by the Hit Points given up,\n+ Spell Power + 6 for each creature,\nup to twice its size", "Your lowest stack steps out for 10 seconds.\nYour highest stack grows by the Hit Points given up,\n+ Spell Power + 10 for each creature,\nup to twice its size", "Half of your lowest stack steps out for 10 seconds.\nYour highest stack grows by the whole stack's Hit Points,\n+ Spell Power + 10 for each creature,\nup to twice its size"],
+      "status": "enabled",
+      "school": "fire",
+      "spell_level": 5,
+      "mana_cost": 25,
+      "max_level": 4,
+      "behavior": "effect",
+      "target": "allies",
+      "ignores_flags": [],
+      "chance": {"castle": 0, "rampart": 0, "tower": 0, "inferno": 20, "necropolis": 16, "dungeon": 12, "stronghold": 0, "fortress": 0, "conflux": 0},
+      "base": {
+        "duration": 10.0,
+        "all": 0,
+        "per_power": 1,
+        "sacrifice": 3
+      },
+      "levels": {
+        "basic": {},
+        "advanced": { "sacrifice": 3 },
+        "expert": { "sacrifice": 4 },
+        "ultimate": { "keep": 0.5 }
+      }
+    },
+    {
+      "id": "frenzy",
+      "name": "Frenzy",
+      "description": "One of your stacks turns its Defense into Attack for a while.",
+      "level_descriptions": ["One stack adds its Defense to its Attack\nfor 6 seconds, but has no Defense meanwhile", "One stack adds 1.5 times its Defense to its Attack\nfor 6 seconds, but has no Defense meanwhile", "One stack adds twice its Defense to its Attack\nfor 6 seconds, but has no Defense meanwhile", "All your stacks add twice their Defense to their Attack\nand strike 50% faster for 6 seconds,\nbut have no Defense meanwhile"],
+      "status": "enabled",
+      "school": "fire",
+      "spell_level": 4,
+      "mana_cost": 16,
+      "max_level": 4,
+      "behavior": "effect",
+      "target": "allies",
+      "ignores_flags": [],
+      "chance": {"castle": 5, "rampart": 5, "tower": 5, "inferno": 5, "necropolis": 5, "dungeon": 5, "stronghold": 0, "fortress": 0, "conflux": 5},
+      "base": {
+        "duration": 6.0,
+        "all": 0,
+        "defense_to_attack": 1.0
+      },
+      "levels": {
+        "basic": {},
+        "advanced": { "defense_to_attack": 0.5 },
+        "expert": { "defense_to_attack": 0.5 },
+        "ultimate": { "all": 1, "attack_speed": 0.5 }
+      }
+    },
+    {
+      "id": "titans_lightning_bolt",
+      "name": "Titan's Lightning Bolt",
+      "artifact_only": true,
+      "description": "A bolt from the heavens strikes the toughest enemy near you. Only Titan's Thunder casts it.",
+      "level_descriptions": ["The toughest enemy near you:\n600 damage", "The toughest enemy near you:\n600 damage", "The toughest enemy near you:\n600 damage"],
+      "status": "enabled",
+      "school": "air",
+      "spell_level": 5,
+      "mana_cost": 25,
+      "max_level": 3,
+      "behavior": "strike",
+      "ignores_flags": [],
+      "chance": {"castle": 0, "rampart": 0, "tower": 0, "inferno": 0, "necropolis": 0, "dungeon": 0, "stronghold": 0, "fortress": 0, "conflux": 0},
+      "base": {
+        "count": 1,
+        "range": 528,
+        "damage": 600
+      },
+      "levels": {
+        "basic": {},
+        "advanced": {},
+        "expert": {}
+      }
+    },
+    {
+      "id": "counterstrike",
+      "name": "Counterstrike",
+      "description": "Your creatures strike back at whoever hits you.",
+      "level_descriptions": ["One stack strikes back at whoever hits you,\nonce a second, for 8 seconds", "All your stacks strike back at whoever hits you,\nonce a second, for 8 seconds", "All your stacks strike back at whoever hits you,\ntwice a second, for 8 seconds", "All your stacks strike back at whoever hits you,\nevery time, for 8 seconds"],
+      "advanced_one_target": "One stack strikes back at whoever hits you,\ntwice a second, for 8 seconds",
+      "status": "enabled",
+      "school": "air",
+      "spell_level": 4,
+      "mana_cost": 24,
+      "max_level": 4,
+      "behavior": "effect",
+      "target": "allies",
+      "ignores_flags": [],
+      "chance": {"castle": 5, "rampart": 10, "tower": 5, "inferno": 5, "necropolis": 5, "dungeon": 5, "stronghold": 0, "fortress": 0, "conflux": 5},
+      "base": {
+        "duration": 8.0,
+        "all": 0,
+        "counter": 1
+      },
+      "levels": {
+        "basic": {},
+        "advanced": { "all": 1 },
+        "expert": { "counter": 1 },
+        "ultimate": { "counter": 98 }
+      }
+    },
+    { "id": "remove_obstacle",         "name": "Remove Obstacle",             "status": "no_use",   "school": "water", "spell_level": 2,  "mana_cost": 7,   "max_level": 3, "ignores_flags": [],
       "chance": { "castle": 4, "rampart": 4, "tower": 6, "inferno": 4, "necropolis": 4, "dungeon": 4, "stronghold": 4, "fortress": 4, "conflux": 4 } },
-    { "id": "fire_elemental",          "name": "Fire Elemental",              "status": "unbuilt",  "school": "fire",  "spell_level": 5,  "mana_cost": 25,  "max_level": 3, "ignores_flags": [],
-      "chance": { "castle": 0, "rampart": 0, "tower": 0, "inferno": 16, "necropolis": 0, "dungeon": 12, "stronghold": 0, "fortress": 0, "conflux": 12 } },
-    { "id": "earth_elemental",         "name": "Earth Elemental",             "status": "unbuilt",  "school": "earth", "spell_level": 5,  "mana_cost": 25,  "max_level": 3, "ignores_flags": [],
-      "chance": { "castle": 0, "rampart": 16, "tower": 14, "inferno": 16, "necropolis": 16, "dungeon": 12, "stronghold": 0, "fortress": 0, "conflux": 12 } },
-    { "id": "water_elemental",         "name": "Water Elemental",             "status": "unbuilt",  "school": "water", "spell_level": 5,  "mana_cost": 25,  "max_level": 3, "ignores_flags": [],
-      "chance": { "castle": 0, "rampart": 16, "tower": 14, "inferno": 0, "necropolis": 0, "dungeon": 12, "stronghold": 0, "fortress": 0, "conflux": 12 } },
-    { "id": "air_elemental",           "name": "Air Elemental",               "status": "unbuilt",  "school": "air",   "spell_level": 5,  "mana_cost": 25,  "max_level": 3, "ignores_flags": [],
-      "chance": { "castle": 0, "rampart": 0, "tower": 14, "inferno": 0, "necropolis": 16, "dungeon": 0, "stronghold": 0, "fortress": 0, "conflux": 12 } },
+    {
+      "id": "fire_elemental",
+      "name": "Fire Elemental",
+      "description": "Fire Elementals fight beside you for a while. Not cast while other elementals are with you.",
+      "level_descriptions": ["2 Fire Elementals for each point of Spell Power\nfight for you for 10 seconds", "3 Fire Elementals for each point of Spell Power\nfight for you for 10 seconds", "4 Fire Elementals for each point of Spell Power\nfight for you for 10 seconds", "4 Energy Elementals for each point of Spell Power\nfight for you for 10 seconds"],
+      "status": "enabled",
+      "school": "fire",
+      "spell_level": 5,
+      "mana_cost": 25,
+      "max_level": 4,
+      "behavior": "guest",
+      "guest_source": "summon",
+      "summons": "fire_elemental",
+      "summons_upgraded": "energy_elemental",
+      "ignores_flags": [],
+      "chance": {"castle": 0, "rampart": 0, "tower": 0, "inferno": 16, "necropolis": 0, "dungeon": 12, "stronghold": 0, "fortress": 0, "conflux": 12},
+      "base": {
+        "range": 40,
+        "duration": 10.0,
+        "leave": 1.5,
+        "effect": 2
+      },
+      "levels": {
+        "basic": {},
+        "advanced": { "effect": 1 },
+        "expert": { "effect": 1 },
+        "ultimate": { "upgraded": 1 }
+      }
+    },
+    {
+      "id": "earth_elemental",
+      "name": "Earth Elemental",
+      "description": "Earth Elementals fight beside you for a while. Not cast while other elementals are with you.",
+      "level_descriptions": ["2 Earth Elementals for each point of Spell Power\nfight for you for 10 seconds", "3 Earth Elementals for each point of Spell Power\nfight for you for 10 seconds", "4 Earth Elementals for each point of Spell Power\nfight for you for 10 seconds", "4 Magma Elementals for each point of Spell Power\nfight for you for 10 seconds"],
+      "status": "enabled",
+      "school": "earth",
+      "spell_level": 5,
+      "mana_cost": 25,
+      "max_level": 4,
+      "behavior": "guest",
+      "guest_source": "summon",
+      "summons": "earth_elemental",
+      "summons_upgraded": "magma_elemental",
+      "ignores_flags": [],
+      "chance": {"castle": 0, "rampart": 16, "tower": 14, "inferno": 16, "necropolis": 16, "dungeon": 12, "stronghold": 0, "fortress": 0, "conflux": 12},
+      "base": {
+        "range": 40,
+        "duration": 10.0,
+        "leave": 1.5,
+        "effect": 2
+      },
+      "levels": {
+        "basic": {},
+        "advanced": { "effect": 1 },
+        "expert": { "effect": 1 },
+        "ultimate": { "upgraded": 1 }
+      }
+    },
+    {
+      "id": "water_elemental",
+      "name": "Water Elemental",
+      "description": "Water Elementals fight beside you for a while. Not cast while other elementals are with you.",
+      "level_descriptions": ["2 Water Elementals for each point of Spell Power\nfight for you for 10 seconds", "3 Water Elementals for each point of Spell Power\nfight for you for 10 seconds", "4 Water Elementals for each point of Spell Power\nfight for you for 10 seconds", "4 Ice Elementals for each point of Spell Power\nfight for you for 10 seconds"],
+      "status": "enabled",
+      "school": "water",
+      "spell_level": 5,
+      "mana_cost": 25,
+      "max_level": 4,
+      "behavior": "guest",
+      "guest_source": "summon",
+      "summons": "water_elemental",
+      "summons_upgraded": "ice_elemental",
+      "ignores_flags": [],
+      "chance": {"castle": 0, "rampart": 16, "tower": 14, "inferno": 0, "necropolis": 0, "dungeon": 12, "stronghold": 0, "fortress": 0, "conflux": 12},
+      "base": {
+        "range": 40,
+        "duration": 10.0,
+        "leave": 1.5,
+        "effect": 2
+      },
+      "levels": {
+        "basic": {},
+        "advanced": { "effect": 1 },
+        "expert": { "effect": 1 },
+        "ultimate": { "upgraded": 1 }
+      }
+    },
+    {
+      "id": "air_elemental",
+      "name": "Air Elemental",
+      "description": "Air Elementals fight beside you for a while. Not cast while other elementals are with you.",
+      "level_descriptions": ["2 Air Elementals for each point of Spell Power\nfight for you for 10 seconds", "3 Air Elementals for each point of Spell Power\nfight for you for 10 seconds", "4 Air Elementals for each point of Spell Power\nfight for you for 10 seconds", "4 Storm Elementals for each point of Spell Power\nfight for you for 10 seconds"],
+      "status": "enabled",
+      "school": "air",
+      "spell_level": 5,
+      "mana_cost": 25,
+      "max_level": 4,
+      "behavior": "guest",
+      "guest_source": "summon",
+      "summons": "air_elemental",
+      "summons_upgraded": "storm_elemental",
+      "ignores_flags": [],
+      "chance": {"castle": 0, "rampart": 0, "tower": 14, "inferno": 0, "necropolis": 16, "dungeon": 0, "stronghold": 0, "fortress": 0, "conflux": 12},
+      "base": {
+        "range": 40,
+        "duration": 10.0,
+        "leave": 1.5,
+        "effect": 2
+      },
+      "levels": {
+        "basic": {},
+        "advanced": { "effect": 1 },
+        "expert": { "effect": 1 },
+        "ultimate": { "upgraded": 1 }
+      }
+    },
     { "id": "summon_boat",             "name": "Summon Boat",                 "status": "no_use",   "school": "water", "spell_level": 1,  "mana_cost": 8,   "max_level": 3, "ignores_flags": [],
       "chance": { "castle": 3, "rampart": 5, "tower": 5, "inferno": 5, "necropolis": 3, "dungeon": 5, "stronghold": 5, "fortress": 3, "conflux": 3 } },
     { "id": "scuttle_boat",            "name": "Scuttle Boat",                "status": "no_use",   "school": "water", "spell_level": 2,  "mana_cost": 8,   "max_level": 3, "ignores_flags": [],

@@ -1,18 +1,24 @@
 """The editing pages (tools/main_editor.py) work on the data the game uses: the same
 files, the game's numbers in their previews, and their writers change nothing
 but what was edited. No game files needed."""
+import base64
 import json
+import os
 import re
 import shutil
 import sys
 import tempfile
+import time
 import unittest
+import unittest.mock
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "tools"))
 
+import kept_pictures  # noqa: E402
 import page_server  # noqa: E402
+import previews  # noqa: E402
 
 
 def game_code() -> str:
@@ -124,6 +130,71 @@ class WindowTexts(unittest.TestCase):
         errors = ui_texts_page.save({"stamp": stamp, "texts": {"Bought so far: +%d.": "Owned."}})
         self.assertTrue(errors and "%d" in errors[0])
         self.assertEqual(page_server.file_stamp(ui_texts_page.DATA), stamp, "nothing written")
+
+    def test_a_drawn_preview_is_kept_until_what_it_shows_changes(self):
+        drawn = []
+
+        def draw(what, kind, entry, changes):
+            drawn.append(changes)
+            return {"card_1.png": b"picture"}
+
+        def ask(changes):
+            code = base64.urlsafe_b64encode(json.dumps(changes).encode()).decode().rstrip("=")
+            return previews.file(f"preview/cards/spell/fireball/{code}/index.json")
+
+        with tempfile.TemporaryDirectory() as folder, unittest.mock.patch.object(kept_pictures, "FOLDER", Path(folder)), \
+                unittest.mock.patch.object(previews, "_draw", draw):
+            first = ask({"entry": {"id": "fireball"}})
+            self.assertEqual(json.loads(first[0]), ["card_1.png"])
+            self.assertEqual(ask({"entry": {"id": "fireball"}}), first)
+            self.assertEqual(len(drawn), 1, "shown again without the game")
+            ask({"entry": {"id": "fireball", "name": "Other"}})
+            self.assertEqual(len(drawn), 2, "a changed entry is drawn")
+            with unittest.mock.patch.object(previews, "_source", lambda *_: "changed"):
+                ask({"entry": {"id": "fireball"}})
+            self.assertEqual(len(drawn), 3, "so is one whose data or code changed")
+
+    def test_a_tab_keeps_its_last_used_pictures_and_draws_again_when_asked(self):
+        with tempfile.TemporaryDirectory() as folder, unittest.mock.patch.object(kept_pictures, "FOLDER", Path(folder)):
+            shelf = kept_pictures.Shelf("test", 2)
+            self.assertIsNone(shelf.get(["a"], dict), "nothing drawn, nothing kept")
+            shelf.get(["a"], lambda: {"shot.png": b"old"})
+            self.assertEqual((shelf.get(["a"], dict) / "shot.png").read_bytes(), b"old")
+            self.assertEqual((shelf.get(["a"], dict, again=True) / "shot.png").read_bytes(), b"old", "a failure loses nothing")
+            again = shelf.get(["a"], lambda: {"shot.png": b"new"}, again=True)
+            self.assertEqual((again / "shot.png").read_bytes(), b"new")
+            for age, address in ((30, "a"), (20, "b")):
+                kept = shelf.get([address], lambda: {"shot.png": b"x"})
+                os.utime(kept, (time.time() - age,) * 2)
+            shelf.get(["c"], lambda: {"shot.png": b"x"})
+            self.assertFalse(again.is_dir(), "the longest unused went")
+            self.assertEqual(len(list((Path(folder) / "test").iterdir())), 2)
+
+    def test_a_saved_place_keeps_the_new_game_picture(self):
+        """What the page sends stands in for the file, so a Save draws nothing new."""
+        import new_game_page
+        drawn = []
+
+        def draw(layout):
+            drawn.append(layout)
+            return {"shot.png": b"picture"}
+
+        layout = {**new_game_page.read(new_game_page.FEEL)["new_game"], "goal_box_change": 3}
+        real = kept_pictures.data_files
+        with tempfile.TemporaryDirectory() as folder, unittest.mock.patch.object(kept_pictures, "FOLDER", Path(folder)), \
+                unittest.mock.patch.object(new_game_page, "_draw", draw):
+            new_game_page.shot(layout)
+
+            def saved(*but):
+                data = real(*but)
+                data["feel.json"]["new_game"] = layout
+                return data
+
+            with unittest.mock.patch.object(kept_pictures, "data_files", saved):
+                new_game_page.shot(layout)
+            self.assertEqual(len(drawn), 1)
+            new_game_page.shot({**layout, "goal_box_change": 4})
+            self.assertEqual(len(drawn), 2)
 
     def test_previews_use_the_games_own_words(self):
         """Every sentence a preview looks up with T() is one the game's code has,
@@ -290,6 +361,66 @@ class AssetBrowser(unittest.TestCase):
             self.assertEqual(assets_page._facts(source, None, "fake.pcx", "pcx"), {"w": 40, "h": 30})
             self.assertEqual(assets_page._facts(source, None, "fake.wav", "wav"), {"seconds": 2.0})
 
+    def test_every_term_is_named_once_and_its_code_names_exist(self):
+        import terminology
+        groups = terminology.terms()
+        names = [term["name"] for group in groups for term in group["terms"]]
+        self.assertGreater(len(names), 10)
+        self.assertEqual(len(names), len(set(names)))
+        # Each has the part that takes its picture, and no part is left over.
+        script = (REPO / terminology.SCRIPT).read_text(encoding="utf-8")
+        ids = {term["id"] for group in groups for term in group["terms"]}
+        self.assertEqual(ids, set(re.findall(r'"(\w+)"', re.search(r"const PARTS := \[(.*?)\]", script, re.S)[1])))
+        for term_id in ids:
+            self.assertIn(f"func _{term_id}(", script)
+        known = game_code() + "\n".join(p.read_text(encoding="utf-8") + p.name for p in (REPO / "data").glob("*.json"))
+        for group in groups:
+            for term in group["terms"]:
+                for code in term["code"]:
+                    self.assertIn(code.split(".")[-1], known, f"{term['name']}: nothing is called {code}")
+
+    def test_unused_content_tells_held_back_and_enemy_only_apart(self):
+        import unused_content as unused
+        spell = {"id": "fire", "name": "Fire", "school": "fire", "status": "enabled"}
+        shown = unused._spells([spell, {**spell, "id": "held", "not_offered": True}, {**spell, "id": "todo", "status": "unbuilt"}])
+        self.assertEqual([(i["id"], i["tags"]) for i in shown], [("held", ["held back"]), ("todo", ["not built"])])
+        creature = {"name": "", "level": 1, "upgraded": False, "att": 1, "def": 1, "dmg_min": 1, "dmg_max": 1, "hp": 1}
+        rows = [{**creature, "id": cid, "town": town} for cid, town in
+                (("medusa", "dungeon"), ("griffin", "castle"), ("gold_golem", "neutral"), ("titan", "tower"))]
+        abilities = {"creatures": {"titan": ["x"]}, "enemy_abilities": {"gaze": {"name": "Stone gaze"}},
+                     "enemy_creatures": {"medusa": ["gaze"], "gold_golem": ["gaze"]}}
+        self.assertEqual({i["id"]: i["tags"] for i in unused._creatures(rows, abilities)},
+                         {"medusa": ["ability only as an enemy"], "griffin": ["ability not built"], "gold_golem": ["never an ally"]})
+        towns = {"towns": [{"id": "nowhere", "buildings": [], "decorations": [], "unused": [
+            {"id": "pond", "name": "Pond", "cost": {"gold": 5}, "description": "{One} gem."}, {"id": "shipyard", "name": "Shipyard"}]}]}
+        pond, shipyard = unused._buildings(towns, [], {})
+        self.assertEqual((pond["tags"], shipyard["tags"]), (["held back"], ["can't be built"]))
+        self.assertIn(["What it does", "One gem."], pond["facts"])
+
+    def test_switches_turn_entries_off_and_back_on(self):
+        import content_switches as switches
+        with tempfile.TemporaryDirectory() as folder:
+            copies = {}
+            for path in (switches.SPELLS, switches.ARTIFACTS, switches.ABILITIES):
+                copies[path] = Path(folder) / path.name
+                copies[path].write_bytes(path.read_bytes())
+            groups = {g: (copies[p], where, key) for g, (p, where, key) in switches.GROUPS.items()}
+            was = {path: path.read_bytes() for path in copies.values()}
+            stamp = {path.name: page_server.file_stamp(path) for path in copies.values()}
+            keys = ["spells/fireball", "artifacts/centaurs_axe", "ally_abilities/breath", "enemy_abilities/breath"]
+            with unittest.mock.patch.object(switches, "GROUPS", groups):
+                self.assertEqual(switches.save({"on": {k: False for k in keys}, "stamp": stamp}), [])
+                for key in keys:
+                    group, item_id = key.split("/")
+                    path, where, switch = groups[group]
+                    self.assertIs(switches._entries(page_server.read(path), where)[item_id][switch], True, key)
+                self.assertTrue(switches.save({"on": {keys[0]: True}, "stamp": stamp}), "the file changed since")
+                stamp = {path.name: page_server.file_stamp(path) for path in copies.values()}
+                self.assertEqual(switches.save({"on": {k: True for k in keys}, "stamp": stamp}), [])
+                self.assertEqual({path: path.read_bytes() for path in copies.values()}, was, "back as it was, to the byte")
+                stamp = {path.name: page_server.file_stamp(path) for path in copies.values()}
+                self.assertTrue(switches.save({"on": {"spells/earthquake": True}, "stamp": stamp}), "not built: no switch")
+
     def test_music_length_from_its_bit_rate(self):
         import assets_page
         frame = bytes([255, 0xFB, 0x90, 0x00])  # MPEG-1 Layer III, 128 kbit/s
@@ -322,7 +453,7 @@ class UltimateNotes(unittest.TestCase):
     def test_every_ultimate_spell_and_skill_is_listed(self):
         import ultimate_notes_page as notes
         entries = notes.state()["entries"]
-        self.assertEqual(sum(e["has_ultimate"] for e in entries if e["kind"] == "spell"), 37)
+        self.assertEqual(sum(e["has_ultimate"] for e in entries if e["kind"] == "spell"), 50)
         self.assertTrue(any(e["kind"] == "skill" and e["has_ultimate"] for e in entries))
         keys = {e["key"] for e in entries}
         self.assertTrue({"unlock:market", "wish:cartographer", "artifact:centaurs_axe", "screen:artifacts"} <= keys)

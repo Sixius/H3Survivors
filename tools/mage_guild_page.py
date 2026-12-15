@@ -57,7 +57,7 @@ def window_layout() -> dict:
     upgrades = re.search(r"^const UPGRADE_SPOTS := \{(.*?)\}", code, re.S | re.M)
     if not (slots and below and mana and mana_art and upgrades):
         sys.exit("mage_guild_page: ui/mage_guild_window.gd no longer has the constants this tool reads")
-    ghosts = [{"name": "Mana", "art": mana_art.group(1), "at": vectors(mana.group(1))[0]}]
+    ghosts = [{"name": "Spell Points", "art": mana_art.group(1), "at": vectors(mana.group(1))[0]}]
     for _id, name, art, x, y in re.findall(r'^\t\["(\w+)", "(\w+)", "([^"]+)",.*Vector2\((\d+), (\d+)\)\],', code, re.M):
         ghosts.append({"name": name, "art": art, "at": [int(x), int(y)]})
     for skill, x, y in re.findall(r'"(\w+)": Vector2\((\d+), (\d+)\)', upgrades.group(1)):

@@ -11,7 +11,7 @@ In main since beta 0.5.0.
 | Unlock count, reset, scrolls | 1 | Built |
 | Artifact Forge, Twinfacts, Trash Artifact | 2 | Built |
 | Ultimate Skills | 3 | Built |
-| Ultimate Spells | 4 | Built for all 37 spells with levels; Town Portal has none and is Ultimate once this is unlocked |
+| Ultimate Spells | 4 | Built for all 50 spells with levels; Town Portal and Titan's Lightning Bolt have none; Town Portal is Ultimate once this is unlocked |
 | Quarterfacts | 5 | Built |
 | Ultimate Heroes: a Secondary Hero on New Game, see [Ultimate Heroes](#ultimate-heroes) | 6 | Built |
 | Ultimate Upgrades | 7 | Built |
@@ -24,30 +24,36 @@ Each spell's Ultimate level, as built (numbers are made up; damage is never rais
 |---|---|
 | Magic Arrow | Flies through every enemy in its path |
 | Lightning Bolt | Forks to 2 more enemies near the first struck, for half |
-| Ice Bolt | Shatters on its target into 3 shards flying on, for half each |
-| Chain Lightning | Strikes 15 enemies, one chain (was two chains from the first enemy struck) |
+| Ice Bolt | Shatters on its target into 5 shards flying on, for half each |
+| Chain Lightning | Two chains from the first enemy struck, 7 more enemies each |
 | Fireball | The ground burns for 3 seconds after, a quarter of the damage each second |
 | Frost Ring | A second ring closes in on the same spot half a second later, its animation played backwards |
-| Death Ripple | The wave rolls back in 0.6 seconds later and hits again |
+| Death Ripple | One wave that runs out far over the ground from the Hero, striking each enemy as it gets there |
 | Fire Shield | When its time is up the flames fly outward through every enemy in their way |
 | Fire Wall | A ring of 10 flames round the Hero |
 | Land Mine | A blast sets off the mines within 80 px, each hurting all near it |
-| Destroy Undead | Strikes the living too (a lean towards Armageddon, to test; the word is not shown to players) |
+| Destroy Undead | A constant aura: one cast lasts for good, a wave every 2 seconds at the undead near |
+| Inferno | 2 blasts on the same spot, each 50% wider |
+| Titan's Lightning Bolt | None: only Titan's Thunder casts it |
 | Bless, Fortune, Mirth, Stone Skin | Next tier: +6% damage, luck +3, morale +3, 27% |
 | Haste | For good; stacks that come later get it too |
-| Bloodlust, Precision, Slayer | The Hero's own Attack on top |
+| Bloodlust | The Hero's own Attack on top, and 50% faster blows |
+| Precision | The Hero's own Attack on top, and the shots fly on through every enemy in their way |
+| Frenzy | Every stack, and 50% faster blows |
+| Slayer | +8 Attack and +8 damage for each creature, against every level 7 creature, for 10 seconds |
 | Prayer | The Hero's own Attack and Defense on top |
 | Shield | 3 in 10 blows are thrown back at the creature |
 | Air Shield | Half the shots are thrown back at the shooter |
 | Cure | As much again over 3 seconds (my design: the Hero's stacks have no Hit Points to heal) |
-| Slow, Curse, Weakness, Misfortune, Sorrow, Forgetfulness, Blind | The two biggest groups |
+| Slow, Curse, Weakness, Misfortune, Sorrow, Blind | The two biggest groups |
+| Forgetfulness | The two biggest groups, for good |
 | Berserk | Those a berserk enemy strikes go berserk too |
-| Disrupting Ray | Every enemy in the ray's line |
+| Disrupting Ray | The ray sweeps across a wide cone, every enemy it passes |
 | Hypnotize | Two enemies |
 | Clone | "Clones": cast once each Day, each copy stays 3 Days |
 | Teleport | Becomes Dimension Door: left click a spot on the map when its mana is full |
 | Quicksand | Catches flyers too |
-| Force Field | Throws back those who touch it |
+| Force Field | Its 2 walls (since Expert) throw back those who touch them, sliding in the Defend pose |
 | Town Portal | Asks which unlocked Town to ride to, in HoMM3's own Town list window, with no Cancel unless the option Town Portal can be cancelled is on; the Hero belongs to it from then on. The run ends as a Tactical retreat, which the regular Town Portal now is too |
 
 

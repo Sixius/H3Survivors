@@ -10,9 +10,15 @@ const FONTS := {
 	"": "medium", "HommTitle": "big", "HommCardName": "small",
 	"HommOutlinedLabel": "small", "HommBookInk": "small", "HommHighScore": "hiscore",
 	"HommSmallButton": "small", "HommSpellName": "tiny", "HommSpellLine": "tiny",
+	"HommStackCount": "tiny",
 }
 
 static var _theme: Theme
+## Enlarged pointers by art id and size (cursor_picture).
+static var _cursors: Dictionary = {}
+## The size the pointer was last set at, and whether a change of it is listened for.
+static var _cursor_size_shown := ""
+static var _cursor_listening := false
 ## The engine's default Label font before _share_fonts: [font, size].
 static var _engine_label_font: Array = []
 
@@ -37,6 +43,7 @@ static func size(name: String) -> int:
 ## Rebuild from the files on disk. Controls made earlier keep the old theme.
 static func reload() -> void:
 	_theme = null
+	_cursors.clear()
 	_share_fonts(null)
 
 
@@ -64,11 +71,18 @@ static func center_window(screen: Control, while_paused := true) -> CenterContai
 	return center
 
 
-## Uses the game's pointer, for the arrow and the pointing hand alike.
+## Uses the game's pointer, for the arrow and the pointing hand alike, at
+## Settings.cursor_size; again whenever that changes.
 static func apply_cursor() -> void:
+	_cursor_size_shown = Settings.cursor_size
+	if not _cursor_listening:
+		_cursor_listening = true
+		Settings.changed.connect(func() -> void:
+			if Settings.cursor_size != _cursor_size_shown:
+				apply_cursor())
 	# Also for the pointing hand, or Windows' own shows over what can be clicked.
 	for shape: Input.CursorShape in [Input.CURSOR_ARROW, Input.CURSOR_POINTING_HAND]:
-		Input.set_custom_mouse_cursor(AssetDB.get_texture("ui/cursor"), shape)
+		Input.set_custom_mouse_cursor(cursor_picture("ui/cursor"), shape)
 	# Input would otherwise hold the texture past the renderer's shutdown.
 	var root := (Engine.get_main_loop() as SceneTree).root
 	var release := func() -> void:
@@ -78,13 +92,33 @@ static func apply_cursor() -> void:
 		root.tree_exiting.connect(release, CONNECT_ONE_SHOT)
 
 
+## A pointer's art at Settings.cursor_size: enlarged by feel.json's
+## cursor_scale with hard edges, at most 256 pixels across (the most a pointer
+## may be). Made once per size.
+static func cursor_picture(art_id: String) -> Texture2D:
+	var texture := AssetDB.get_texture(art_id)
+	var times := float(JsonFile.feel("cursor_scale").get(Settings.cursor_size, 1.0))
+	if texture == null or times <= 1.0:
+		return texture
+	var key := "%s@%s" % [art_id, times]
+	if not _cursors.has(key):
+		var image := texture.get_image()
+		var wanted := (Vector2(image.get_size()) * times).round()
+		wanted *= minf(1.0, 256.0 / maxf(wanted.x, wanted.y))
+		image.resize(int(wanted.x), int(wanted.y), Image.INTERPOLATE_NEAREST)
+		_cursors[key] = ImageTexture.create_from_image(image)
+	return _cursors[key]
+
+
 # A copy of the theme file with the imported art's buttons, frames and fonts.
 static func _build() -> Theme:
 	var result: Theme = (load(THEME_PATH) as Theme).duplicate()
 	var button := result.get_constant("button_margin", "UIKit")
-	for state: String in ["normal", "hover", "pressed", "disabled", "focus"]:
+	for state: String in ["normal", "hover", "pressed", "disabled"]:
 		result.set_stylebox(state, "HommButton", _box("ui/button_" + state, button))
 	result.set_stylebox("hover_pressed", "HommButton", result.get_stylebox("pressed", "HommButton"))
+	# The focus box is drawn over the others: the focused button looks lit, as when hovered.
+	result.set_stylebox("focus", "HommButton", result.get_stylebox("hover", "HommButton"))
 	var panels := {
 		"HommWindow": ["ui/window_frame", "window_margin"],
 		"HommTitleBar": ["ui/window_title", "title_margin"],

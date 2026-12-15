@@ -92,3 +92,10 @@ func test_a_version_18_save_keeps_every_difficulty_open() -> void:
 	var result: Dictionary = SaveData._migrate(_save(18, {}))
 	assert_eq(int(result["version"]), SaveData.VERSION)
 	assert_eq(result["difficulties_unlocked"], Settings.difficulty_ids())
+
+
+func test_a_version_21_save_has_won_on_no_impossible_plus_tier() -> void:
+	var result: Dictionary = SaveData._migrate(_save(21, {"difficulties_won": ["impossible"]}))
+	assert_eq(int(result["version"]), SaveData.VERSION)
+	assert_eq(result["plus_won"], {})
+	assert_eq(result["difficulties_won"], ["impossible"], "Impossible+ stays unlocked, from its first tiers")

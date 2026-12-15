@@ -1,7 +1,7 @@
 extends MapObjectBehavior
 ## Every creature with an upgrade fights as its upgraded kin for a Week (7 Days
 ## from the visit), for free: the Hill Fort. Left unused when there is nothing to
-## upgrade, saying nothing_text in a box over the Hero's head, no window. With
+## upgrade, saying nothing_text as plain text over the Hero's head, no window. With
 ## "refresh_weeks" [low, high] it is ready again that many Weeks later, rolled
 ## per visit; text then names the Weeks with %d. The message shows a small
 ## picture of every creature upgraded, with its name.

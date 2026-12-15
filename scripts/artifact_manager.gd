@@ -7,7 +7,8 @@ extends RefCounted
 ## parts, and the Hero screen swaps worn and backpack artifacts during a run.
 ## The run starts in the preset chosen in the Artifacts screen. Each Town keeps
 ## its own collection and presets: only its Heroes find and wear them. Data is in
-## artifacts.json; only artifacts whose status is "working" can be found.
+## artifacts.json; only artifacts whose status is "working" can be found, less
+## those switched off (not_offered).
 ## Ultimate's forged items (ArtifactForge: Twinfacts, Quarterfacts) are worn like
 ## any other and give what each of their parts gives. One rule limits them
 ## each artifact is worn only once in all, whether plain, in
@@ -56,6 +57,12 @@ static func is_working(artifact_id: String) -> bool:
 	return find(artifact_id).get("status", "") == WORKING
 
 
+## Whether the game may bring it by itself: found in a run or forged from its
+## parts. Not one switched off (not_offered); copies already owned still work.
+static func is_offered(artifact: Dictionary) -> bool:
+	return not artifact.get("not_offered", false)
+
+
 ## How many of the slot can be worn.
 static func room(slot: String) -> int:
 	var slots: Variant = JsonFile.cached_field(PATH, "slots")
@@ -97,8 +104,9 @@ static func clashes(artifact_id: String, other_id: String) -> bool:
 
 ## Whether every part of a combination artifact is in owned (id -> copies).
 static func can_forge(artifact_id: String, owned: Dictionary) -> bool:
-	var parts: Array = find(artifact_id).get("parts", [])
-	return not parts.is_empty() and is_working(artifact_id) \
+	var data := find(artifact_id)
+	var parts: Array = data.get("parts", [])
+	return not parts.is_empty() and is_working(artifact_id) and is_offered(data) \
 			and parts.all(func(part: String) -> bool: return int(owned.get(part, 0)) > 0)
 
 
@@ -166,6 +174,10 @@ static func put_on(worn: Array, artifact_id: String) -> Array:
 				return result
 			result.erase(taking[0])
 	return result
+
+
+## Goes up each time what is worn changes, so others can tell without looking through it.
+var revision := 0
 
 
 ## Starts a run with nothing worn or carried, on the Hero's StatBlock.
@@ -275,7 +287,7 @@ func find_one(artifact_class: String) -> String:
 func pick(artifact_class: String, leave_out: Array = []) -> String:
 	var choices := all().filter(func(a: Dictionary) -> bool:
 		return a["class"] == artifact_class and a.get("status", "") == WORKING and not a["id"] in leave_out \
-				and a.get("parts", []).is_empty())
+				and is_offered(a) and a.get("parts", []).is_empty())
 	var number := _found
 	_found += 1
 	if choices.is_empty():
@@ -345,6 +357,27 @@ func growth(tier: int, weekly: float) -> float:
 	return weekly * (1.0 + percent / 100.0) + added
 
 
+## What the worn Tomes cast (artifacts.json casts), an entry each:
+## {school, every_days, linger}.
+func casts() -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for data in _worn_contents():
+		if data.has("casts"):
+			result.append(data["casts"])
+	return result
+
+
+## The spells the worn artifacts cast for the Hero (casts_spells: Titan's
+## Thunder's Titan's Lightning Bolt, Ironfist of the Ogre's four), each with the
+## level it is cast at (casts_level, Basic without one; the highest when two give it).
+func cast_spells() -> Dictionary[String, int]:
+	var result: Dictionary[String, int] = {}
+	for data in _worn_contents():
+		for spell: String in data.get("casts_spells", []):
+			result[spell] = maxi(int(result.get(spell, 0)), int(data.get("casts_level", 1)))
+	return result
+
+
 ## Whether a worn artifact has the special, e.g. "full_mana_each_day".
 func has_special(special: String) -> bool:
 	return _worn_contents().any(func(data: Dictionary) -> bool: return special in data.get("specials", []))
@@ -380,6 +413,7 @@ func _cost(artifact_id: String) -> int:
 # points as one bonus, other effects as modifiers.
 func _apply() -> void:
 	var total := {}
+	revision += 1
 	_stats.remove_modifiers(SOURCE)
 	for data in _worn_contents():
 		var bonuses: Dictionary = data.get("bonuses", {})

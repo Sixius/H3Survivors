@@ -164,6 +164,18 @@ class _Kept:
         self.files[relative] = data
 
 
+def _crop_box(sprite, sources):
+    """(left, top, width, height) round every non-empty frame of the DEF's groups; None
+    when all are empty."""
+    rects = [sprite.rect(g, i) for g in sources for i in range(len(sprite.groups[g]))]
+    rects = [r for r in rects if r[2] and r[3]]
+    if not rects:
+        return None
+    left = min(r[0] for r in rects)
+    top = min(r[1] for r in rects)
+    return left, top, max(r[0] + r[2] for r in rects) - left, max(r[1] + r[3] for r in rects) - top
+
+
 def _animation(game, output, job, asset_id, item):
     """One creature or Hero mount: the job's groups found in its DEF, all cropped alike
     around the frames, the anchor between the feet (or fixed), and a shooter's launch
@@ -179,14 +191,14 @@ def _animation(game, output, job, asset_id, item):
         raise ImageError(f"{item['def']}: no idle animation")
 
     # One crop for all frames, so the unit doesn't jump when the animation changes.
-    rects = [sprite.rect(g, i) for g in chosen.values() for i in range(len(sprite.groups[g]))]
-    rects = [r for r in rects if r[2] and r[3]]
-    if not rects:
+    # The job's "own_crop" groups are cropped round their own frames instead, anchored
+    # at the same point, so adding them leaves the other groups' pictures as they were.
+    own = set(job.get("own_crop", []))
+    shared = [g for name, g in chosen.items() if name not in own]
+    box = _crop_box(sprite, shared)
+    if box is None:
         raise ImageError(f"{item['def']}: every frame is empty")
-    left = min(r[0] for r in rects)
-    top = min(r[1] for r in rects)
-    width = max(r[0] + r[2] for r in rects) - left
-    height = max(r[1] + r[3] for r in rects) - top
+    left, top, width, height = box
 
     if item.get("anchor"):
         # A fixed point on the DEF's canvas, for sprites that share one layout.
@@ -201,14 +213,18 @@ def _animation(game, output, job, asset_id, item):
     colors = sprite_colors(sprite.palette)
     groups, meta = {}, {}
     for group, source in chosen.items():
+        g_left, g_top, g_width, g_height = left, top, width, height
+        if group in own:
+            g_left, g_top, g_width, g_height = _crop_box(sprite, [source]) or box
         groups[group] = []
         for index in range(len(sprite.groups[source])):
-            canvas = Image(width, height)
+            canvas = Image(g_width, g_height)
             x, y, w, h = sprite.rect(source, index)
             if w and h:
-                canvas.copy_into(sprite.part(source, index, colors), x - left, y - top)
+                canvas.copy_into(sprite.part(source, index, colors), x - g_left, y - g_top)
             groups[group].append(canvas)
-        meta[group] = {"fps": job["fps"][group], "anchor": anchor}
+        meta[group] = {"fps": job["fps"][group],
+                       "anchor": [anchor[0] + left - g_left, anchor[1] + top - g_top]}
     if "launch_row" in item:
         table = game.read("bitmaps", job["launch_table"])
         meta["launch"] = launch_points(table, item["launch_row"], [anchor[0] + left, anchor[1] + top])
@@ -300,16 +316,28 @@ def pictures(game, output, job):
     """The first frame of one DEF per id, such as map scenery and its shadows.
     "flag_color" [r, g, b] fills the owner's flag of a map place, left out
     otherwise. With it, "mirrored" also writes <id>_mirrored.png: the picture
-    turned left to right with its flag still flying the way it did."""
+    turned left to right with its flag still flying the way it did. With "fps",
+    a DEF of more than one frame also becomes the animation <id>/ (and
+    <id>_mirrored/), its "idle" group at that speed, anchored at the bottom left
+    as the picture stands."""
     def work(asset_id, name):
         sprite = _load_def(game, name)
         flag = tuple(job["flag_color"]) if "flag_color" in job else None
         group = min(sprite.groups)
-        image = sprite.frame(group, 0, sprite_colors(sprite.palette, flag))
-        output.write(f"{asset_id}.png", image.to_png())
+        count = len(sprite.groups[group]) if "fps" in job else 1
+        images = [sprite.frame(group, i, sprite_colors(sprite.palette, flag)) for i in range(count)]
+        output.write(f"{asset_id}.png", images[0].to_png())
+        mirrored = []
         if flag and job.get("mirrored"):
-            bare = sprite.frame(group, 0, sprite_colors(sprite.palette))
-            output.write(f"{asset_id}_mirrored.png", _mirrored_keeping_flag(image, bare).to_png())
+            for index, image in enumerate(images):
+                bare = sprite.frame(group, index, sprite_colors(sprite.palette))
+                mirrored.append(_mirrored_keeping_flag(image, bare))
+            output.write(f"{asset_id}_mirrored.png", mirrored[0].to_png())
+        if count > 1:
+            meta = {"fps": job["fps"], "anchor": [0, images[0].height]}
+            _write_animation(output, asset_id, {"idle": images}, {"idle": dict(meta)})
+            if mirrored:
+                _write_animation(output, f"{asset_id}_mirrored", {"idle": mirrored}, {"idle": dict(meta)})
 
     for asset_id, name in job["items"].items():
         yield asset_id, lambda i=asset_id, n=name: work(i, n)

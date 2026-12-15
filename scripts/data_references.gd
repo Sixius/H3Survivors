@@ -226,6 +226,11 @@ func _check_artifacts() -> void:
 		for tier: String in rows[i].get("growth", {}):
 			if not tier in ["1", "2", "3", "4", "5", "6", "7"]:
 				_fail("artifacts", "artifacts[%d].growth" % i, "no creature level '%s'" % tier)
+		for cast: String in rows[i].get("casts_spells", []):
+			if not _spells.has(cast):
+				_fail("artifacts", "artifacts[%d].casts_spells" % i, "no spell with id '%s'" % cast)
+			elif rows[i]["status"] == "working" and _spells[cast]["status"] != "enabled":
+				_fail("artifacts", "artifacts[%d].casts_spells" % i, "working, but its spell '%s' isn't enabled" % cast)
 		for part: String in rows[i].get("parts", []):
 			if not part in ids:
 				_fail("artifacts", "artifacts[%d].parts" % i, "no artifact '%s'" % part)
@@ -247,6 +252,41 @@ func _check_abilities() -> void:
 			for creature: String in abilities[ability].get(field, []):
 				if not _creatures.has(creature):
 					_fail("abilities", "abilities.%s.%s" % [ability, field], "no creature with id '%s'" % creature)
+	var enemy: Dictionary = _data["abilities"].get("enemy_abilities", {})
+	var known: Array = _data["spells"]["spells"].map(func(spell: Dictionary) -> String: return spell["id"])
+	for ability: String in abilities:
+		if abilities[ability].has("creature") and not _creatures.has(abilities[ability]["creature"]):
+			_fail("abilities", "abilities.%s.creature" % ability, "no creature with id '%s'" % abilities[ability]["creature"])
+		for id: String in abilities[ability].get("immune_to", []):
+			if not enemy.has(id):
+				_fail("abilities", "abilities.%s.immune_to" % ability, "no enemy ability '%s'" % id)
+		for id: String in abilities[ability].get("spells", []):
+			if not id in known:
+				_fail("abilities", "abilities.%s.spells" % ability, "no spell with id '%s'" % id)
+	for creature: String in _data["abilities"].get("enemy_creatures", {}):
+		if not _creatures.has(creature):
+			_fail("abilities", "enemy_creatures.%s" % creature, "no creature with id '%s'" % creature)
+		for id: String in _data["abilities"]["enemy_creatures"][creature]:
+			if not enemy.has(id):
+				_fail("abilities", "enemy_creatures.%s" % creature, "no enemy ability '%s'" % id)
+	var spells: Array = _data["spells"]["spells"].map(func(spell: Dictionary) -> String: return spell["id"])
+	for ability: String in enemy:
+		for creature: String in enemy[ability].get("immune", []) + enemy[ability].get("ids", []) \
+				+ ([enemy[ability]["creature"]] if enemy[ability].has("creature") else []):
+			if not _creatures.has(creature):
+				_fail("abilities", "enemy_abilities.%s" % ability, "no creature with id '%s'" % creature)
+		for field: String in ["immune_spells", "vulnerable_spells", "spells"]:
+			for spell: String in enemy[ability].get(field, []):
+				if not spell in spells:
+					_fail("abilities", "enemy_abilities.%s.%s" % [ability, field], "no spell with id '%s'" % spell)
+	# A family's rules read these keys of every ability in it.
+	var needs := {"hold": ["slow", "rounds"], "caster": ["every_rounds"], "resistance": ["chance"]}
+	for side: String in ["abilities", "enemy_abilities"]:
+		var entries: Dictionary = _data["abilities"].get(side, {})
+		for ability: String in entries:
+			for key: String in needs.get(entries[ability].get("kind", ""), []):
+				if not entries[ability].has(key):
+					_fail("abilities", "%s.%s" % [side, ability], "kind '%s' needs '%s'" % [entries[ability]["kind"], key])
 	for creature: String in _data["abilities"].get("spell_immunity", {}):
 		if not _creatures.has(creature):
 			_fail("abilities", "spell_immunity.%s" % creature, "no creature with id '%s'" % creature)
@@ -401,6 +441,11 @@ func _check_spells() -> void:
 			for creature_id: String in kinds:
 				if not creatures.has(creature_id):
 					_fail("spells", field + ".slayer_kinds", "no creature with id '%s'" % creature_id)
+		for summoned: String in ["summons", "summons_upgraded"]:
+			if spell.has(summoned) and not creatures.has(spell[summoned]):
+				_fail("spells", "%s.%s" % [field, summoned], "no creature with id '%s'" % spell[summoned])
+		if spell.get("guest_source") == "summon" and not spell.has("summons"):
+			_fail("spells", field + ".summons", "a summon spell needs it")
 		if spell.has("hero_stat") and not _data["balance"]["stats"]["base"].has(spell["hero_stat"]["stat"]):
 			_fail("spells", field + ".hero_stat.stat", "no stat '%s' in balance.json" % spell["hero_stat"]["stat"])
 	# A Town's banned spells (towns.json) are spells of the game.
@@ -543,6 +588,33 @@ func _check_buildings() -> void:
 			for resource: String in building.get("cost", {}):
 				if not resource in resources:
 					_fail("buildings", "%s.cost.%s" % [where, resource], "no such resource")
+		# The held-back ones are ready to be built: what they name exists too.
+		for j: int in town.get("unused", []).size():
+			var held: Dictionary = town["unused"][j]
+			var where := "%s.unused[%d]" % [field, j]
+			for required: String in held.get("requires", []):
+				if not buildings.has(required) and not unused.has(required):
+					_fail("buildings", where + ".requires", "no building with id '%s'" % required)
+			if held.has("upgrades") and not buildings.has(held["upgrades"]) and not unused.has(held["upgrades"]):
+				_fail("buildings", where + ".upgrades", "no building with id '%s'" % held["upgrades"])
+			for resource: String in held.get("cost", {}):
+				if not resource in resources:
+					_fail("buildings", "%s.cost.%s" % [where, resource], "no such resource")
+			if not held.has("cost"):
+				for gives: String in load(TOWN_RULES).SPECIAL_GIVES:
+					if held.has(gives):
+						_fail("buildings", "%s.%s" % [where, gives], "a building that gives something needs a cost")
+			if held.has("start_boost"):
+				var boosts: Array = _data["map_objects"]["objects"].filter(func(place: Dictionary) -> bool:
+					return place["id"] == held["start_boost"]["place"] and place.get("effect", {}).has("stat") \
+							and place["effect"].has("percent"))
+				if boosts.is_empty():
+					_fail("buildings", where + ".start_boost.place", "no map place with a stat and percent boost: '%s'"
+							% held["start_boost"]["place"])
+			for list: String in ["start_effects", "siege_effects"]:
+				for effect: Dictionary in held.get(list, []):
+					if not _data["balance"]["stats"]["base"].has(effect["stat"]):
+						_fail("buildings", "%s.%s" % [where, list], "no stat '%s'" % effect["stat"])
 		var hall: Array = town.get("hall", [])
 		for row in hall.size():
 			for id: String in hall[row]:

@@ -48,22 +48,19 @@ func test_no_wish_card_names_a_cost() -> void:
 		assert_null(price.search(String(wish.get("description", ""))), wish["name"])
 
 
-func test_a_cartographer_shows_the_whole_map_once_paid() -> void:
+func test_a_cartographer_shows_the_whole_map_for_free() -> void:
 	var setup := _site("cartographer")
 	var shown := [0]
 	setup[0].manager.reveal_map = func() -> void: shown[0] += 1
-	_set_owned("gold", 999)
-	var poor: Dictionary = setup[0].visit(setup[1])
-	assert_true(poor["choices"].is_empty(), "too little Gold: nothing to pick")
-	_set_owned("gold", 1500)
+	_set_owned("gold", 0)
 	var offer: Dictionary = setup[0].visit(setup[1])
-	assert_eq(offer["choices"].size(), 1)
+	assert_eq(offer["choices"].size(), 1, "free: offered with no Gold")
 	setup[0].answered(setup[1], "")
 	assert_eq(shown[0], 0, "declined")
 	assert_false(setup[1].used)
 	setup[0].answered(setup[1], offer["choices"][0]["id"])
 	assert_eq(shown[0], 1)
-	assert_eq(int(SaveData.resources()["gold"]), 500, "HoMM3's 1000 Gold")
+	assert_eq(int(SaveData.resources()["gold"]), 0, "nothing paid")
 	assert_true(setup[1].used)
 
 
@@ -114,14 +111,24 @@ func test_the_weaponsmith_sells_a_second_of_each_war_machine() -> void:
 	assert_eq(setup[0].visit(setup[1]), {"show": "blacksmith", "title": "Weaponsmith", "copies": 2})
 	assert_false(_site("war_machine_factory")[0].visit(_site("war_machine_factory")[1]).has("copies"))
 	_set_owned("gold", 100000)
+	WarMachines.equip(hero, [])
 	var copies := hero.war_machines.count("first_aid_tent")
 	var regen := hero.stats.get_stat("hp_regen")
-	for i in 2 - copies:
-		assert_true(WarMachines.buy("first_aid_tent", hero, 2))
+	assert_eq(WarMachines.status("ammo_cart", hero, 2), "available", "sold without the first")
+	assert_true(WarMachines.buy("ammo_cart", hero, 2), "into the second slot")
+	assert_eq(WarMachines.status("ammo_cart", hero, 2), "bought", "one in the second slot")
+	assert_eq(WarMachines.status("ammo_cart", hero), "available", "a Blacksmith still sells the first")
+	assert_true(WarMachines.buy("ammo_cart", hero))
+	assert_false(WarMachines.buy("ammo_cart", hero), "one at a Blacksmith")
+	assert_eq(hero.war_machines.count("ammo_cart"), 2)
+	if copies == 0:
+		assert_true(WarMachines.buy("first_aid_tent", hero), "the first at a Blacksmith")
+	assert_true(WarMachines.buy("first_aid_tent", hero, 2), "the second")
 	assert_false(WarMachines.buy("first_aid_tent", hero, 2), "two at most")
-	assert_false(WarMachines.buy("ammo_cart", hero) and WarMachines.buy("ammo_cart", hero), "one at a Blacksmith")
 	assert_eq(hero.war_machines.count("first_aid_tent"), 2)
 	assert_almost_eq(hero.stats.get_stat("hp_regen"), regen + 0.5 * (2 - copies), 0.001, "the second heals too")
+	assert_true(WarMachines.undo("ammo_cart", hero) and WarMachines.undo("ammo_cart", hero))
+	assert_eq(hero.second_war_machines, ["first_aid_tent"] as Array[String], "undone, the Cart's second slot is free")
 
 
 func test_a_black_market_sells_seven_artifacts_at_twice_their_cost_in_any_resource() -> void:

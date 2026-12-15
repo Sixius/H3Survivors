@@ -6,7 +6,7 @@ extends ArtWindow
 
 const ART := "ui/creature_card"
 const SIZE := Vector2(298, 311)
-const TITLE := Rect2(20, 14, 258, 20)
+const TITLE := Rect2(20, 20, 258, 20)
 const STAGE := Rect2(21, 48, 100, 130)
 ## Within the stage.
 const FEET := Vector2(50, 112)
@@ -29,18 +29,25 @@ const ROLE_ICON_ROWS := {"attacker": 0, "defender": 1, "support": 2}
 ## What each role does, for the card that right-clicking the Role row brings up.
 const ROLE_TEXTS := {
 	"attacker": "Roams farther from you to hunt enemies down.",
-	"defender": "Stays close and guards you. Slows the enemies it touches %d%% more than others.",
+	"defender": "Stays close and guards you, between you and the thickest crowd. Slows the enemies it touches %d%% more than others.",
 	"support": "Keeps by you and shoots from afar. Stands still to shoot.",
 }
+## The role's share of its weight in Hold (allies.defend.role).
+const ROLE_DEFEND := "Holds with %d%% of its weight."
+## The tooltip of Hold on the creature card: what it stops and what raises it.
+const HOLD_TIP := "Hold: how many enemies a stack can stop.\n\nEnemies touching it are stopped while their Hit Points together are below its Hold. The rest are only slowed.\n\nHold grows with the number of creatures, their Hit Points and their Defense (the Hero's Defense included). Defenders hold the most, Attackers less, Support not at all.\n\nBosses, blue and red stacks, bank guards and castle defenders are never stopped, only slowed."
 const ROLE_RULE := "Shooters are Support. Others are Attackers with more Attack than Defense and Defenders with more Defense."
 const GROWTH_RULE := "How many more join you each Week of a run. Forts, Citadels, Castles and the creature's horde building add to it."
 const DESCRIPTION := Rect2(22, 233, 254, 42)
+## The room kept above and below the lines together, as two lines have in the
+## art's box, so more lines don't touch the buttons or the frame.
+const DESCRIPTION_MARGIN := 10.0
 ## Where the art is cut to make room for more lines, and the band above the cut
 ## (red sides, plain middle) repeated to fill the room.
 const GROW_AT := 246.0
 const GROW_BAND := 10.0
-## Where a window with a button puts it.
-const OK := Rect2(232, 189, 48, 40)
+## Where a window with a button puts it: over the last of the art's five boxes.
+const OK := Rect2(232, 185, 48, 40)
 
 ## What the card says, for tests: row name -> value, and the lines below.
 var values: Dictionary[String, String] = {}
@@ -48,7 +55,7 @@ var description := ""
 ## The Role and Growth rows: right-click one for what it means.
 var role_row: Control
 var growth_row: Control
-var _text: Label
+var _text: TermText
 ## Pixels added to the art's height for lines that don't fit.
 var _grown := 0.0
 var _pieces: Array[Control] = []
@@ -95,10 +102,12 @@ func _init(town_id: String, creature_id: String, stats: StatBlock = null, ally: 
 	role_row = _row_spot(ROW_NAMES.find("Role"), role_card.bind(data))
 	growth_row = _row_spot(ROW_NAMES.find("Growth"), growth_card.bind(town_id, data))
 
-	description = _describe(data, defense)
-	_text = label(DESCRIPTION, description)
-	_text.clip_text = false
-	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_text = TermText.new()
+	add_child(_text)
+	_text.position = DESCRIPTION.position
+	_text.size = DESCRIPTION.size
+	_describe(data, defense, ally)
+	description = _text.text
 
 
 # A row's name, shortened while it would run into the value beside it.
@@ -122,7 +131,9 @@ static func role_card(data: Dictionary) -> HommWindow:
 	var text: String = ROLE_TEXTS.get(role, "")
 	if "%d" in text:
 		text = text % roundi((float(AllyManager.rules()["defender_slow_bonus"]) - 1.0) * 100.0)
-	return InfoCards.card("Role: %s" % role.capitalize(), null, [text, UIText.t(ROLE_RULE)])
+	var share := float(AllyManager.rules()["defend"]["role"].get(role, 0.0))
+	return InfoCards.card("Role: %s" % role.capitalize(), null,
+			[text, UIText.t(ROLE_DEFEND) % roundi(share * 100.0), UIText.t(ROLE_RULE)])
 
 
 ## How many of the creature join each Week, and which buildings give that.
@@ -133,7 +144,7 @@ static func growth_card(town_id: String, data: Dictionary) -> HommWindow:
 	for source: Dictionary in AllyGrowth.sources(town_id, tier):
 		lines.append([source["name"], "+" + AllyGrowth.text(source["amount"])])
 		rows.append(["", "+" + AllyGrowth.text(source["amount"])])
-	lines.append(AllyGrowth.fraction_note(rows))
+	lines.append(AllyGrowth.part_note(rows))
 	return InfoCards.card(UIText.t("Growth: +%s each Week") % AllyGrowth.text(AllyGrowth.weekly(town_id, tier)), null, lines)
 
 
@@ -163,8 +174,8 @@ func _row_spot(index: int, content: Callable) -> Control:
 func add_note(line: String) -> void:
 	if _text == null or line.is_empty():
 		return
-	description += "\n" + line
-	_text.text = description
+	_text.add("\n" + line)
+	description = _text.text
 	_fit_text()
 
 
@@ -178,8 +189,8 @@ func _ready() -> void:
 func _fit_text() -> void:
 	if not is_inside_tree():
 		return
-	var needed := _text.get_line_count() * _text.get_line_height()
-	var extra := maxf(ceilf(needed - DESCRIPTION.size.y), 0.0)
+	var needed := _text.content_height()
+	var extra := maxf(ceilf(needed + DESCRIPTION_MARGIN - DESCRIPTION.size.y), 0.0)
 	if extra <= _grown:
 		return
 	_grown = extra
@@ -278,8 +289,10 @@ func _with_bonus(base: float, bonus: float) -> String:
 	return "%d (%s)" % [int(base), InfoCards.short_number(base + bonus)]
 
 
-# How it fights here: its role and how much it slows.
-func _describe(data: Dictionary, hero_defense: float) -> String:
+# Writes how it fights here: its abilities, each with a tooltip of what it
+# does, its Hold (the whole stack's with ally, else one creature's) and how
+# much it slows.
+func _describe(data: Dictionary, hero_defense: float, ally: Ally = null) -> void:
 	var rules := AllyManager.rules()
 	var role := AllyManager.role_for(data)
 	var bonus: float = rules["defender_slow_bonus"] if role == "defender" else 1.0
@@ -287,13 +300,37 @@ func _describe(data: Dictionary, hero_defense: float) -> String:
 	var most: Variant = JsonFile.load_field(AllyManager.BALANCE_PATH, "enemy_behavior")
 	if most is Dictionary:
 		slow = minf(slow, most["max_slow"])
-	var abilities := AllyAbilities.names(data["id"])
+	var abilities := AllyAbilities.terms(data["id"])
 	# The role has a row of its own.
-	var traits: Array = ["Flies"] if "flying" in data["flags"] else []
+	if "flying" in data["flags"]:
+		_text.add("Flies." if abilities.is_empty() else "Flies. ")
 	if not abilities.is_empty():
-		traits.append(", ".join(abilities))
-	var lines: Array[String] = []
-	if not traits.is_empty():
-		lines.append(". ".join(traits) + ".")
-	lines.append(UIText.t("Slows enemies it touches by %d%%.") % roundi(slow * 100.0))
-	return "\n".join(lines)
+		_add_terms(abilities)
+		_text.add(".")
+	var weight := ally.defend() if ally != null \
+			else AllyManager.defend_weight(data, 1.0, float(data["def"]) + hero_defense)
+	if not _text.text.is_empty():
+		_text.add("\n")
+	if weight > 0.0:
+		_text.add_term(UIText.t("Hold"), UIText.t(HOLD_TIP))
+		var line := UIText.t(": %s. Slows the enemies it touches by %d%%.") if ally != null \
+				else UIText.t(": %s a creature. Slows the enemies it touches by %d%%.")
+		_text.add(line % [InfoCards.short_number(roundf(weight)), roundi(slow * 100.0)])
+	else:
+		_text.add(UIText.t("Slows enemies it touches by %d%%.") % roundi(slow * 100.0))
+	# What it does when it comes against the Hero (EnemyAbilities).
+	var as_enemy := EnemyAbilities.terms(data["id"])
+	if not as_enemy.is_empty():
+		var around := UIText.t("As an enemy: %s.").split("%s")
+		_text.add("\n" + around[0])
+		_add_terms(as_enemy)
+		_text.add(around[-1] if around.size() > 1 else "")
+
+
+# Abilities as [name, what it does] pairs, each name with its tooltip, with
+# commas between.
+func _add_terms(abilities: Array) -> void:
+	for i in abilities.size():
+		if i > 0:
+			_text.add(", ")
+		_text.add_term(abilities[i][0], abilities[i][1])

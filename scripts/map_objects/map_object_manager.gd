@@ -50,7 +50,7 @@ var resources: ResourceManager
 var experience: ExperienceManager
 ## Shows a line of text over the map for a while: func(text: String).
 var announce: Callable = func(_text: String) -> void: pass
-## Shows a short line in a box over the Hero's head for a while: func(text: String).
+## Shows a short line as plain text over the Hero's head for a while: func(text: String).
 var note: Callable = func(_text: String) -> void: pass
 ## Puts an enemy on the map: func(stats: Dictionary, at: Vector2) -> Creature, as
 ## Run.spawn_creature. Creature banks set their guards with it; unset, they have none.
@@ -531,7 +531,9 @@ func _process(delta: float) -> void:
 			continue
 		var near := site.touches(touch_box)
 		if site.leave_first:
-			if near:
+			# Left only once clear by leave_margin, so a Hero on the edge (a
+			# body box that changes with the frame) doesn't visit twice.
+			if near or site.touches(touch_box.grow(float(_rules.get("leave_margin", 0.0)))):
 				continue
 			site.leave_first = false
 		var behavior := behavior_of(site)
@@ -582,6 +584,30 @@ func _play_removal(site: MapSite) -> void:
 	if not sounds.is_empty():
 		var at := roll(site.number, "removal%d" % site.refills)
 		AudioDB.play_sfx(sounds[mini(int(at * sounds.size()), sounds.size() - 1)])
+
+
+## The player clicked the map at a point (Ultimate Scouting): the place drawn
+## there within slack pixels, the frontmost first, is visited as if the Hero
+## stood by it. True when there was one that can be.
+func call_at(at: Vector2, slack: float) -> bool:
+	var front: MapSite = null
+	for site in sites:
+		if not site.used and not site.waiting and site.body_area().grow(slack).has_point(at) \
+				and (front == null or site.position.y > front.position.y):
+			front = site
+	var behavior := behavior_of(front) if front != null else null
+	if behavior == null:
+		return false
+	behavior.called(front)
+	return true
+
+
+## Whether any of a place's body is in view.
+func on_screen(site: MapSite) -> bool:
+	if not site.is_inside_tree():
+		return false
+	var view := site.get_viewport()
+	return (view.get_canvas_transform().affine_inverse() * view.get_visible_rect()).intersects(site.body_area())
 
 
 ## Visits a place now: shows its window, if it has one. Until the Hero rides
@@ -771,7 +797,7 @@ func boost(source: String, stat: String, percent: float, seconds: float, fade_te
 		warn_text := "", warn_seconds := 0.0, kind := "percent") -> void:
 	var until := GameClock.now() + seconds
 	if stat == "invulnerable":
-		hero.shield_until(until)
+		hero.shield_until(until, source)
 	else:
 		hero.stats.remove_modifiers(source)
 		hero.stats.add_modifier(source, stat, kind, percent)

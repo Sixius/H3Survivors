@@ -60,7 +60,7 @@ Raise `version` in `asset_map.json` after a change, so the game imports again on
 
 | `type` | Takes | Writes |
 | --- | --- | --- |
-| `animations` | `id_prefix`, `groups`, `fps`, `items: {name: {def, sound?, sounds?, groups?, launch_row?}}`, `launch_table` (with `launch_row`), `sound_prefix`, `sound_suffixes: {action: suffix}` | `<id>/sheet.png`, `<id>/meta.json` (with `launch_row`: the shooter's `launch` points and `climax` frame from CRANIM.TXT), `<id>.png`, creature sounds `<sound_prefix><name>/<action>.wav` from `<sound><suffix>.wav`, or from `sounds: {action: sound name}` where that names another (the Sounds editor tab writes it) |
+| `animations` | `id_prefix`, `groups`, `fps`, `own_crop` (groups cropped round their own frames, anchored at the same point, so the others keep their shared crop), `items: {name: {def, sound?, sounds?, groups?, launch_row?}}`, `launch_table` (with `launch_row`), `sound_prefix`, `sound_suffixes: {action: suffix}` | `<id>/sheet.png`, `<id>/meta.json` (with `launch_row`: the shooter's `launch` points and `climax` frame from CRANIM.TXT), `<id>.png`, creature sounds `<sound_prefix><name>/<action>.wav` from `<sound><suffix>.wav`, or from `sounds: {action: sound name}` where that names another (the Sounds editor tab writes it) |
 | `heroes` | `table`, `groups`, `fps`, optional `anchor: [x, y]`, `classes: [{class, def, code, first_hero, first_portrait}]` | Per hero: rider animation as `hero/<name>`, portrait as `hero/<name>/portrait` |
 | `named_icons` | `def`, `table` (a game text file whose first column names the icons) | One `<id>.png` per name |
 | `frames` | `def`, `items: {id: frame number}`, optional `trim`, `player_color` | `<id>.png` |

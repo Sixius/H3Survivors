@@ -18,6 +18,16 @@ extends Node
 ##   --pandora=<Day>        Pandora's Box opens on that Day, as if visited, for its horde
 ##   --grails=<n>           that many Towns have their Grail building, so Ultimate's parts are unlocked
 ##   --trace=<seconds>      print the game's state every that many seconds of game time, to compare two runs
+##   --abilities-off=<ids>  enemy creatures' abilities switched off (abilities.json enemy_abilities),
+##                          with commas between; "all" for every one
+##   --town=<profile>       the Hero's Town starts as one of autoplay.towns in balance.json: its
+##                          buildings built and its artifacts worn (new, half, built, built_finds)
+##   --tune=<key:n,...>     the bot's own numbers (balance.json autoplay) for this run only, with
+##                          commas between, e.g. --tune=goal_weight:1.2,sight:400
+##   --export=<folder>      as the run ends, writes it with its log as an export (RunExport's shape)
+##                          into that folder, for tools/run_report.py
+##   --hitches=<ms>         in a window, prints each frame slower than that, with the Day, the script
+##                          time and the render pipelines prepared in it and the frame before
 ##
 ## It rides through the movement actions, as a player would. It starts from an
 ## empty save of its own, so your scores, resources and Towns are left alone.
@@ -44,6 +54,10 @@ const WINDOW_SECONDS := 1.0
 const FPS_SLACK := 0.5
 ## How much farther than a creature's reach still counts as a touch, in the report.
 const TOUCH_SLACK := 6.0
+## Pixels past the edge of the Hero's clearance at which an enemy counts as
+## dragging the Hero, for riding away from the crowd (Hero.molasses's margin and a
+## little more).
+const MOLASSES_REACH := 8.0
 
 var _rules: Dictionary = {}
 var _options: Dictionary = {}
@@ -56,6 +70,10 @@ var _skip := 0
 var _warmup := 0.0
 var _done := false
 
+## --hitches: the slowest frame not printed, in seconds (0 for off); render
+## pipelines prepared so far at the last frame and the one before.
+var _hitch := 0.0
+var _pipelines := [0, 0]
 ## The window being filled: {day, seconds, frames, worst, alive, draws}, draws
 ## the draw calls added up over its frames.
 var _window: Dictionary = {}
@@ -74,6 +92,21 @@ var _hurt: Dictionary = {}
 var _visits: PackedStringArray = []
 ## --trace: the game time of the next state line.
 var _trace_next := 0.0
+## Creature id -> [spawned, defeated].
+var _by_creature: Dictionary = {}
+## Enemies that came in Month 3 by log name (a stack's tier after its creature):
+## the level 6s and 7s among them are printed, for judging the late crowd.
+var _month_three: Dictionary = {}
+## What the bot rode for at its last think (INF for nothing), and the place when
+## it was one: it stays with them unless another is clearly nearer.
+var _goal_at := Vector2.INF
+var _goal_site: MapSite = null
+## When it set out for that place: one it can't get to is given up.
+var _site_since := 0.0
+## The way it last rode round a crowd to its goal, ZERO before any.
+var _way := Vector2.ZERO
+## Experience the defeated enemies dropped in the run.
+var _xp_dropped := 0
 
 
 ## The launch options meant for the bot, as {name: value}.
@@ -81,7 +114,7 @@ static func options() -> Dictionary:
 	var result := {}
 	for argument in OS.get_cmdline_user_args():
 		var name := argument.trim_prefix("--").get_slice("=", 0)
-		if name in ["autoplay", "stress", "seconds", "spread", "difficulty", "plus", "god", "slot", "hero", "grails", "trace", "pandora"]:
+		if name in ["autoplay", "stress", "seconds", "spread", "difficulty", "plus", "god", "slot", "hero", "grails", "trace", "pandora", "abilities-off", "town", "export", "tune", "hitches"]:
 			result[name] = argument.get_slice("=", 1) if "=" in argument else ""
 	return result
 
@@ -90,6 +123,23 @@ static func options() -> Dictionary:
 static func requested() -> bool:
 	var given := options()
 	return given.has("autoplay") or given.has("stress")
+
+
+# --hitches: prints the frame when it took longer than asked, with the render
+# pipelines (all kinds Performance counts, which count up from the start)
+# prepared in this frame and the one before.
+func _print_hitch(delta: float) -> void:
+	var total := 0
+	for monitor: Performance.Monitor in [Performance.PIPELINE_COMPILATIONS_CANVAS,
+			Performance.PIPELINE_COMPILATIONS_MESH, Performance.PIPELINE_COMPILATIONS_SURFACE,
+			Performance.PIPELINE_COMPILATIONS_DRAW, Performance.PIPELINE_COMPILATIONS_SPECIALIZATION]:
+		total += int(Performance.get_monitor(monitor))
+	if delta > _hitch:
+		print("Hitch: Day %d, %.1f s, frame %.1f ms, script %.1f ms, pipelines prepared %d (frame before %d, %d so far)%s" % [
+				Calendar.day, GameClock.now(), 1000.0 * delta,
+				1000.0 * Performance.get_monitor(Performance.TIME_PROCESS), total - _pipelines[0],
+				_pipelines[0] - _pipelines[1], total, ", paused" if get_tree().paused else ""])
+	_pipelines = [total, _pipelines[0]]
 
 
 # Checks the options, moves to the bot's own save, sets the difficulty and
@@ -102,6 +152,13 @@ func _ready() -> void:
 		return
 	_rules = rules
 	_options = options()
+	for pair: String in str(_options.get("tune", "")).split(",", false):
+		var key := pair.get_slice(":", 0)
+		if not (_rules.get(key) is float or _rules.get(key) is int) or not pair.get_slice(":", 1).is_valid_float():
+			printerr("autoplay: --tune: '%s' is not one of the bot's numbers with a number" % pair)
+			_quit(1)
+			return
+		_rules[key] = pair.get_slice(":", 1).to_float()
 	var slot := str(_options.get("slot", "")).validate_filename()
 	if slot != "":
 		_folder += slot + "/"
@@ -112,11 +169,25 @@ func _ready() -> void:
 		printerr("autoplay: --difficulty must be one of %s" % [Settings.difficulty_ids()])
 		_quit(1)
 		return
+	var profiles: Dictionary = _rules.get("towns", {})
+	if _options.has("town") and not profiles.has(str(_options["town"])):
+		printerr("autoplay: --town must be one of %s" % [profiles.keys()])
+		_quit(1)
+		return
 	if _options.has("stress") and int(_options["stress"]) < 1:
 		printerr("autoplay: --stress needs a number of creatures")
 		_quit(1)
 		return
 	_use_own_save()
+	for ability: String in str(_options.get("abilities-off", "")).split(",", false):
+		if ability == "all":
+			EnemyAbilities.switch_all(false)
+		elif EnemyAbilities.entry(ability).is_empty():
+			printerr("autoplay: --abilities-off: no enemy ability '%s'" % ability)
+			_quit(1)
+			return
+		else:
+			EnemyAbilities.override(ability, "off", true)
 	# In the bot's own save: Grail buildings unlock Ultimate (docs/ULTIMATE-PLAN.md).
 	var towns := TownRules.town_ids()
 	for i in clampi(int(_options.get("grails", "0")), 0, towns.size()):
@@ -124,8 +195,11 @@ func _ready() -> void:
 	Settings.difficulty = difficulty
 	if int(_options.get("plus", "0")) > 0:
 		SaveData.add_difficulty_won("impossible")
+		# Every tier open, as if won just below it.
+		SaveData.add_plus_won("autoplay", Settings.impossible_plus_max())
 	Settings.impossible_plus = int(_options.get("plus", "0"))
 	Settings.faction = "castle"
+	_hitch = maxf(0.0, float(_options.get("hitches", "0"))) / 1000.0
 	Settings.muted = true
 	# Nobody watches the window: losing its focus mustn't pause the run for good.
 	Settings.pause_on_focus_loss = false
@@ -149,6 +223,10 @@ func _use_own_save() -> void:
 			DirAccess.remove_absolute(_folder.path_join(file))
 	for file_path: String in SaveData.backups():
 		DirAccess.remove_absolute(file_path)
+	# The player's own settings are still on from the start: a seed must play the
+	# same game whatever they are.
+	for key in SaveData.SAVED_SETTINGS:
+		Settings.set(key, Settings.default_value(key))
 	SaveData.load_save()
 
 
@@ -178,17 +256,45 @@ func _begin() -> void:
 		printerr("autoplay: no Hero '%s'" % hero_id)
 		_quit(1)
 		return
+	if _options.has("town"):
+		_build_town(HeroData.home_town(HeroData.find(hero_id)), str(_options["town"]))
 	_run.start(hero_id)
 	if _run.hero == null:
 		_quit(1)
 		return
 	_run.hero.invulnerable = _options.has("god") or _options.has("stress")
+	var army: PackedStringArray = []
+	for tier in range(1, RunLog.TIERS + 1):
+		if _run.allies.in_tier(tier) != null:
+			army.append("%s %d" % [_run.allies.in_tier(tier).creature_id, _run.allies.count(tier)])
+	print("Start: primary skills %s, %d artifacts worn, army %s" % [_run.hero.stats.primary_skills().values(),
+			_run.hero.artifacts.ids().size(), ", ".join(army) if not army.is_empty() else "none"])
 	var months := str(_options.get("autoplay", ""))
 	if months.is_valid_int() and months.to_int() > 0:
 		_run.victory_days = months.to_int() * Calendar.DAYS_PER_WEEK * Calendar.WEEKS_PER_MONTH
 	_warmup = _rules["warmup_seconds"]
 	if _options.has("stress"):
 		_fill(int(_options["stress"]))
+
+
+# The Town as the profile has it (autoplay.towns), in the bot's own save: its
+# buildings, and its artifacts found and worn as the chosen preset. Buildings
+# the Town doesn't have (another Town's own) are left out, and said so.
+func _build_town(town: String, profile: String) -> void:
+	var entry: Dictionary = _rules["towns"][profile]
+	var skipped: Array = []
+	for building: String in entry["buildings"]:
+		if TownRules.building(town, building).is_empty():
+			skipped.append(building)
+		else:
+			SaveData.add_building(town, building, {})
+	for artifact: String in entry["artifacts"]:
+		SaveData.add_artifact(town, artifact)
+	var preset := SaveData.chosen_artifact_preset(town)
+	SaveData.set_artifact_preset(town, preset, entry["artifacts"])
+	print("Town %s as '%s': %d buildings, %d artifacts%s" % [town, profile, SaveData.built(town).size(),
+			SaveData.artifact_preset(town, preset).size(),
+			"; not this Town's: %s" % ", ".join(skipped) if not skipped.is_empty() else ""])
 
 
 # Creatures of every level, scattered over the view at once.
@@ -302,10 +408,28 @@ func _best_direction() -> Vector2:
 	var keep_off := float(BANK.for_difficulty(_run.map_objects.rules()["bank"], Settings.difficulty)["wake"]) * BANK_BERTH
 	var goal := _goal(threats)
 	var count := int(_rules["directions"])
+	# Towards the goal, or round the creatures standing in the way of it.
+	# How far each way is open before a wall of the enemy castle.
+	var wall_reach := maxf(float(_rules["wall_reach"]), float(_rules["look_ahead"]))
+	var open := PackedFloat32Array()
+	for i in count:
+		open.append(_open_way(Vector2.from_angle(TAU * i / count), wall_reach))
+	_way = _way_round(goal, threats, open) if goal != Vector2.INF else Vector2.ZERO
 	var ahead: float = _rules["look_ahead"]
 	var far: float = _rules["far_ahead"]
 	var crowd_radius: float = _rules["crowd_radius"]
-	var speed := maxf(hero.stats.get_stat("move_speed"), 1.0)
+	# How near each creature strikes from; a flyer lands to strike, so on the
+	# ground or in the air alike.
+	var clearance := float(CreatureBehavior.rules()["hero_clearance"])
+	var speed := maxf(hero.speed_now(), 1.0)
+	# Dragged by a crowd: away from where it presses.
+	var drag := hero.molasses() / maxf(hero.slow_limit(), 0.01)
+	var away := Vector2.ZERO
+	if drag > 0.0:
+		for creature in threats:
+			if creature.position.distance_to(hero.position) <= clearance + creature.radius + MOLASSES_REACH:
+				away += hero.position - creature.position
+		away = away.normalized()
 	var seconds := ahead / speed
 	var cut := hero.stats.get_stat("scenery_cut")
 	var shots := _run.enemy_shots().flying()
@@ -315,9 +439,19 @@ func _best_direction() -> Vector2:
 	if hero.map != null:
 		inside = hero.map.bounds.grow(-float(_rules["edge_margin"]))
 	var safe: float = _rules["safe_gap"]
+	# Its defenders' middle: their Defend holds the crowd off while it stays by them.
+	var guard := _defenders_at() if not threats.is_empty() else Vector2.INF
+	var near := float(_rules["defender_near"])
 	# How near each creature strikes from; a flyer lands to strike, so on the
 	# ground or in the air alike.
-	var clearance := float(CreatureBehavior.rules()["hero_clearance"])
+	# How hard each creature's blow is on the Hit Points left, 0 to 1 (hard_share and
+	# above): the harder, the wider the berth (hard_berth) and the more it counts (hard_more).
+	var hard := PackedFloat32Array()
+	for creature in threats:
+		var share := creature.damage_dealt() * hero.defense_mult(creature.attack) / maxf(hero.hp, 1.0)
+		hard.append(clampf(share / float(_rules["hard_share"]), 0.0, 1.0))
+	var hard_berth: float = _rules["hard_berth"]
+	var hard_more: float = _rules["hard_more"]
 	var best := Vector2.ZERO
 	var best_score := -INF
 	for i in count + 1:
@@ -327,16 +461,19 @@ func _best_direction() -> Vector2:
 		if hero.map != null and direction != Vector2.ZERO:
 			pace = minf(hero.map.speed_factor(hero.position + direction * ahead * 0.5, cut),
 					hero.map.speed_factor(hero.position + direction * ahead, cut))
-		var probe := hero.position + direction * ahead * pace
+		# A wall ends the step: pressing into it is standing still in the crowd.
+		var probe := hero.position + direction * (ahead * pace if i == count else minf(ahead * pace, open[i]))
 		var far_probe := hero.position + direction * far * pace
 		var danger := 0.0
 		var crowd := 0
-		for creature in threats:
+		for j in threats.size():
+			var creature := threats[j]
 			# Where it will be once the Hero has made the step.
 			var theirs := creature.position.move_toward(probe, creature.speed * creature.speed_mult() * seconds)
 			var gap := probe.distance_to(theirs) - creature.radius - clearance
-			if gap < safe:
-				danger += pow(minf((safe - gap) / safe, 1.5), 2.0)
+			var berth := safe + hard_berth * hard[j]
+			if gap < berth:
+				danger += pow(minf((berth - gap) / berth, 1.5), 2.0) * (1.0 + hard_more * hard[j])
 			if direction != Vector2.ZERO and far_probe.distance_to(creature.position) < crowd_radius:
 				crowd += 1
 		var score: float = -float(_rules["danger_weight"]) * danger - float(_rules["crowd_weight"]) * crowd
@@ -350,7 +487,12 @@ func _best_direction() -> Vector2:
 			if (apart + closing * when).length() < shot_gap:
 				score -= float(_rules["shot_weight"]) * (1.0 - 0.5 * when / shot_seconds)
 		score += float(_rules["keep_weight"]) * direction.dot(_direction)
+		score += float(_rules["slowed_weight"]) * drag * direction.dot(away)
 		score -= float(_rules["slow_weight"]) * (1.0 - pace)
+		if i < count and open[i] < ahead:
+			score -= float(_rules["wall_weight"]) * (1.0 - open[i] / ahead)
+		if guard != Vector2.INF:
+			score -= float(_rules["defender_weight"]) * clampf((probe.distance_to(guard) - near) / near, 0.0, 2.0)
 		# The edge is a trap: creatures close in from every other side.
 		if hero.map != null and not inside.has_point(probe):
 			score -= float(_rules["edge_weight"])
@@ -359,7 +501,7 @@ func _best_direction() -> Vector2:
 		for bank in banks:
 			score -= BANK_AVOID * maxf(1.0 - probe.distance_to(bank) / keep_off, 0.0)
 		if goal != Vector2.INF:
-			score += float(_rules["goal_weight"]) * direction.dot(hero.position.direction_to(goal))
+			score += float(_rules["goal_weight"]) * direction.dot(_way)
 		elif direction == Vector2.ZERO and not threats.is_empty():
 			# Nothing to fetch: stand by the Hero's creatures while they fight.
 			score += float(_rules["hold_weight"])
@@ -373,6 +515,83 @@ func _best_direction() -> Vector2:
 		print("think %.3f goal %s shots %d %.2f,%.2f banks %d threats %d best %.4f" % [GameClock.now(), goal,
 				shots.size(), shot_sum.x, shot_sum.y, banks.size(), threats.size(), best_score])
 	return best
+
+
+# The way to ride for the goal: straight at it, or the nearest way to that with
+# fewer creatures in it. Each creature within round_reach (and no farther than
+# the goal) blocks the ways that pass within round_width of it, and counts as
+# round_block radians of turning; turning from the way ridden last counts
+# round_keep times as much, so the bot doesn't waver between left and right.
+func _way_round(goal: Vector2, threats: Array[Creature], open: PackedFloat32Array) -> Vector2:
+	var count := open.size()
+	var hero_at := _run.hero.position
+	var straight := hero_at.angle_to_point(goal)
+	var reach := minf(hero_at.distance_to(goal), float(_rules["round_reach"]))
+	var width: float = _rules["round_width"]
+	var blocked := PackedFloat32Array()
+	blocked.resize(count)
+	for creature in threats:
+		var to := creature.position - hero_at
+		var away := to.length()
+		if away > reach + creature.radius:
+			continue
+		var bearing := to.angle()
+		var half := asin(clampf((creature.radius + width) / maxf(away, 1.0), 0.0, 1.0))
+		for i in count:
+			if absf(angle_difference(TAU * i / count, bearing)) <= half:
+				blocked[i] += 1.0
+	var last := _way.angle()
+	var best := straight
+	var best_cost := INF
+	for i in count + 1:
+		# The straight way too, which the ways tried seldom match.
+		var angle := straight if i == count else TAU * i / count
+		var block := 0.0
+		# A wall nearer than the goal shuts the way, as wall_block radians of turning.
+		var free := _open_way(Vector2.from_angle(angle), float(_rules["wall_reach"])) if i == count else open[i]
+		var walled := float(_rules["wall_block"]) if free < minf(float(_rules["wall_reach"]), hero_at.distance_to(goal)) else 0.0
+		if i == count:
+			for creature in threats:
+				var to := creature.position - hero_at
+				if to.length() <= reach + creature.radius and absf(angle_difference(angle, to.angle())) \
+						<= asin(clampf((creature.radius + width) / maxf(to.length(), 1.0), 0.0, 1.0)):
+					block += 1.0
+		else:
+			block = blocked[i]
+		var cost := absf(angle_difference(angle, straight)) + float(_rules["round_block"]) * block + walled
+		if _way != Vector2.ZERO:
+			cost += float(_rules["round_keep"]) * absf(angle_difference(angle, last))
+		if cost < best_cost:
+			best = angle
+			best_cost = cost
+	return Vector2.from_angle(best)
+
+
+# How many pixels the Hero can ride that way from where they stand before a
+# wall of the enemy castle (SiegeGround), reach at most.
+func _open_way(direction: Vector2, reach: float) -> float:
+	var hero := _run.hero
+	var ground := hero.map.siege_ground if hero.map != null else null
+	if ground == null:
+		return reach
+	var step := maxf(ground.cell, 4.0)
+	var done := step
+	while done <= reach:
+		if ground.is_blocked(hero.position + direction * done):
+			return done - step
+		done += step
+	return reach
+
+
+# The middle of the army's defenders, INF with none.
+func _defenders_at() -> Vector2:
+	var sum := Vector2.ZERO
+	var count := 0
+	for ally in _run.allies.all():
+		if ally.role == "defender":
+			sum += ally.position
+			count += 1
+	return sum / count if count > 0 else Vector2.INF
 
 
 # How near the Hero a creature strikes from (CreatureBehavior's reach): its body
@@ -396,22 +615,34 @@ func _guarded_banks() -> Array[Vector2]:
 
 # What to ride for: Experience, a chest or a resource pile with few creatures
 # on it, or a place worth a visit when nothing lies near. INF for nothing.
+# Experience counts as nearer the more of the next level it brings, and what
+# the bot already rides for as nearer too, so it doesn't turn at every step.
 func _goal(threats: Array[Creature]) -> Vector2:
 	var hero_at := _run.hero.position
 	var places := _run.experience.pickup_positions()
+	var worths := _run.experience.pickup_values()
 	places.append_array(_run.chests.positions())
 	for pile in _run.resources.piles():
 		places.append(pile["node"].position)
 	var clear: float = _rules["goal_clear"]
 	var sight: float = _rules["sight"]
+	var keep: float = _rules["goal_keep"]
+	var need := maxf(_run.experience.threshold(_run.experience.level + 1) - _run.experience.experience, 1.0)
 	var best := Vector2.INF
 	var best_cost := INF
-	for place in places:
-		var cost := hero_at.distance_to(place)
+	for i in places.size():
+		var place := places[i]
+		var away := hero_at.distance_to(place)
+		var cost := away
+		if i < worths.size():
+			cost /= 1.0 + float(_rules["worth_pull"]) * minf(worths[i] / need, 1.0)
+		# Lying Experience is dragged along with the view, so the same piece has moved a little.
+		if _goal_site == null and place.distance_to(_goal_at) < float(_rules["goal_same"]):
+			cost *= keep
 		if cost >= best_cost:
 			continue
 		# Creatures standing on it make it a longer way; out of sight, who knows.
-		if cost < sight:
+		if away < sight:
 			for creature in threats:
 				if creature.position.distance_to(place) < clear:
 					cost += float(_rules["crowd_cost"])
@@ -420,11 +651,18 @@ func _goal(threats: Array[Creature]) -> Vector2:
 			best_cost = cost
 	var site := _site_goal()
 	if site != null:
-		if site.touches(_run.map_objects.hero_touch_box(hero_at)):
+		if site != _goal_site:
+			_site_since = GameClock.now()
+		if site.touches(_run.map_objects.hero_touch_box(hero_at)) \
+				or (site == _goal_site and GameClock.now() - _site_since > float(_rules["site_patience"])):
 			_tried[site] = GameClock.now()
-		elif best_cost > float(_rules["pickup_first"]):
+		elif best_cost > float(_rules["pickup_first"]) * (keep if site == _goal_site else 1.0):
+			_goal_site = site
 			# Its body, where touching counts, not its foot under the shadow's middle.
-			return site.position + site.body().get_center()
+			_goal_at = site.position + site.body().get_center()
+			return _goal_at
+	_goal_site = null
+	_goal_at = best
 	return best
 
 
@@ -474,6 +712,8 @@ func _sample(delta: float) -> void:
 	day["level"] = _run.experience.level
 	day["hit_points"] = 100.0 * _run.hero.hp / _run.hero.max_hp()
 	_warmup -= delta
+	if _hitch > 0.0:
+		_print_hitch(delta)
 	if _skip > 0:
 		_skip -= 1
 		return
@@ -500,14 +740,27 @@ func _week(number: int) -> Dictionary:
 	return _weeks[number]
 
 
-# Counts each enemy that came, for its Week.
-func _on_spawned(_creature: Creature) -> void:
+# Counts each enemy that came, for its Week and by creature.
+func _on_spawned(creature: Creature) -> void:
 	_week(Calendar.week)["spawned"] += 1
+	_by_creature.get_or_add(creature.creature_id, [0, 0])[0] += 1
+	if Calendar.month == 3:
+		_count_month_three.call_deferred(creature, creature.serial)
 
 
-# Counts each enemy defeated, for its Week.
-func _on_died(_creature_id: String, _position: Vector2, _xp: int) -> void:
+# Counts a Month 3 enemy once its spawn is done (its stack tier set by then).
+func _count_month_three(creature: Creature, serial: int) -> void:
+	if not is_instance_valid(creature) or creature.serial != serial or creature.level < 6:
+		return
+	var kind := "L%d %s" % [creature.level, creature.log_name()]
+	_month_three[kind] = int(_month_three.get(kind, 0)) + 1
+
+
+# Counts each enemy defeated, for its Week and by creature.
+func _on_died(creature_id: String, _position: Vector2, xp: int) -> void:
+	_xp_dropped += xp
 	_week(Calendar.week)["defeated"] += 1
+	_by_creature.get_or_add(creature_id, [0, 0])[1] += 1
 
 
 # A creature against the Hero as the blow lands means it touched; otherwise a
@@ -527,8 +780,34 @@ func _on_hero_damaged(amount: float) -> void:
 
 # The run is over: the report says how it ended.
 func _on_run_ended(result: String, stats: Dictionary) -> void:
+	if _options.has("export"):
+		_export()
 	_report("Defeat on Day %d" % stats["days"] if result == "defeat" else
 			"survived all %d Days" % stats["days"])
+
+
+# Writes the run just ended (the bot's save holds only it) as an export, named by
+# difficulty, Town profile and seed, so bots at once don't meet in one file.
+# player is "bot"; bot says how it was played.
+func _export() -> void:
+	var folder := str(_options["export"])
+	DirAccess.make_dir_recursive_absolute(folder)
+	# The player id file goes in the bot's own folder, not the exports.
+	RunExport.folder_override = ProjectSettings.globalize_path(_folder)
+	var data := RunExport.data()
+	RunExport.folder_override = ""
+	data["player"] = "bot"
+	data["bot"] = {"town": str(_options.get("town", "")), "seed": Rng.current_seed, "hero": _run.hero.hero_id,
+			"difficulty": Settings.difficulty, "plus": Settings.impossible_plus}
+	var path := folder.path_join("bot-%s-%s-seed%d.json" % [Settings.difficulty, _options.get("town", "save"),
+			Rng.current_seed])
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	if file == null:
+		push_error("autoplay: cannot write %s" % path)
+		return
+	file.store_string(JSON.stringify(data, "\t"))
+	file.close()
+	print("Exported: %s" % path)
 
 
 # Prints the report and quits, once.
@@ -548,6 +827,11 @@ func _report(ending: String) -> void:
 	print("Ended: %s, after %d:%02d of play" % [ending, int(seconds) / 60, int(seconds) % 60])
 	print("Level reached: %d.  Creatures defeated: %d.  Alive at the end: %d" % [_run.experience.level,
 			_run.creatures_defeated(), SpatialGrid.count()])
+	var lying := 0
+	for worth in _run.experience.pickup_values():
+		lying += worth
+	print("Experience dropped by enemies: %d, of it left lying: %d (%.0f%%)" % [_xp_dropped, lying,
+			100.0 * lying / maxi(_xp_dropped, 1)])
 	print("Resources gathered: %s" % (_resource_text() if not _run.resources.collected.is_empty() else "none"))
 	print("Chosen: %s" % (", ".join(_choices) if not _choices.is_empty() else "nothing"))
 	print("Places visited: %s" % (", ".join(_visits) if not _visits.is_empty() else "none"))
@@ -593,6 +877,34 @@ func _report_hurt() -> void:
 	for number: int in numbers:
 		var week: Dictionary = _hurt[number]
 		print("%4d  %4d  %8.0f  %5.0f" % [number, week["hits"], week["touch"], week["shot"]])
+	# What enemy creatures' abilities did (EnemyAbilities), hatred above all.
+	var ids := _by_creature.keys()
+	ids.sort_custom(func(a: String, b: String) -> bool: return _by_creature[a][0] > _by_creature[b][0])
+	print("Enemies (defeated/spawned): %s" % ", ".join(ids.map(func(id: String) -> String:
+		return "%s %d/%d" % [id, _by_creature[id][1], _by_creature[id][0]])))
+	var kinds := _month_three.keys()
+	kinds.sort_custom(func(a: String, b: String) -> bool: return _month_three[a] > _month_three[b])
+	print("Month 3 level 6-7 (spawned): %s" % ", ".join(kinds.map(func(kind: String) -> String:
+		return "%s %d" % [kind, _month_three[kind]])))
+	var landed := EnemyAbilities.landed.keys()
+	landed.sort()
+	print("Enemy abilities landed on the Hero: %s" % (", ".join(landed.map(func(id: String) -> String:
+		return "%s %d" % [id, EnemyAbilities.landed[id]])) if not landed.is_empty() else "none"))
+	var on_creatures := EnemyAbilities.landed_creatures.keys()
+	on_creatures.sort()
+	print("Enemy abilities landed on the Hero's creatures: %s" % (", ".join(on_creatures.map(func(id: String) -> String:
+		return "%s %d" % [id, EnemyAbilities.landed_creatures[id]])) if not on_creatures.is_empty() else "none"))
+	var counted := EnemyAbilities.tally.keys()
+	counted.sort()
+	print("Enemy abilities (creatures with it / times it did something / how much): %s" % (
+			", ".join(counted.map(func(id: String) -> String:
+		var row: Dictionary = EnemyAbilities.tally[id]
+		return "%s %d/%d/%.0f" % [id, row["creatures"], row["times"], row["amount"]])) if not counted.is_empty() else "none"))
+	var hated := EnemyAbilities.hatred.keys()
+	hated.sort()
+	print("Hatred (creature x multiplier: damage added in blows): %s" % (", ".join(hated.map(func(id: String) -> String:
+		var tally: Dictionary = EnemyAbilities.hatred[id]
+		return "%s x%s: %.0f in %d" % [id, tally["mult"], tally["damage"], tally["blows"]])) if not hated.is_empty() else "none"))
 
 
 # Creature count and frame time by Day, then every stretch below the target.

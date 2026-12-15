@@ -1,22 +1,29 @@
 {
   "_meta": {
-    "sources": "chests.outcomes: HoMM3's odds and values (heroes.thelazy.net; the game files don't hold them). Gold rewards everywhere are written as HoMM3 numbers and scaled on load by gold_rewards.",
-    "homm3": "chests.outcomes; map.grail.edge (9 tiles); the roads' order of speed; map.rivers.kinds (each terrain's own river, from HoMM3's terrain data); enemies.stacks.sizes (HoMM3's stack names); allies.specialty's 5% a step and Speed 1.",
-    "design": "map.grail.gold (400-700); at most one river per region, crossed freely; stats.base.spell_level_bonus (Expert Wisdom); primary_skills.attack per_point 0.5; the difficulties' gold_mult (0.85 to 1.45 in steps of 0.15) and mana_regen; gold_rewards.scales.chest (chests give twice the default scale); enemies.hp_scale 0.5 (the target); enemies.stacks counts (blue 5, red 10 to 100); spawner.rare_creatures (which ones, never in the first Month); the speed_curves (10% a point up to 12, then 5%); every terrain rides alike; map.scenery.enemy_slowing 0.1; allies.land_after_still; recent_runs_kept 15; resource_cap; resources.specialty_weeks; the rules for Weeks by AI value, stacks above Normal and Impossible+ (their numbers are made up); Hard, Expert and Impossible locked on a new save; spawner.max_alive 600 and spawner.overtime.max_alive_cap 800; spawner.terrain_creatures (Nomads, Mummies, Gold and Diamond Golems on sand); left_runs_from_day 3.",
-    "made_up": "Every other number: spawner.pandora's max_alive, interval, per_wave and stacks; the difficulties' spawn rates, week_values, week_band and wave_budget (tuned with the autoplay bot), and all of enemy_behavior, allies, skills, blink, audio, spell_damage, chests.experience_growth, the map's numbers and rare_creatures' weight.",
+    "sources": "chests.outcomes: HoMM3's odds and values (heroes.thelazy.net; the game files don't hold them). Gold rewards everywhere are written as HoMM3 numbers and scaled on load by gold_rewards; enemies.life.army_dps: the median damage a second dealt to Month 1, 2 and 3 bosses (Hit Points over seconds lived; a boss that killed the Hero counts at that rate as its least) in the players' exported runs on game 0.6.0.7 to 0.6.0.16 (exports/runs-*.json, 33 boss fights), per difficulty; Expert's Month 3 (169) from the 54 runs on game 0.5.15 to 0.5.17 (exports/merged/runs-all.json), as 0.6 has one Expert Month 3 fight. Normal's (5, 15, 40) are the autoplay bot's with a new Town on game 0.6.0.20 (9 Towns, seeds 1 to 8): about 3 and 11 a second against Month 1's and Month 2's bosses, raised toward the one player run, and Month 3's made up, as few runs reach its boss.",
+    "homm3": "chests.outcomes; map.grail.edge (9 tiles); the roads' order of speed; map.rivers.kinds (each terrain's own river, from HoMM3's terrain data); enemies.stacks.sizes (HoMM3's stack names); allies.specialty's 5% a step and Speed 1; hero_defense's above (2.5% a point) and most_cut (70%) and below (5% a point), HoMM3's damage rule.",
+    "design": "targets (enemies alive in the last Month, a stack as one; lowest Hit Points; boss lives; wins for a good player; the Town each difficulty is meant for); autoplay.towns copied from the owner's exported starts with Sandro's Necropolis, the Grail left out (half: the Hard median of 11 buildings, in the owner's build order, no artifacts; built: Clavius on Expert, 0.5.14; built_finds: Sandro on Impossible, 0.5.14); map.grail.gold (400-700); at most one river per region, crossed freely; stats.base.spell_level_bonus (Expert Wisdom); primary_skills.attack per_point 1 (1 for 1, as Defense); primary_skills.knowledge per_point 1 (1 mana a second a point); mana.min_gap 1 (a spell casts at most once a second); the difficulties' gold_mult (0.85 to 1.45 in steps of 0.15) and mana_regen (Easy +2, none from Hard to Impossible); gold_rewards.scales.chest (chests give twice the default scale); enemies.hp_scale 0.5 (the target); enemies.stacks counts (blue 5, red 10 to 100); spawner.rare_creatures (which ones, never in the first Month); the speed_curves (10% a point up to 12, then 5%); every terrain rides alike; map.scenery.enemy_slowing 0.1; allies.land_after_still; recent_runs_kept 15; resource_cap; resources.specialty_weeks; the rules for Weeks by AI value, stacks above Normal and Impossible+ (their numbers are made up); Hard, Expert and Impossible locked on a new save; spawner.max_alive 600 and spawner.overtime.max_alive_cap 800; spawner.terrain_creatures (Nomads, Mummies, Gold and Diamond Golems on sand); left_runs_from_day 3; Impossible+ heads_mult and bordered_hp_mult 1.12 a tier, open_above 5, no practical top (max 100), red stacks past a Throng only on Impossible+ (most_by_plus), spawner.single_limit within 300 to 400, the difficulties' town_note (the Town each is meant for), Easy's and Normal's heads unchanged, hero_defense.most_mult x2 from Hard (HoMM3's x4 lowered), 1.25 on Easy and 1.5 on Normal, most_share 0.35 (a blow at most 30 to 40% of a life on the difficulty a Town is meant for) and least_blow 1, enemy_behavior.hero_slow_limit's Normal 0.55 and Impossible 0.8, shove.per_defense 0.05 (5% a point, as a stack's weight), allies.defend.per_defense 0.05 (5% a point) and its role's support 0, and the attacker's share a quarter of the defender's; mana.split 1 (the regeneration in equal shares among the spells still filling); the aim of skills.ballista's interval and damage (about a fifth of a run's damage); enemies.life's boss_seconds and mini_boss_seconds within the plan's boss lives (Normal 60 to 120 s, Hard and Expert 45 to 90, Impossible 60 to 90; mini bosses 20 to 30; on Impossible the group of mini bosses together 20 to 30), softer Month 1 boss blows (enemies.boss.by_value.blows_by_month), enemies.boss.escort (2 to 4 red stacks of the boss's Town's low creatures from Month 2, more by difficulty), enemies.mini_boss.count (2 on Hard, 3 on Expert, 4 on Impossible), cheaty_oneshot_protection.stacks false (the guard goes from plain blue and red stacks); records_from 0.6.0 (records count from 0.6, older scores kept and marked); morale_luck.triple_from 4 (Ultimate Leadership and Luck strike three times, an experiment); a shorter Month 1 boss on Easy (enemies.life lists Easy for Month 1 only).",
+    "made_up": "Every other number: allies.shot_chain_range; enemies.life's week_one and the seconds chosen within the owner's ranges, its Easy entry (army_dps 13), Hard's and Impossible's Month 3 army_dps (Month 2's, as Month 3 had too few fights), Easy's boss_seconds 20 for Month 1, 0 after so later Months keep boss.by_value), the blows_by_month values, enemies.mini_boss.count.plus_every, morale_luck.double_share, triple_share and triple_luck_mult, enemies.boss.escort's Normal count, top_level and spread; targets' low_hit_points 0.3 where the plan says only 'danger', and Easy's wins 0.8 for 'most runs'; spawner.pandora's max_alive, interval, per_wave and stacks; the difficulties' heads and heads_per_week, Normal's wave_weeks (0.8 in Weeks 1 to 3, 0.56 in Weeks 4 to 7, 0.7 after), Hard's (1.05, 1.1 and 1.15 in Weeks 3 to 5, 0.75, 0.7, 0.7, 0.75 and 0.85 in Weeks 7 to 11), Impossible's (1.1, 1.2, 1.3 in Weeks 5 to 7, 0.55 and 0.72 in Weeks 8 and 9, 0.85 in Weeks 10 to 12) and Expert's (1.07 and 1.17 in Weeks 7 and 8, 0.55, 0.72 and 0.87 in Weeks 9 to 11), Expert's crowd_shots (0.7), Easy's and Hard's crowd_blows (1.5) and their blows_by_month (Easy 0.8, Hard 0.45 and 0.8), Impossible+ score_mult 1.1, spawner.crowded_red, spawner.crowded, xp_heads_power, the stack chances, blue_growth (least_worth among them) and red_growth, ahead_chance and ahead_spread, enemies.bordered_resist, enemies.resist_cut, enemies.slow_life (by design: full on Impossible, less on Expert, none below), skills.ballista's interval 9 and damage 1 to 2, enemies.boss.by_value (the factors by difficulty and Month, damage_power, least, most, and danger, set from the bot's losses to each Month 1 boss), enemy_behavior.collision.crowd, enemy_behavior.shove.half_weight, hero_slow_limit's Easy, Hard and Expert, the most_by_plus tiers, week_values, week_band and wave_budget (tuned with the autoplay bot), and all of enemy_behavior, allies, skills, blink, audio, spell_damage, chests.experience_growth, the map's numbers and rare_creatures' weight. allies.guard_leash (320 and 120), allies.hero_threat (120 px, 200 px nearer, everyone's within 60 px), allies.guard, allies.strong_first (150 px), allies.defend.role's defender 0.5 (one Week 1 defender stops one Week 1 creature; the attacker's 0.125 follows from it), skills.ballista.partner_apart (90 px, 0.35 of the crowd).",
     "history": "Why a number is what it is: git log of this file."
   },
   "high_scores_kept": 10,
   "resource_cap": 99999,
   "recent_runs_kept": 15,
+  "records_from": "0.6.0",
   "left_runs_from_day": 3,
   "difficulties": {
-    "easy": { "name": "Easy", "spawn_rate": 1.0, "gold_mult": 0.85, "mana_regen": 2.0 },
-    "normal": { "name": "Normal", "spawn_rate": 2.0, "gold_mult": 1.0, "mana_regen": 0.0 },
-    "hard": { "name": "Hard", "locked": true, "spawn_rate": 3.1, "gold_mult": 1.15, "mana_regen": -0.5 },
-    "expert": { "name": "Expert", "locked": true, "spawn_rate": 3.9, "gold_mult": 1.3, "mana_regen": -1.0 },
-    "impossible": { "name": "Impossible", "locked": true, "spawn_rate": 5.0, "gold_mult": 1.45, "mana_regen": -2.0,
-      "plus": { "max": 20, "spawn_rate": 0.5, "gold_mult": 0.05, "mana_regen": 0.0 } }
+    "easy": { "name": "Easy", "heads": 1.0, "heads_per_week": 0.0, "crowd_blows": 1.5, "gold_mult": 0.85, "mana_regen": 2.0,
+      "town_note": "For a new Town, its Village Hall alone." },
+    "normal": { "name": "Normal", "heads": 2.0, "heads_per_week": 0.0, "wave_weeks": [0.8, 0.8, 0.8, 0.56, 0.56, 0.56, 0.56, 0.7, 0.7, 0.7, 0.7, 0.7], "gold_mult": 1.0, "mana_regen": 0.0,
+      "town_note": "For a new Town, and a player who knows the game." },
+    "hard": { "name": "Hard", "locked": true, "heads": 3.1, "heads_per_week": 0.15, "wave_weeks": [1, 1, 1.05, 1.1, 1.15, 1, 0.75, 0.7, 0.7, 0.75, 0.85, 1], "crowd_blows": 1.5, "gold_mult": 1.15, "mana_regen": 0.0,
+      "town_note": "For a Town with its Citadel and four dwellings." },
+    "expert": { "name": "Expert", "locked": true, "heads": 3.9, "heads_per_week": 0.25, "crowd_shots": 0.7, "wave_weeks": [1, 1, 1, 1, 1, 1, 1.07, 1.17, 0.55, 0.72, 0.87, 1], "gold_mult": 1.3, "mana_regen": 0.0,
+      "town_note": "For a Town built to its Capitol, every dwelling standing." },
+    "impossible": { "name": "Impossible", "locked": true, "heads": 5.0, "heads_per_week": 0.3, "gold_mult": 1.45, "mana_regen": 0.0,
+      "wave_weeks": [1, 1, 1, 1, 1.1, 1.2, 1.3, 0.55, 0.72, 0.85, 0.85, 0.85],
+      "town_note": "For a Town built in full, its Hero rich in artifacts.",
+      "plus": { "max": 100, "open_above": 5, "heads_mult": 1.12, "bordered_hp_mult": 1.12, "score_mult": 1.1, "gold_mult": 0.05, "mana_regen": 0.0 } }
   },
   "unit_scale": { "creature": 0.8, "hero": 1.1 },
   "blink": { "wait": 0.8, "range_mult": { "arch_devil": 1.2 }, "fuzz": { "first": 0.8, "wait": 0.35, "scatter_degrees": 25 } },
@@ -47,7 +54,7 @@
       }
     }
   },
-  "mana": { "mode": "separate", "min_gap": 0.3, "cost_mult": 3.0 },
+  "mana": { "mode": "separate", "split": 1.0, "min_gap": 1.0, "cost_mult": 3.0 },
   "spell_damage": { "scale": 0.7, "full_power_up_to": 12, "power_after": 0.6 },
   "spell_effect_height": 18,
   "spell_impacts_max": 16,
@@ -61,13 +68,49 @@
     "radius_base": 10,
     "radius_per_level": 1.5,
     "level_scale": [1, 1, 1, 1, 1, 1, 1],
-    "mini_boss": { "hp": 6, "damage": 1.2, "xp": 4, "scale": 1.25 },
+    "mini_boss": { "hp": 6, "damage": 1.2, "xp": 4, "scale": 1.25,
+      "count": { "by_difficulty": { "hard": 2, "expert": 3, "impossible": 4 }, "plus_every": 3 } },
+    "life": {
+      "army_dps": { "easy": [13], "normal": [5, 15, 40], "hard": [35, 177, 177], "expert": [55, 141, 169], "impossible": [86, 311, 311] },
+      "week_one": 0.25,
+      "boss_seconds": { "easy": [20, 0], "normal": [30, 60], "hard": [45, 45], "expert": [25, 45], "impossible": [18, 60] },
+      "mini_boss_seconds": { "normal": 20, "hard": 20, "expert": 20, "impossible": 6 }
+    },
+    "slow_life": { "above_hero": 0.02, "below_hero": 0.1, "by_difficulty": { "expert": 0.5, "impossible": 1.0 } },
     "stacks": {
       "sizes": [[1, "few"], [5, "several"], [10, "pack"], [20, "lots"], [50, "horde"], [100, "throng"], [250, "swarm"], [500, "zounds"], [1000, "legion"]],
       "blue": { "count": [5, 5], "damage": [1.25, 1.25], "scale": [1.15, 1.15] },
       "red": { "count": [10, 100], "damage": [2.0, 3.0], "scale": [1.25, 1.5] }
     },
-    "boss": { "hp": 12, "damage": 1.5, "xp": 10, "scale": 1.5 }
+    "boss": {
+      "hp": 12,
+      "damage": 1.5,
+      "xp": 10,
+      "scale": 1.5,
+      "by_value": {
+        "by_difficulty": {
+          "easy": [0.5, 0.8, 1.0],
+          "normal": [0.45, 0.9, 1.0],
+          "hard": [0.75, 1.0, 1.1],
+          "expert": [0.9, 1.1, 1.2],
+          "impossible": [1.0, 1.2, 1.3]
+        },
+        "damage_power": 1.0,
+        "blows_by_month": { "easy": [0.8, 0.8], "normal": [0.75, 1.0, 0.65], "hard": [0.45, 0.8], "expert": [0.75, 1.0], "impossible": [0.65, 1.0] },
+        "least": 0.15,
+        "most": 3,
+        "danger": {
+          "firebird": 2.0, "phoenix": 2.0,
+          "green_dragon": 2.0, "gold_dragon": 2.0,
+          "red_dragon": 2.0, "black_dragon": 2.0,
+          "angel": 1.5, "archangel": 1.5,
+          "devil": 1.3, "arch_devil": 1.3
+        }
+      },
+      "escort": { "from_month": 2, "by_difficulty": { "normal": 2, "hard": 2, "expert": 3, "impossible": 4 }, "top_level": 3, "spread": 70 }
+    },
+    "bordered_resist": { "hard": 0.2, "expert": 0.3, "impossible": 0.4 },
+    "resist_cut": { "per_spell_power": 0.02, "most": 0.6 }
   },
   "enemy_behavior": {
     "mountain_look_ahead": 1.5,
@@ -75,8 +118,10 @@
     "mountain_hop": { "from_distance": 700, "most_tiles": 8, "pace": 1.0, "least_seconds": 0.5, "height": 50, "retry_seconds": 0.5 },
     "hero_radius": 12,
     "hero_clearance": 22,
-    "shove": { "slow_per_creature": 0.15, "max_slow": 0.55, "margin": 4, "cone": 0.3, "straight": 0.7 },
-    "collision": { "tick": 0.5, "share": 0.05, "margin": 3, "most": 8, "by_difficulty": { "easy": 0.1, "normal": 0.15, "hard": 0.2, "expert": 0.3, "impossible": 1.0 }, "per_plus": 0.05 },
+    "shove": { "half_weight": 45, "per_defense": 0.05, "most_share": 0.6, "margin": 4, "straight": 0.7 },
+    "hero_slow_limit": { "easy": 0.55, "normal": 0.55, "hard": 0.65, "expert": 0.72, "impossible": 0.8 },
+    "collision": { "tick": 0.5, "share": 0.05, "margin": 3, "most": 8, "by_difficulty": { "easy": 0.1, "normal": 0.15, "hard": 0.6, "expert": 0.8, "impossible": 1.0 }, "per_plus": 0.05,
+      "crowd": { "reach": 60, "growth": { "hard": 0.06, "expert": 0.1, "impossible": 0.15 } } },
     "max_slow": 0.75,
     "slow_resist": [0.0, 0.08, 0.16, 0.24, 0.32, 0.4, 0.5],
     "contact_interval": 1.0,
@@ -97,7 +142,7 @@
     "shoot_distance": [170, 200, 230, 260, 290, 320, 350],
     "shoot_interval": 2.5,
     "shoot_fuzz": { "first": 1.5, "interval": 0.2 },
-    "cheaty_oneshot_protection": { "from_level": 6, "share": 0.3, "over": 0.25 },
+    "cheaty_oneshot_protection": { "from_level": 6, "share": 0.3, "over": 0.25, "stacks": false },
     "shot_speed": [160, 180, 200, 220, 240, 260, 280],
     "shot_lifetime": 1.6,
     "shot_height": 18
@@ -191,6 +236,7 @@
       {"file": "balance.json", "path": "map.grail.gold_piles", "reason": "how many piles, not an amount"},
       {"file": "map_objects.json", "path": "objects.*.gold_weight.*", "reason": "how much gold the Hero owns (game gold) for the Water Wheel's odds, not an amount given"},
       {"file": "buildings.json", "path": "towns.*.buildings.*.cost.gold", "reason": "cost"},
+      {"file": "buildings.json", "path": "towns.*.unused.*.cost.gold", "reason": "cost"},
       {"file": "buildings.json", "path": "war_machines.*.cost.gold", "reason": "cost"},
       {"file": "map_objects.json", "path": "objects.*.effect.cost.gold", "reason": "cost"},
       {"file": "map_objects.json", "path": "objects.*.effect.gold_per_plus", "reason": "a multiplier of the Seer's gold for each Impossible+ tier, not an amount"},
@@ -217,6 +263,10 @@
     "wave_budget": [29, 52, 140, 190, 340, 400, 560, 640, 840, 930, 1520, 3300],
     "wave_budget_after": 0.08,
     "max_alive": 600,
+    "single_limit": 350,
+    "crowded_red": 0.35,
+    "crowded": { "impossible": { "single_limit": 200, "red": 0.55 } },
+    "xp_heads_power": 0.8,
     "margin": 120,
     "week_values": [45, 70, 110, 160, 230, 320, 440, 580, 760, 950, 1700, 4700, 6200, 8000],
     "week_band": [0.6, 1.6],
@@ -224,11 +274,20 @@
     "stacks": {
       "from_week": { "blue": 2, "red": 4 },
       "max_worth": { "blue": 2.5, "red": 8 },
-      "red_count": { "start": { "hard": 10, "expert": 12, "impossible": 15 }, "per_week": 1.15, "per_plus": 0.1 },
+      "red_count": { "start": { "hard": 10, "expert": 12, "impossible": 15 }, "per_week": 1.15, "per_plus": 0.1,
+        "most_by_plus": [[0, 100], [4, 250], [8, 500], [12, 1000]] },
       "chance": {
-        "hard": { "blue": 0.03, "red": 0.004 },
-        "expert": { "blue": 0.04, "red": 0.007 },
-        "impossible": { "blue": 0.05, "red": 0.01 }
+        "hard": { "blue": 0.13, "red": 0.015 },
+        "expert": { "blue": 0.2, "red": 0.025 },
+        "impossible": { "blue": 0.28, "red": 0.04 }
+      },
+      "blue_growth": {
+        "hard": { "per_week": 0.022, "most": 0.33, "max_worth": 4 },
+        "expert": { "per_week": 0.033, "most": 0.5, "max_worth": 6 },
+        "impossible": { "per_week": 0.055, "most": 0.72, "max_worth": 6, "least_worth": 0.3 }
+      },
+      "red_growth": {
+        "impossible": { "per_week": 0.01, "most": 0.12 }
       }
     },
     "upgraded_from_value": { "easy": 6000, "normal": 6000, "hard": 1700, "expert": 440, "impossible": 0 },
@@ -246,9 +305,11 @@
     },
     "overtime": { "after_month": 4, "interval_mult_per_week": 0.8, "min_interval": 0.5, "count_per_week": 1.0, "max_alive_per_week": 50, "max_alive_cap": 800 },
     "relocate_margin": 200,
+    "road_clearance": 2,
+    "road_tries": 8,
     "relocate_interval": 1.0,
-    "ahead_chance": 0.25,
-    "ahead_spread": 50
+    "ahead_chance": { "easy": 0.25, "normal": 0.25, "hard": 0.4, "expert": 0.5, "impossible": 0.6 },
+    "ahead_spread": { "easy": 50, "normal": 50, "hard": 70, "expert": 85, "impossible": 100 }
   },
   "allies": {
     "radius": 11,
@@ -259,8 +320,13 @@
     "attacker_follow_distance": 100,
     "hero_clearance": 18,
     "hero_push_speed": 35,
-    "leash": 320,
-    "leash_pull_from": 120,
+    "leash": 380,
+    "leash_pull_from": 290,
+    "guard_leash": { "leash": 320, "pull_from": 120 },
+    "hero_threat": { "within": 120, "pull": 200, "all_within": 60 },
+    "strong_first": { "pull": 150 },
+    "retarget_seconds": 0.5,
+    "retarget_margin": 40,
     "fly_height": 26,
     "fly_climb_speed": 130,
     "takeoff_distance": 120,
@@ -269,28 +335,47 @@
     "defender_slow_bonus": 2,
     "slow_reach": 8,
     "slow_linger": 0.3,
+    "defend": {
+      "per_defense": 0.05,
+      "role": {
+        "defender": 0.5,
+        "attacker": 0.125,
+        "support": 0
+      },
+      "levels_above": 3,
+      "zone": 16,
+      "break": {
+        "least": 3,
+        "power": 1.5,
+        "most": 40
+      },
+      "free_seconds": 3,
+      "held_first": 80,
+      "crowd_reach": 260
+    },
     "attack_interval": 1.0,
     "shoot_interval": 1.5,
     "melee_reach": 8,
     "shot_speed": [260, 290, 320, 350, 380, 410, 440],
     "shot_height": 18,
-    "hunt_radius": 280,
+    "hunt_radius": 240,
     "guard_radius": 170,
     "guard_distance": 70,
+    "guard": { "look_ahead": 0.5, "unheld_seconds": 0.5, "apart_seconds": 1.0, "crowd_seconds": 0.5, "switch_seconds": 0.4 },
     "shoot_range": [190, 210, 230, 250, 270, 290, 310],
     "defender_ties_up_to_level": 3,
     "chase_slack": 1.2,
     "defender_spread": 0.7,
     "defender_trail_distance": 105,
     "support_trail_distance": 110,
-    "attacker_roam": { "per_ally": 0.15, "max": 2.0 },
+    "attacker_roam": { "per_ally": 0.05, "max": 1.25 },
     "arrow_gap": 6,
+    "shot_chain_range": 200,
     "hunt_apart": { "within": 90, "penalty": 60 },
     "overkill": { "penalty": 400 },
     "taken_mult": 2.0,
     "shot_at_penalty": 60,
     "bank_pull": { "within": 500, "pull": 120 },
-    "defender_front": 60,
     "support_spread": 0.4,
     "rejoin_leashes": 2,
     "hurry": 1.4,
@@ -312,15 +397,18 @@
     }
   },
   "growth": {
-    "note": "Starting values, a first guess: expect to retune them often during development. per_keep_level: what each keep level built (Fort, Citadel, Castle) adds to a tier's growth each Week, tiers 1 to 7; a number or a fraction such as \"2/3\". horde_levels: how many keep levels a horde building counts as, for its own tier. start_min: the fewest creatures a stack starts a run with. Not HoMM3's growth.",
-    "per_keep_level": [1, "2/3", "1/2", "1/3", "1/4", "1/6", "1/12"],
+    "note": "Starting values, a first guess: expect to retune them often during development. per_keep_level: what each keep level built (Fort, Citadel, Castle) adds to a tier's growth each Week, tiers 1 to 7, as decimals; a third is written 0.334, so three Weeks make a whole creature. horde_levels: how many keep levels a horde building counts as, for its own tier. start_min: the fewest creatures a stack starts a run with. Not HoMM3's growth.",
+    "per_keep_level": [1, 0.667, 0.5, 0.334, 0.25, 0.167, 0.084],
     "horde_levels": 1,
     "start_min": 1
   },
+  "hero_defense": { "above": 0.025, "most_cut": 0.7, "below": 0.05, "least_blow": 1,
+    "most_mult": { "easy": 1.25, "normal": 1.5, "hard": 2.0, "expert": 2.0, "impossible": 2.0 },
+    "most_share": { "easy": 0.35, "normal": 0.35, "hard": 0.35, "expert": 0.35, "impossible": 0.35 } },
   "damage_formula": {"per_attack": 0.05, "max_bonus": 3.0, "per_defense": 0.025, "max_reduction": 0.7},
   "spatial_grid": { "cell_size": 64 },
   "autoplay": {
-    "note": "How the balance bot plays. Every number is made up (2026-12-02), tuned until the bot played about as a first-time player does. On Normal about half its runs end at the Week 4 boss (Day 23 to 27) and the rest reach Day 50 to 84, a few to Victory; the bot before fell between Day 13 and 37. Movement: it tries `directions` ways `look_ahead` pixels on, and standing still. Only creatures that would come within `safe_gap` of striking the Hero by then count as danger (`danger_weight`), so the Hero's creatures fight beside them; a shot that would pass within `shot_gap` of the Hero in the next `shot_seconds` costs up to `shot_weight`, so it steps aside; a crowd within `crowd_radius` of the point `far_ahead` on costs `crowd_weight` a creature; slow ground costs `slow_weight`, the map's last `edge_margin` pixels `edge_weight`. It rides for the nearest Experience, chest or pile (`goal_weight`), each creature within `goal_clear` of one counting as `crowd_cost` pixels more; with nothing nearer than `pickup_first` it rides for a place of a kind in `visit` within `place_range`, trying one again after `retry_seconds`. With nothing to fetch it stands by its creatures (`hold_weight`). Level-ups (`picks`): a spell that deals damage is worth `damage_spell`, another `other_spell`, a new one `new_spell` more; skills are worth `first_skill` less `skill_step` for each place down `skills`, others `unlisted_skill`.",
+    "note": "How the balance bot plays. Every number is made up (2026-12-02), tuned until the bot played about as a first-time player does. On Normal with a new Town 16 seeds end between Day 42 and Victory, half of them by Day 56. Movement: it tries `directions` ways `look_ahead` pixels on, and standing still. Only creatures that would come within `safe_gap` of striking the Hero by then count as danger (`danger_weight`), so the Hero's creatures fight beside them; a creature whose blow takes `hard_share` of the Hit Points left or more is kept `hard_berth` pixels farther off and counts 1 plus `hard_more` times, lesser blows in proportion; a shot that would pass within `shot_gap` of the Hero in the next `shot_seconds` costs up to `shot_weight`, so it steps aside; a crowd within `crowd_radius` of the point `far_ahead` on costs `crowd_weight` a creature; slow ground costs `slow_weight`, the map's last `edge_margin` pixels `edge_weight`. It rides for the nearest Experience, chest or pile (`goal_weight`), each creature within `goal_clear` of one counting as `crowd_cost` pixels more; Experience counts as nearer the more of the next level it brings (`worth_pull`), and what it already rides for as nearer too (`goal_keep`, the same thing within `goal_same` pixels). With nothing nearer than `pickup_first` it rides for a place of a kind in `visit` within `place_range`, trying one again after `retry_seconds`, and giving one up after `site_patience` seconds on the way. It rides round creatures standing in the way of its goal: each within `round_reach` and `round_width` of a way counts as `round_block` radians of turning, and turning from the way ridden last as `round_keep` a radian. It sees the enemy castle's walls `wall_reach` pixels ahead: a step a wall cuts short costs up to `wall_weight`, a wall across a way to the goal `wall_block` radians. With nothing to fetch it stands by its creatures (`hold_weight`). Dragged by the enemies touching the Hero, it rides away from them, by up to `slowed_weight` at the most they may slow it. With enemies in sight it keeps within `defender_near` of the middle of its defenders, minding each such distance past it by `defender_weight` (up to twice), so their Defend stands between it and the crowd. Level-ups (`picks`): a spell that deals damage is worth `damage_spell`, another `other_spell`, a new one `new_spell` more; skills are worth `first_skill` less `skill_step` for each place down `skills`, others `unlisted_skill`.",
     "think_interval": 0.1,
     "sight": 320,
     "look_ahead": 60,
@@ -345,6 +433,23 @@
     "visit": ["learn_spell", "raise_primary", "timed_boost", "pull_experience", "upgrade_allies", "loot", "give_resources", "raise_spell"],
     "hold_weight": 0.3,
     "keep_weight": 0.2,
+    "slowed_weight": 2.0,
+    "defender_weight": 1.0,
+    "defender_near": 110,
+    "worth_pull": 3.0,
+    "goal_keep": 0.7,
+    "goal_same": 40,
+    "round_reach": 250,
+    "round_width": 40,
+    "round_block": 0.5,
+    "round_keep": 0.3,
+    "wall_reach": 120,
+    "wall_weight": 4.0,
+    "wall_block": 3.0,
+    "site_patience": 40,
+    "hard_share": 0.15,
+    "hard_berth": 40,
+    "hard_more": 1.0,
     "picks": {
       "damage_spell": 100, "other_spell": 40, "new_spell": 5,
       "first_skill": 90, "skill_step": 3, "unlisted_skill": 10,
@@ -352,17 +457,48 @@
     },
     "stress_seconds": 30,
     "warmup_seconds": 1.0,
-    "target_fps": 60
+    "target_fps": 60,
+    "towns": {
+      "new": { "buildings": [], "artifacts": [] },
+      "half": {
+        "buildings": ["dwelling_2", "dwelling_3", "dwelling_4", "citadel", "tavern", "blacksmith", "town_hall", "mage_guild", "city_hall", "dwelling_5", "dwelling_5_upgraded"],
+        "artifacts": []
+      },
+      "built": {
+        "buildings": ["dwelling_2", "dwelling_3", "dwelling_4", "citadel", "tavern", "blacksmith", "town_hall", "mage_guild", "city_hall", "dwelling_5", "dwelling_5_upgraded", "unearthed_graves", "dwelling_3_upgraded", "dwelling_1_upgraded", "dwelling_2_upgraded", "dwelling_4_upgraded", "dwelling_6", "dwelling_7", "dwelling_6_upgraded", "castle", "capitol", "mage_guild_2", "mage_guild_3"],
+        "artifacts": ["legs_of_legion", "armor_of_wonder", "vampires_cowl", "skull_helmet", "quiet_eye_of_the_dragon", "boots_of_speed", "red_dragon_flame_tongue", "head_of_legion"]
+      },
+      "built_finds": {
+        "buildings": ["dwelling_2", "dwelling_3", "dwelling_4", "citadel", "tavern", "blacksmith", "town_hall", "mage_guild", "city_hall", "dwelling_5", "dwelling_5_upgraded", "unearthed_graves", "dwelling_3_upgraded", "dwelling_1_upgraded", "dwelling_2_upgraded", "dwelling_4_upgraded", "dwelling_6", "dwelling_7", "dwelling_6_upgraded", "castle", "capitol", "mage_guild_2", "mage_guild_3", "dwelling_7_upgraded"],
+        "artifacts": ["legs_of_legion", "armor_of_wonder", "vampires_cowl", "skull_helmet", "quiet_eye_of_the_dragon", "red_dragon_flame_tongue", "head_of_legion", "angel_feather_arrows", "necklace_of_swiftness", "sentinels_shield", "ring_of_life", "orb_of_tempestuous_fire", "dead_mans_boots"]
+      }
+    }
+  },
+  "targets": {
+    "note": "What a run should look like on each difficulty, for tools/run_report.py --targets and the editors' Difficulty tab. A null is 'as now': judged against the runs before 0.6, not a number. Each difficulty's bot block is the calibration of the bot against the good players on today's game (tools/run_report.py --calibrate).",
+    "good_players": ["e8953e6fd03bc8a7"],
+    "seeds": 10,
+    "by_difficulty": {
+      "easy": { "towns": ["new"], "alive_last_month": null, "low_hit_points": null, "low_days": null, "danger_months": [], "boss_seconds": null, "wins": 0.8, "bot": { "wins_gap": 0.0, "lowest_gap": 0.0, "days_today": 74 } },
+      "normal": { "towns": ["new"], "alive_last_month": 150, "low_hit_points": 0.5, "low_days": 1, "danger_months": [3], "boss_seconds": [60, 120], "wins": 0.5, "bot": { "wins_gap": 0.0, "lowest_gap": -0.18, "days_today": 82 } },
+      "hard": { "towns": ["half"], "alive_last_month": 300, "low_hit_points": 0.3, "low_days": 2, "danger_months": [2, 3], "boss_seconds": [45, 90], "wins": 0.5, "bot": { "wins_gap": -0.6, "lowest_gap": 0.35, "days_today": 62 } },
+      "expert": { "towns": ["built"], "alive_last_month": 450, "low_hit_points": 0.3, "low_days": 3, "danger_months": [1, 2, 3], "boss_seconds": [45, 90], "wins": 0.33, "bot": { "wins_gap": -0.4, "lowest_gap": 0.56, "days_today": 66 } },
+      "impossible": { "towns": ["built_finds"], "alive_last_month": 600, "low_hit_points": 0.3, "low_days": 2, "danger_months": [2, 3], "boss_seconds": [60, 90], "wins": 0.2, "bot": { "wins_gap": -0.73, "lowest_gap": 0.0, "days_today": 54 } }
+    }
   },
   "dummy": { "creature": "skeleton", "hit_points": 50, "radius": 13, "spawn_min": 60, "spawn_max": 320 },
   "skills": {
-    "note": "Settings of secondary skills whose numbers per level are stats (stats.base, set by skills.json). From the game: the Ballista's attack 10 and damage 2 to 3 (CRTRAITS.TXT), its damage times the Hero's Attack + 1 (HoMM3's rule), 2 shots at Basic. By design, bolts fly straight and hit the first enemy in their way; Advanced fires a wave of 3, Expert two waves (waves and bolts by level; the spread between bolts and their width are made up); Necromancy's formula (slain living creatures' Hit Points x raise_percent / the raised creature's Hit Points). necromancy.scale is a design choice: HoMM3's formula would raise about 30 Skeletons a Day against growth of +1 a Week, so it is multiplied by 1/20 to start with. Everything else here is made up. The Blacksmith's Ballista without Artillery (weaker than with the skill): without_skill, one bolt a volley, made up; it gets no double damage, as that comes from the skill. ballista.still_seconds: the Ballista stands still this long before a wave's shooting starts and after its bolts leave. diplomacy.days: a creature won over stays this many Days, the one it joined on counting as the first (2; was 1). (numbers made up): it aims at the enemy with the most others within group_radius pixels (was the one with the most Hit Points); after a volley it rolls back to the Hero slowly, then quickly faster (catch_up: from start of follow_speed up to peak of it over seconds, until within near pixels of its spot).",
+    "note": "Settings of secondary skills whose numbers per level are stats (stats.base, set by skills.json). From the game: the Ballista's attack 10 (CRTRAITS.TXT; its damage there, 2 to 3, is cut to 1 to 2 by the 0.6 rebalance), its damage times the Hero's Attack + 1 (HoMM3's rule), 2 shots at Basic. By design, bolts fly straight and hit the first enemy in their way; Advanced fires a wave of 3, Expert two waves (waves and bolts by level; the spread between bolts and their width are made up); first_aid.mend_seconds: how long Ultimate First Aid takes to heal its share of a blow. Necromancy's formula (slain living creatures' Hit Points x raise_percent / the raised creature's Hit Points). necromancy.scale is a design choice: HoMM3's formula would raise about 30 Skeletons a Day against growth of +1 a Week, so it is multiplied by 1/20 to start with. Necromancy's healing: each living creature slain heals the Hero its HoMM3 Hit Points x raise_percent x heal_scale (heal_scale made up). Everything else here is made up. The Blacksmith's Ballista without Artillery (weaker than with the skill): without_skill, one bolt a volley, made up. ballista.still_seconds: the Ballista stands still this long before a wave's shooting starts and after its bolts leave. diplomacy.days: a creature won over stays this many Days, the one it joined on counting as the first (2; was 1). (numbers made up): it aims at the enemy with the most others within group_radius pixels (was the one with the most Hit Points); after a volley it rolls back to the Hero slowly, then quickly faster (catch_up: from start of follow_speed up to peak of it over seconds, until within near pixels of its spot).",
     "navigation": { "momentum_seconds": 2.0, "drain_seconds": 0.3, "turn_back_degrees": 120 },
     "scrolls": { "experience": 60, "radius": 10, "size": 22, "linger": 5 },
-    "ballista": { "interval": 6.0, "waves": [2, 1, 2], "bolts": [1, 3, 3], "spread_degrees": 12, "bolt_radius": 10, "shot_gap": 0.3, "range": 340, "attack": 10, "damage_min": 2, "damage_max": 3, "bolt_speed": 700, "offset": [-34, -10], "scale": 0.55, "follow_speed": 6.0, "keep_apart": 38, "still_seconds": 0.25, "group_radius": 70, "side_delay": 0.6, "rolling_speed": 15, "flip_speed": 40, "aim": { "from": 0.4, "tilt_degrees": 7, "turn_speed": 4.0, "look_seconds": 0.3, "rolling_share": 0.4, "turn_margin": 16 }, "catch_up": { "seconds": 0.7, "start": 0.08, "peak": 2.5, "near": 6 }, "hop": { "seconds": 0.32, "back": 7, "height": 5, "tilt_degrees": 7 }, "without_skill": { "waves": 1, "bolts": 1 }, "fuzz": { "speed": 0.3, "drift": 9, "seconds": 2.6, "side_delay": 0.3 } },
+    "ballista": { "interval": 9.0, "waves": [2, 1, 2], "bolts": [1, 3, 3], "spread_degrees": 12, "bolt_radius": 10, "shot_gap": 0.3, "range": 340, "attack": 10, "damage_min": 1, "damage_max": 2, "bolt_speed": 700, "offset": [-34, -10], "scale": 0.55, "follow_speed": 6.0, "keep_apart": 38, "still_seconds": 0.25, "group_radius": 70, "partner_apart": { "within": 90, "share": 0.35 }, "side_delay": 0.6, "rolling_speed": 15, "flip_speed": 40, "aim": { "from": 0.4, "tilt_degrees": 7, "turn_speed": 4.0, "look_seconds": 0.3, "rolling_share": 0.4, "turn_margin": 16 }, "catch_up": { "seconds": 0.7, "start": 0.08, "peak": 2.5, "near": 6 }, "hop": { "seconds": 0.32, "back": 7, "height": 5, "tilt_degrees": 7 }, "without_skill": { "waves": 1, "bolts": 1 }, "fuzz": { "speed": 0.3, "drift": 9, "seconds": 2.6, "side_delay": 0.3 } },
     "field_catapult": { "from_level": 3, "interval": 7.0, "range": 380, "attack": 10, "damage_min": 12, "damage_max": 18, "boss_mult": 0.4, "splash_radius": 0, "offset": [-40, 22], "scale": 0.4, "follow_speed": 5.0, "keep_apart": 38, "still_seconds": 0.3, "release": 0.2, "stone_seconds": 0.9, "stone_height": 110, "release_height": 30, "hop": { "seconds": 0.35, "back": 4, "height": 4, "tilt_degrees": 0 }, "art": "ui/siege/catapult", "stone": "ui/siege/stone", "hit": "ui/siege/wall_hit", "stone_scale": 0.6, "hit_scale": 0.5, "sound_throw": "sfx/siege/catapult/shoot", "sound_hit": "sfx/siege/wall_miss" },
+    "scouting": { "click_slack": 8 },
+    "first_aid": {
+      "mend_seconds": 4.0
+    },
     "diplomacy": { "own_town_factor": 2.0, "max_at_once": 12, "reach": 36, "leave_seconds": 1.5, "days": 2 },
-    "necromancy": { "scale": 0.05, "raises": "skeleton" }
+    "necromancy": { "scale": 0.05, "raises": "skeleton", "heal_scale": 0.015 }
   },
   "morale_luck": {
     "note": "HoMM3 SoD's rules (VCMI's gameConfig.json and CArmedInstance, read to learn how the original behaves; the game's text tables don't hold them). Each strike rolls a die of dice sides: positive morale wins an extra strike on good_morale[points - 1] sides, negative morale loses the next strike on bad_morale[points - 1]; positive luck multiplies damage by lucky_mult on good_luck[points - 1] sides, negative luck by unlucky_mult on bad_luck[points - 1] (empty in SoD, so bad luck does nothing). Army morale: one_town when every creature is of one Town, otherwise 2 - the number of Towns; undead_in_army when any is undead; with undead_ignore_morale the undead ignore it. By design, morale comes only from Leadership and luck only from the Luck skill, for every friendly creature, so army_morale and undead_ignore_morale are off; HoMM3's rules stay here to switch back on. Good morale's extra strike lands extra_strike_gap seconds after the first, at the same enemy (made up). audio.busy (morale and luck sounds, and spells cast in quick succession, turning down when they come often) is made up. enemy_bad_luck is made up (2026-12-01, Misfortune): enemies have no luck in HoMM3 or here, but Misfortune lowers it, and each point then gives an enemy's blow or shot the chance of good_luck's sides to land at unlucky_mult (HotA's half). Sorrow lowers an enemy's morale, rolled on bad_morale as for the Hero's creatures: a lost blow or shot. Every enemy starts at 0 luck and morale; the option Enemy luck and morale (off by default) lets them rise above 0 when something raises them, and good luck and morale then roll as for the Hero's creatures, a double blow or a quick extra one.",
@@ -373,6 +509,8 @@
     "bad_luck": [],
     "enemy_bad_luck": [1, 2, 3],
     "lucky_mult": 2.0, "extra_strike_gap": 0.15,
+    "multi_from": 4, "double_share": [0.4], "triple_share": [0.05, 0.1, 0.15, 0.2, 0.25, 0.3],
+    "double_luck_mult": 3.0, "triple_luck_mult": 4.0,
     "unlucky_mult": 0.5,
     "one_town": 1,
     "undead_in_army": -1,
@@ -397,19 +535,24 @@
       "defense": 0,
       "xp_mult": 1.0,
       "bolt_pierce": 0.0,
+      "contact_counter": 0.0,
+      "shot_chain": 0.0,
       "luck": 0.0,
       "morale": 0.0,
       "hp_regen": 0.0,
       "resist_chance": 0.0,
       "momentum_max": 0.0,
       "study_spell_level": 0,
+      "study_choice": 0,
+      "visit_by_click": 0,
       "spell_level_bonus": 0,
       "tactics_seconds": 0,
+      "tactics_day": 0,
       "scroll_chance": 0.0,
       "scroll_spell_level": 0,
-      "double_damage_chance": 0.0,
       "join_chance": 0.0,
       "join_max_level": 0,
+      "join_own_level": 0,
       "contact_damage_reduction": 0.0,
       "shot_damage_reduction": 0.0,
       "contact_reflect_chance": 0.0,
@@ -417,20 +560,23 @@
       "raise_percent": 0.0,
       "scenery_cut": 0.0,
       "ally_speed": 0,
+      "ally_speed_mult": 1.0,
       "ally_range_mult": 1.0,
       "dragon_bonus": 0,
       "spell_duration_mult": 1.0,
       "gold_per_day": 0,
-      "interact_speed": 1.0
+      "interact_speed": 1.0,
+      "wound_mend": 0.0,
+      "blow_grace_mult": 1.0,
+      "xp_growth_cut": 0.0
     },
     "primary_skills": {
-      "attack": [{ "stat": "attack", "per_point": 0.5 }],
+      "attack": [{ "stat": "attack", "per_point": 1 }],
       "defense": [
-        { "stat": "damage_reduction", "per_point": 0.03 },
         { "stat": "defense", "per_point": 1 }
       ],
       "spell_power": [{ "stat": "spell_power", "per_point": 1 }],
-      "knowledge": [{ "stat": "mana_regen", "per_point": 0.5 }]
+      "knowledge": [{ "stat": "mana_regen", "per_point": 1.0 }]
     },
     "limits": {
       "max_hp": { "min": 1 },

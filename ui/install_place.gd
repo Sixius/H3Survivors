@@ -7,13 +7,19 @@ extends Control
 ## A new install asks whether its saves go in its folder (gone with it) or in the
 ## user folder (GameFolder.outside); an update keeps them where they are. An
 ## older version never goes over a newer install or uses a newer save.
+## The playtest (GameFolder.playtest) offers, when a stable install is found,
+## Inside Your Install first: the Playtest folder inside it, with a copy of its
+## save; its saves always stay in its own folder.
 
 signal closed
 
 const WINDOW_TITLE := "Install H3 Survivors"
 const UPDATE_TITLE := "Update H3 Survivors"
+const PLAYTEST_TITLE := "Install H3 Survivors Playtest"
+const PLAYTEST_UPDATE_TITLE := "Update H3 Survivors Playtest"
 const PLACES: Dictionary[String, Array] = {
 	"installed": ["Installed", "Update the game where it is installed"],
+	"playtest": ["Inside Your Install", "Install the playtest in a Playtest folder inside your H3 Survivors install"],
 	"default": ["Default", "Install in your own programs folder"],
 	"homm": ["In HoMM3 Folder", "Install in a new H3Survivors folder inside your HoMM3 folder"],
 	"elsewhere": ["Elsewhere", "Install in a folder you choose"],
@@ -35,6 +41,9 @@ const SAVE_FOUND := "Savegame found:"
 const SAVE_OLD_HINT := "This savegame is from before version 0.4.0 and can't be used: it is left as it is and a new one is started."
 const SAVE_GOOD_HINT := "This savegame will be used."
 const SAVE_CRUMBLE_HINT := " It is from before version 0.5.0, so its Grail buildings crumble."
+const PLAYTEST_TEXT := ("The playtest goes into its own folder inside your H3 Survivors install in %s. "
+		+ "It plays with a copy of your savegame: the installed game and its saves are left as they are.")
+const PLAYTEST_SAVE_HINT := "A copy of this savegame will be used; the original is left as it is."
 const PROCEED := "Proceed While Installing"
 const PROCEED_HINT := "Go on to the game while it is installed"
 
@@ -45,6 +54,9 @@ var can_install := OS.has_feature("template")
 ## An earlier install's folder, or "": found when the screen enters the tree,
 ## unless set before (tests).
 var existing := ""
+## In the playtest: the stable game's install, or "": found when the screen enters
+## the tree, unless set before (tests).
+var stable := ""
 var look_for_install := true
 var place := ""
 ## For tests.
@@ -81,13 +93,15 @@ func _ready() -> void:
 	_homm = GameFolder.find_homm(imported_from)
 	if look_for_install and existing.is_empty():
 		existing = GameFolder.find_install([], imported_from)
+	if look_for_install and stable.is_empty() and GameFolder.playtest:
+		stable = GameFolder.find_stable(imported_from)
 	_build()
 	if installer != null:
 		installer.progressed.connect(_show_progress)
 		installer.finished.connect(_show_finished)
 		installer.failed.connect(_show_failed)
 		installer.show_progress = false
-	choose("installed" if not existing.is_empty() else "default")
+	choose("installed" if not existing.is_empty() else "playtest" if place_buttons.has("playtest") else "default")
 	if not can_install:
 		status.text = UIText.t("Only the exported game can be installed.")
 	(install_button if can_install else exit_button).grab_focus()
@@ -107,13 +121,17 @@ func choose(id: String) -> void:
 			path_edit.text = ""
 		"installed":
 			path_edit.text = _shown(existing)
+		"playtest":
+			path_edit.text = _shown(GameFolder.playtest_in(stable))
 	path_edit.placeholder_text = (UIText.t("Your HoMM3 folder (Browse to pick it)") if id == "homm"
 			else UIText.t("Folder to install in"))
 	status.text = UIText.t("No HoMM3 folder was found. Browse to pick it.") if id == "homm" and _homm.is_empty() else ""
 	if id == "installed":
 		status.text = _update_text(existing)
-	path_edit.editable = id != "installed"
-	_browse.set_enabled(id != "installed")
+	if id == "playtest":
+		status.text = UIText.t(PLAYTEST_TEXT) % _shown(stable)
+	path_edit.editable = not id in ["installed", "playtest"]
+	_browse.set_enabled(not id in ["installed", "playtest"])
 	_name_button()
 	show_save()
 
@@ -141,7 +159,8 @@ func install() -> void:
 	if why.is_empty() and installer == null:
 		why = UIText.t("Only the exported game can be installed.")
 	if why.is_empty():
-		why = installer.start(folder, shortcut_button.button_pressed, existing, not saves_inside())
+		why = installer.start(folder, shortcut_button.button_pressed, existing if not existing.is_empty() else stable,
+				not saves_inside())
 	if not why.is_empty():
 		status.text = why
 		return
@@ -163,9 +182,10 @@ func save_for(folder: String) -> String:
 	folder = GameFolder.clean(folder)
 	if not folder.is_empty():
 		places.append(folder + "/" if saves_inside(folder) else GameFolder.outside)
-	if GameFolder.is_install(existing):
-		places.append(GameFolder.save_root_of(existing))
-		places.append(existing + "/")
+	for earlier in [existing, stable]:
+		if GameFolder.is_install(earlier):
+			places.append(GameFolder.save_root_of(earlier))
+			places.append(earlier + "/")
 	places.append(GameFolder.outside)
 	for place in places:
 		for file: String in [GameFolder.SAVE_FOLDER + SaveData.SAVE_FILE, SaveData.SAVE_FILE]:
@@ -192,6 +212,8 @@ static func save_version(file: String) -> int:
 ## Whether the saves of the install into the folder (by default the one in the
 ## box) go in its own folder: an install's as its MARKER says, a new one's as chosen.
 func saves_inside(folder := "") -> bool:
+	if GameFolder.playtest:
+		return true
 	folder = GameFolder.clean(folder) if not folder.is_empty() else _target(path_edit.text)
 	if not folder.is_empty() and FileAccess.file_exists(folder.path_join(GameFolder.MARKER)):
 		return not GameFolder.keeps_saves_outside(folder)
@@ -209,7 +231,10 @@ func show_save() -> void:
 	save_row.tooltip_text = UIText.t(SAVE_NEWER_HINT) if version > SaveData.VERSION else UIText.t(SAVE_OLD_HINT)
 	if save_mark.good:
 		# Version 14 is game 0.5.0, the first with Ultimate.
-		save_row.tooltip_text = UIText.t(SAVE_GOOD_HINT) + (UIText.t(SAVE_CRUMBLE_HINT) if version < 14 else "")
+		var target := _target(path_edit.text)
+		var copied := GameFolder.playtest and (target.is_empty() or not file.begins_with(target + "/"))
+		save_row.tooltip_text = (UIText.t(PLAYTEST_SAVE_HINT) if copied else UIText.t(SAVE_GOOD_HINT)) \
+				+ (UIText.t(SAVE_CRUMBLE_HINT) if version < 14 else "")
 
 
 ## True when the folder in the box holds an install, which installing updates.
@@ -222,6 +247,8 @@ func is_update() -> bool:
 # a new folder inside it. Under In HoMM3 Folder, "" when no HoMM3 holds it.
 func _target(text: String) -> String:
 	var folder := GameFolder.clean(text)
+	if place == "playtest":
+		return folder
 	if folder.is_empty() or not folder.is_absolute_path():
 		return "" if place == "homm" else folder
 	var homm := GameFolder.homm_above(folder)
@@ -300,7 +327,7 @@ func _name_button() -> void:
 func _show_note() -> void:
 	var saves := UIText.t(REMOVE_INSIDE) if saves_inside() else UIText.t(REMOVE_OUTSIDE) % _shown(
 			ProjectSettings.globalize_path(GameFolder.outside + GameFolder.SAVE_FOLDER).trim_suffix("/"))
-	_note.text = ((HOMM_SAFE % GameFolder.HOMM_FOLDER_NAME + " ") if place == "homm" else "") + \
+	_note.text = ((HOMM_SAFE % GameFolder.homm_folder_name() + " ") if place == "homm" else "") + \
 			UIText.t(REMOVE_NOTE) + " " + saves
 
 
@@ -332,7 +359,8 @@ func _build() -> void:
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
-	var window := HommWindow.new(UIText.t(UPDATE_TITLE) if not existing.is_empty() else UIText.t(WINDOW_TITLE))
+	var titles := [PLAYTEST_UPDATE_TITLE, PLAYTEST_TITLE] if GameFolder.playtest else [UPDATE_TITLE, WINDOW_TITLE]
+	var window := HommWindow.new(UIText.t(titles[0]) if not existing.is_empty() else UIText.t(titles[1]))
 	center.add_child(window)
 
 	window.add_content(_text(UIText.t("Choose where to install the game. ")
@@ -342,6 +370,9 @@ func _build() -> void:
 	var group := ButtonGroup.new()
 	for id: String in PLACES:
 		if id == "installed" and existing.is_empty():
+			continue
+		# Only the playtest, with a stable install to go inside and none of its own yet.
+		if id == "playtest" and (not GameFolder.playtest or stable.is_empty() or not existing.is_empty()):
 			continue
 		var button := HommButton.new(PLACES[id][0], PLACES[id][1])
 		button.toggle_mode = true
@@ -393,6 +424,8 @@ func _build() -> void:
 		_show_note()
 		show_save())
 	_label_saves()
+	# The playtest's saves always stay in its own folder.
+	saves_button.visible = not GameFolder.playtest
 	toggles.add_child(saves_button)
 	window.add_content(toggles)
 

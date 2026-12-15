@@ -5,10 +5,13 @@ extends Node
 ## times skills.necromancy.scale (by design: the plain formula would swamp the
 ## army). At the end of each Day the whole creatures owed rise and join the
 ## Hero's tier of that creature; the rest waits for the next Day. The undead and
-## the non-living leave nothing to raise.
+## the non-living leave nothing to raise. Each such creature also heals the Hero
+## at once: its HoMM3 Hit Points x raise_percent x skills.necromancy.heal_scale.
 
 const BALANCE_PATH := "res://data/balance.json"
 const SOUND := "sfx/necromancy"
+## The healing's source, for Hero.heal.
+const HEAL_SOURCE := "necromancy"
 
 ## Creatures raised this run, for the end screen.
 var raised_total := 0
@@ -74,9 +77,29 @@ func power() -> float:
 	return _hero.stats.get_stat("raise_percent")
 
 
+## What one defeated creature heals the Hero: 0 for the undead and the
+## non-living, and without the skill.
+func heal_for(creature_id: String, flags: Array) -> float:
+	var percent := power()
+	var entry: Dictionary = _entries.get(creature_id, {})
+	if percent <= 0.0 or entry.is_empty() or "undead" in flags or "non_living" in flags:
+		return 0.0
+	return float(entry["hp"]) * percent * float(_rules.get("heal_scale", 0.0))
+
+
+## HoMM3 Hit Points of living creatures defeated per Hit Point healed, at the
+## power now; 0 without the skill.
+func hp_per_healed() -> float:
+	var share := power() * float(_rules.get("heal_scale", 0.0))
+	return 1.0 / share if share > 0.0 else 0.0
+
+
 ## Connect to each creature's died signal.
 func on_creature_died(creature: Creature) -> void:
 	_owed += owed_for(creature.creature_id, creature.flags)
+	var heal := heal_for(creature.creature_id, creature.flags)
+	if heal > 0.0 and _hero.is_alive():
+		_hero.heal(heal, HEAL_SOURCE)
 
 
 ## Creatures owed so far, parts included.
@@ -99,6 +122,9 @@ func tally_text() -> String:
 		var name: String = raised_creature()["name"]
 		lines.append(UIText.t("1 %s for every %s Hit Points defeated.") % [name, _grouped(roundi(per))])
 		lines.append(UIText.t("Next %s: %d%% there, rises at the end of the Day.") % [name, floori(fmod(_owed, 1.0) * 100.0)])
+	var per_heal := hp_per_healed()
+	if per_heal > 0.0:
+		lines.append(UIText.t("Heals you 1 Hit Point for every %s Hit Points defeated.") % _grouped(roundi(per_heal)))
 	return "\n".join(lines)
 
 

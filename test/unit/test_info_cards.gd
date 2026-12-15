@@ -23,8 +23,8 @@ func test_attack_lists_its_points_and_what_they_give() -> void:
 	var rows := InfoCards.primary_totals("attack", _stats(4, 0, {"attack": 2}))
 	assert_eq(_row(rows, "The Hero's own"), "4")
 	assert_eq(_row(rows, "From artifacts"), "+2")
-	assert_eq(_row(rows, "Your creatures' Attack"), "+3", "half a point each")
-	var bonus := roundi((AllyManager.damage_bonus(3.0) - 1.0) * 100.0)
+	assert_eq(_row(rows, "Your creatures' Attack"), "+6", "a point each")
+	var bonus := roundi((AllyManager.damage_bonus(6.0) - 1.0) * 100.0)
 	assert_gt(bonus, 0)
 	assert_eq(_row(rows, "Your creatures' damage"), "up to +%d%%" % bonus)
 
@@ -36,21 +36,27 @@ func test_no_artifact_row_without_artifacts() -> void:
 func test_defense_lists_damage_taken_and_slowing() -> void:
 	var stats := _stats(0, 5)
 	var rows := InfoCards.primary_totals("defense", stats)
+	var rule: Dictionary = JsonFile.load_field("res://data/balance.json", "hero_defense")
 	assert_eq(_row(rows, "The Hero's own"), "5")
-	assert_eq(_row(rows, "Damage you take"), "-%d%%" % roundi(stats.get_stat("damage_reduction") * 100.0))
-	assert_eq(_row(rows, "With your other bonuses"), "(no row)", "nothing else cuts damage here")
+	assert_eq(_row(rows, "Each point over a foe's Attack"), "-%s%% damage, to -%d%%"
+			% [InfoCards.short_number(float(rule["above"]) * 100.0), roundi(float(rule["most_cut"]) * 100.0)])
+	assert_eq(_row(rows, "Each point under it"), "+%s%% damage, to x%s"
+			% [InfoCards.short_number(float(rule["below"]) * 100.0), InfoCards.short_number(Hero.for_difficulty(rule, "most_mult", 1.0))])
+	assert_eq(_row(rows, "Armorer and the like"), "(no row)", "nothing else cuts damage here")
+	assert_ne(_row(rows, "Crowds drag you"), "(no row)")
 	assert_eq(_row(rows, "Your creatures' Defense"), "+5")
+	assert_eq(_row(rows, "Their Hold"), "%+d%%" % roundi(5.0 * float(AllyManager.rules()["defend"]["per_defense"]) * 100.0))
 	var slow := 5.0 * float(AllyManager.rules()["slow_per_defense"])
 	assert_eq(_row(rows, "Enemies they touch: slower"), "%+d%%" % roundi(slow * 100.0))
 	assert_eq(_row(rows, "Touching defenders: slower"),
 			"%+d%%" % roundi(slow * float(AllyManager.rules()["defender_slow_bonus"]) * 100.0))
 
 
-func test_defense_names_the_total_when_more_cuts_damage() -> void:
+func test_defense_names_armorer_when_it_cuts_damage() -> void:
 	var stats := _stats(0, 5)
 	stats.add_modifier("skill_armorer", "damage_reduction", "flat", 0.1)
 	var rows := InfoCards.primary_totals("defense", stats)
-	assert_eq(_row(rows, "With your other bonuses"), "-%d%%" % roundi(stats.get_stat("damage_reduction") * 100.0))
+	assert_eq(_row(rows, "Armorer and the like"), "-10%")
 
 
 func test_skills_show_no_flavor() -> void:
@@ -120,3 +126,30 @@ func test_a_horde_names_its_creature_and_amount_in_the_build_window() -> void:
 	var row: Array = AllyGrowth.building_rows("castle", "griffin_bastion")[0]
 	assert_true(build.description_text.contains(row[0]) and build.description_text.contains("{%s}" % row[1]),
 			"the Griffins and how many: %s" % build.description_text)
+
+
+func test_line_breaks_in_a_spells_words_are_kept_and_never_gold() -> void:
+	var marked := InfoCards.ultimate_marked("All your stacks:\n+3 Attack\nfor 6 seconds",
+			"All your stacks:\n+3 Attack and your own Attack\nfor 6 seconds")
+	assert_eq(marked, "All your stacks:\n+3 Attack {and your own Attack}\nfor 6 seconds")
+	var over := InfoCards.ultimate_marked("One bolt:\n5 damage", "Two bolts\nfrom the sky:\n5 damage")
+	assert_false("{\n" in over or "\n}" in over, over)
+
+
+func test_a_one_line_status_bar_joins_the_lines() -> void:
+	var bar: StatusBar = add_child_autofree(StatusBar.new())
+	bar.show_hint("One stack:\n+3 Attack,\nfor 6 seconds\nand more")
+	assert_eq(bar.get_hint(), "One stack: +3 Attack, for 6 seconds; and more")
+
+
+func test_a_spell_of_a_school_the_hero_knows_is_marked() -> void:
+	var hero: Hero = add_child_autofree(preload("res://scenes/hero.tscn").instantiate())
+	hero.setup(HeroData.find("orrin"))
+	hero.set_process(false)
+	assert_eq(LevelUpPool.school_mark("slow", hero), "", "no Earth Magic yet")
+	hero.skills.acquire("earth_magic")
+	assert_eq(LevelUpPool.school_mark("slow", hero), "skill/earth_magic")
+	hero.skills.level_up("earth_magic")
+	assert_eq(LevelUpPool.school_mark("slow", hero), "skill/earth_magic_advanced", "at the Hero's level of it")
+	assert_eq(LevelUpPool.school_mark("cure", hero), "", "Water, which the Hero lacks")
+	assert_eq(LevelUpPool.school_mark("slow", null), "")

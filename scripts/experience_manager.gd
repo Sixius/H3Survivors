@@ -27,6 +27,9 @@ var _pickups: Array[ExperiencePickup] = []
 var _stone_pulled: Dictionary[ExperiencePickup, bool] = {}
 ## Pickups dropped this run, so each has a number of its own for its scatter.
 var _dropped := 0
+## The growth past the table that experience was last counted against (0 before
+## the first look), so a change (Ultimate Learning) keeps the share of the level done.
+var _growth_seen := 0.0
 
 
 ## Pickups appear in world.
@@ -35,6 +38,7 @@ func setup(hero: Hero, world: Node) -> void:
 	_world = world
 	level = 1
 	experience = 0.0
+	_growth_seen = 0.0
 	_stone_pulled.clear()
 	_rules = JsonFile.load_dict(PATH)
 	if not Events.creature_died.is_connected(_on_creature_died):
@@ -42,16 +46,40 @@ func setup(hero: Hero, world: Node) -> void:
 
 
 ## Total Experience needed to reach a level: HoMM3's table, scaled, and growing
-## by a fixed factor beyond it.
-func threshold(target_level: int) -> float:
+## by growth() beyond it (or by the growth given).
+func threshold(target_level: int, by := 0.0) -> float:
 	var curve: Dictionary = _rules["experience"]
 	var table: Array = curve["table"]
 	var value: float
 	if target_level <= table.size():
 		value = table[maxi(target_level, 1) - 1]
 	else:
-		value = table.back() * pow(curve["growth_after"], target_level - table.size())
+		value = table.back() * pow(by if by > 0.0 else growth(), target_level - table.size())
 	return value * curve["scale"]
+
+
+## How many times the one before each level past the table needs:
+## experience.growth_after less the Hero's xp_growth_cut (Ultimate Learning),
+## never below 1.
+func growth() -> float:
+	var cut := _hero.stats.get_stat("xp_growth_cut") if _hero != null else 0.0
+	return maxf(float(_rules["experience"]["growth_after"]) - cut, 1.0)
+
+
+# When the growth has changed since last counted, moves experience so the share
+# of the present level already done stays the same: no sudden level-ups.
+func _keep_progress() -> void:
+	var now := growth()
+	if _growth_seen > 0.0 and not is_equal_approx(now, _growth_seen):
+		var low := threshold(level, _growth_seen)
+		var share := (experience - low) / maxf(threshold(level + 1, _growth_seen) - low, 0.001)
+		experience = threshold(level, now) + share * (threshold(level + 1, now) - threshold(level, now))
+	_growth_seen = now
+
+
+## What a HoMM3 amount of Experience comes to here: scaled as the level table.
+func scaled(amount: float) -> float:
+	return amount * float(_rules["experience"]["scale"])
 
 
 ## Sends Events.level_up once for every level gained, and each heals the Hero
@@ -59,6 +87,7 @@ func threshold(target_level: int) -> float:
 ## for gained.
 func gain(amount: float, source := "creatures") -> void:
 	assert(is_finite(amount) and amount >= 0.0, "ExperienceManager: %s experience from %s" % [amount, source])
+	_keep_progress()
 	experience += amount
 	gained.emit(amount, source)
 	while experience >= threshold(level + 1):
@@ -95,6 +124,14 @@ func pickup_positions() -> PackedVector2Array:
 	var result := PackedVector2Array()
 	for pickup in _pickups:
 		result.append(pickup.position)
+	return result
+
+
+## What each piece of Experience lying is worth, in pickup_positions()' order.
+func pickup_values() -> PackedInt32Array:
+	var result := PackedInt32Array()
+	for pickup in _pickups:
+		result.append(pickup.value)
 	return result
 
 
@@ -171,6 +208,7 @@ func drag_along(view: Rect2) -> void:
 func _process(delta: float) -> void:
 	if _hero == null or not _hero.is_alive():
 		return
+	_keep_progress()
 	drag_along(view_rect())
 	var radius := _hero.stats.get_stat("pickup_radius")
 	var collected := 0

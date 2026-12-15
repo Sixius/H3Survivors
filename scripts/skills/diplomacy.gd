@@ -48,10 +48,24 @@ func may_join(creature: Creature, max_level: int) -> bool:
 			and creature.elite.is_empty() and _entries.has(creature.creature_id)
 
 
+## The highest creature level that may join, for this creature: join_max_level,
+## or join_own_level where that is higher and it is of the Hero's own Town.
+func level_limit(creature: Creature) -> int:
+	var limit := int(_hero.stats.get_stat("join_max_level"))
+	if _is_own(creature):
+		limit = maxi(limit, int(_hero.stats.get_stat("join_own_level")))
+	return limit
+
+
+# Whether a creature is of the Hero's own Town.
+func _is_own(creature: Creature) -> bool:
+	return _entries.has(creature.creature_id) and _entries[creature.creature_id]["town"] == _hero.town
+
+
 ## The chance this creature joins when it first reaches the Hero.
 func chance_for(creature: Creature) -> float:
 	var chance := _hero.stats.get_stat("join_chance")
-	if _entries.has(creature.creature_id) and _entries[creature.creature_id]["town"] == _hero.town:
+	if _is_own(creature):
 		chance *= float(_rules["own_town_factor"])
 	return chance
 
@@ -60,12 +74,11 @@ func chance_for(creature: Creature) -> float:
 func _process(_delta: float) -> void:
 	if _hero == null or _rules.is_empty() or _hero.stats.get_stat("join_chance") <= 0.0:
 		return
-	var max_level := int(_hero.stats.get_stat("join_max_level"))
 	for creature in SpatialGrid.overlap_circle(_hero.position, float(_rules["reach"])):
 		if _rolled.has(creature.serial):
 			continue
 		_rolled[creature.serial] = true
-		if may_join(creature, max_level) and _allies.guests().size() < int(_rules["max_at_once"]) \
+		if may_join(creature, level_limit(creature)) and _allies.guests().size() < int(_rules["max_at_once"]) \
 				and Rng.randf() < chance_for(creature):
 			join(creature)
 

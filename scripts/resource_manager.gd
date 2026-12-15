@@ -91,6 +91,18 @@ func _process(_delta: float) -> void:
 			_remove(i)
 
 
+## Takes the pile whose picture lies within slack pixels of a point, wherever the
+## Hero is. True when there was one.
+func take_at(at: Vector2, slack: float) -> bool:
+	for i in range(_piles.size() - 1, -1, -1):
+		var pile := _piles[i]
+		if reach_of(pile["node"], at) <= slack:
+			take_pile(pile["resource"], pile["amount"])
+			_remove(i)
+			return true
+	return false
+
+
 ## The winning moment: every pile in view is picked up and flies into the Hero
 ## (VictorySweep), with one pickup sound. Returns how many.
 func sweep(view: Rect2, seconds: float) -> int:
@@ -218,6 +230,11 @@ func _on_week_started(week: int) -> void:
 		var silo := TownRules.income_per_week(_hero.town)
 		for resource: String in silo:
 			add_bonus(resource, silo[resource])
+		# Its Mystic Pond and Treasury, as they are.
+		var special := TownSpecials.week_income(_hero.town, func(key: String) -> float:
+			return _roll(week, key), int(collected.get("gold", 0)))
+		for resource: String in special:
+			add_bonus(resource, special[resource])
 		_give_income("income_per_week")
 		_give_specialty(week)
 

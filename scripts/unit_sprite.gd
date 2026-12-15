@@ -63,6 +63,8 @@ var _spin_seconds := 0.0
 var _aim := "middle"
 ## Held still by hold().
 var _held := false
+## Holding HoMM3's defending pose (brace()).
+var _braced := false
 ## How many times faster than its art the group on screen plays (play()'s within).
 var _pace := 1.0
 ## The art id it was set up with.
@@ -90,6 +92,7 @@ func setup(id: String) -> void:
 	_direction = ""
 	_aim = "middle"
 	_held = false
+	_braced = false
 	_pace = 1.0
 	_turn_until = 0.0
 	_want_direction = ""
@@ -168,6 +171,20 @@ func hold(on: bool) -> void:
 	_sprite.speed_scale = 0.0 if on else _pace
 
 
+## Holds HoMM3's defending pose while on (an enemy stopped by a stack's
+## Defend): "defend" plays and stays on its last frame in place of idle or
+## move, and comes back after a hit or a blow; off, back to idle or move. Art
+## without "defend" goes on as it was.
+func brace(on: bool) -> void:
+	if on == _braced:
+		return
+	_braced = on
+	if on and _sprite.sprite_frames.has_animation("defend") and _group in AssetDB.LOOPING_GROUPS:
+		_start("defend")
+	elif not on and _group == "defend" and not _sprite.is_playing():
+		_start(_base_group)
+
+
 ## True while a flash() is showing.
 func is_flashing() -> bool:
 	return _flashing
@@ -234,8 +251,9 @@ func play(group: String, within := 0.0) -> void:
 	_play(group, "middle", within)
 
 
-# play(), with the aim of a shot (shoot_at()).
-func _play(group: String, aim: String, within := 0.0) -> void:
+# play(), with the aim of a shot (shoot_at()). faster: times its usual pace, at
+# least.
+func _play(group: String, aim: String, within := 0.0, faster := 1.0) -> void:
 	if _group == "death":
 		return
 	if _group in AssetDB.OPTIONAL_GROUPS and _sprite.is_playing() and group != "death" \
@@ -244,7 +262,7 @@ func _play(group: String, aim: String, within := 0.0) -> void:
 	# A shooter hurt mid-shot would otherwise walk on while it should stand shooting.
 	if group == "defend" and not _sprite.sprite_frames.has_animation("defend"):
 		group = "hit"
-	if (group == "hit" or group == "defend") and _group in ["attack", "shoot", "defend"] and _sprite.is_playing():
+	if (group == "hit" or group == "defend") and _group in ["attack", "shoot", "defend", "cast"] and _sprite.is_playing():
 		return
 	if group in AssetDB.LOOPING_GROUPS:
 		_base_group = group
@@ -253,8 +271,8 @@ func _play(group: String, aim: String, within := 0.0) -> void:
 			return
 	_aim = aim
 	_start(group)
-	if within > 0.0:
-		_pace = maxf(group_seconds(_sprite.animation) / within, 1.0)
+	if within > 0.0 or faster > 1.0:
+		_pace = maxf(group_seconds(_sprite.animation) / within if within > 0.0 else 1.0, faster)
 		_sprite.speed_scale = 0.0 if _held else _pace
 	if not _spin.is_empty() and group in (_spin["groups"] as Array) and Rng.randf() < float(_spin.get("chance", 1.0)):
 		_start_spin()
@@ -271,6 +289,14 @@ func update_motion(velocity: Vector2) -> void:
 		var sector := posmod(roundi(velocity.angle() / (PI / 4.0)), 8)
 		_turn(SECTOR_DIRECTIONS[sector], sector in MIRRORED_SECTORS)
 	_base_group = "idle" if velocity.is_zero_approx() else "move"
+	if _braced and _group == "defend":
+		return
+	# HoMM3's step into a walk and out of it, where the art has them.
+	var step := "move_start" if _group == "idle" and _base_group == "move" \
+			else "move_stop" if _group == "move" and _base_group == "idle" else ""
+	if not step.is_empty() and has_group(step):
+		_start(step)
+		return
 	if _group in AssetDB.LOOPING_GROUPS:
 		# The option was switched while this loop was playing.
 		if _spread != Settings.spread_animations:
@@ -315,16 +341,29 @@ static func aim_of(direction: Vector2, straight := STRAIGHT_SHOT) -> String:
 
 ## Plays the attack for a blow toward direction: HoMM3's attack up or down where
 ## the art has it, else the straight one, as play("attack", within) does. The
-## unit should face that way first (face()).
-func attack_at(direction: Vector2, within := 0.0) -> void:
-	_play("attack", aim_of(direction, STRAIGHT_BLOW), within)
+## unit should face that way first (face()). faster: times its usual pace.
+func attack_at(direction: Vector2, within := 0.0, faster := 1.0) -> void:
+	_play("attack", aim_of(direction, STRAIGHT_BLOW), within, faster)
 
 
 ## Plays the shooting animation for a shot toward direction: HoMM3's shooting up
 ## or down where the art has it, else the straight one. The unit should face
-## that way first (face()). The shot leaves once climax_reached().
-func shoot_at(direction: Vector2) -> void:
-	_play("shoot", aim_of(direction))
+## that way first (face()). The shot leaves once climax_reached(). faster: times
+## its usual pace.
+func shoot_at(direction: Vector2, faster := 1.0) -> void:
+	_play("shoot", aim_of(direction), 0.0, faster)
+
+
+## Plays HoMM3's casting toward direction (up or down where the art has them)
+## as a spell goes off; without casting art, the attack when or_attack, else
+## nothing. Never cuts an attack, a shot or a cast short.
+func cast_at(direction: Vector2, or_attack := true) -> void:
+	if _group in ["attack", "shoot", "cast"] and _sprite.is_playing():
+		return
+	if has_group("cast"):
+		_play("cast", aim_of(direction))
+	elif or_attack:
+		_play("attack", aim_of(direction, STRAIGHT_BLOW))
 
 
 ## Whether the shooting started by shoot_at() has reached the frame at which its
@@ -399,7 +438,7 @@ func is_facing_left() -> bool:
 # The animation to show for a group: an aimed shot or blow where the art has
 # one, else the form for the way the unit faces, else the plain group.
 func _animation_for(group: String) -> String:
-	if (group == "shoot" or group == "attack") and _aim != "middle" \
+	if group in ["shoot", "attack", "cast"] and _aim != "middle" \
 			and _sprite.sprite_frames.has_animation(group + "_" + _aim):
 		return group + "_" + _aim
 	var directed := group + "_" + _direction
@@ -464,9 +503,11 @@ func _show(animation: String) -> void:
 
 
 # A group that doesn't loop has ended: says so, then goes back to idle or move
-# (death and vanish hold their last frame).
+# (death and vanish hold their last frame, and so does defend while braced).
 func _on_animation_finished() -> void:
 	var group := _group
 	finished.emit(group)
+	if _braced and group == "defend":
+		return
 	if group != "death" and group != "vanish" and _group == group:
-		_start(_base_group)
+		_start("defend" if _braced and _sprite.sprite_frames.has_animation("defend") else _base_group)

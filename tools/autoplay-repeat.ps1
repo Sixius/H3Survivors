@@ -6,6 +6,7 @@
 #   tools\autoplay-repeat.ps1                      # seed 1, one Month
 #   tools\autoplay-repeat.ps1 -Seeds 1,2,3 -Months 3
 #   tools\autoplay-repeat.ps1 -Every 0.01          # a trace line each frame (default 0.5 s)
+#   tools\autoplay-repeat.ps1 -Difficulty hard -Town built -Extra '--hero=orrin'   # as autoplay-seeds.ps1
 #
 # Exits with 1 when any seed's runs differ. Godot is found by tools\find-godot.ps1.
 
@@ -13,6 +14,9 @@ param(
     [string[]]$Seeds = @('1'),
     [int]$Months = 1,
     [double]$Every = 0.5,
+    [string]$Difficulty,
+    [string]$Town,
+    [string[]]$Extra = @(),
     [string]$Godot
 )
 $ErrorActionPreference = 'Stop'
@@ -28,6 +32,9 @@ $Runs = foreach ($Seed in $Seeds) {
     foreach ($Try in 1, 2) {
         $Arguments = @('--headless', '--fixed-fps', '60', '--path', '.', '--', "--autoplay=$Months", "--seed=$Seed",
             "--slot=repeat$Seed-$Try-$PID", "--trace=$Trace")
+        if ($Difficulty) { $Arguments += "--difficulty=$Difficulty" }
+        if ($Town) { $Arguments += "--town=$Town" }
+        $Arguments += $Extra
         $Process = Start-Process $Godot -ArgumentList $Arguments -WorkingDirectory $Root -NoNewWindow -PassThru `
             -RedirectStandardOutput "$Logs\$Seed-$Try.out" -RedirectStandardError "$Logs\$Seed-$Try.err"
         $null = $Process.Handle

@@ -4,8 +4,11 @@
 #   tools\autoplay-seeds.ps1                          # seeds 1 to 4 on Normal
 #   tools\autoplay-seeds.ps1 -Seeds 1,2 -Difficulty hard
 #   tools\autoplay-seeds.ps1 -Extra '--god','--plus=2'   # more options for the bot
+#   tools\autoplay-seeds.ps1 -Extra '--abilities-off=all' # without enemy creatures' abilities (or ids with commas)
 #   tools\autoplay-seeds.ps1 -Full                    # each run's whole report too
 #   tools\autoplay-seeds.ps1 -Minutes 30              # how long a run may take (20) before it is stopped
+#   tools\autoplay-seeds.ps1 -Town built -Difficulty expert   # the Town starts as autoplay.towns' profile
+#   tools\autoplay-seeds.ps1 -Export .runs\bot        # each run also written there, for tools/run_report.py
 #
 # The runs go at the same time, each with a save folder of its own (the bot's
 # --slot option), so the whole set takes about as long as its longest run.
@@ -18,7 +21,9 @@ param(
     [string[]]$Extra = @(),
     [string]$Godot,
     [switch]$Full,
-    [int]$Minutes = 20
+    [int]$Minutes = 20,
+    [string]$Town,
+    [string]$Export
 )
 $ErrorActionPreference = 'Stop'
 # "2,4" arrives as one string when called through powershell -File.
@@ -32,6 +37,12 @@ $Watch = [Diagnostics.Stopwatch]::StartNew()
 $Runs = foreach ($Seed in $Seeds) {
     $Arguments = @('--headless', '--fixed-fps', '60', '--path', '.', '--', '--autoplay', "--seed=$Seed", "--slot=seed$Seed-$PID")
     if ($Difficulty) { $Arguments += "--difficulty=$Difficulty" }
+    if ($Town) { $Arguments += "--town=$Town" }
+    if ($Export) {
+        $Folder = if ([IO.Path]::IsPathRooted($Export)) { $Export } else { Join-Path $Root $Export }
+        # Quoted: Start-Process joins the arguments with spaces, and the folder may hold one.
+        $Arguments += "`"--export=$([IO.Path]::GetFullPath($Folder))`""
+    }
     $Arguments += $Extra
     $Process = Start-Process $Godot -ArgumentList $Arguments -WorkingDirectory $Root -NoNewWindow -PassThru `
         -RedirectStandardOutput "$Logs\$Seed.out" -RedirectStandardError "$Logs\$Seed.err"

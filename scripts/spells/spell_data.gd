@@ -43,10 +43,39 @@ static func level_texts(spell: Dictionary) -> Array:
 	return texts
 
 
+## Whether the spell deals damage that grows with Spell Power.
+static func uses_power(spell: Dictionary) -> bool:
+	var base: Dictionary = side(spell).get("base", {})
+	return base.has("damage") and float(base.get("per_power", 0.0)) > 0.0
+
+
+## What a damage spell's card says under its levels about high Spell Power, or ""
+## for other spells (balance.json spell_damage).
+static func power_note(spell: Dictionary) -> String:
+	if not uses_power(spell):
+		return ""
+	var damage := SpellBase.damage_rules()
+	return UIText.t("Past %d Spell Power, each point counts only %d%%") \
+			% [int(damage["full_power_up_to"]), roundi(float(damage["power_after"]) * 100.0)]
+
+
 ## Whether a shrine of its level always offers it while it can be learned
 ## (Town Portal), whatever the Town's chances.
 static func is_always_offered(spell: Dictionary) -> bool:
 	return spell.get("always_offered", false)
+
+
+## Whether only a worn artifact casts the spell (Titan's Lightning Bolt): it is
+## never offered, taught or read from a scroll, and has no levels to climb.
+static func is_artifact_only(spell: Dictionary) -> bool:
+	return spell.get("artifact_only", false)
+
+
+## Whether a run may bring the spell by itself: at a level-up, a place or from a
+## scroll. Not one only an artifact casts, nor one held back (not_offered:
+## Armageddon); the console's give_spell still teaches those.
+static func is_offered(spell: Dictionary) -> bool:
+	return not is_artifact_only(spell) and not spell.get("not_offered", false)
 
 
 ## Whether the game says nothing of the spell but its name (Town Portal).

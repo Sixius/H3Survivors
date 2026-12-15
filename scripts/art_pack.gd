@@ -179,6 +179,34 @@ static func pack(folder := "", previous_root := "") -> String:
 	return files[0]
 
 
+## Copies another folder's newest set (a finished playtest's) into this one
+## (GameFolder.root() when not given), under its own number, so its art is used
+## here without importing it again. Only a set numbered past every pack here can
+## come: a set's files are listed under its number's res:// folder, so a lower
+## number would be taken for an older set, and a loose import whole on its own
+## is newer than any set. Returns the copied art pack, or "" when nothing was
+## copied (then nothing changes).
+static func take_set(from_folder: String, folder := "") -> String:
+	if not DirAccess.dir_exists_absolute(_folder(from_folder)):
+		return ""
+	var from_art := newest(from_folder)
+	if from_art.is_empty() or has_whole_import(folder) or _number(from_art).to_int() < _next_number(folder):
+		return ""
+	var from := set_files(from_art)
+	var files := set_files(_folder(folder) + from_art.get_file())
+	var whole := true
+	# The sound pack first: the art pack's name makes the set whole.
+	for i: int in [1, 0]:
+		whole = whole and DirAccess.copy_absolute(from[i], files[i] + PART_SUFFIX) == OK \
+				and DirAccess.rename_absolute(files[i] + PART_SUFFIX, files[i]) == OK
+	if not whole:
+		for file in files:
+			DirAccess.remove_absolute(file + PART_SUFFIX)
+		DirAccess.remove_absolute(files[1])
+		return ""
+	return files[0]
+
+
 ## True when the set holds the loose folder's report, byte for byte: checked
 ## after mounting, before the loose files are let go.
 static func matches_loose(file: String, folder := "") -> bool:

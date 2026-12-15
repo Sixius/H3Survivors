@@ -47,8 +47,12 @@ var hero: Hero
 ## The Secondary Hero riding beside the Hero, only for show; null without one.
 var companion: HeroCompanion
 var allies := AllyManager.new()
-## Surviving this many Days wins. start() sets it from balance.json.
-var victory_days := 84
+## Surviving this many Days wins. start() sets it from balance.json. It also
+## sets Calendar.pace, so a longer run stretches the enemies' curve.
+var victory_days := 84:
+	set(days):
+		victory_days = days
+		Calendar.pace = minf(float(TavernGoals.usual_days()) / maxi(days, 1), 1.0)
 var experience := ExperienceManager.new()
 var resources := ResourceManager.new()
 var chests := ChestManager.new()
@@ -103,6 +107,10 @@ var _siege_music_stops := 0
 var _boss_music := false
 var _boss_seen_at := -INF
 var _boss_checked_at := -INF
+## The siege stats of the Town's special buildings are on (TownSpecials), and
+## when that was last looked at.
+var _town_siege := false
+var _town_siege_checked_at := -INF
 ## Times the combat playlist came back after the siege music, for a fresh order.
 var _music_returns := 0
 ## feel.json combat_music, read when the run's music starts; {} until then.
@@ -124,7 +132,7 @@ var _shots := EnemyShots.new()
 var _spawner := Spawner.new()
 var _events := WeekMonthEvents.new()
 var _announcement := Label.new()
-## A short word in a box over the Hero's head (the Hill Fort's "No creatures to upgrade").
+## A short word as plain text over the Hero's head (the Hill Fort's "No creatures to upgrade").
 var hero_note := HeroNote.new()
 ## The Hero has fallen and its last moment plays, before the Defeat screen.
 var _dying := false
@@ -259,6 +267,7 @@ func _ready() -> void:
 	Events.creature_died.connect(_on_creature_died)
 	Events.level_up.connect(_on_level_up)
 	Events.day_started.connect(_on_day_started)
+	Events.week_started.connect(_on_week_started_for_town)
 	debug = RunDebug.new(self)
 	add_child(debug)
 	debug.register()
@@ -273,6 +282,9 @@ func start(hero_id: String) -> void:
 	# Damage by creature and spell, for the end screen.
 	DamageTally.reset()
 	DamageTally.enabled = true
+	# Damage the Hero took and healed, for the end screen's Damage taken.
+	HurtTally.reset()
+	HurtTally.enabled = true
 	var data := HeroData.find(hero_id)
 	if data.is_empty():
 		exit_requested.emit()
@@ -296,6 +308,8 @@ func start(hero_id: String) -> void:
 			Settings.difficulty_multipliers().get("mana_regen", 0.0))
 	hero.stats.add_modifier("mage_guild", "mana_regen", "flat",
 			TownRules.standing_total(hero.town, "mana_regen"))
+	# The Town's special buildings' lasting stats.
+	TownSpecials.apply_start(hero)
 	# And what was researched there.
 	rerolls_left = int(MageGuild.total(hero.town, "rerolls"))
 	banishes_left = int(MageGuild.total(hero.town, "banishes"))
@@ -304,6 +318,9 @@ func start(hero_id: String) -> void:
 	CreatureBehavior.forget_rules()
 	AllyManager.forget_rules()
 	MoraleLuck.forget_rules()
+	EnemyAbilities.reset()
+	AllyAbilities.reset()
+	EnemyAbilities.spawn = spawn_creature
 	# The Hero starts on their own Town's native terrain.
 	# A Hero moved to another Town by the Ultimate Town Portal still starts on
 	# their home Town's terrain (native to the Hero).
@@ -333,6 +350,8 @@ func start(hero_id: String) -> void:
 		companion.setup(hero, secondary["id"])
 	hero.spellbook.allies = allies
 	hero.spellbook.leave_run = _open_town_portal
+	hero.spellbook.click_first = func(spot: Vector2) -> bool:
+		return Scouting.click(hero, spot, [resources, artifact_drops, chests], map_objects)
 	experience.setup(hero, _units)
 	resources.setup(hero, _units)
 	chests.setup(hero, _units)
@@ -362,6 +381,8 @@ func start(hero_id: String) -> void:
 	scrolls.setup(hero, experience)
 	ballista.setup(hero)
 	ballista_2.setup(hero)
+	ballista.partner = ballista_2
+	ballista_2.partner = ballista
 	field_catapult.ballista = ballista
 	field_catapult.keep_clear_of = [ballista_2]
 	ballista.keep_clear_of = [ballista_2, field_catapult]
@@ -372,7 +393,7 @@ func start(hero_id: String) -> void:
 	Calendar.start()
 	_events.setup(_spawner, spawn_creature)
 	_events.announced.connect(announce)
-	_events.week_lines.assign([func(week: int) -> String: return Scholar.study(hero, week), tactics.begin_week,
+	_events.week_lines.assign([_study, tactics.begin_week,
 			_goal_week_line])
 	_spawner.map = map
 	_spawner.setup(hero, spawn_creature)
@@ -410,11 +431,15 @@ func start(hero_id: String) -> void:
 	_play_music_once_shown()
 	if MageGuild.has(hero.town, "full_start"):
 		hero.spellbook.fill_mana()
+	_start_town_specials()
 	add_child(log)
 	log.setup(self)
 	# Piles picked up are saved every few seconds, not each one.
 	SaveData.hold_saves(true)
 	Events.run_started.emit(hero_id, Settings.difficulty)
+	# Full Hit Points once every start bonus is on: artifacts, buildings and
+	# skills raise the most after Hero.setup() filled them.
+	hero.hp = hero.max_hp()
 	_sample(Calendar.day)
 	_announce_goal()
 
@@ -483,6 +508,7 @@ func _take_creature(at: Vector2) -> Creature:
 		creature.finished.connect(_on_creature_finished)
 		creature.hurt.connect(effects.creature_hit)
 		creature.immune.connect(effects.creature_immune)
+		creature.struck_around.connect(effects.creature_struck_around)
 		creature.died.connect(func(dead: Creature) -> void: effects.creature_death(dead.position))
 		creature.died.connect(_on_boss_died)
 		creature.died.connect(scrolls.on_creature_died)
@@ -564,6 +590,11 @@ func level_up_offers() -> Array:
 ## The enemies' shots in flight.
 func enemy_shots() -> EnemyShots:
 	return _shots
+
+
+## The enemy castle, its garrison and keep.
+func siege_castle() -> SiegeCastle:
+	return _siege
 
 
 ## Answers it with one of level_up_offers(), as the level-up window does.
@@ -810,6 +841,16 @@ func _on_place_window(site: MapSite, request: Dictionary) -> void:
 	_show_place.call_deferred()
 
 
+# Scholar's Monday: a line for the Week's message, or Ultimate Scholar's window,
+# which waits in turn with the map places' and says what rose once answered.
+func _study(week: int) -> String:
+	if not Scholar.asks(hero, week):
+		return Scholar.study(hero, week)
+	_pending_places.append([func(choice: String) -> void: announce(Scholar.answered(hero, choice)), Scholar.request(hero)])
+	_show_place.call_deferred()
+	return ""
+
+
 # Shows the next waiting map place's window, of whatever kind it asks for: the
 # Prison's show, a shop, the University, the puzzle map, a Seer's map, or the
 # plain place window.
@@ -943,7 +984,10 @@ func answer_place(choice: String) -> void:
 		return
 	var waiting: Array = _pending_places.pop_front()
 	_close_place_window()
-	map_objects.answer(waiting[0], choice)
+	if waiting[0] is Callable:
+		(waiting[0] as Callable).call(choice)
+	else:
+		map_objects.answer(waiting[0], choice)
 	_show_waiting.call_deferred()
 
 
@@ -1021,6 +1065,36 @@ func _show_obelisks() -> void:
 		_hud.show_obelisks(counts.x, counts.y)
 
 
+## How often a Tome's cast with nothing to cast at is tried again, in seconds.
+const TOME_RETRY_SECONDS := 0.5
+## The Tomes' casts that are due (artifacts.json casts entries), and when they
+## are next tried, on GameClock.
+var _tome_casts: Array[Dictionary] = []
+var _tome_retry_at := 0.0
+
+
+# The worn Tomes whose Day it is have a cast due (artifacts.json casts).
+func _start_tome_casts(day: int) -> void:
+	if hero == null or not hero.is_alive():
+		return
+	for cast in hero.artifacts.casts():
+		if day % maxi(int(cast["every_days"]), 1) == 0 and not cast in _tome_casts:
+			_tome_casts.append(cast)
+	_cast_tomes()
+
+
+# Casts what the Tomes have due: a spell of the school at the level of the
+# Hero's skill in it. One with nothing to cast at stays due and is tried again.
+func _cast_tomes() -> void:
+	if _tome_casts.is_empty() or hero == null or not hero.is_alive() or GameClock.now() < _tome_retry_at:
+		return
+	_tome_retry_at = GameClock.now() + TOME_RETRY_SECONDS
+	for cast: Dictionary in _tome_casts.duplicate():
+		var school: String = cast["school"]
+		if not hero.spellbook.cast_school(school, hero.skills.level(school + "_magic"), float(cast["linger"])).is_empty():
+			_tome_casts.erase(cast)
+
+
 # Each Day: the statistics' sample, the dig button, the Monday sound, the
 # Wizard's Well, and Victory (or a goal's Defeat) once the last Day has passed.
 func _on_day_started(day: int) -> void:
@@ -1032,6 +1106,7 @@ func _on_day_started(day: int) -> void:
 	# Wizard's Well.
 	if hero != null and hero.is_alive() and hero.artifacts.has_special("full_mana_each_day"):
 		hero.spellbook.fill_mana()
+	_start_tome_casts(day)
 	if day > victory_days and hero != null and hero.is_alive():
 		# A goal in place of surviving that wasn't met: the time ran out.
 		if victory_goal.replaces_survival() and not victory_goal.is_met:
@@ -1233,6 +1308,44 @@ func _follow_siege_music() -> void:
 		AudioDB.stop_music_layer(float(music["fade"]))
 
 
+# What the Town's special buildings give as the run starts: a map place's boost
+# (the Stables) and Experience (the Battle Scholar Academy).
+func _start_town_specials() -> void:
+	for boost: Dictionary in TownSpecials.start_boosts(hero.town):
+		map_objects.boost(boost["source"], boost["stat"], boost["percent"], boost["seconds"], boost["fade_text"])
+		announce(boost["text"])
+	var start_experience := TownSpecials.total(hero.town, "start_experience")
+	if start_experience > 0.0:
+		experience.gain(experience.scaled(start_experience), "town")
+
+
+# The Town's special buildings that fill mana as a Week starts (the Mana Vortex).
+func _on_week_started_for_town(week: int) -> void:
+	if hero != null and hero.is_alive() and TownSpecials.fills_mana(hero.town, week):
+		hero.spellbook.fill_mana()
+
+
+# The siege stats of the Town's special buildings (the Brotherhood of the Sword)
+# are on while the Hero is near a castle that still stands or a Month's boss
+# (elite "boss") is on screen; looked at as often as the boss music.
+func _follow_town_siege() -> void:
+	var now := GameClock.now()
+	if now - _town_siege_checked_at < BOSS_CHECK_SECONDS or _end_screen != null or hero == null:
+		return
+	_town_siege_checked_at = now
+	if not _town_siege and TownSpecials.effects(hero.town, "siege_effects").is_empty():
+		return
+	var on := _siege.garrison.near()
+	if not on:
+		var screen := _screen_rect()
+		for creature in SpatialGrid.all():
+			if creature.elite == "boss" and creature.is_alive() and screen.has_point(creature.position):
+				on = true
+				break
+	TownSpecials.set_besieging(hero, on, _town_siege)
+	_town_siege = on
+
+
 # The boss tune (a short HoMM3 battle jingle) over the combat music, once, when
 # a boss (elite "boss": only the end of a Month's, spawner.bosses_by_week_of_month;
 # not mini-bosses or bank guards) comes on screen; again only after no boss has been on screen for
@@ -1403,18 +1516,29 @@ func _end_run(result: String) -> void:
 	stats["log"] = log.finish({"siege": {"town": String(siege_rules.get("town", "")), "taken": _siege.is_taken()},
 			"pandora": {"opened": pandora_day > 0, "day": pandora_day, "score_mult": pandora_mult if pandora_day > 0 else 1.0}})
 	# A goal's Victory in place of surviving counts as lasting the whole game.
-	# The Days since Pandora's Box was opened count pandora_mult times.
+	# The Days since Pandora's Box was opened count pandora_mult times, and each
+	# Impossible+ tier multiplies the whole by plus.score_mult.
 	var score := -1
-	if victory_goal.is_active() or pandora_day > 0:
+	var tier_mult := Settings.plus_mult("score_mult")
+	# Taken before the Victory below opens Impossible+ or more of its tiers.
+	var tier := Settings.plus_tier()
+	var difficulty_name := Settings.difficulty_name()
+	if victory_goal.is_active() or pandora_day > 0 or tier_mult != 1.0:
 		var lasted := victory_days if won and victory_goal.replaces_survival() else days
-		score = roundi(pandora_days(lasted) * mult)
-	# A Victory on Impossible unlocks Impossible+; add_high_score saves it.
+		score = roundi(pandora_days(lasted) * mult * tier_mult)
+	# A Victory on Impossible unlocks Impossible+, and one on any tier opens
+	# the tiers above it; add_high_score saves it.
 	if won:
 		SaveData.add_difficulty_won(Settings.difficulty)
+		if Settings.difficulty == "impossible":
+			SaveData.add_plus_won(hero.hero_id, tier)
 	SaveData.add_high_score(hero.hero_id, days, _creatures_defeated, Rng.current_seed, won,
-			victory_goal.goal.get("name", ""), score, retreat, hero.secondary_id)
+			victory_goal.goal.get("name", ""), score, retreat, hero.secondary_id, difficulty_name)
+	# For the end screen's Damage taken.
+	stats["damage_taken"] = HurtTally.taken.duplicate(true)
+	stats["healed"] = HurtTally.healed.duplicate()
 	# Kept for the High Scores' Recent Runs, graphs and all.
-	SaveData.add_recent_run(stats.merged({"victory": won, "difficulty": Settings.difficulty_name()}))
+	SaveData.add_recent_run(stats.merged({"victory": won, "difficulty": difficulty_name}))
 	TavernGoals.finish_run()
 	Events.run_ended.emit(result, stats)
 	_end_screen = (VICTORY if won else DEFEAT).instantiate()
@@ -1526,6 +1650,8 @@ func _keep_left_run(how: String) -> void:
 	var siege_rules := _siege.rules()
 	stats["log"] = log.finish({"siege": {"town": String(siege_rules.get("town", "")), "taken": _siege.is_taken()},
 			"left": how})
+	stats["damage_taken"] = HurtTally.taken.duplicate(true)
+	stats["healed"] = HurtTally.healed.duplicate()
 	SaveData.add_recent_run(stats)
 
 
@@ -1552,9 +1678,11 @@ func _play_victory_music() -> void:
 func _process(_delta: float) -> void:
 	if _winning:
 		_sweep()
+	_cast_tomes()
 	_check_victory_goal()
 	_follow_run_music()
 	_follow_siege_music()
+	_follow_town_siege()
 	_follow_boss_music()
 	_announcement.visible = GameClock.now() < _announced_until
 
@@ -1674,6 +1802,7 @@ func open_system_options() -> void:
 	GameClock.pause(PAUSE_SOURCE)
 	_options = SYSTEM_OPTIONS.instantiate()
 	_options.quest = victory_goal
+	_options.difficulty = Settings.difficulty_name()
 	_options.resumed.connect(_close_system_options)
 	_options.restart_requested.connect(func() -> void:
 		_keep_left_run("restart")

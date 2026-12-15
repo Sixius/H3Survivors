@@ -32,6 +32,10 @@ const OPTIONAL_GROUPS: Array[String] = ["vanish", "appear"]
 const AIMED_GROUPS: Array[String] = ["shoot_up", "shoot_down"]
 ## A creature's defending and its blows up and down; "attack" is its straight one.
 const MELEE_GROUPS: Array[String] = ["defend", "attack_up", "attack_down"]
+## HoMM3's casting, straight, up and down, where the art has it.
+const CAST_GROUPS: Array[String] = ["cast", "cast_up", "cast_down"]
+## HoMM3's steps into and out of a walk, where the art has them.
+const STEP_GROUPS: Array[String] = ["move_start", "move_stop"]
 const DIRECTIONS: Array[String] = ["up", "up_right", "down_right", "down"]
 const BALANCE_PATH := "res://data/balance.json"
 ## Used by single-image art, which has no meta.json.
@@ -60,6 +64,7 @@ var _fonts: Dictionary[String, Font] = {}
 var _unit_scales: Dictionary = {}
 var _body_widths: Dictionary[String, float] = {}
 var _body_heights: Dictionary[String, float] = {}
+var _body_middles: Dictionary[String, float] = {}
 var _solid_rects: Dictionary[String, Rect2] = {}
 ## has_texture() answers, as asking the disk each time is slow (shots ask every frame).
 var _has_art: Dictionary[String, bool] = {}
@@ -172,6 +177,48 @@ func body_height(id: String) -> float:
 		var feet: float = (anchors.get("idle", Vector2(0.0, top + image.get_height())) as Vector2).y
 		_body_heights[id] = maxf(feet - top - image.get_used_rect().position.y, 0.0)
 	return _body_heights[id]
+
+
+## How far in front of its feet the middle of a creature's body is, in pixels
+## before scaling (below 0: behind), as the art faces: half of the solid pixels
+## between low and high pixels above the feet lie either side of it, so a staff
+## or a tail hardly counts. 0 when nothing is there.
+func body_middle(id: String, low: float, high: float) -> float:
+	var key := "%s|%s|%s" % [id, low, high]
+	if not _body_middles.has(key):
+		_body_middles[key] = _measure_middle(get_frames(id), low, high)
+	return _body_middles[key]
+
+
+# body_middle() of these frames, measured pixel by pixel.
+static func _measure_middle(frames: SpriteFrames, low: float, high: float) -> float:
+	var texture := frames.get_frame_texture("idle", 0) if frames.has_animation("idle") else null
+	if texture == null:
+		return 0.0
+	var image := texture.get_image()
+	if image == null or image.is_empty():
+		return 0.0
+	if image.is_compressed():
+		image.decompress()
+	# A frame cut from a sheet leaves its empty margin out of its image.
+	var corner := (texture as AtlasTexture).margin.position if texture is AtlasTexture else Vector2.ZERO
+	var anchors: Dictionary = frames.get_meta("anchors", {})
+	var size := texture.get_size()
+	var feet: Vector2 = (anchors.get("idle", Vector2(size.x / 2.0, size.y)) as Vector2) - corner
+	var columns := PackedInt32Array()
+	columns.resize(image.get_width())
+	var solid := 0
+	for y in range(maxi(floori(feet.y - high), 0), mini(ceili(feet.y - low), image.get_height())):
+		for x in image.get_width():
+			if image.get_pixel(x, y).a > 0.9:
+				columns[x] += 1
+				solid += 1
+	var passed := 0
+	for x in columns.size():
+		passed += columns[x]
+		if solid > 0 and passed * 2 >= solid:
+			return x + 0.5 - feet.x
+	return 0.0
 
 
 ## The box round the solid pixels of a group's first frame, in the frame's
@@ -368,6 +415,7 @@ func clear_cache() -> void:
 	_unit_scales.clear()
 	_body_widths.clear()
 	_body_heights.clear()
+	_body_middles.clear()
 	_solid_rects.clear()
 	_has_art.clear()
 
@@ -497,7 +545,8 @@ func _load_sheet(folder: String) -> SpriteFrames:
 		return null
 	var meta_path := folder + "/meta.json"
 	var meta := _load_meta(meta_path)
-	var known := GROUPS + _directional_groups() + OPTIONAL_GROUPS + AIMED_GROUPS + MELEE_GROUPS
+	var known := GROUPS + _directional_groups() + OPTIONAL_GROUPS + AIMED_GROUPS + MELEE_GROUPS \
+			+ CAST_GROUPS + STEP_GROUPS
 	var found: Array = meta.keys().filter(func(group: Variant) -> bool: return group in known)
 	if found.is_empty():
 		push_error("AssetDB: %s names no animation" % meta_path)
@@ -506,7 +555,7 @@ func _load_sheet(folder: String) -> SpriteFrames:
 	var anchors: Dictionary[String, Vector2] = {}
 	var stand_in: String = "idle" if found.has("idle") else found[0]
 	var wanted := GROUPS.duplicate()
-	for group in _directional_groups() + OPTIONAL_GROUPS + AIMED_GROUPS + MELEE_GROUPS:
+	for group in _directional_groups() + OPTIONAL_GROUPS + AIMED_GROUPS + MELEE_GROUPS + CAST_GROUPS + STEP_GROUPS:
 		if found.has(group):
 			wanted.append(group)
 			frames.add_animation(group)

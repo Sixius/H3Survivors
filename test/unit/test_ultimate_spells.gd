@@ -67,7 +67,7 @@ func test_town_portal_has_no_levels_to_climb() -> void:
 
 func test_every_other_working_spell_has_an_ultimate_level() -> void:
 	for spell: Dictionary in SpellData.all():
-		if spell["status"] == "enabled" and spell["id"] != "town_portal":
+		if spell["status"] == "enabled" and spell["id"] != "town_portal" and not SpellData.is_artifact_only(spell):
 			assert_eq(int(spell["max_level"]), 4, spell["id"])
 
 
@@ -80,18 +80,72 @@ func test_ultimate_adds_what_a_spell_does_not_its_damage() -> void:
 		assert_eq(spell.level, 4, id)
 		assert_eq(spell.stat("damage"), damage, id)
 	assert_eq(hero.spellbook.get_spell("lightning_bolt").stat("fork"), 2.0)
-	assert_eq(hero.spellbook.get_spell("ice_bolt").stat("shards"), 3.0)
-	assert_eq(hero.spellbook.get_spell("chain_lightning").stat("count"), 10.0)
+	assert_eq(hero.spellbook.get_spell("ice_bolt").stat("shards"), 5.0)
+	assert_eq(hero.spellbook.get_spell("chain_lightning").stat("forks"), 1.0, "two chains")
+	assert_eq(hero.spellbook.get_spell("chain_lightning").stat("count"), 8.0, "the first enemy and 7 more")
 	assert_eq(hero.spellbook.get_spell("fire_wall").stat("ring_count"), 10.0)
 
 
-func test_ultimate_destroy_undead_strikes_the_living_too() -> void:
+# The mines of a spell left lying, at these spots and all armed or not.
+func _lay_mines(mines: SpellBase, at: Array[Vector2], armed: bool) -> Dictionary:
+	Settings.cast_when_full = true
+	mines.fire()
+	Settings.cast_when_full = false
+	var group: Dictionary = mines._groups[-1]
+	for i in (group["spots"] as Array).size():
+		group["spots"][i] = at[mini(i, at.size() - 1)]
+		if armed:
+			group["armed"][i] = 0.0
+	return group
+
+
+# A tough enemy standing there.
+func _enemy_at(at: Vector2) -> Creature:
+	var enemy: Creature = add_child_autofree(preload("res://scenes/creature.tscn").instantiate())
+	enemy.launch(EnemyFactory.create(ContentFilter.creatures("castle")[6], "boss"), hero, null)
+	enemy.set_process(false)
+	enemy.max_hp = 1e6
+	enemy.hp = 1e6
+	enemy.move_to(at)
+	return enemy
+
+
+func test_mines_laid_under_a_crowd_blow_one_after_another() -> void:
+	var mines := _learn("land_mine", 3)
+	var at := Vector2(4000, 4000)
+	_enemy_at(at)
+	var group := _lay_mines(mines, [at], false)
+	var count: int = (group["spots"] as Array).size()
+	mines.update(0.0)
+	assert_eq((group["spots"] as Array).size(), count - 1, "only the first is armed")
+	await wait_seconds(mines.stat("arm_gap") * count + 0.1)
+	mines.update(0.0)
+	assert_eq((group["spots"] as Array).size(), 0)
+
+
+func test_an_ultimate_mines_chain_runs_from_mine_to_mine() -> void:
+	var mines := _learn("land_mine", 4)
+	var at := Vector2(4000, 4000)
+	var row: Array[Vector2] = []
+	for i in int(mines.stat("count")):
+		row.append(at + Vector2(70.0 * i, 0.0))
+	_enemy_at(at)
+	var group := _lay_mines(mines, row, true)
+	var left: Array[int] = []
+	for step in 3:
+		mines.update(0.0)
+		left.append((group["spots"] as Array).size())
+		await wait_seconds(mines.stat("chain_delay") + 0.03)
+	assert_eq(left, [row.size() - 1, row.size() - 2, row.size() - 3] as Array[int], "one link at a time")
+
+
+func test_destroy_undead_passes_the_living_by_at_every_level() -> void:
 	var spell := _learn("destroy_undead", 3)
 	var living: Creature = autofree(Creature.new())
 	living.creature_id = "pikeman"
 	assert_true(spell.ignores(living))
 	hero.spellbook.level_up("destroy_undead")
-	assert_false(spell.ignores(living))
+	assert_true(spell.ignores(living))
 
 
 func test_ultimate_shield_and_air_shield_may_throw_a_hit_back() -> void:
@@ -139,12 +193,14 @@ func test_ultimate_prayer_adds_attack_and_defense() -> void:
 	assert_eq(spell._stack_values()["speed"], at_expert["speed"])
 
 
-func test_ultimate_slayer_adds_the_heros_attack_against_those_it_names() -> void:
+func test_ultimate_slayer_names_every_level_7_creature_and_adds_damage() -> void:
 	var spell := _learn("slayer", 3)
 	var at_expert: float = spell._stack_values()["attack_vs"]["attack"]
 	hero.spellbook.level_up("slayer")
 	var values: Dictionary = spell._stack_values()
-	assert_eq(values["attack_vs"]["attack"], at_expert + float(hero.stats.primary_skills()["attack"]))
+	assert_eq(values["attack_vs"]["attack"], at_expert)
+	assert_eq(values["attack_vs"]["level"], 7)
+	assert_eq(values["attack_vs"]["damage"], 8.0)
 	assert_false(values.has("attack"), "not against everyone")
 
 

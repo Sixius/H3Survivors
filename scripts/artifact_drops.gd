@@ -214,15 +214,33 @@ func _process(_delta: float) -> void:
 		var lift := _place(drop, age, sprite)
 		if lift <= 0.0 and age >= pickable_after() and radius >= 0.0 \
 				and sprite.position.distance_to(_hero.position) <= radius:
-			_pool.release(sprite)
-			_drops.remove_at(i)
-			if drop.has("grail"):
-				collect_grail.call()
-			elif drop.has("resource"):
-				collect_pile.call(drop["resource"], drop["amount"])
-			else:
-				collect.call(drop["id"])
+			_take(i)
 	queue_redraw()
+
+
+## Hands over the landed drop whose picture lies within slack pixels of a point,
+## wherever the Hero is. True when there was one.
+func take_at(at: Vector2, slack: float) -> bool:
+	for i in range(_drops.size() - 1, -1, -1):
+		if _age(_drops[i]) >= pickable_after() \
+				and ResourceManager.reach_of(_drops[i]["sprite"], at) <= slack:
+			_take(i)
+			queue_redraw()
+			return true
+	return false
+
+
+# Takes a drop off the map and hands it over.
+func _take(index: int) -> void:
+	var drop := _drops[index]
+	_pool.release(drop["sprite"])
+	_drops.remove_at(index)
+	if drop.has("grail"):
+		collect_grail.call()
+	elif drop.has("resource"):
+		collect_pile.call(drop["resource"], drop["amount"])
+	else:
+		collect.call(drop["id"])
 
 
 # Moves the sprite along its hop; returns how high it is off the ground.

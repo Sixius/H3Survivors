@@ -34,28 +34,39 @@ const PRIMARY_TOP := 36.0
 const ARMY: Array[Vector2] = [Vector2(46, 85), Vector2(82, 85), Vector2(118, 85),
 		Vector2(28, 132), Vector2(64, 132), Vector2(100, 132), Vector2(136, 132)]
 const ARMY_SIZE := Vector2(32, 32)
+## Each stack's count, in HoMM3's tiny font along the bottom of its slot, at the right.
+const ARMY_COUNT_HEIGHT := 11.0
 ## The two small boxes left of the army, morale over luck, for HoMM3's small
 ## morale and luck icons; and the box under the spell points scroll.
 const MORALE_BOX := Rect2(14, 85, 23, 14)
 const LUCK_BOX := Rect2(14, 102, 23, 15)
+## Where the small icon for +1 has its one symbol.
+const SYMBOL := Rect2(6, 0, 10, 12)
 const MANA_BOX := Rect2(154, 103, 27, 13)
+## The scroll painted over that box and the box itself: both answer a right click.
+const MANA_AREA := Rect2(152, 84, 29, 34)
 ## Border widths of the pieces cut from the adventure screen.
 const FRAME_MARGIN := 50
 const PANEL_MARGIN := 22
 const CELL_MARGIN := 4
 ## The resource bar's gap from the screen's sides, as on HoMM3's screen.
 const BAR_INSET := 3.0
-## The puzzle button under the minimap: the Obelisk's picture, shrunk.
+## The buttons under the minimap. The puzzle's: the Obelisk's picture, shrunk.
 const PUZZLE_ART := "ui/map_object/obelisk"
-const PUZZLE_BUTTON := Vector2(26, 28)
+const PUZZLE_BUTTON := Vector2(26, 32)
+const PUZZLE_PICTURE := Vector2(22, 24)
+const DIG_PICTURE := Vector2(24, 24)
+## Between the buttons of that row.
+const ROW_GAP := 3
 ## The dig button beside it: Adventure Options' shovel, shrunk; and the Grail
 ## carried.
 const DIG_ART := "ui/dig_"
+const DIG_ART_INSIDE := Rect2(5, 6, 39, 39)
 const GRAIL_ART := "artifact/the_grail"
 ## A piece of the Grail puzzle, shrunk, before the Obelisk and their count.
 const PUZZLE_PIECE_ART := "ui/puzzle/castle/24"
-const PUZZLE_PIECE := Vector2(20, 18)
-## The "dig" action's key in project.godot, shown beside the button and in its hint.
+const PUZZLE_PIECE := Vector2(18, 18)
+## The "dig" action's key in project.godot, shown inside the button and in its hint.
 const DIG_KEY := "Space"
 ## The keys as the hints name them.
 const DIG_KEYS := "Space"
@@ -70,6 +81,9 @@ const SEER_ART := "ui/map_object/seers_hut"
 const SEER_HINT := "Seer's map: where the Seer's treasure is buried"
 const SEER_DIG_HINT := "Dig for the Seer's treasure (" + DIG_KEYS + "): stand on the X and stand still a moment"
 const MINIMAP_FRAME := Vector2(194, 194)
+## Where the list of what enemy creatures' abilities have left on the Hero and
+## their creatures starts, in the map's top left corner.
+const EFFECTS := Vector2(56, 16)
 ## HoMM3's gems in the map frame's corners, in the player's colour (agemul.def
 ## and the others, a frame per player): where its 800x600 screen has them, from
 ## the frame's top left, or from its right or bottom edge where negative.
@@ -90,16 +104,20 @@ var puzzle_button: ChoiceIcon
 var obelisk_label := Label.new()
 ## Shown in runs with Obelisks until the Grail is found.
 var dig_button: ChoiceIcon
-var grail_icon := TextureRect.new()
-## The dig key beside the dig button (DIG_KEY).
+var grail_icon: TextureRect
+## The dig key inside the dig button (DIG_KEY).
 var dig_key_label := Label.new()
-var _dig_picture := TextureRect.new()
+var _dig_picture: TextureRect
 var _dig_hint := DIG_HINT
 ## Shown while a Seer's treasure is buried.
 var seer_button: ChoiceIcon
 var minimap := Minimap.new()
+## A line for each effect of an enemy creature's ability on the Hero or one of
+## their creatures, with the seconds left.
+var effects_box := VBoxContainer.new()
+var _shown_effects := ""
 var _puzzle_row := HBoxContainer.new()
-var _puzzle_piece := TextureRect.new()
+var _puzzle_piece: TextureRect
 var _obelisks_laid := 0
 var _obelisks_visited := 0
 var _seer_open := false
@@ -118,12 +136,20 @@ var _army: Array[TextureRect] = []
 var _shown_allies := ""
 var _morale_icon := TextureRect.new()
 var _luck_icon := TextureRect.new()
+## "+4" beside one symbol, when morale or luck is above what the icons show.
+var _morale_more := Label.new()
+var _luck_more := Label.new()
 var _mana_label := Label.new()
+## The spell points scroll with its value, for the right-click card.
+var mana_area: Control
 ## The morale, luck and mana rate shown, to redraw only on a change.
 var _shown_morale_luck := ""
 
 ## The creature in each filled army slot.
 var _army_ids: Array = []
+## Of Label, one per army slot: the stack's count.
+var _army_counts: Array[Label] = []
+var _shown_counts := ""
 var _amounts: Dictionary[String, Label] = resource_bar.amounts
 ## What the icon boxes and amounts were last filled from.
 var _shown := ""
@@ -157,6 +183,10 @@ func _ready() -> void:
 	_build_map_frame()
 	_build_panel()
 	_build_bar()
+	effects_box.position = EFFECTS
+	effects_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	effects_box.add_theme_constant_override("separation", 0)
+	add_child(effects_box)
 	_refresh()
 
 
@@ -202,10 +232,22 @@ func _refresh() -> void:
 	var morale_luck := "%d %d %.1f" % [morale, luck, rate]
 	if morale_luck != _shown_morale_luck:
 		_shown_morale_luck = morale_luck
-		_morale_icon.texture = AssetDB.get_texture(MoraleLuck.icon("morale_small", morale))
-		_luck_icon.texture = AssetDB.get_texture(MoraleLuck.icon("luck_small", luck))
-		_luck_icon.modulate = MoraleLuck.icon_tint("luck_small", luck)
+		_show_morale_luck(_morale_icon, _morale_more, "morale_small", morale)
+		_show_morale_luck(_luck_icon, _luck_more, "luck_small", luck)
 		_mana_label.text = "%.1f" % rate
+
+	var effects := effect_lines()
+	if str(effects) != _shown_effects:
+		_shown_effects = str(effects)
+		for line in effects_box.get_children():
+			effects_box.remove_child(line)
+			line.queue_free()
+		for text: String in effects:
+			var line := Label.new()
+			line.text = text
+			line.theme_type_variation = &"HommOutlinedLabel"
+			line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			effects_box.add_child(line)
 
 	var army: Array = _allies.all().map(func(a: Ally) -> String: return a.creature_id)
 	if str(army) != _shown_allies:
@@ -213,6 +255,11 @@ func _refresh() -> void:
 		_army_ids = army
 		for i in _army.size():
 			_army[i].texture = AssetDB.get_texture("ui/creature_small/" + army[i]) if i < army.size() else null
+	var counts: Array = _allies.all().map(func(a: Ally) -> int: return a.count())
+	if str(counts) != _shown_counts:
+		_shown_counts = str(counts)
+		for i in _army_counts.size():
+			_army_counts[i].text = stack_count_text(counts[i]) if i < counts.size() else ""
 
 	# A spell known by its name only (Town Portal) has no level letter.
 	var spells: Array = _hero.spellbook.ids().map(func(id: String) -> Array:
@@ -232,6 +279,37 @@ func _refresh() -> void:
 	for i in spells.size():
 		if i < spell_row.get_child_count():
 			(spell_row.get_child(i) as SpellSlot).set_charge(_hero.spellbook.charge(spells[i][0]))
+
+
+# HoMM3's small icon has up to three symbols. Above that: one symbol, at the
+# box's left, and the number after it.
+func _show_morale_luck(icon: TextureRect, more: Label, kind: String, value: int) -> void:
+	more.visible = value > MoraleLuck.LIMIT
+	icon.stretch_mode = TextureRect.STRETCH_KEEP if more.visible else TextureRect.STRETCH_KEEP_CENTERED
+	icon.modulate = MoraleLuck.icon_tint(kind, value)
+	if more.visible:
+		more.text = "%+d" % value
+		var symbol := AtlasTexture.new()
+		symbol.atlas = AssetDB.get_texture(MoraleLuck.icon(kind, 1))
+		symbol.region = SYMBOL
+		icon.texture = symbol
+	else:
+		icon.texture = AssetDB.get_texture(MoraleLuck.icon(kind, value))
+
+
+## What enemy creatures' abilities have on the Hero and their creatures now,
+## a line each with the whole seconds left: "Poisoned x2  5", "Pikeman: Cursed  3".
+func effect_lines() -> Array[String]:
+	var lines: Array[String] = []
+	for effect: Dictionary in _hero.effects.active():
+		lines.append("%s%s  %d" % [effect["name"], " x%d" % effect["times"] if effect["times"] > 1 else "",
+				ceili(effect["left"])])
+	for ally: Ally in _allies.fighters():
+		if not is_instance_valid(ally):
+			continue
+		for effect: Dictionary in ally.afflictions():
+			lines.append("%s: %s  %d" % [ally.raw.get("name", ally.creature_id), effect["name"], ceili(effect["left"])])
+	return lines
 
 
 # Shows entries in the boxes, adding boxes if there are more than there is room for.
@@ -435,55 +513,59 @@ func show_map(map: WorldMap, camera: Camera2D, chests: Callable, sites: Callable
 	minimap.setup(map, _hero, camera, covered(), chests, sites)
 
 
-# The Obelisk's picture under the minimap, with the Obelisks visited right after it.
-# Clicking it opens the puzzle map, as the "puzzle" key does.
+# The row under the minimap: raised buttons, each with all it speaks of inside.
+# The puzzle's has the puzzle piece, the Obelisk and the count of them, which
+# needs no word; it opens the puzzle map, as the "puzzle"
+# key does.
 func _build_puzzle_button() -> void:
-	var frames := AssetDB.get_frames(PUZZLE_ART)
-	var picture: Texture2D = frames.get_frame_texture("idle", 0) if frames.has_animation("idle") else null
-	puzzle_button = ChoiceIcon.new(picture, PUZZLE_BUTTON, UIText.t("Puzzle Map (G): the land around the buried Grail"))
-	puzzle_button.focus_mode = Control.FOCUS_NONE
-	puzzle_button.pressed.connect(func() -> void: puzzle_requested.emit())
 	_puzzle_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	var piece := _puzzle_piece
-	piece.texture = AssetDB.get_texture(PUZZLE_PIECE_ART) if AssetDB.has_texture(PUZZLE_PIECE_ART) else null
-	piece.custom_minimum_size = PUZZLE_PIECE
-	piece.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	piece.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	piece.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_puzzle_row.add_child(piece)
-	# The Obelisk right before the count of them, which needs no word.
-	_puzzle_row.add_child(puzzle_button)
-	obelisk_label.theme_type_variation = &"HommOutlinedLabel"
-	obelisk_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_puzzle_row.add_child(obelisk_label)
-	dig_button = ChoiceIcon.new(null, PUZZLE_BUTTON, DIG_HINT)
-	dig_button.focus_mode = Control.FOCUS_NONE
-	dig_button.pressed.connect(func() -> void: dig_requested.emit())
-	for shown: TextureRect in [_dig_picture, grail_icon]:
-		shown.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		shown.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		shown.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_dig_picture.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	dig_button.add_child(_dig_picture)
-	_puzzle_row.add_child(dig_button)
+	_puzzle_row.add_theme_constant_override("separation", ROW_GAP)
+	_puzzle_piece = _row_picture(AssetDB.get_texture(PUZZLE_PIECE_ART) if AssetDB.has_texture(PUZZLE_PIECE_ART) else null,
+			PUZZLE_PIECE)
+	for label: Label in [obelisk_label, dig_key_label]:
+		label.theme_type_variation = &"HommOutlinedLabel"
+		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	puzzle_button = _row_button(UIText.t("Puzzle Map (G): the land around the buried Grail"), puzzle_requested,
+			[_puzzle_piece, _row_picture(_place_picture(PUZZLE_ART), PUZZLE_PICTURE), obelisk_label])
+	_dig_picture = _row_picture(null, DIG_PICTURE)
 	dig_key_label.text = DIG_KEY
-	dig_key_label.theme_type_variation = &"HommOutlinedLabel"
-	dig_key_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	dig_key_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_puzzle_row.add_child(dig_key_label)
-	grail_icon.texture = AssetDB.get_texture(GRAIL_ART)
-	grail_icon.custom_minimum_size = PUZZLE_BUTTON
+	dig_button = _row_button(DIG_HINT, dig_requested, [_dig_picture, dig_key_label])
+	grail_icon = _row_picture(AssetDB.get_texture(GRAIL_ART), PUZZLE_BUTTON)
 	grail_icon.mouse_filter = Control.MOUSE_FILTER_STOP
 	grail_icon.tooltip_text = UIText.t("The Grail: win the run to take it home")
 	_puzzle_row.add_child(grail_icon)
-	var seer_frames := AssetDB.get_frames(SEER_ART)
-	seer_button = ChoiceIcon.new(seer_frames.get_frame_texture("idle", 0) if seer_frames.has_animation("idle") else null,
-			PUZZLE_BUTTON, UIText.t(SEER_HINT))
-	seer_button.focus_mode = Control.FOCUS_NONE
-	seer_button.pressed.connect(func() -> void: seer_requested.emit())
-	_puzzle_row.add_child(seer_button)
+	seer_button = _row_button(UIText.t(SEER_HINT), seer_requested,
+			[_row_picture(_place_picture(SEER_ART), PUZZLE_PICTURE)])
 	show_obelisks(0, 0)
 	show_grail(false, false, false)
+
+
+# A raised button in the row under the minimap, with the parts inside it.
+func _row_button(hint: String, request: Signal, parts: Array[Control]) -> ChoiceIcon:
+	var button := ChoiceIcon.new(null, PUZZLE_BUTTON, hint)
+	button.raise_around(parts)
+	button.focus_mode = Control.FOCUS_NONE
+	button.pressed.connect(func() -> void: request.emit())
+	_puzzle_row.add_child(button)
+	return button
+
+
+# A picture in that row, shrunk to the box.
+func _row_picture(texture: Texture2D, box: Vector2) -> TextureRect:
+	var picture := TextureRect.new()
+	picture.texture = texture
+	picture.custom_minimum_size = box
+	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return picture
+
+
+# A map place's picture, null without its art.
+func _place_picture(id: String) -> Texture2D:
+	var frames := AssetDB.get_frames(id)
+	return frames.get_frame_texture("idle", 0) if frames.has_animation("idle") else null
 
 
 ## The Obelisks visited of those laid; with none laid the row hides.
@@ -500,10 +582,9 @@ func show_obelisks(visited: int, total: int) -> void:
 # puzzle piece.
 func _show_row() -> void:
 	_puzzle_row.visible = _obelisks_laid > 0 or _seer_open
-	for part: Control in [puzzle_button, _puzzle_piece, obelisk_label]:
-		part.visible = _obelisks_laid > 0
-	_puzzle_piece.visible = _obelisks_laid > 0 and not _seer_open
-	obelisk_label.text = "%d / %d" % [_obelisks_visited, _obelisks_laid]
+	puzzle_button.visible = _obelisks_laid > 0
+	_puzzle_piece.visible = not _seer_open
+	obelisk_label.text = "%d/%d" % [_obelisks_visited, _obelisks_laid]
 	seer_button.visible = _seer_open
 
 
@@ -517,8 +598,11 @@ func show_grail(hunt: bool, can_dig: bool, carried: bool, seer := false) -> void
 	_show_row()
 	var for_grail := hunt and not carried
 	dig_button.visible = for_grail or seer
-	dig_key_label.visible = dig_button.visible
-	_dig_picture.texture = AssetDB.get_texture(DIG_ART + ("normal" if can_dig or seer else "used"))
+	# Without the art's own button edge: the HUD's button has one.
+	var shovel := AtlasTexture.new()
+	shovel.atlas = AssetDB.get_texture(DIG_ART + ("normal" if can_dig or seer else "used"))
+	shovel.region = DIG_ART_INSIDE
+	_dig_picture.texture = shovel
 	if for_grail and can_dig:
 		dig_button.hint = _dig_hint
 	else:
@@ -585,12 +669,20 @@ func _hero_box() -> Control:
 		box.add_child(icon)
 		var kind: String = pair[2]
 		InfoPopup.attach(icon, func() -> Control: return InfoCards.morale_luck(kind, _hero, _allies), true)
+		var more := _morale_more if kind == "morale" else _luck_more
+		more.theme_type_variation = &"HommStackCount"
+		more.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_placed_label(box, Rect2(rect.position + Vector2(SYMBOL.size.x, 0.0), rect.size - Vector2(SYMBOL.size.x, 0.0)), more)
 	# Mana a second, under the spell points scroll.
 	_mana_label.theme_type_variation = &"HommOutlinedLabel"
 	_placed_label(box, MANA_BOX, _mana_label)
-	InfoPopup.attach(_mana_label, func() -> Control:
+	mana_area = Control.new()
+	mana_area.position = MANA_AREA.position
+	mana_area.size = MANA_AREA.size
+	box.add_child(mana_area)
+	InfoPopup.attach(mana_area, func() -> Control:
 		var rate := "%.1f a second" % _hero.spellbook.mana_per_second()
-		return InfoCards.card("Mana", AssetDB.get_texture("ui/primary/spell_points"),
+		return InfoCards.card("Spell Points", AssetDB.get_texture("ui/primary/spell_points"),
 				[UIText.t("Comes in at %s.") % rate, UIText.t("A spell is cast once its cost has come in.")]), true)
 	for at in ARMY:
 		var slot := TextureRect.new()
@@ -601,7 +693,20 @@ func _hero_box() -> Control:
 		box.add_child(slot)
 		_army.append(slot)
 		InfoPopup.attach(slot, _army_info.bind(_army.size() - 1), true)
+		var number := Label.new()
+		number.theme_type_variation = &"HommStackCount"
+		number.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_placed_label(box, Rect2(at + Vector2(0.0, ARMY_SIZE.y - ARMY_COUNT_HEIGHT),
+				Vector2(ARMY_SIZE.x - 1.0, ARMY_COUNT_HEIGHT)), number)
+		number.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		_army_counts.append(number)
 	return box
+
+
+## A stack's count as its army slot shows it: whole up to 9999, then in
+## thousands ("12k"), as HoMM3 shortens it.
+static func stack_count_text(count: int) -> String:
+	return str(count) if count < 10000 else "%dk" % floori(count / 1000.0)
 
 
 # The card of the creature in an army slot, with Necromancy's tally on the raised one.

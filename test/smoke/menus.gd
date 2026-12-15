@@ -16,6 +16,18 @@ func _test_menu() -> void:
 		_check(focused != null and focused.name == "new_game", "main menu focuses New Game")
 		_check(menu.find_children("*", "Button", true, false).map(func(b: Node) -> String: return b.name)
 				== ["new_game", "towns", "high_score", "options", "quit"], "main menu has its five buttons")
+	# A newer version found, its build downloadable: a game not run from its install
+	# offers the page only (nothing goes online here).
+	var check := UpdateCheck.new()
+	check.download = {"name": "H3Survivors-beta-9.9.9.exe", "url": "https://github.com/x", "size": 1048576, "sha256": ""}
+	menu.add_child(check)
+	menu.call("_tell_update", "9.9.9", "https://example.com/page", check)
+	var found: Node = menu.find_child("update_found", true, false)
+	_check(found != null and found.find_children("*", "Label", true, false).any(
+			func(label: Label) -> bool: return label.text.contains("download page")),
+			"an update found outside an install offers its download page")
+	if found != null:
+		found.queue_free()
 	menu.queue_free()
 	var save := _node("SaveData")
 	var unlocked: Array = save.towns_unlocked()
@@ -285,6 +297,9 @@ func _test_options() -> void:
 	settings.castle_courtyard = true
 	_check(options.version_label != null and options.version_label.text == "Version %s"
 			% ProjectSettings.get_setting("application/config/version"), "Options show the game's version")
+	for tab: String in options.tab_buttons:
+		_check(options.page_bottom(tab) <= options.VERSION_LINE.position.y,
+				"the %s tab's rows end above the version line" % tab)
 	_check(settings.grail_hunt and not settings.level_up_spells
 			and options.switch_spots.has("grail_hunt") and options.switch_spots.has("level_up_spells"),
 			"Grail hunt and level-up spells have switches: on and off by default")
@@ -304,7 +319,7 @@ func _test_options() -> void:
 			switches += 1
 	_check(explained and options.switch_spots.size() == switches - options.ULTIMATE_OPTIONS.size(),
 			"every switch has a right-click window saying what it does")
-	_check(not options.switch_spots.has("town_portal_cancel"),
+	_check(not options.ULTIMATE_OPTIONS.keys().any(func(id: String) -> bool: return options.switch_spots.has(id)),
 			"an option of Ultimate's is hidden until its part is unlocked")
 	_check(settings.scaling == "sharp" and options.cycle_spots.has("scaling"),
 			"Scaling has its own row, sharp by default")

@@ -1,20 +1,23 @@
 extends GutTest
-## AllyGrowth: how many creatures join each Week, by tier and building, written as fractions.
+## AllyGrowth: how many creatures join each Week, by tier and building, written as decimals.
 
 
-func test_amounts_are_written_as_fractions() -> void:
+func test_amounts_are_written_as_decimals() -> void:
 	assert_eq(AllyGrowth.text(3.0), "3")
-	assert_eq(AllyGrowth.text(2.0 / 3.0), "2/3")
-	assert_eq(AllyGrowth.text(4.0 / 3.0), "1 1/3")
-	assert_eq(AllyGrowth.text(0.25), "1/4")
-	assert_eq(AllyGrowth.text(1.0 / 12.0), "1/12")
+	assert_eq(AllyGrowth.text(10.0), "10")
+	assert_eq(AllyGrowth.text(2.0 / 3.0), "0.67")
+	assert_eq(AllyGrowth.text(4.0 / 3.0), "1.33")
+	assert_eq(AllyGrowth.text(0.5), "0.5")
+	assert_eq(AllyGrowth.text(0.25), "0.25")
+	assert_eq(AllyGrowth.text(1.0 / 12.0), "0.08")
 	assert_eq(AllyGrowth.text(0.0), "0")
+	assert_eq(AllyGrowth.text(3 * 0.334), "1", "a full set of keep levels reads as a whole creature")
 
 
-func test_balance_amounts_may_be_fractions() -> void:
-	assert_almost_eq(AllyGrowth.amount_of("2/3"), 2.0 / 3.0, 0.00001)
-	assert_eq(AllyGrowth.amount_of(1.0), 1.0)
-	assert_eq(AllyGrowth.amount_of(2), 2.0)
+func test_a_rounded_part_never_comes_up_short() -> void:
+	# 0.33 would take a fourth Week to make a whole creature.
+	for pair: Array in [[2, 3.0], [4, 3.0], [6, 6.0], [7, 12.0]]:
+		assert_true(AllyGrowth.per_keep_level(pair[0]) * float(pair[1]) >= 1.0, "tier %d" % pair[0])
 
 
 func test_higher_tiers_grow_slower() -> void:
@@ -35,8 +38,8 @@ func test_building_rows_list_each_tier_a_building_adds_to() -> void:
 	assert_true(AllyGrowth.building_rows("castle", "dwelling_1").is_empty())
 
 
-func test_fraction_note_explains_the_first_part_of_a_creature() -> void:
-	assert_eq(AllyGrowth.fraction_note([["Pikeman", "+1"], ["Archer", "+2/3"], ["Monk", "+1/4"], ["Angel", "+1/12"]]),
-			"+1/4 means one more creature every 4 Weeks.")
-	assert_eq(AllyGrowth.fraction_note([["Archer", "+2/3"]]), "+2/3 means 2 more creatures every 3 Weeks.")
-	assert_eq(AllyGrowth.fraction_note([["Pikeman", "+1"]]), "")
+func test_part_note_explains_the_first_part_of_a_creature() -> void:
+	assert_eq(AllyGrowth.part_note([["Pikeman", "+1"], ["Archer", "+0.67"], ["Griffin", "+0.33"], ["Angel", "+0.08"]]),
+			"+0.33 means one more creature every 3 Weeks.")
+	assert_eq(AllyGrowth.part_note([["Archer", "+0.67"]]), "Parts add up over the Weeks until they make a whole creature.")
+	assert_eq(AllyGrowth.part_note([["Pikeman", "+1"]]), "")

@@ -7,12 +7,21 @@ extends Node
 ## (spawner.wave_budget) and each creature costs its AI value, so weak creatures
 ## come in numbers and strong ones seldom. Upgraded creatures don't come in these waves,
 ## unless the Week's creature is one (spawner.upgraded_week_chance).
+## How many a wave buys is the difficulty's heads (Settings.heads): its budget
+## times them, more each Week on harder difficulties.
 ## Above Normal a wave may also buy a stack (spawner.stacks): several of a far
 ## weaker creature of any Town in one body (EnemyFactory.create_stack), named
 ## as HoMM3 names a stack by its size. A blue one is Several (5) and hits a
 ## little harder than the Week's creature; a red one is a Pack to a Throng (10
-## to 100, more as the Weeks, the difficulty and Impossible+ go up) and hits
-## much harder. It costs the wave the AI value of all its creatures.
+## to 100, more as the Weeks, the difficulty and Impossible+ go up; past a
+## Throng only on Impossible+, stacks.red_count.most_by_plus) and hits much
+## harder. It costs the wave the AI value of all its creatures. Once
+## spawner.single_limit enemies are out, every creature bought comes in a
+## stack (red by crowded_red's share; spawner.crowded may set both per
+## difficulty), so the Hit Points on the field keep
+## rising while the bodies stay within what the game can hold.
+## Experience per creature falls as a difficulty's heads rise above Normal's
+## (xp_heads_power), so a Hero is about the same level on the same Day.
 ## Once Pandora's Box is opened (pandora) the horde comes for the rest of the
 ## run: spawner.pandora's max_alive (as many as the game can hold) and
 ## interval in place of the usual, and each wave brings per_wave creatures
@@ -102,42 +111,113 @@ func stack_creatures(tier: String, count: int) -> Array:
 		return EnemyFactory.stack_cost(creature, count) <= most and creature["id"] != week_creature["id"])
 
 
-# The most AI value a stack of this tier may be worth this Week.
+# The most AI value a stack of this tier may be worth this Week: max_worth's, or
+# for a blue one the difficulty's own in stacks.blue_growth.
 func _stack_worth(tier: String) -> float:
-	return float(week_creature["ai_value"]) * float(_rules.get("stacks", {}).get("max_worth", {}).get(tier, 0.0))
+	var stacks: Dictionary = _rules.get("stacks", {})
+	var most := float(stacks.get("max_worth", {}).get(tier, 0.0))
+	if tier == "blue":
+		most = float(stacks.get("blue_growth", {}).get(Settings.difficulty, {}).get("max_worth", most))
+	return float(week_creature["ai_value"]) * most
+
+
+# The creatures of a blue stack worth at least stacks.blue_growth's least_worth
+# share of the most it may be worth on the run's difficulty, so each stack takes
+# the place of more single creatures; all of them where none is that dear.
+func _dear_enough(creatures: Array, tier: String, count: int) -> Array:
+	if tier != "blue":
+		return creatures
+	var least := float(_rules.get("stacks", {}).get("blue_growth", {}).get(Settings.difficulty, {}).get("least_worth", 0.0))
+	if least <= 0.0:
+		return creatures
+	var floor_worth := _stack_worth(tier) * least
+	var dear := creatures.filter(func(creature: Dictionary) -> bool:
+		return EnemyFactory.stack_cost(creature, count) >= floor_worth)
+	return dear if not dear.is_empty() else creatures
 
 
 ## Which stack the next buy is, by the run's difficulty and Week: "red", "blue"
-## or "" for a single creature.
+## or "" for a single creature. Once single_limit enemies are out it is always
+## a stack, where the Week allows one: red by crowded_red's share.
 func stack_tier() -> String:
 	var stacks: Dictionary = _rules.get("stacks", {})
+	var from: Dictionary = stacks.get("from_week", {})
+	if crowded():
+		var red_open := Calendar.curve_week() >= int(from.get("red", 1))
+		if red_open and Rng.randf() < float(_crowded_rule("red", "crowded_red")):
+			return "red"
+		if Calendar.curve_week() >= int(from.get("blue", 1)):
+			return "blue"
+		return "red" if red_open else ""
 	var chances: Dictionary = stacks.get("chance", {}).get(Settings.difficulty, {})
 	if chances.is_empty():
 		return ""
 	var roll := Rng.randf()
 	for tier: String in ["red", "blue"]:
-		if Calendar.week < int(stacks.get("from_week", {}).get(tier, 1)):
+		if Calendar.curve_week() < int(from.get(tier, 1)):
 			continue
-		roll -= float(chances.get(tier, 0.0))
+		roll -= red_chance() if tier == "red" else blue_chance()
 		if roll < 0.0:
 			return tier
 	return ""
 
 
+## The chance that a creature a wave buys is a blue stack this Week: the
+## difficulty's, rising with the Weeks where stacks.blue_growth says so.
+func blue_chance() -> float:
+	return _grown_chance("blue")
+
+
+## The chance that a creature a wave buys is a red stack this Week: the
+## difficulty's, rising with the Weeks where stacks.red_growth says so.
+func red_chance() -> float:
+	return _grown_chance("red")
+
+
+# A tier's chance this Week: stacks.chance's, plus <tier>_growth's per_week for
+# each Week after the tier's first, up to its most.
+func _grown_chance(tier: String) -> float:
+	var stacks: Dictionary = _rules.get("stacks", {})
+	var chance := float(stacks.get("chance", {}).get(Settings.difficulty, {}).get(tier, 0.0))
+	var growth: Dictionary = stacks.get(tier + "_growth", {}).get(Settings.difficulty, {})
+	if growth.is_empty():
+		return chance
+	var weeks := maxi(Calendar.curve_week() - int(stacks.get("from_week", {}).get(tier, 1)), 0)
+	return minf(chance + float(growth["per_week"]) * weeks, maxf(float(growth["most"]), chance))
+
+
+# One of spawner.crowded's numbers for the run's difficulty, or the common rule's
+# where the difficulty names none.
+func _crowded_rule(key: String, common: String) -> Variant:
+	var own: Dictionary = _rules.get("crowded", {}).get(Settings.difficulty, {})
+	return own.get(key, _rules.get(common, 0.0))
+
+
+## Whether single_limit enemies are out, so creatures bought come in stacks.
+func crowded() -> bool:
+	if not _rules.has("single_limit") and not _rules.get("crowded", {}).get(Settings.difficulty, {}).has("single_limit"):
+		return false
+	return SpatialGrid.count() >= int(_crowded_rule("single_limit", "single_limit"))
+
+
 ## How many creatures a stack of this tier holds now. A blue one is always its
 ## smallest. A red one grows from stacks.red_count.start for the difficulty by
 ## per_week each Week after red stacks begin, and by per_plus for each level of
-## Impossible+, within the tier's limits (enemies.stacks).
+## Impossible+, from the tier's least (enemies.stacks) to its most, which
+## Impossible+ tiers raise past a Throng (red_count.most_by_plus).
 func stack_count(tier: String) -> int:
 	var limits: Array = EnemyFactory.stack_rules().get(tier, {}).get("count", [1, 1])
 	var growth: Dictionary = _rules.get("stacks", {}).get("red_count", {})
 	if tier != "red" or growth.is_empty():
 		return int(limits[0])
-	var weeks := maxi(Calendar.week - int(_rules["stacks"].get("from_week", {}).get("red", 1)), 0)
+	var weeks := maxi(Calendar.curve_week() - int(_rules["stacks"].get("from_week", {}).get("red", 1)), 0)
 	var need := float(growth.get("start", {}).get(Settings.difficulty, limits[0])) \
 			* pow(float(growth.get("per_week", 1.0)), weeks) \
 			* (1.0 + float(growth.get("per_plus", 0.0)) * Settings.plus_tier())
-	return clampi(roundi(need), int(limits[0]), int(limits[1]))
+	var most := int(limits[1])
+	if growth.has("most_by_plus"):
+		most = maxi(roundi(EnemyFactory.curve(growth["most_by_plus"], Settings.plus_tier())), most)
+	return clampi(roundi(need), int(limits[0]), most)
 
 
 ## A creature for a wave on a terrain, or {} before a Week's creature is set.
@@ -151,14 +231,28 @@ func pick(terrain: String) -> Dictionary:
 
 ## Where something of the given size enters: a random spot just outside the
 ## view, on the map rather than in the mountains around it, and outside the
-## castle's walls.
+## castle's walls. Spots within road_clearance tiles of a road are rolled
+## again, up to road_tries times; then the last one is taken.
 func edge_position() -> Vector2:
+	var at := _edge_spot()
+	var clearance := int(_rules.get("road_clearance", 0))
+	if map == null or clearance <= 0:
+		return at
+	for attempt in int(_rules.get("road_tries", 0)):
+		if not map.near_road(at, clearance):
+			break
+		at = _edge_spot()
+	return at
+
+
+# A random spot just outside the view, as edge_position gives, roads or not.
+func _edge_spot() -> Vector2:
 	var half: Vector2 = get_viewport().get_visible_rect().size / 2.0 + Vector2.ONE * _rules["margin"]
 	var offset: Vector2
 	# While the Hero moves, some come in ahead, so fewer gather behind.
 	var moving := _hero.still_for() <= Hero.MOVING_GAP
-	if moving and Rng.randf() < float(_rules["ahead_chance"]):
-		var way := _hero.facing.rotated(deg_to_rad((Rng.randf() * 2.0 - 1.0) * float(_rules["ahead_spread"])))
+	if moving and Rng.randf() < _by_difficulty("ahead_chance"):
+		var way := _hero.facing.rotated(deg_to_rad((Rng.randf() * 2.0 - 1.0) * _by_difficulty("ahead_spread")))
 		# Where that way leaves the rectangle.
 		var reach := minf(half.x / maxf(absf(way.x), 0.001), half.y / maxf(absf(way.y), 0.001))
 		offset = way * reach
@@ -174,6 +268,12 @@ func edge_position() -> Vector2:
 	else:
 		offset = Vector2(half.x, along - half.x * 4.0 - half.y * 3.0)
 	return _outside_walls(_hero.position + offset)
+
+
+# A spawner number for the run's difficulty (or the same for all), 0 when missing.
+func _by_difficulty(key: String) -> float:
+	var value: Variant = _rules.get(key, 0.0)
+	return float(value.get(Settings.difficulty, 0.0)) if value is Dictionary else float(value)
 
 
 # Never inside the castle's walls: pushed out away from its middle.
@@ -223,7 +323,7 @@ func overtime_weeks() -> int:
 	var overtime: Dictionary = _rules.get("overtime", {})
 	if overtime.is_empty():
 		return 0
-	return maxi(Calendar.week - int(overtime["after_month"]) * Calendar.WEEKS_PER_MONTH, 0)
+	return maxi(Calendar.curve_week() - int(overtime["after_month"]) * Calendar.WEEKS_PER_MONTH, 0)
 
 
 ## Seconds between waves, shorter each Week of overtime.
@@ -253,19 +353,33 @@ func max_alive() -> int:
 ## difficulty: it moves along the list as the Weeks' aims do (week_pace), and
 ## past its end grows by wave_budget_after of the last entry each step.
 func wave_budget(week: int) -> float:
-	var budgets: Array = _rules.get("wave_budget", [])
+	return budget_in(_rules, week)
+
+
+## What one wave of a Week is worth in AI value on the run's difficulty,
+## before the castle's share and overtime: its budget times the difficulty's
+## heads (what a bank's guard is measured in, rules.bank.least_waves).
+static func wave_worth(week: int) -> float:
+	var rules: Variant = JsonFile.cached_field(BALANCE_PATH, "spawner")
+	return budget_in(rules if rules is Dictionary else {}, week) * Settings.heads(week)
+
+
+## wave_budget() of these spawner rules.
+static func budget_in(rules: Dictionary, week: int) -> float:
+	var budgets: Array = rules.get("wave_budget", [])
 	if budgets.is_empty():
 		return 0.0
-	var pace := float(_rules.get("week_pace", {}).get(Settings.difficulty, 1.0))
+	var pace := float(rules.get("week_pace", {}).get(Settings.difficulty, 1.0))
 	var step := floori((week - 1) * pace + 0.0001)
 	var last := budgets.size() - 1
 	if step <= last:
 		return float(budgets[maxi(step, 0)])
-	return float(budgets[last]) * (1.0 + float(_rules.get("wave_budget_after", 0.0)) * (step - last))
+	return float(budgets[last]) * (1.0 + float(rules.get("wave_budget_after", 0.0)) * (step - last))
 
 
 # One wave: Pandora's horde if the Box is open, then creatures bought with the
-# Week's budget (scaled by overtime, the difficulty and the castle's share).
+# Week's budget (scaled by overtime, the difficulty's heads and its wave_weeks,
+# and the castle's share).
 func _wave() -> void:
 	if week_creature.is_empty():
 		return
@@ -274,24 +388,59 @@ func _wave() -> void:
 		overtime += float(_rules["overtime"]["count_per_week"]) * overtime_weeks()
 	if pandora:
 		_horde(map.terrain_of(map.cell_at(_hero.position)))
-	_buy(wave_budget(Calendar.week) * overtime * Settings.difficulty_multipliers().get("spawn_rate", 1.0)
-			* float(share.call()), map.terrain_of(map.cell_at(_hero.position)))
+	_buy(wave_budget(Calendar.curve_week()) * overtime * Settings.heads(Calendar.curve_week())
+			* Settings.wave_week(Calendar.curve_week()) * float(share.call()), map.terrain_of(map.cell_at(_hero.position)))
 
 
-# Pandora's Box's horde: per_wave creatures of the terrain, up to max_alive,
+## What a creature's Experience is multiplied by on the run's difficulty this
+## Week: Normal's heads over its own, to the power xp_heads_power; never above 1,
+## so Easy keeps its own.
+func xp_factor() -> float:
+	var power := float(_rules.get("xp_heads_power", 0.0))
+	var own := Settings.heads(Calendar.curve_week())
+	if power <= 0.0 or own <= 0.0:
+		return 1.0
+	return minf(pow(Settings.heads(Calendar.curve_week(), "normal") / own, power), 1.0)
+
+
+# Sends a creature in at the edge, its Experience cut by xp_factor(): rounded
+# up or down by chance, so a creature worth 1 gives that share on average.
+func _send(stats: Dictionary) -> void:
+	# The crowd's blows by difficulty (its crowd_blows; crowd_shots for shots
+	# alone): wave creatures and
+	# stacks, not bosses, banks' guards or a castle's garrison.
+	var crowd := Settings.crowd_blows()
+	stats["damage"] *= crowd
+	stats["min_damage"] *= crowd
+	stats["crowd_shots"] = Settings.crowd_shots()
+	var factor := xp_factor()
+	if factor < 1.0:
+		var share := int(stats["xp"]) * factor
+		stats["xp"] = floori(share) + (1 if Rng.randf() < share - floorf(share) else 0)
+	_spawn.call(stats, edge_position())
+
+
+## How many creatures each of the horde's waves brings: pandora.per_wave on
+## Normal, scaled by the difficulty's heads against Normal's.
+func horde_size() -> int:
+	return roundi(float(_rules["pandora"]["per_wave"]) * Settings.heads(Calendar.curve_week())
+			/ maxf(Settings.heads(Calendar.curve_week(), "normal"), 0.001))
+
+
+# Pandora's Box's horde: horde_size() creatures of the terrain, up to max_alive,
 # some as stacks. They cost no budget.
 func _horde(terrain: String) -> void:
-	for i in int(_rules["pandora"]["per_wave"]):
+	for i in horde_size():
 		if SpatialGrid.count() >= max_alive():
 			return
 		var stack := _stack_of(horde_stack_tier())
 		if not stack.is_empty():
-			_spawn.call(stack["stats"], edge_position())
+			_send(stack["stats"])
 			continue
 		var raw := pick(terrain)
 		if raw.is_empty():
 			return
-		_spawn.call(EnemyFactory.create(raw), edge_position())
+		_send(EnemyFactory.create(raw))
 
 
 # Spends a wave's budget on creatures for a terrain: each costs its AI value.
@@ -309,7 +458,7 @@ func _buy(budget: float, terrain: String) -> void:
 		if raw.is_empty():
 			return
 		_owed -= maxf(float(raw["ai_value"]), 1.0)
-		_spawn.call(EnemyFactory.create(raw), edge_position())
+		_send(EnemyFactory.create(raw))
 
 
 # Buys a stack in place of a single creature when the roll says so and there is
@@ -320,7 +469,7 @@ func _buy_stack() -> bool:
 	if stack.is_empty():
 		return false
 	_owed -= float(stack["cost"])
-	_spawn.call(stack["stats"], edge_position())
+	_send(stack["stats"])
 	return true
 
 
@@ -382,6 +531,7 @@ func _stack_of(tier: String) -> Dictionary:
 		weaker = stack_creatures(tier, count)
 	if weaker.is_empty():
 		return {}
+	weaker = _dear_enough(weaker, tier, count)
 	var raw: Dictionary = weaker[Rng.randi_range(0, weaker.size() - 1)]
 	var stats := EnemyFactory.create_stack(raw, tier, count, week_creature)
 	if stats.is_empty():

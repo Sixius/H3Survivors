@@ -1,0 +1,206 @@
+class_name AllyTargeting
+extends RefCounted
+## Whom one of the Hero's stacks (Ally) goes for: the enemy an attacker or a
+## shooter strikes next (pick), and the one a defender stands against
+## (pick_threat). The numbers are balance.json's allies.
+
+## Whether an enemy (which may have been freed) is still on the field and alive.
+static func alive(enemy: Variant) -> bool:
+	return is_instance_valid(enemy) and (enemy as Creature).is_inside_tree() and (enemy as Creature).is_alive()
+
+
+## Whether ally's enemy is still one to go after, within reach of the Hero.
+## Pooled enemies are reused, so a dead or distant one is let go.
+static func worth_chasing(ally: Ally, creature: Creature, reach: float) -> bool:
+	return creature != null and creature.is_inside_tree() and creature.is_alive() \
+			and creature.position.distance_to(ally.hero().position) <= reach
+
+
+## An attacker's next enemy, within reach of the Hero.
+static func pick_prey(ally: Ally, reach: float) -> Creature:
+	return pick(ally, SpatialGrid.in_radius(ally.hero().position, reach), ally.position, reach)
+
+
+## The enemies other allies and guests are after that their next blow will fell.
+static func felled_by_others(ally: Ally) -> Array[Creature]:
+	var result: Array[Creature] = []
+	for other in ally.manager().fighters():
+		var prey := other.target
+		if other != ally and prey != null and is_instance_valid(prey) and prey.is_alive() \
+				and other.expected_blow(prey) >= prey.hp:
+			result.append(prey)
+	return result
+
+
+## The enemies the other attackers and shooters, guests too, are after. One a
+## defender guards against is not taken: defenders hold, the others slay what
+## they hold.
+static func taken(ally: Ally) -> Array[Creature]:
+	var result: Array[Creature] = []
+	for other in ally.manager().fighters():
+		if other != ally and other.target != null and other.role != "defender":
+			result.append(other.target)
+	return result
+
+
+## The candidate nearest to from, where one another ally is after counts as
+## penalty farther, so several allies spread over the enemies instead of all
+## striking the same one. One standing near another ally's enemy counts a little
+## farther too (allies.hunt_apart), so they don't all hunt the same way and
+## bunch up. One that another ally's next blow, or the shots
+## flying at it, will fell counts allies.overkill.penalty farther still, so
+## strong stacks near a weak enemy go for different ones.
+## A shooter also counts allies.shot_at_penalty farther for each shot of
+## another's flying at it, so shooters lean a little toward different enemies
+## when there are several. A creature bank's guard counts
+## up to allies.bank_pull.pull nearer, the nearer the Hero is to its bank.
+## For an attacker or shooter, one a stack has stopped counts
+## allies.defend.held_first nearer, and one closing on the Hero up to
+## allies.hero_threat.pull nearer, others hunting near it notwithstanding
+## (the crowd round the Hero was left to them). One within
+## allies.hero_threat.all_within of the Hero is everyone's, however many are on
+## it already, unless it is a boss or a bordered stack. For an attacker the
+## strongest of the candidates counts allies.strong_first.pull nearer, the
+## others by their share of its Hit Points (attackers go for
+## the stronger enemies first).
+static func pick(ally: Ally, candidates: Array[Creature], from: Vector2, penalty: float) -> Creature:
+	var hero := ally.hero()
+	var manager := ally.manager()
+	var others := taken(ally)
+	var felled := felled_by_others(ally)
+	var overkill := float(AllyManager.rules().get("overkill", {}).get("penalty", 0.0))
+	var taken_mult := float(AllyManager.rules().get("taken_mult", 1.0))
+	var apart: Dictionary = AllyManager.rules().get("hunt_apart", {})
+	var within := float(apart.get("within", 0.0))
+	var shot_at := float(AllyManager.rules().get("shot_at_penalty", 0.0)) if ally.role == "support" else 0.0
+	var bank_pull: Dictionary = AllyManager.rules().get("bank_pull", {})
+	# Attackers and shooters strike a stopped enemy first, before its hold breaks.
+	var held_first := float(AllyManager.rules()["defend"]["held_first"]) if ally.role != "defender" else 0.0
+	var threat_within := float(AllyManager.rules().get("hero_threat", {}).get("within", 0.0))
+	var all_within := float(AllyManager.rules().get("hero_threat", {}).get("all_within", 0.0))
+	# The strongest an attacker may choose: the others count by their share of it.
+	var top := 0.0
+	if ally.role == "attacker":
+		for creature in candidates:
+			top = maxf(top, creature.max_hp)
+	var best: Creature = null
+	var best_score := INF
+	for creature in candidates:
+		# Each ally already on it counts again, times allies.taken_mult, so even
+		# strong enemies, stacks and bosses don't draw them all.
+		var score := from.distance_to(creature.position)
+		if creature.is_guarded() or creature.position.distance_to(hero.position) >= all_within:
+			score += penalty * taken_mult * others.count(creature)
+		if creature in felled or manager.doomed(creature):
+			score += overkill
+		if shot_at > 0.0:
+			score += shot_at * manager.shots_at(creature, ally)
+		if not bank_pull.is_empty() and creature.behavior is BankGuardBehavior:
+			score -= _bank_pull(hero, bank_pull, (creature.behavior as BankGuardBehavior).bank)
+		if held_first > 0.0 and creature.held_by_allies():
+			score -= held_first
+		var threat := hero_threat(ally, creature)
+		score -= threat + strong_pull(ally, creature, top)
+		# Not kept off the crowd at the Hero by the others fighting it.
+		if within > 0.0 and not creature in others \
+				and (threat <= 0.0 or creature.position.distance_to(hero.position) >= threat_within):
+			for other in others:
+				var gap := creature.position.distance_to(other.position)
+				if gap < within:
+					score += float(apart["penalty"]) * (1.0 - gap / within)
+		if score < best_score:
+			best = creature
+			best_score = score
+	return best
+
+
+## How much nearer an enemy counts to an attacker or shooter choosing whom to
+## strike for being close to the Hero (allies.hero_threat): its pull at the
+## Hero, falling to 0 at within pixels. 0 for defenders, who guard anyway.
+static func hero_threat(ally: Ally, enemy: Creature) -> float:
+	var rules: Dictionary = AllyManager.rules().get("hero_threat", {})
+	if ally.role == "defender" or rules.is_empty() or enemy == null:
+		return 0.0
+	var within := float(rules["within"])
+	if within <= 0.0:
+		return 0.0
+	return float(rules["pull"]) * clampf(1.0 - enemy.position.distance_to(ally.hero().position) / within, 0.0, 1.0)
+
+
+## How much nearer an enemy counts to an attacker for being strong
+## (allies.strong_first): pull pixels for one with top full Hit Points (a
+## stack's whole count), the strongest it chooses among, and its share of that
+## for a weaker one. 0 for defenders and shooters.
+static func strong_pull(ally: Ally, enemy: Creature, top: float) -> float:
+	var rules: Dictionary = AllyManager.rules().get("strong_first", {})
+	if ally.role != "attacker" or rules.is_empty() or top <= 0.0 or enemy == null:
+		return 0.0
+	return float(rules["pull"]) * minf(enemy.max_hp / top, 1.0)
+
+
+## The enemy a defender guards against: of those within guard_radius of the
+## Hero, the one that would reach them soonest at its own pace, measured to
+## where the Hero will be allies.guard.look_ahead seconds on, so those they ride
+## into count sooner than those they ride away from. Seconds are added for one
+## it can't stop (unheld_seconds) and for one on the side another defender
+## guards (apart_seconds, fading over defender_spread), and taken off for one on
+## the side the crowd presses from (crowd_seconds) and for the one it guards
+## against already (switch_seconds), so it doesn't turn back and forth. Those it
+## can't touch (flyers overhead) and those another stack has stopped are left.
+static func pick_threat(ally: Ally) -> Creature:
+	var hero := ally.hero()
+	var manager := ally.manager()
+	var rules := AllyManager.rules()
+	var guard: Dictionary = rules["guard"]
+	var holds: Dictionary = rules["defend"]
+	var hero_at := hero.position
+	if hero.moving_for() > 0.0:
+		hero_at += hero.facing * hero.stats.get_stat("move_speed") * float(guard["look_ahead"])
+	var guarded: Array[Creature] = []
+	for other in manager.fighters():
+		if other != ally and other.role == "defender" and alive(other.target):
+			guarded.append(other.target)
+	var crowd := manager.crowd_heading()
+	var full := ally.defend()
+	var spread := float(rules["defender_spread"])
+	var own_reach: float = ally.radius + float(rules["slow_reach"]) + float(holds["zone"])
+	var best: Creature = null
+	var best_score := INF
+	for enemy in SpatialGrid.in_radius(hero.position, rules["guard_radius"]):
+		if not enemy.is_alive() or (enemy.airborne and not ally.is_flying()):
+			continue
+		var apart := enemy.position - hero.position
+		var score := 0.0
+		if enemy.held_by_allies():
+			# Stopped by another stack: theirs. By this one: it stays on it.
+			if ally.position.distance_to(enemy.position) > own_reach + enemy.radius:
+				continue
+		else:
+			var clear: float = enemy.radius + float(rules["hero_clearance"])
+			score = maxf(enemy.position.distance_to(hero_at) - clear, 0.0) / maxf(enemy.speed, 1.0)
+			if full <= 0.0 or enemy.weight() > full or not ally.may_hold(enemy, holds):
+				score += float(guard["unheld_seconds"])
+		for other in guarded:
+			if other == enemy:
+				score += 2.0 * float(guard["apart_seconds"])
+			elif spread > 0.0:
+				var angle := absf(apart.angle_to(other.position - hero.position))
+				score += float(guard["apart_seconds"]) * maxf(1.0 - angle / spread, 0.0)
+		if not apart.is_zero_approx():
+			score -= float(guard["crowd_seconds"]) * maxf(crowd.dot(apart.normalized()), 0.0)
+		if enemy == ally.target:
+			score -= float(guard["switch_seconds"])
+		if score < best_score:
+			best = enemy
+			best_score = score
+	return best
+
+
+# How much nearer a guard of the bank at bank counts: bank_pull's pull with the
+# Hero at the bank, nothing from within pixels away.
+static func _bank_pull(hero: Hero, bank_pull: Dictionary, bank: Vector2) -> float:
+	var within := float(bank_pull["within"])
+	if within <= 0.0:
+		return 0.0
+	var closeness := 1.0 - hero.position.distance_to(bank) / within
+	return float(bank_pull["pull"]) * clampf(closeness, 0.0, 1.0)

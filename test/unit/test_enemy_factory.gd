@@ -105,3 +105,143 @@ func test_higher_levels_shoot_farther_and_faster_and_resist_slowing() -> void:
 	creature.level = 7
 	assert_almost_eq(creature.resisted(0.1), 0.55, 0.001)
 	assert_eq(creature.resisted(1.5), 1.5)
+
+
+# A Town's level 7 creature by id.
+func _level7(id: String) -> Dictionary:
+	for creature: Dictionary in ContentFilter.all_creatures():
+		if creature["id"] == id:
+			return creature
+	return {}
+
+
+func test_month_bosses_are_scaled_by_ai_value_and_difficulty() -> void:
+	var by: Dictionary = rules["boss"]["by_value"]
+	Settings.difficulty = "normal"
+	var dragon := _level7("green_dragon")
+	var behemoth := _level7("behemoth")
+	assert_lt(EnemyFactory.boss_ratio(dragon, 1, false), EnemyFactory.boss_ratio(behemoth, 1, false),
+			"a dear, deadly boss comes weaker than a cheap one")
+	var normal := EnemyFactory.boss_ratio(dragon, 1, false)
+	Settings.difficulty = "impossible"
+	assert_gt(EnemyFactory.boss_ratio(dragon, 1, false), normal, "harder difficulties bring stronger bosses")
+	assert_gt(EnemyFactory.boss_ratio(dragon, 3, false), EnemyFactory.boss_ratio(dragon, 1, false), "and later Months")
+	# Easy lists enemies.life for Month 1 only: later Months' Hit Points follow the ratio too.
+	Settings.difficulty = "easy"
+	var stats := EnemyFactory.create(dragon, "boss")
+	var plain := stats.duplicate()
+	EnemyFactory.scale_boss(stats, dragon, 2, false)
+	var ratio := EnemyFactory.boss_ratio(dragon, 2, false)
+	assert_almost_eq(stats["hit_points"], plain["hit_points"] * ratio * EnemyFactory.slow_life_mult(dragon), 0.01)
+	assert_almost_eq(stats["damage"], plain["damage"] * pow(ratio, float(by["damage_power"])) * EnemyFactory.blows_mult(2), 0.01)
+	var first := EnemyFactory.create(dragon, "boss")
+	EnemyFactory.scale_boss(first, dragon, 1, false)
+	assert_almost_eq(first["hit_points"], EnemyFactory.life_hit_points(dragon, "boss", 4) * EnemyFactory.slow_life_mult(dragon), 0.01, "Month 1 by its life")
+	var crystal := _level7("crystal_dragon")
+	assert_almost_eq(EnemyFactory.boss_ratio(crystal, 1, false), float(by["least"]), 0.0001,
+			"a great neutral Dragon is cut no further than least")
+
+
+func test_bosses_and_mini_bosses_live_as_long_as_the_difficulty_says() -> void:
+	var life: Dictionary = rules["life"]
+	Settings.difficulty = "hard"
+	var behemoth := _level7("behemoth")
+	var dragon := _level7("green_dragon")
+	var dps: Array = life["army_dps"]["hard"]
+	assert_almost_eq(EnemyFactory.army_dps(4), float(dps[0]), 0.001, "Month 1's at its boss's Week")
+	assert_almost_eq(EnemyFactory.army_dps(8), float(dps[1]), 0.001)
+	assert_almost_eq(EnemyFactory.army_dps(1), float(dps[0]) * float(life["week_one"]), 0.001, "Week 1 at its share")
+	assert_almost_eq(EnemyFactory.army_dps(40), float(dps[dps.size() - 1]), 0.001, "flat past the last")
+	var stats := EnemyFactory.create(behemoth, "boss")
+	var plain := stats.duplicate()
+	EnemyFactory.scale_boss(stats, behemoth, 1, false, 4)
+	assert_almost_eq(stats["hit_points"], float(dps[0]) * float(life["boss_seconds"]["hard"][0]) * EnemyFactory.slow_life_mult(behemoth), 0.01,
+			"the army's damage a second times the seconds it should live, more for a slow one")
+	var ratio := EnemyFactory.boss_ratio(behemoth, 1, false)
+	assert_almost_eq(stats["damage"], plain["damage"] * pow(ratio, float(rules["boss"]["by_value"]["damage_power"])) * EnemyFactory.blows_mult(1), 0.01,
+			"its blows still go by AI value, softened in Month 1")
+	assert_lt(EnemyFactory.life_hit_points(dragon, "boss", 4), EnemyFactory.life_hit_points(behemoth, "boss", 4),
+			"a deadly boss lives shorter")
+	assert_gt(EnemyFactory.life_hit_points(behemoth, "boss", 8), EnemyFactory.life_hit_points(behemoth, "boss", 4),
+			"later Months, longer lives")
+	var mini := EnemyFactory.create(behemoth, "mini_boss")
+	EnemyFactory.scale_mini_boss(mini, behemoth, 2)
+	assert_almost_eq(mini["hit_points"], EnemyFactory.army_dps(2) * float(life["mini_boss_seconds"]["hard"]) * EnemyFactory.slow_life_mult(behemoth), 0.01)
+	Settings.difficulty = "easy"
+	assert_eq(EnemyFactory.life_hit_points(behemoth, "boss", 8), 0.0, "a Month given 0 seconds keeps the old rule")
+	var easy := EnemyFactory.create(behemoth, "mini_boss")
+	var before: float = easy["hit_points"]
+	EnemyFactory.scale_mini_boss(easy, behemoth, 2)
+	assert_almost_eq(easy["hit_points"], before * EnemyFactory.slow_life_mult(behemoth), 0.01)
+
+
+func test_slow_bosses_get_more_hit_points() -> void:
+	var slow: Dictionary = rules["slow_life"]
+	Settings.difficulty = "impossible"
+	var points: Array = rules["speed_curve"]
+	var hero := float(JsonFile.load_field("res://data/balance.json", "stats")["base"]["move_speed"])
+	var fastest := float(points[points.size() - 1][1])
+	assert_almost_eq(EnemyFactory.slow_life_mult(_of_speed(21)), 1.0, 0.0001, "nothing for the fastest")
+	assert_almost_eq(EnemyFactory.slow_life_mult(_of_speed(19)), 1.0 + (fastest - 130.0) / 10.0 * float(slow["above_hero"]), 0.0001,
+			"a little for one that still outruns the Hero")
+	assert_almost_eq(EnemyFactory.slow_life_mult(_of_speed(5)),
+			1.0 + (fastest - hero) / 10.0 * float(slow["above_hero"]) + (hero - 47.0) / 10.0 * float(slow["below_hero"]), 0.0001,
+			"and more for each step below the Hero's base speed")
+	assert_gt(float(slow["below_hero"]), float(slow["above_hero"]))
+	for speed in range(4, 22):
+		assert_gt(EnemyFactory.slow_life_mult(_of_speed(speed - 1)), EnemyFactory.slow_life_mult(_of_speed(speed)), "slower, more")
+	var dragon := _level7("green_dragon")
+	var harmless := dragon.duplicate()
+	harmless["id"] = "made_up"
+	assert_almost_eq(EnemyFactory.slow_life_mult(dragon) - 1.0,
+			(EnemyFactory.slow_life_mult(harmless) - 1.0) / EnemyFactory.danger(dragon), 0.0001, "a deadly one gets less")
+	var behemoth := _level7("behemoth")
+	var full := EnemyFactory.slow_life_mult(behemoth)
+	var mini := EnemyFactory.create(behemoth, "mini_boss")
+	EnemyFactory.scale_mini_boss(mini, behemoth, 2)
+	assert_almost_eq(mini["hit_points"], EnemyFactory.life_hit_points(behemoth, "mini_boss", 2) * full, 0.01, "mini bosses too")
+	var boss := EnemyFactory.create(behemoth, "boss")
+	EnemyFactory.scale_boss(boss, behemoth, 2, false)
+	assert_almost_eq(boss["hit_points"], EnemyFactory.life_hit_points(behemoth, "boss", 8) * full, 0.01)
+	Settings.difficulty = "expert"
+	assert_between(EnemyFactory.slow_life_mult(behemoth), 1.01, full - 0.01, "a smaller bonus on Expert")
+	for id: String in ["easy", "normal", "hard"]:
+		Settings.difficulty = id
+		assert_eq(EnemyFactory.slow_life_mult(behemoth), 1.0, "none on " + id)
+
+
+func _of_speed(speed: int) -> Dictionary:
+	var raw := RAW.duplicate()
+	raw["speed"] = speed
+	return raw
+
+
+func test_month_one_boss_blows_are_softer() -> void:
+	var months: Dictionary = rules["boss"]["by_value"]["blows_by_month"]
+	Settings.difficulty = "impossible"
+	assert_almost_eq(EnemyFactory.blows_mult(1), float(months["impossible"][0]), 0.001)
+	assert_lt(EnemyFactory.blows_mult(1), 1.0, "Month 1 softer")
+	var last: Array = months["impossible"]
+	assert_almost_eq(EnemyFactory.blows_mult(9), float(last[last.size() - 1]), 0.001, "the last stands for later Months")
+	for id: String in ["easy", "normal", "hard", "expert"]:
+		Settings.difficulty = id
+		var own: Array = months.get(id, [])
+		assert_almost_eq(EnemyFactory.blows_mult(1), float(own[0]) if not own.is_empty() else 1.0, 0.001,
+				id + ": its own, a difficulty not listed unchanged")
+
+
+func test_harder_difficulties_send_more_mini_bosses_and_a_larger_escort() -> void:
+	var count: Dictionary = rules["mini_boss"]["count"]
+	var escort: Dictionary = rules["boss"]["escort"]
+	Settings.difficulty = "normal"
+	assert_eq(WeekMonthEvents.mini_boss_count(), int(count["by_difficulty"].get("normal", 1)))
+	assert_eq(WeekMonthEvents.escort_count(int(escort["from_month"]) - 1), 0, "no escort before from_month")
+	Settings.difficulty = "impossible"
+	assert_eq(WeekMonthEvents.mini_boss_count(), int(count["by_difficulty"]["impossible"]))
+	assert_gt(WeekMonthEvents.mini_boss_count(), 1, "several at once")
+	assert_eq(WeekMonthEvents.escort_count(int(escort["from_month"])), int(escort["by_difficulty"]["impossible"]))
+	var kin := WeekMonthEvents.escort_creatures(_level7("behemoth"))
+	assert_false(kin.is_empty())
+	assert_true(kin.all(func(creature: Dictionary) -> bool:
+		var low := int(creature["level"]) <= int(escort["top_level"])
+		return creature["town"] == "stronghold" and not creature["upgraded"] and low), "its own Town's low plain creatures")

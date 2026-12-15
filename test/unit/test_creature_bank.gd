@@ -130,6 +130,32 @@ func test_a_pooled_creature_used_again_is_a_single_creature() -> void:
 	assert_false(guard._count_box.visible)
 
 
+func test_a_guard_out_fighting_grows_only_once_home() -> void:
+	var week := Calendar.week
+	var bank_rules: Dictionary = manager.rules()["bank"]
+	var site := _bank(0)
+	var bank: Variant = manager.behavior_of(site)
+	var guard: Creature = bank.spawn_guard(site)
+	var behavior := guard.behavior as BankGuardBehavior
+	var count := guard.stack_count()
+	var blow := guard.damage
+	hero.position = site.position + Vector2(float(bank_rules["wake"]) - 20.0, 0.0)
+	guard._process(0.1)
+	assert_true(behavior.awake)
+	Calendar.week = week + 2
+	bank.update(site, false, 0.1)
+	assert_eq(guard.stack_count(), count, "a new Week in the middle of the fight")
+	assert_eq(guard.damage, blow)
+	hero.position = site.position + Vector2(float(bank_rules["leash"]) + 2000.0, 0.0)
+	for i in 100:
+		guard._process(0.1)
+	assert_true(behavior.at_post(guard))
+	bank.update(site, false, 0.1)
+	assert_gt(guard.stack_count(), count, "at its post again")
+	assert_gt(guard.damage, blow, "its blow grows with it at once")
+	Calendar.week = week
+
+
 func test_the_guard_wakes_near_the_bank_and_goes_home_to_heal_past_the_leash() -> void:
 	var bank_rules: Dictionary = manager.rules()["bank"]
 	var site := _bank(0)
@@ -500,3 +526,27 @@ class KeptResources extends ResourceManager:
 
 	func gain(resource: String, amount: int) -> void:
 		gained[resource] = int(gained.get(resource, 0)) + amount
+
+
+func test_a_guard_is_worth_at_least_its_waves_homm3s_make_up_kept() -> void:
+	var before := Settings.difficulty
+	Settings.difficulty = "impossible"
+	var bank_rules: Dictionary = BANK.for_difficulty(manager.rules()["bank"], "impossible")
+	var crypt: Dictionary = {}
+	for entry: Dictionary in JsonFile.load_field("res://data/map_objects.json", "objects"):
+		if entry["id"] == "crypt":
+			crypt = entry["effect"]
+	var level: Dictionary = crypt["levels"][0]
+	var homm3: Array = BANK.guard_stacks(crypt.merged({"least_waves": 0}, true), level, false, bank_rules, 9)
+	var late: Array = BANK.guard_stacks(crypt, level, false, bank_rules, 9)
+	var worth := 0.0
+	for pair: Array in late:
+		worth += EnemyFactory.stack_cost(BANK._creature(pair[0]), int(pair[1]))
+	assert_gte(worth, BANK.least_worth(crypt, 0, bank_rules, 9) - 1.0, "worth its least_waves of Week 9's waves")
+	assert_eq(late.map(func(pair: Array) -> String: return pair[0]), homm3.map(func(pair: Array) -> String: return pair[0]),
+			"the same make-up")
+	var first: float = float(late[0][1]) / float(late[1][1])
+	var homm3_share := float(level["stacks"][late[0][0]]) / float(level["stacks"][late[1][0]])
+	assert_almost_eq(first, homm3_share, 0.1, "raised alike")
+	assert_gt(BANK.least_worth(crypt, 3, bank_rules, 9), BANK.least_worth(crypt, 0, bank_rules, 9), "higher bank levels ask more")
+	Settings.difficulty = before

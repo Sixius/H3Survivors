@@ -20,10 +20,10 @@ import base64
 import json
 import subprocess
 import tempfile
-import threading
-from collections import OrderedDict
 from pathlib import Path
 
+import hidden_game
+import kept_pictures
 from page_server import COMMON, REPO, Tool, file_stamp, godot, read, write_values
 
 FEEL = REPO / "data" / "feel.json"
@@ -53,9 +53,8 @@ def state() -> dict:
     return {"new_game": read(FEEL)["new_game"], "layout": LAYOUT, "limits": limits, "stamp": file_stamp(FEEL)}
 
 
-# The game's pictures of the window, by the places drawn: a few kept.
-_shots: OrderedDict = OrderedDict()
-_shot_lock = threading.Lock()
+SHELF = kept_pictures.Shelf("new_game", 100)
+SCRIPT = "tools/new_game_shot.gd"
 
 
 def newest_save() -> str:
@@ -64,33 +63,37 @@ def newest_save() -> str:
     return str(saves[0]) if saves else ""
 
 
+def save_stamp() -> str:
+    """A fingerprint of newest_save()'s content, "" for none."""
+    newest = newest_save()
+    return file_stamp(Path(newest)) if newest else ""
+
+
 def shot(layout: dict):
     """The game's picture of the New Game window with these places; None when
     Godot can't be run or draws nothing."""
-    key = json.dumps(layout, sort_keys=True)
-    with _shot_lock:
-        if key in _shots:
-            _shots.move_to_end(key)
-            return _shots[key]
-        exe = godot()
-        if not exe:
-            return None
-        with tempfile.TemporaryDirectory() as folder:
-            places = Path(folder) / "layout.json"
-            out = Path(folder) / "shot.png"
-            places.write_text(key, encoding="utf-8")
-            try:
-                # Off the screen, so no window flashes up.
-                subprocess.run([exe, "--path", str(REPO), "--position", "-20000,-20000", "--script", "tools/new_game_shot.gd",
-                                "--", str(out), str(places), newest_save()], cwd=REPO, capture_output=True, timeout=60)
-            except (OSError, subprocess.SubprocessError):
-                return None
-            if not out.is_file():
-                return None
-            _shots[key] = out.read_bytes()
-        while len(_shots) > 12:
-            _shots.popitem(last=False)
-        return _shots[key]
+    given = json.dumps(layout, sort_keys=True)
+    data = kept_pictures.data_files()
+    # The places sent stand in for the file's own.
+    data[FEEL.name]["new_game"] = {**data[FEEL.name]["new_game"], **layout}
+    folder = SHELF.get([save_stamp(), kept_pictures.source(SCRIPT, data)], lambda: _draw(given))
+    return (folder / "shot.png").read_bytes() if folder else None
+
+
+def _draw(layout: str) -> dict:
+    """{"shot.png": bytes}, {} when the game can't draw it."""
+    exe = godot()
+    if not exe:
+        return {}
+    with tempfile.TemporaryDirectory() as folder:
+        places = Path(folder) / "layout.json"
+        out = Path(folder) / "shot.png"
+        places.write_text(layout, encoding="utf-8")
+        try:
+            hidden_game.run(exe, ["--script", SCRIPT, "--", out, places, newest_save()], timeout=60)
+        except (OSError, subprocess.SubprocessError):
+            return {}
+        return {out.name: out.read_bytes()} if out.is_file() else {}
 
 
 def file(path: str):

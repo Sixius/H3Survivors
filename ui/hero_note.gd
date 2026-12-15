@@ -1,12 +1,11 @@
 class_name HeroNote
 extends Control
-## A small framed box of text floating above the Hero's head for a while, then
-## fading: a place's short word that needs no window ("No creatures to
+## A short outlined text, with no box behind it, floating above the Hero's head
+## for a while, then fading: a place's short word that needs no window ("No creatures to
 ## upgrade"). One at a time: a new note takes the place of the last. Its timing
 ## is feel.json's hero_note. Lives on the run's UI layer and follows the Hero.
 
 var _hero: Node2D
-var _window := HommWindow.new()
 var _label := Label.new()
 var _shown_at := -INF
 var _rules: Dictionary = {}
@@ -16,10 +15,9 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	visible = false
 	_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_window.add_content(_label)
-	_window.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_label.theme_type_variation = &"HommOutlinedLabel"
 	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_window)
+	add_child(_label)
 
 
 ## The Hero to float over, and feel.json's timing.
@@ -31,7 +29,7 @@ func setup(hero: Node2D) -> void:
 ## Shows text over the Hero's head.
 func show_text(text: String) -> void:
 	_label.text = UIText.t(text)
-	_window.reset_size()
+	_label.reset_size()
 	_shown_at = GameClock.now()
 	modulate.a = 1.0
 	visible = true
@@ -60,5 +58,5 @@ func _follow() -> void:
 	var layer := get_canvas_layer_node()
 	if layer != null:
 		on_screen = layer.get_final_transform().affine_inverse() * on_screen
-	var box := _window.get_combined_minimum_size()
+	var box := _label.get_combined_minimum_size()
 	position = on_screen - Vector2(box.x / 2.0, box.y + float(_rules.get("above", 70.0)))

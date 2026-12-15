@@ -8,6 +8,7 @@
 <div id="left">
   <input id="find" placeholder="Search" style="width:100%">
   <div class="listtools"><label><input type="checkbox" id="ingame" checked> Only spells in the game</label></div>
+  <div class="listtools" id="spellbar"></div>
   <div class="listtools"><button class="small" id="add">+ new</button><button class="small" id="copy">Copy</button><button class="small" id="del">Delete</button><span id="count"></span></div>
   <div id="list"></div>
 </div>
@@ -30,9 +31,13 @@
       <div class="opts">
         <label><input type="checkbox" id="mass"> Option: every-target spells at Advanced</label>
         <label><input type="checkbox" id="protect"> Option: protection on creatures</label>
-        <label>Level card <select id="level"></select></label>
+        <label>Level in the film <select id="level"></select></label>
+        <label>Spell Power <input type="range" id="power" min="0" max="30" value="5"> <b id="powerv">5</b></label>
       </div>
-      <div id="cards"></div>
+      <div class="pv">
+        <div id="cards"></div>
+        <div class="pv-side"><h4>The spell cast in the game</h4><div id="film"></div><div id="numbers"></div></div>
+      </div>
     </div>
   </div>
 </div>
@@ -40,6 +45,8 @@
 <script src="../common/page.js"></script>
 <script src="../common/notes.js"></script>
 <script src="../common/entries.js"></script>
+<script src="../common/spell_list.js"></script>
+<script src="../common/previews.js"></script>
 <script>
 const LEVELS = ['Basic', 'Advanced', 'Expert', 'Ultimate'];
 const D = () => Entries.D;
@@ -57,12 +64,41 @@ function levelTexts(s) {
 }
 function $(id) { return document.getElementById(id); }
 $('level').replaceChildren(...LEVELS.map((n, i) => Object.assign(document.createElement('option'), {value: i, textContent: n})));
+// The game's cards, its film of the spell at the picked level and Spell Power,
+// and charts of the numbers it worked out.
+const options = () => ({mass_spells_at: $('mass').checked ? 'advanced' : 'expert', protection_on_creatures: $('protect').checked});
+const titles = {card_all: 'The spell browser\'s card'};
+LEVELS.forEach((n, i) => { titles['card_' + (i + 1)] = n + ' card (level-up, spell book)'; });
+const numbers = stats => {
+  if (!stats) { $('numbers').replaceChildren(); return; }
+  const label = k => k.replace(/_/g, ' ');
+  const rows = Object.entries(stats.values).filter(([, v]) => v.some(x => x)).map(([k, v]) => ({name: label(k), values: v}));
+  rows.push({name: 'Spell Points', values: stats.mana_cost}, {name: 'seconds to fill', help: 'The film\'s Hero with only this spell', values: stats.fill_seconds});
+  $('numbers').replaceChildren(...(stats.damage_by_power.length ? [Previews.power(stats.damage_by_power, Number($('power').value))] : []),
+    Previews.levels('Every value by level, as the game works it out', rows));
+};
+let gameCards = null, film = null;
+function preview(s, drawn) {
+  if (!film) {
+    gameCards = Previews.cards({titles, fallback: () => lastDrawn()});
+    film = Previews.film({got: numbers});
+    $('cards').replaceChildren(gameCards.node);
+    $('film').replaceChildren(film.node);
+  }
+  lastDrawn = drawn;
+  gameCards.ask('spell', s, options());
+  film.ask(s, options(), Math.min(Number($('level').value) + 1, s.max_level || 3), Number($('power').value));
+}
+let lastDrawn = () => [];
+const spellBar = SpellList.bar($('spellbar'), () => Entries.list());
 Entries.init({
   tool: 'spells',
+  preview,
   notes: {kind: 'spell', label: 'Change notes'},
   icon: s => 'art/spell/' + s.id + '.png',
   tag: s => `${s.school || ''} ${s.spell_level ?? ''}`,
   inGame: s => s.status === 'enabled',
+  pick: spells => spellBar.pick(spells.map(s => ({school: s.school, level: s.spell_level, name: s.name, entry: s}))).map(s => s.entry),
   sub: s => `${s.id} · ${s.status} · level ${s.spell_level} · ${s.school} · mana_cost ${s.mana_cost} in the file, ${mana(s)} in the game (× ${D().cost_mult})`,
   blank: id => ({name: id.replace(/_/g, ' '), status: 'unbuilt'}),
   texts: s => {
@@ -82,15 +118,16 @@ Entries.init({
     const icon = 'art/spell/' + s.id + '.png';
     if (s.name_only) return [{title: 'The card', node: Entries.card(s.name, icon, [])}];
     const texts = levelTexts(s), desc = side(s).description || '';
-    const ref = [`Level ${s.spell_level}, ${school}`, fmt(T('Mana cost: %d'), mana(s))];
+    const ref = [`Level ${s.spell_level}, ${school}`, fmt(T('Spell Points: %d'), mana(s))];
     let shown = texts;
     if (s.status !== 'enabled') { shown = D().heroes3[s.id] || []; if (shown.length) ref.push(T('In Heroes III:')); }
     if (!shown.length) ref.push(desc);
     else shown.slice(0, s.status === 'enabled' ? 4 : 3).forEach((t, i) => ref.push(`${LEVELS[i]}: ${t}`));
     const level = Number($('level').value);
     return [{title: 'The spell browser\'s card', node: Entries.card(s.name, icon, ref, true)},
-      {title: 'The card of one level (level-up, spell book)', node: Entries.card(s.name, icon, [`${LEVELS[level]}, ${school}`, texts[level] ?? desc, fmt(T('Mana cost: %d'), mana(s))])}];
+      {title: 'The card of one level (level-up, spell book)', node: Entries.card(s.name, icon, [`${LEVELS[level]}, ${school}`, texts[level] ?? desc, fmt(T('Spell Points: %d'), mana(s))])}];
   },
 });
-for (const id of ['mass', 'protect', 'level']) $(id).onchange = () => Form.changed();
+for (const id of ['mass', 'protect', 'level', 'power']) $(id).onchange = () => Form.changed();
+$('power').oninput = () => { $('powerv').textContent = $('power').value; };
 </script>

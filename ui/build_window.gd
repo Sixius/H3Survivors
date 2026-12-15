@@ -35,9 +35,14 @@ static var CANCEL: Rect2:
 	get: return WindowLayout.rect(LAYOUT, "cancel")
 static var STATUS: Rect2:
 	get: return WindowLayout.rect(LAYOUT, "status")
+## A built Grail building's Ultimate Prestige button, where Buy would be.
+static var PRESTIGE: Rect2:
+	get: return WindowLayout.rect(LAYOUT, "prestige")
 
 var ok_button: HommButton
 var cancel_button: HommButton
+## A built Grail building's Ultimate Prestige button (add_prestige); null otherwise.
+var prestige_button: HommButton
 ## What the window says, for tests.
 var state_text := ""
 ## What the description box says, with braces round the keywords that are
@@ -145,6 +150,21 @@ func _add_buttons(window: ArtWindow, done: bool, can_buy: bool, buy_hint: String
 	ok_button.set_enabled(can_buy)
 	ok_button.pressed.connect(_answer.bind(confirmed))
 	cancel_button.pressed.connect(_answer.bind(cancelled))
+
+
+## Ultimate Prestige's button in Buy's place, once the building is built: it
+## closes the window and runs action.
+func add_prestige(action: Callable) -> HommButton:
+	prestige_button = HommButton.new(UIText.t("Ultimate Prestige"),
+			UIText.t("Give up every unlock for a badge on the main menu, and no other reward"))
+	prestige_button.custom_minimum_size = PRESTIGE.size
+	prestige_button.position = PRESTIGE.position
+	prestige_button.size = PRESTIGE.size
+	cancel_button.get_parent().add_child(prestige_button)
+	prestige_button.pressed.connect(func() -> void:
+		_answer(cancelled)
+		action.call())
+	return prestige_button
 
 
 # Remembers who had the keyboard, and keeps it on Buy and Cancel.

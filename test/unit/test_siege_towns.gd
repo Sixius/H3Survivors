@@ -103,3 +103,57 @@ func test_every_shooter_is_cut_at_its_battlement() -> void:
 	for town in SiegeRules.towns():
 		for post: Dictionary in SiegeRules.read(town)["garrison"]["towers"]["posts"]:
 			assert_lt(float(post["cut"]), float(post["stand"][1]), "%s: cut above the feet" % town)
+
+
+func test_a_short_shooter_stands_higher_in_a_tower() -> void:
+	assert_eq(SiegeGarrison.own_raise(40.0, 80.0, 80.0), 0.0, "as tall as the garrison's")
+	assert_almost_eq(SiegeGarrison.own_raise(40.0, 60.0, 80.0), 10.0, 0.0001, "half of either body is hidden")
+	assert_almost_eq(SiegeGarrison.own_raise(40.0, 100.0, 80.0), -10.0, 0.0001, "a taller one stands lower")
+	assert_eq(SiegeGarrison.own_raise(40.0, 60.0, 0.0), 0.0, "no art to measure")
+
+
+func test_the_garrison_follows_the_difficultys_week_pace_and_heads() -> void:
+	var week := Calendar.week
+	var difficulty := Settings.difficulty
+	var garrison: SiegeGarrison = autofree(SiegeGarrison.new())
+	garrison.rules = SiegeRules.read(SiegeRules.towns()[0])["garrison"]
+	garrison.towns_share = 0.0
+	Calendar.week = 4
+	Settings.difficulty = "normal"
+	var normal := [garrison.full_size(), garrison.top_level(), garrison.paced_week()]
+	assert_eq(normal[2], Calendar.week, "Normal's pace is the Week itself")
+	Settings.difficulty = "impossible"
+	assert_gt(garrison.paced_week(), Calendar.week, "Impossible runs ahead")
+	assert_gt(garrison.top_level(), normal[1], "with higher creatures")
+	assert_gt(garrison.full_size(), normal[0], "and more of them, by its heads")
+	assert_lte(garrison.full_size(), int(garrison.rules["size_cap"]))
+	Settings.difficulty = "easy"
+	assert_eq(garrison.full_size(), normal[0], "never fewer than Normal's")
+	Calendar.week = week
+	Settings.difficulty = difficulty
+
+
+func test_medium_creatures_come_sooner_on_harder_difficulties() -> void:
+	var difficulty := Settings.difficulty
+	var garrison: SiegeGarrison = autofree(SiegeGarrison.new())
+	garrison.rules = {"medium": {"levels": [3, 5], "by_difficulty": {"impossible": 2.0}}}
+	Settings.difficulty = "impossible"
+	assert_eq(garrison._weight({"level": 2, "growth": 8}), 8.0, "low levels by growth alone")
+	assert_eq(garrison._weight({"level": 3, "growth": 8}), 16.0)
+	assert_eq(garrison._weight({"level": 5, "growth": 4}), 8.0)
+	assert_eq(garrison._weight({"level": 6, "growth": 2}), 2.0)
+	Settings.difficulty = "normal"
+	assert_eq(garrison._weight({"level": 3, "growth": 8}), 8.0, "as before where none is named")
+	Settings.difficulty = difficulty
+
+
+func test_a_bodys_middle_is_measured_without_its_staff() -> void:
+	var image := Image.create_empty(60, 60, false, Image.FORMAT_RGBA8)
+	image.fill_rect(Rect2i(30, 10, 10, 50), Color.WHITE)
+	image.fill_rect(Rect2i(40, 30, 20, 1), Color.WHITE)
+	var frames := SpriteFrames.new()
+	frames.add_animation("idle")
+	frames.add_frame("idle", ImageTexture.create_from_image(image))
+	frames.set_meta("anchors", {"idle": Vector2(20, 60)})
+	assert_almost_eq(AssetDB._measure_middle(frames, 0.0, 50.0), 15.0, 1.0, "the body, 15 px before the feet")
+	assert_eq(AssetDB._measure_middle(frames, 100.0, 200.0), 0.0, "nothing up there")

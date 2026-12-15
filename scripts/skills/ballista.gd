@@ -6,11 +6,11 @@ extends Node2D
 ## Points): waves of
 ## bolts by Artillery level (Basic two single bolts, Advanced one wave of three
 ## fanned out, Expert two such waves). Bolts fly straight and hit the first enemy
-## in their way; each may do double damage (double_damage_chance). As in HoMM3, its damage is 2 to 3 times the
+## in their way. As in HoMM3, its damage is 2 to 3 times the
 ## Hero's Attack + 1, and its own Attack plus the Hero's goes into the allies'
 ## formula. A war machine: it can't be hurt and isn't a creature.
 ## The Blacksmith's Ballista (WarMachines) rides along without Artillery too,
-## firing without_skill's smaller volley, with no double damage. A second one
+## firing without_skill's smaller volley. A second one
 ## (second, bought at the Weaponsmith) rides on the Hero's other side.
 ## Each wave plays HoMM3's shooting up, straight or down, and its bolts leave
 ## from the game's launch point at the shooting's climax frame, as in VCMI. It
@@ -42,6 +42,8 @@ const CROWD_TRIES := 48
 
 ## The Weaponsmith's second Ballista: present with two bought, on the other side.
 var second := false
+## The other Ballista, whose aim this one shies from (partner_apart); set by the run.
+var partner: Ballista
 
 var _hero: Hero
 var _rules: Dictionary = {}
@@ -63,7 +65,7 @@ var _wave_aim := "middle"
 ## Until when, on GameClock, it stands still after its last bolts left.
 var _still_until := 0.0
 ## Of {"node": AnimatedSprite2D, "way": Vector2 (unit), "left": pixels still to
-## fly, "double": bool}.
+## fly, "number", "struck"}.
 var _bolts: Array[Dictionary] = []
 var _idle_bolts: Array[AnimatedSprite2D] = []
 ## Whether it was there last frame, and whether it stood still then.
@@ -427,24 +429,40 @@ func _pace() -> float:
 
 
 # The enemy in range with the most enemies within group_radius of it; of
-# equals, the one with the most Hit Points. Null with none in range.
+# equals, the one with the most Hit Points. Null with none in range. With two
+# Ballistas, one within partner_apart.within of the other's aim counts only
+# partner_apart.share of its crowd, so they mostly shoot at different crowds.
 func _crowded() -> Creature:
 	var near := SpatialGrid.in_radius(position, float(_rules["range"]))
 	var reach := float(_rules.get("group_radius", 0.0))
+	var apart: Dictionary = _rules.get("partner_apart", {})
+	var aim: Creature = null
+	if partner != null and partner.is_present() and not apart.is_empty():
+		aim = partner.aimed_at()
 	var best: Creature = null
-	var most := -1
+	var most := -1.0
 	var step := maxi(ceili(near.size() / float(CROWD_TRIES)), 1)
 	for i in range(0, near.size(), step):
 		var creature: Creature = near[i]
-		var count := 0
+		var count := 0.0
 		if reach > 0.0:
 			for other: Creature in near:
 				if other.position.distance_squared_to(creature.position) <= reach * reach:
-					count += 1
+					count += 1.0
+		if aim != null and aim.position.distance_to(creature.position) <= float(apart["within"]):
+			count *= float(apart["share"])
 		if count > most or (count == most and creature.hp > best.hp):
 			best = creature
 			most = count
 	return best
+
+
+## The enemy this Ballista is shooting or about to shoot at, while alive; null otherwise.
+func aimed_at() -> Creature:
+	for creature: Creature in [_wave_target if _wave_pending else null, _target]:
+		if _alive(creature):
+			return creature
+	return null
 
 
 # A wave's shooting at the target, begun at start on GameClock, with one sound:
@@ -515,8 +533,7 @@ func _shoot(from: Vector2, way: Vector2) -> void:
 	node.visible = true
 	node.global_position = from
 	_aim_bolt(node, way)
-	var double := _chance("double") < _hero.stats.get_stat("double_damage_chance")
-	_bolts.append({"node": node, "way": way, "left": float(_rules["range"]), "double": double, "number": _fired,
+	_bolts.append({"node": node, "way": way, "left": float(_rules["range"]), "number": _fired,
 			"struck": []})
 
 
@@ -557,7 +574,7 @@ func _fly(delta: float) -> void:
 		if hit != null:
 			var low := int(_rules["damage_min"])
 			var roll := low + floori(_roll_of(bolt["number"]) * (int(_rules["damage_max"]) - low + 1))
-			var damage := damage_against(hit.defense_now(), roll) * (2.0 if bolt["double"] else 1.0)
+			var damage := damage_against(hit.defense_now(), roll)
 			DamageTally.add("ballista", hit, damage)
 			hit.take_damage(damage)
 			bolt["struck"].append(hit)
@@ -606,8 +623,3 @@ func _key() -> String:
 func _play(group: String) -> void:
 	if _sprite.sprite_frames != null and _sprite.sprite_frames.has_animation(group):
 		_sprite.play(group)
-
-
-# From 0 up to 1, from the run's seed without drawing on Rng.
-func _chance(key: String) -> float:
-	return posmod(hash([Rng.current_seed, _key(), _fired, key]), 1000000) / 1000000.0

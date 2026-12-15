@@ -307,9 +307,14 @@
         "leash": {"type": "number", "minimum": 0, "description": "Defenders come out after the Hero only while the Hero is this close to the castle's frame."},
         "wave_share": {"type": "number", "minimum": 0, "maximum": 1, "description": "The share of their size waves come at while the Hero is near."},
         "size": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "integer", "minimum": 0}, "description": "Full size: [in the first Week, more each Week, most]."},
-        "level_by_week": {"type": "array", "minItems": 1, "items": {"type": "integer", "minimum": 1, "maximum": 7}, "description": "The highest creature level in the garrison by the run's Week; the last holds after."},
+        "level_by_week": {"type": "array", "minItems": 1, "items": {"type": "integer", "minimum": 1, "maximum": 7}, "description": "The highest creature level in the garrison by the run's Week moved on at the difficulty's Week pace (balance.json spawner.week_pace); the last holds after."},
         "upgraded_per_week": {"type": "number", "minimum": 0, "description": "The chance a defender is upgraded grows this much each Week after the first."},
         "upgraded_most": {"type": "number", "minimum": 0, "maximum": 1},
+        "level_by_difficulty": {"type": "object", "additionalProperties": {"type": "integer", "minimum": 0, "maximum": 6}, "description": "Difficulty id -> creature levels added to the garrison's highest (up to 7); a difficulty left out adds none."},
+        "medium": {"type": "object", "required": ["levels", "by_difficulty"], "additionalProperties": false, "description": "Medium creatures come sooner on harder difficulties: how often they are drawn for the garrison, and how fast their dwellings send one, is this many times as much, the other levels that much less, so no more come in all.", "properties": {"levels": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "integer", "minimum": 1, "maximum": 7}, "description": "The lowest and highest medium creature level."}, "by_difficulty": {"type": "object", "additionalProperties": {"type": "number", "minimum": 0}, "description": "Difficulty id -> the multiplier; 1 for a difficulty left out."}}},
+        "upgraded_by_difficulty": {"type": "object", "additionalProperties": {"type": "number", "minimum": 0, "maximum": 1}, "description": "Difficulty id -> added to the chance a defender is upgraded; a difficulty left out adds none."},
+        "heads_power": {"type": "number", "minimum": 0, "description": "The garrison's size and its most grow by the difficulty's heads over Normal's (balance.json difficulties.<id>.heads) to this power, never shrinking below Normal's; 0 or left out: no growth by heads."},
+        "size_cap": {"type": "integer", "minimum": 1, "description": "The garrison's full size never goes past this, whatever the heads and Towns. Left out: no cap."},
         "by_towns": {
           "type": "object",
           "description": "What the siege gains with the Towns unlocked, in full once every Town that can be unlocked is (from none with one Town); it grows no further.",
@@ -370,7 +375,20 @@
             "interval": {"type": "number", "minimum": 0.1, "description": "Seconds between one tower's arrows."},
             "reach": {"type": "number", "minimum": 0},
             "speed": {"type": "number", "minimum": 1, "description": "The arrow's speed, in map pixels a second."},
-            "like": {"type": "string", "description": "A creature of the town whose damage an arrow does."}
+            "like": {"type": "string", "description": "A creature of the town whose damage an arrow does."},
+            "own": {
+              "type": "object",
+              "description": "Once the castle is taken, the Hero's own Town's tower shooter (its towers.shooter) stands in each tower while the Hero is near the castle, and shoots the nearest enemy in reach; it goes linger seconds after the Hero leaves. Left out: the towers stay empty.",
+              "required": ["near", "linger", "interval", "attack", "damage"],
+              "additionalProperties": false,
+              "properties": {
+                "near": {"type": "number", "minimum": 0, "description": "How close to the castle's frame the Hero brings the shooters (0: inside it)."},
+                "linger": {"type": "number", "minimum": 0, "description": "Seconds the shooters stay after the Hero has gone further."},
+                "interval": {"type": "number", "minimum": 0.1, "description": "Seconds between one tower's arrows."},
+                "attack": {"type": "number", "minimum": 0, "description": "The arrow's own Attack, added to the Hero's against the enemy's Defense, as a Ballista bolt's."},
+                "damage": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "integer", "minimum": 0}, "description": "The arrow's damage roll, from and to, times the Hero's Attack + 1, as a Ballista bolt's (WarMachines.shot_damage)."}
+              }
+            }
           }
         }
       }

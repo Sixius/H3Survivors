@@ -6,8 +6,6 @@ extends RefCounted
 ## every Town, and live under "growth" in balance.json.
 
 const BALANCE_PATH := "res://data/balance.json"
-## Fractions are shown with denominators up to this.
-const MAX_DENOMINATOR := 24
 
 static var _rules: Dictionary = {}
 
@@ -29,15 +27,7 @@ static func forget_rules() -> void:
 ## What one keep level adds to a tier (1 to 7) each Week.
 static func per_keep_level(tier: int) -> float:
 	var listed: Array = rules()["per_keep_level"]
-	return amount_of(listed[clampi(tier, 1, listed.size()) - 1])
-
-
-## A number, or a fraction written as "2/3".
-static func amount_of(value: Variant) -> float:
-	if value is String and "/" in value:
-		var parts := (value as String).split("/")
-		return parts[0].to_float() / maxf(parts[1].to_float(), 1.0)
-	return float(value)
+	return float(listed[clampi(tier, 1, listed.size()) - 1])
 
 
 ## Where a tier's weekly growth comes from, as {"id", "name", "amount"}: each keep
@@ -95,7 +85,7 @@ const GROWTH_HEADING := "Weekly growth of your creatures"
 const GROWTH_KEYWORDS := "{Weekly growth} of your creatures"
 
 
-## What a keep or horde building adds, as [creature name, "+2/3"] rows from tier 1
+## What a keep or horde building adds, as [creature name, "+0.67"] rows from tier 1
 ## up; one ["Every creature", "+50%"] row for a building with growth_percent;
 ## empty for any other building.
 static func building_rows(town_id: String, building_id: String) -> Array[Array]:
@@ -111,19 +101,21 @@ static func building_rows(town_id: String, building_id: String) -> Array[Array]:
 	return rows
 
 
-## What a part of a creature in growth rows means, from the first row with one,
-## a 1/n one if there is: "+1/3 means one more creature every 3 Weeks."; "" if
-## no row has a part.
-static func fraction_note(rows: Array[Array]) -> String:
-	var parts := PackedStringArray()
+## What a part of a creature in growth rows means, from the first row that adds
+## up to one creature in a whole number of Weeks: "+0.33 means one more creature
+## every 3 Weeks."; that parts add up when no row does; "" if no row has a part.
+static func part_note(rows: Array[Array]) -> String:
+	var has_part := false
 	for row: Array in rows:
-		var amount: String = row[1].trim_prefix("+")
-		if "/" in amount and " " not in amount and (parts.is_empty() or parts[0] != "1"):
-			parts = amount.split("/")
-	if parts.is_empty():
-		return ""
-	var count := UIText.t("one more creature") if parts[0] == "1" else UIText.t("%s more creatures") % parts[0]
-	return UIText.t("+%s/%s means %s every %s Weeks.") % [parts[0], parts[1], count, parts[1]]
+		var amount := (row[1] as String).trim_prefix("+").to_float()
+		if amount <= 0.0 or is_equal_approx(amount, roundf(amount)):
+			continue
+		has_part = true
+		var weeks := roundi(1.0 / amount)
+		# Against the amount as it is shown, so 0.33 counts as a third.
+		if weeks > 1 and text(1.0 / weeks) == text(amount):
+			return UIText.t("+%s means one more creature every %d Weeks.") % [text(amount), weeks]
+	return UIText.t("Parts add up over the Weeks until they make a whole creature.") if has_part else ""
 
 
 ## The name of the Town's base creature of a tier.
@@ -140,16 +132,6 @@ static func starting_stack(weekly_growth: float) -> float:
 	return maxf(weekly_growth, float(rules()["start_min"]))
 
 
-## "2", "2/3" or "1 1/3"; a decimal when no small fraction fits.
+## "2", "0.67" or "1.33": a decimal of at most two places, never a fraction.
 static func text(amount: float) -> String:
-	for denominator in range(1, MAX_DENOMINATOR + 1):
-		var numerator := roundi(amount * denominator)
-		if absf(amount * denominator - numerator) > 0.0001:
-			continue
-		if denominator == 1:
-			return str(numerator)
-		@warning_ignore("integer_division")
-		var whole := numerator / denominator
-		var part := "%d/%d" % [numerator % denominator, denominator]
-		return part if whole == 0 else "%d %s" % [whole, part]
-	return String.num(amount, 2)
+	return String.num(snappedf(amount, 0.01), 2).trim_suffix(".0")

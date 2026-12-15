@@ -11,13 +11,22 @@ signal closed
 const STATISTICS := preload("res://ui/statistics.gd")
 const CREATURES_PATH := "res://data/creatures_h3.json"
 ## Rows the Damage dealt table shows before it scrolls.
-const DAMAGE_ROWS := 6
+const DAMAGE_ROWS := 8
+## Rows it keeps at the least when the window would be taller than its room.
+const DAMAGE_ROWS_LEAST := 3
+## What the window leaves free of the height it has, above and below it together.
+const SCREEN_MARGIN := 48.0
 ## Bar colours in the damage table: the Hero's creatures, spells, the rest.
 const CREATURE_BAR := Color(0.85, 0.68, 0.28)
 const SPELL_BAR := Color(0.38, 0.55, 0.95)
 const OTHER_BAR := Color(0.6, 0.6, 0.6)
 ## The excess damage beside a row's damage, dimmer than it.
 const EXCESS_TINT := Color(0.75, 0.75, 0.75)
+## Bar colours in the Damage taken table: damage taken, Hit Points healed.
+const TAKEN_BAR := Color(0.8, 0.3, 0.25)
+const HEALED_BAR := Color(0.35, 0.75, 0.35)
+## The Damage taken table's names for how a creature's hits came (HurtTally.HOWS).
+const HOW_NAMES := {"contact": "Blows", "shot": "Shots", "collision": "Pressing", "ability": "Abilities"}
 
 ## The tick or cross in front of the Tavern's goal: the Town Hall's marks.
 const GOAL_MARKS := {true: "ui/town/mark_built", false: "ui/town/mark_locked"}
@@ -29,7 +38,8 @@ const RETREAT_TITLE := "Tactical Retreat"
 ## mines_captured, mine_bonus: {resource: amount}, mines_held: {resource: {mines, share,
 ## found}}, scrolls_read, won_over, raised, grail: "kept", "lost" or "", goal: {name,
 ## text, mode, met, won, mult, gold, progress, count} or {} (the Tavern's), damage: {source: damage}
-## (DamageTally's totals), excess_damage: {source: damage} (DamageTally's excess), secondary_hero: the Secondary Hero's id or ""}
+## (DamageTally's totals), excess_damage: {source: damage} (DamageTally's excess), secondary_hero: the Secondary Hero's id or "",
+## damage_taken: HurtTally's taken, healed: HurtTally's healed (runs kept before them have neither)}
 var stats: Dictionary = {}
 ## Looking back at a past run (the High Scores' Recent Runs): only Statistics and
 ## Back, and Escape closes it. Set before adding it.
@@ -63,7 +73,7 @@ func _ready() -> void:
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", UIKit.size("separation") * 2)
 	top.add_child(_results_panel())
-	var damage := damage_table()
+	var damage := damage_tabs()
 	if damage != null:
 		top.add_child(damage)
 	window.add_content(top)
@@ -73,7 +83,44 @@ func _ready() -> void:
 	_add_resources(window)
 	window.add_content(_button_row())
 	_link_buttons()
+	if damage != null:
+		_fit_pages(window, top, damage)
 	(back_button if review else _new_game).grab_focus()
+
+
+# Fits each damage page in turn, then keeps the place for the tallest and
+# widest, so switching tabs leaves the window as it is.
+func _fit_pages(window: Control, top: Control, damage: Control) -> void:
+	var pages: Array = damage.get_meta("pages", [])
+	if pages.is_empty():
+		_fit_height(window, top, damage)
+		return
+	var most := Vector2.ZERO
+	for page: Control in pages:
+		for other: Control in pages:
+			other.visible = other == page
+		_fit_height(window, top, page)
+		most = most.max(page.get_combined_minimum_size())
+	for page: Control in pages:
+		page.visible = page == pages[0]
+		page.custom_minimum_size = most
+
+
+# Keeps the window within the screen (above the HUD's bar in a run): the damage
+# table gives up the height that is too much, in whole rows, and scrolls.
+func _fit_height(window: Control, top: Control, damage: Control) -> void:
+	var room := get_viewport_rect().size.y - SCREEN_MARGIN - (0.0 if review else float(UIKit.size("hud_bar_height")))
+	var over := window.get_combined_minimum_size().y - room
+	if over <= 0.0:
+		return
+	var scroll: ScrollContainer = damage.find_child("Scroll", true, false)
+	# What the table may be: the top row's height less the excess.
+	var spare := damage.get_combined_minimum_size().y - (top.get_combined_minimum_size().y - over)
+	var gap := UIKit.size("separation")
+	var row := gap * 4
+	var rows := maxi(floori((scroll.get_combined_minimum_size().y - spare + gap) / row), DAMAGE_ROWS_LEAST)
+	scroll.custom_minimum_size.y = rows * row - gap
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_ALWAYS
 
 
 # How the run went: a name and what it came to on each row.
@@ -99,10 +146,11 @@ func _results_panel() -> PanelContainer:
 	# The difficulty the run was played on, "Impossible+3" and all.
 	if str(stats.get("difficulty", "")) != "":
 		_add_row(table, "Difficulty", str(stats["difficulty"]))
+	# A run read back from a file has its whole numbers as 60.0.
 	for row: Array in rows:
-		_add_row(table, row[0], str(stats.get(row[1], 0)))
+		_add_row(table, row[0], str(int(stats.get(row[1], 0))))
 	# Mines held, and what they added to the run's resources.
-	_add_row(table, UIText.t("Mines captured"), str(stats.get("mines_captured", 0)))
+	_add_row(table, UIText.t("Mines captured"), str(int(stats.get("mines_captured", 0))))
 	# A Grail dug up: taken home on Victory, lost on Defeat.
 	if stats.get("grail", "") != "":
 		var town_id: String = HeroData.find(str(stats.get("hero", ""))).get("town", "")
@@ -232,7 +280,7 @@ func _mark_goal(table: GridContainer, met: bool) -> void:
 	cell.add_child(value)
 
 
-## How the mines held added to the run's resources, one line per resource:
+## How the mines held added to the run's resources, two resources a line:
 ## "Ore  40 found + 20% from 2 mines = 48". Null when no mine was held.
 func mine_bonus_table() -> PanelContainer:
 	var held: Dictionary = stats.get("mines_held", {})
@@ -240,13 +288,14 @@ func mine_bonus_table() -> PanelContainer:
 		return null
 	var bonus: Dictionary = stats.get("mine_bonus", {})
 	var table := GridContainer.new()
-	table.columns = 2
+	table.columns = 4
 	table.add_theme_constant_override("h_separation", UIKit.size("separation") * 4)
 	var title := Label.new()
 	title.text = UIText.t("Mine bonus")
 	title.theme_type_variation = &"HommHeading"
 	table.add_child(title)
-	table.add_child(Control.new())
+	for i in table.columns - 1:
+		table.add_child(Control.new())
 	for resource: String in held:
 		var row: Dictionary = held[resource]
 		var label := Label.new()
@@ -264,6 +313,242 @@ func mine_bonus_table() -> PanelContainer:
 	panel.theme_type_variation = &"HommPanel"
 	panel.add_child(table)
 	return panel
+
+
+## The Damage dealt and Damage taken tables, with a tab for each above them
+## when both have something to show (the "pages" meta lists them then). Null
+## when neither does.
+func damage_tabs() -> Control:
+	var pages: Array[Control] = []
+	var titles: Array[String] = []
+	for page: Array in [[damage_table(), UIText.t("Damage dealt")], [taken_table(), UIText.t("Damage taken")]]:
+		if page[0] != null:
+			pages.append(page[0])
+			titles.append(page[1])
+	if pages.size() < 2:
+		return null if pages.is_empty() else pages[0]
+	var column := VBoxContainer.new()
+	var row := HBoxContainer.new()
+	column.add_child(row)
+	var group := ButtonGroup.new()
+	for i in pages.size():
+		# The tab says what the page is: its own title goes.
+		(pages[i].find_child("Title", true, false) as Control).visible = false
+		var tab := HommButton.new(titles[i])
+		tab.name = "Tab%d" % i
+		tab.toggle_mode = true
+		tab.button_group = group
+		tab.focus_mode = Control.FOCUS_NONE
+		tab.set_pressed_no_signal(i == 0)
+		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tab.pressed.connect(func() -> void:
+			for page: Control in pages:
+				page.visible = page == pages[i])
+		row.add_child(tab)
+		pages[i].size_flags_vertical = Control.SIZE_EXPAND_FILL
+		column.add_child(pages[i])
+	column.set_meta("pages", pages)
+	return column
+
+
+## Damage the Hero took, one row per enemy creature (or the moat, mines and the
+## like), most first: picture, name (its blows, shots and the rest as a
+## tooltip), a bar for its share, the damage, its share, its hits and what was blocked
+## (HurtTally's blocked and prevented together); a Total row; then the Hit Points healed, one row per
+## source. Scrolls past DAMAGE_ROWS rows. Null when nothing was taken, stopped
+## or healed.
+func taken_table() -> PanelContainer:
+	var rows: Dictionary = stats.get("damage_taken", {})
+	var healed: Dictionary = stats.get("healed", {})
+	var sums := {"taken": 0.0, "blocked": 0.0, "prevented": 0.0, "hits": 0.0}
+	for source: String in rows:
+		for key: String in sums:
+			sums[key] += float(rows[source].get(key, 0.0))
+	var healed_total := 0.0
+	for source: String in healed:
+		healed_total += float(healed[source])
+	if sums["taken"] + sums["blocked"] + sums["prevented"] + healed_total <= 0.0:
+		return null
+	var sources := rows.keys()
+	sources.sort_custom(func(a: String, b: String) -> bool:
+		var first := [float(rows[a]["taken"]), float(rows[a]["blocked"]) + float(rows[a]["prevented"])]
+		var second := [float(rows[b]["taken"]), float(rows[b]["blocked"]) + float(rows[b]["prevented"])]
+		return first[0] > second[0] or (first[0] == second[0] and first[1] > second[1]))
+	var table := GridContainer.new()
+	table.columns = 7
+	table.add_theme_constant_override("h_separation", UIKit.size("separation"))
+	table.add_theme_constant_override("v_separation", UIKit.size("separation"))
+	var row_height := UIKit.size("separation") * 3
+	var count := 0
+	if not sources.is_empty():
+		_taken_heading(table, row_height, ["", UIText.t("Taken"), "", UIText.t("Hits"), UIText.t("Blocked")], ["", "", "",
+				UIText.t("Blows, shots and the like that took Hit Points; enemies pressing on the Hero are not counted"),
+				UIText.t("Damage the Hero did not take: cut by Defense, Armorer, artifacts and spells, or whole hits stopped by Resistance, Shield, Air Shield or the Sanctuary. Right-click a number to see by what")])
+		var all_by := {"blocked_by": {}, "prevented_by": {}}
+		for source: String in sources:
+			var row: Dictionary = rows[source]
+			var name_label := _taken_row(table, row_height, source, float(row["taken"]), float(sums["taken"]),
+					TAKEN_BAR, [int(row.get("hits", 0)), roundi(float(row["blocked"]) + float(row["prevented"]))])
+			_attach_causes(table, name_label.text, row)
+			for key: String in all_by:
+				for cause: String in row.get(key, {}):
+					all_by[key][cause] = float(all_by[key].get(cause, 0.0)) + float(row[key][cause])
+			var hows: Array[String] = []
+			for how: String in HOW_NAMES:
+				if roundi(float(row.get(how, 0.0))) > 0:
+					hows.append("%s %d" % [UIText.t(HOW_NAMES[how]), roundi(float(row[how]))])
+			if hows.size() > 1:
+				name_label.tooltip_text = ", ".join(hows)
+				name_label.mouse_filter = Control.MOUSE_FILTER_PASS
+		_taken_row(table, row_height, "", sums["taken"], 0.0, TAKEN_BAR,
+				[roundi(float(sums["hits"])), roundi(float(sums["blocked"]) + float(sums["prevented"]))], UIText.t("Total"))
+		_attach_causes(table, UIText.t("Total"), all_by)
+		count += sources.size() + 2
+	if healed_total > 0.0:
+		_taken_heading(table, row_height, [UIText.t("Healed"), "", "", "", ""], [])
+		var heals := healed.keys()
+		heals.sort_custom(func(a: String, b: String) -> bool: return float(healed[a]) > float(healed[b]))
+		for source: String in heals:
+			_taken_row(table, row_height, source, float(healed[source]), healed_total, HEALED_BAR, [])
+		count += heals.size() + 1
+	var title := Label.new()
+	title.name = "Title"
+	title.text = UIText.t("Damage taken")
+	title.theme_type_variation = &"HommHeading"
+	var scroll := ScrollContainer.new()
+	scroll.name = "Scroll"
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	if count > DAMAGE_ROWS:
+		scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_ALWAYS
+		scroll.custom_minimum_size.y = DAMAGE_ROWS * row_height + (DAMAGE_ROWS - 1) * UIKit.size("separation")
+	scroll.add_child(table)
+	var column := VBoxContainer.new()
+	column.add_child(title)
+	column.add_child(scroll)
+	var panel := PanelContainer.new()
+	panel.theme_type_variation = &"HommPanel"
+	panel.add_child(column)
+	return panel
+
+
+# Right-clicking the last row's Blocked number shows by what (causes_card),
+# what was blocked and what was prevented together. row: a HurtTally.taken row,
+# or {blocked_by, prevented_by}.
+func _attach_causes(table: GridContainer, shown: String, row: Dictionary) -> void:
+	var by := {}
+	for key: String in ["blocked_by", "prevented_by"]:
+		for cause: String in row.get(key, {}):
+			by[cause] = float(by.get(cause, 0.0)) + float(row[key][cause])
+	if by.is_empty():
+		return
+	var label: Label = table.get_child(table.get_child_count() - 1)
+	InfoPopup.attach(label, func() -> Control: return causes_card(UIText.t("Blocked: %s") % shown, by))
+
+
+## A card of what blocked damage: one row per cause, most first, with its
+## damage and share. by: cause -> damage (HurtTally's blocked_by and
+## prevented_by, alone or together).
+static func causes_card(title: String, by: Dictionary) -> HommWindow:
+	var whole := 0.0
+	for cause: String in by:
+		whole += float(by[cause])
+	var causes := by.keys()
+	causes.sort_custom(func(a: String, b: String) -> bool: return float(by[a]) > float(by[b]))
+	var lines: Array = []
+	for cause: String in causes:
+		if roundi(float(by[cause])) <= 0:
+			continue
+		lines.append([cause_name(cause), "%d  (%d%%)" % [roundi(float(by[cause])), roundi(float(by[cause]) / whole * 100.0)]])
+	return InfoCards.card(title, null, lines)
+
+
+## What blocked or prevented damage, by name: a skill's, spell's or map place's,
+## "Defense", "Artifacts" and the like.
+static func cause_name(cause: String) -> String:
+	if cause.begins_with("skill_"):
+		var id := cause.trim_prefix("skill_")
+		return String(SkillManager.find(id).get("name", id.capitalize()))
+	if cause.begins_with("spell_"):
+		var id := cause.trim_prefix("spell_")
+		return String(SpellData.find(id).get("name", id.capitalize()))
+	if cause.begins_with("map_object/"):
+		var id := cause.get_slice("/", 1)
+		return String(MapObjectManager.find(id).get("name", id.capitalize()))
+	if cause.begins_with("effect_"):
+		return cause.trim_prefix("effect_").capitalize()
+	if cause.begins_with("town_building"):
+		return UIText.t("Town buildings")
+	var names := {"defense": UIText.t("Defense"),
+			"artifacts": UIText.t("Artifacts"), "specialty": UIText.t("Specialty"),
+			"secondary_specialty": UIText.t("Secondary Hero's specialty"), "war_machine": UIText.t("War machines"),
+			"rebirth": UIText.t("Rebirth"), "other": UIText.t("Other")}
+	return String(names.get(cause, cause.capitalize()))
+
+
+# A row of headings in the Damage taken table, as tall as its other rows: the
+# name's column, then the numbers' (hints: their tooltips, "" for none).
+func _taken_heading(table: GridContainer, row_height: float, headings: Array, hints: Array) -> void:
+	var spacer := Control.new()
+	spacer.custom_minimum_size = Vector2(row_height, row_height)
+	table.add_child(spacer)
+	for i in headings.size():
+		var label := Label.new()
+		label.text = headings[i]
+		label.theme_type_variation = &"HommHeading"
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if i > 0 else HORIZONTAL_ALIGNMENT_LEFT
+		label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+		if i < hints.size() and not str(hints[i]).is_empty():
+			label.tooltip_text = hints[i]
+			label.mouse_filter = Control.MOUSE_FILTER_PASS
+		table.add_child(label)
+		# The bar's column sits between the name and the numbers.
+		if i == 0:
+			table.add_child(Control.new())
+
+
+# One row of the Damage taken table: picture, name, a bar for amount's share of
+# whole (none when whole is 0), the amount, its share, then the numbers in more
+# (blanks for none). shown: the name in place of the source's. Returns the
+# name's label.
+func _taken_row(table: GridContainer, row_height: float, source: String, amount: float, whole: float,
+		color: Color, more: Array, shown := "") -> Label:
+	var picture := TextureRect.new()
+	picture.custom_minimum_size = Vector2(row_height, row_height)
+	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	var art := source_art(source)
+	if not art.is_empty() and AssetDB.has_texture(art):
+		picture.texture = AssetDB.get_texture(art)
+	table.add_child(picture)
+	var name_label := Label.new()
+	name_label.text = shown if not shown.is_empty() else source_name(source)
+	name_label.theme_type_variation = &"HommHeading"
+	table.add_child(name_label)
+	var card := source_card(source)
+	if card.is_valid():
+		InfoPopup.attach(picture, card)
+	var track := Control.new()
+	track.custom_minimum_size = Vector2(UIKit.size("separation") * 12, row_height)
+	if whole > 0.0:
+		var bar := ColorRect.new()
+		bar.color = color
+		bar.anchor_top = 0.25
+		bar.anchor_bottom = 0.75
+		bar.anchor_right = maxf(amount / whole, 0.01)
+		track.add_child(bar)
+	table.add_child(track)
+	var numbers := [str(roundi(amount)), "%d%%" % roundi(amount / whole * 100.0) if whole > 0.0 else ""]
+	for number: int in more:
+		numbers.append(str(number) if number > 0 else "")
+	while numbers.size() < table.columns - 3:
+		numbers.append("")
+	for text: String in numbers:
+		var label := Label.new()
+		label.text = text
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		table.add_child(label)
+	return name_label
 
 
 ## Damage dealt to enemies, one row per creature of the Hero's (its upgrade on
@@ -287,6 +572,7 @@ func damage_table() -> PanelContainer:
 	table.add_theme_constant_override("h_separation", UIKit.size("separation"))
 	table.add_theme_constant_override("v_separation", UIKit.size("separation"))
 	var title := Label.new()
+	title.name = "Title"
 	title.text = UIText.t("Damage dealt")
 	title.theme_type_variation = &"HommHeading"
 	var row_height := UIKit.size("separation") * 3
@@ -415,7 +701,8 @@ static func plain_form(creature_id: String) -> String:
 	return creature_id
 
 
-## A damage source's name: the spell's or creature's, or "Ballista".
+## A damage source's name: the spell's or creature's, or "Ballista"; also the
+## Damage taken table's sources ("Moat", "First Aid").
 static func source_name(source: String) -> String:
 	var id := source.get_slice("/", 1)
 	if source.begins_with("spell/"):
@@ -447,6 +734,9 @@ static func source_art(source: String) -> String:
 		return "spell/" + id
 	if source.begins_with("creature/"):
 		return "ui/creature_small/" + id
+	# Ultimate First Aid's mended wounds and Necromancy's healing, in the Damage taken table.
+	if source in ["first_aid", "necromancy"]:
+		return "skill/" + source
 	return ""
 
 

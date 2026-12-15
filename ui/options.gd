@@ -12,31 +12,35 @@ signal closed
 signal restart_requested
 signal main_menu_requested
 signal quit_requested
+## The main menu's Options: take a finished playtest's progress (PlaytestHandover).
+signal playtest_progress_requested(playtest: String)
 
 const CREDITS := preload("res://ui/credits.gd")
 const SPELL_BROWSER := preload("res://ui/spell_browser.gd")
 const SKILL_BROWSER := preload("res://ui/skill_browser.gd")
 ## HoMM3's System Options: its buttons, boxes and two-box row are taken from it.
 const ART := "ui/system_options"
-## The game's dialog frame around VCMI's 600 by 480; INSIDE is where that starts,
-## and the positions below are from there, as in VCMI's settings files.
-const SIZE := Vector2(640, 520)
+## The game's dialog frame around VCMI's 600 wide settings window, made taller
+## so the longest tab fits; INSIDE is where that starts, and the positions below
+## are from there, as in VCMI's settings files.
+const SIZE := Vector2(640, 564)
 const INSIDE := Vector2(20, 20)
 const TAB := Rect2(10, 6, 142, 36)
 const TAB_STEP := 146.0
 ## VCMI's lines: under the tabs, between the columns, and over the buttons.
 const LINE_TABS := Rect2(10, 45, 580, 2)
-const LINE_COLUMNS := Rect2(370, 50, 2, 420)
-const LINE_BUTTONS := Rect2(375, 289, 220, 2)
+const LINE_COLUMNS := Rect2(370, 50, 2, 464)
+const LINE_BUTTONS := Rect2(375, 333, 220, 2)
 ## The tabs, their rows and every setting's words, and which settings are
 ## shown, hidden, disabled or deleted, come from data/options.json (OptionsData).
 ## Options that belong to a part of Ultimate (docs/ULTIMATE-PLAN.md), with the
 ## unlock that part needs: hidden until then, so nothing tells of it early.
-const ULTIMATE_OPTIONS := {"town_portal_cancel": "spells"}
+const ULTIMATE_OPTIONS := {"town_portal_cancel": "spells", "ultimate_procs_recoloured": "skills",
+		"ultimate_procs_stacked": "skills"}
 ## How a disabled setting is drawn: faded.
 const DISABLED_LOOK := Color(1, 1, 1, 0.45)
 ## The game's version (project.godot's config/version), under the settings column.
-const VERSION_LINE := Rect2(10, 446, 355, 20)
+const VERSION_LINE := Rect2(10, 490, 355, 20)
 ## The settings column, as VCMI's: titles and boxes at the left, words after the box.
 const LEFT := 10.0
 const TOP := 55.0
@@ -46,29 +50,31 @@ const ROW_STEP := 30.0
 const ROW_WIDTH := 355.0
 const LABEL_LEFT := 45.0
 const LABEL_SIZE := Vector2(310, 24)
-const CHOICE_TITLE := Vector2(195, 18)
+## A choice is one row: its title at the left, the two boxes at the column's right end.
+const CHOICE_TITLE := Vector2(155, 37)
+const CHOICE_LEFT := 170.0
 const CHOICE_BOX := Vector2(97, 37)
 const CHOICE_STEP := 98.0
-const CHOICE_HEIGHT := 66.0
+const CHOICE_HEIGHT := 40.0
 ## On the art: an empty box, and the painted two-box row.
 const BOX := Rect2(247, 55, 32, 24)
 const TWO_BOXES := Rect2i(25, 273, 195, 37)
-## The right column: the volumes, then the buttons where VCMI puts them.
+## The right column: the volumes, then the buttons along the bottom.
 const RIGHT := 380.0
 const VOLUMES := {
 	"master_volume": ["Overall volume", 78.0],
-	"music_volume": ["Music volume", 136.0],
-	"effects_volume": ["Effects volume", 194.0],
+	"music_volume": ["Music volume", 150.0],
+	"effects_volume": ["Effects volume", 222.0],
 }
 ## The Mute switch under the volumes, on every tab: ticked, everything is silent.
-const SOUND_TOP := 258.0
+const SOUND_TOP := 294.0
 const SOUND_WIDTH := 210.0
 const VOLUME_SIZE := Vector2(190, 36)
 const VOLUME_TITLE := 18.0
 const BUTTON := Vector2(100, 46)
 ## The six places, from the top left; and where each painted button is on the art.
-const SLOTS: Array[Vector2] = [Vector2(380, 306), Vector2(490, 306), Vector2(380, 364),
-		Vector2(490, 364), Vector2(380, 422), Vector2(490, 422)]
+const SLOTS: Array[Vector2] = [Vector2(380, 350), Vector2(490, 350), Vector2(380, 408),
+		Vector2(490, 408), Vector2(380, 466), Vector2(490, 466)]
 const ART_RESTART := Vector2(246, 357)
 const ART_MAIN_MENU := Vector2(357, 357)
 const ART_QUIT := Vector2(246, 415)
@@ -91,6 +97,7 @@ const RESET_DONE := "All progress is reset. New Game will ask you to choose a st
 ## The Ultimate Prestige (docs/ULTIMATE-PLAN.md), once it is unlocked: asked
 ## twice as Reset Progress is, then told.
 const PRESTIGE := "prestige"
+const PLAYTEST_PROGRESS := "playtest_progress"
 const PRESTIGE_QUESTIONS: Array[String] = [
 	"Take the Ultimate Prestige? You give up everything you have unlocked: your Towns' buildings and resources, " +
 			"the Towns and Heroes unlocked, Grails, artifacts, research and all of Ultimate. " +
@@ -253,6 +260,16 @@ func _build_tabs() -> void:
 		i += 1
 
 
+## How far down a tab's rows reach, from the top of the window's inside; they
+## must end above VERSION_LINE.
+func page_bottom(tab: String) -> float:
+	var bottom := 0.0
+	for child: Node in _pages[tab].get_children():
+		if child is Control:
+			bottom = maxf(bottom, (child as Control).position.y + (child as Control).size.y)
+	return bottom
+
+
 ## Whether a setting is drawn: shown or disabled in data/options.json, and an
 ## option of Ultimate's only once what it is about is unlocked.
 func is_drawn(id: String) -> bool:
@@ -400,16 +417,15 @@ func _row_spot(page: Control, at: Vector2, width: float, hint: String, action: C
 	return spot
 
 
-# A choice setting: its title over the art's two boxes, a word in each.
+# A choice setting: its title, then the art's two boxes with a word in each.
 func _choice(page: Control, y: float, setting: String) -> void:
 	var parts: Array = [_label(page, Rect2(Vector2(LEFT, y), CHOICE_TITLE), _title(setting))]
-	var boxes_y := y + CHOICE_TITLE.y + 2.0
-	parts.append(_art(TWO_BOXES, Vector2(LEFT, boxes_y), page))
+	parts.append(_art(TWO_BOXES, Vector2(CHOICE_LEFT, y), page))
 	var spots: Array[ChoiceIcon] = []
 	var j := 0
 	# The art has two boxes.
 	for option: Dictionary in _choices(setting).slice(0, 2):
-		var at := Rect2(Vector2(LEFT + j * CHOICE_STEP, boxes_y), CHOICE_BOX)
+		var at := Rect2(Vector2(CHOICE_LEFT + j * CHOICE_STEP, y), CHOICE_BOX)
 		var word := _label(page, at, String(option["word"]), &"HommOutlinedLabel")
 		word.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		var spot := ChoiceIcon.new(null, CHOICE_BOX, String(option["hint"]))
@@ -469,7 +485,8 @@ func _build_run_buttons() -> void:
 
 
 # On the main menu: Spells, Skills, Reset Progress, Ultimate Prestige once
-# unlocked, Credits and Back.
+# unlocked, Credits and Back; while a finished playtest's progress can be taken,
+# its button in Ultimate Prestige's place, or Credits' when that is taken.
 func _build_menu_buttons() -> void:
 	_button("spells", "Spells", UIText.t("Every spell"), SLOTS[0], _show_browser.bind(SPELL_BROWSER))
 	_button("skills", "Skills", UIText.t("Every secondary skill"), SLOTS[1], _show_browser.bind(SKILL_BROWSER))
@@ -478,7 +495,14 @@ func _build_menu_buttons() -> void:
 	if Ultimate.is_unlocked(PRESTIGE):
 		_button(PRESTIGE, "Ultimate\nPrestige", UIText.t("Give up every unlock for a badge on the main menu, and no other reward"), SLOTS[3],
 				ask_prestige)
-	_button("credits", "Credits", UIText.t("Who made this"), SLOTS[4], _show_credits)
+	var playtest := PlaytestHandover.progress_to_take()
+	if not playtest.is_empty():
+		_button(PLAYTEST_PROGRESS, "Playtest\nProgress", UIText.t("Go on with your progress and settings from the playtest, which is over"),
+				SLOTS[4] if buttons.has(PRESTIGE) else SLOTS[3], func() -> void:
+					closed.emit()
+					playtest_progress_requested.emit(playtest))
+	if not buttons.has(PLAYTEST_PROGRESS) or not buttons.has(PRESTIGE):
+		_button("credits", "Credits", UIText.t("Who made this"), SLOTS[4], _show_credits)
 	_button("return", "Back", UIText.t("Return to the main menu"), SLOTS[5], func() -> void: closed.emit())
 
 

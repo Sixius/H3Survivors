@@ -291,6 +291,12 @@ func _test_save_data() -> void:
 	_check(export is Dictionary and export["runs"].size() == 15 and export["high_scores"].size() == 10
 			and board.export_notice != null, "Export Runs writes the runs to a file: " + exported)
 	DirAccess.remove_absolute(exported)
+	exported = board.export_runs()
+	export = JSON.parse_string(FileAccess.get_file_as_string(exported))
+	_check(export is Dictionary and export["runs"].is_empty() and export["high_scores"].size() == 10,
+			"a second export holds no runs but those begun since the first")
+	DirAccess.remove_absolute(exported)
+	DirAccess.remove_absolute(export_script.folder_override.path_join(export_script.SINCE_FILE))
 	DirAccess.remove_absolute(export_script.folder_override.path_join(export_script.PLAYER_FILE))
 	DirAccess.remove_absolute(export_script.folder_override)
 	export_script.folder_override = ""
@@ -438,14 +444,24 @@ func _test_settings() -> void:
 	if not was_won:
 		_check(settings.plus_tier() == 0 and settings.difficulty_multipliers() == plain
 				and settings.difficulty_name() == "Impossible", "Impossible+ is locked before a Victory on Impossible")
+	var was_plus: Dictionary = save._plus_won.duplicate()
 	save.add_difficulty_won("impossible")
 	var plus: Dictionary = settings.difficulty_multipliers()
-	_check(plus["spawn_rate"] > plain["spawn_rate"] and plus["gold_mult"] > plain["gold_mult"]
+	_check(plus["heads"] > plain["heads"] and plus["gold_mult"] > plain["gold_mult"]
 			and settings.difficulty_name() == "Impossible+2", "Impossible+ adds creatures and gold")
-	_check(plus["spawn_rate"] / plain["spawn_rate"] > plus["gold_mult"] / plain["gold_mult"],
+	_check(plus["heads"] / plain["heads"] > plus["gold_mult"] / plain["gold_mult"],
 			"Impossible+ brings creatures faster than gold")
+	save._plus_won = {}
 	settings.impossible_plus = 9999
 	_check(settings.impossible_plus == settings.impossible_plus_max(), "Impossible+ stops at its max")
+	var open: int = settings.impossible_plus_open()
+	_check(open > 0 and open < settings.impossible_plus_max() and settings.plus_tier() == open,
+			"a Victory on Impossible opens only the first Impossible+ tiers")
+	save.add_plus_won("smoke_hero", open)
+	_check(settings.impossible_plus_open() == mini(open * 2, settings.impossible_plus_max())
+			and save.plus_won("smoke_hero") == open and save.best_plus_won() == open,
+			"a Victory on a tier opens as many above it")
+	save._plus_won = was_plus
 	settings.difficulty = "expert"
 	_check(settings.plus_tier() == 0 and settings.difficulty_name() == "Expert",
 			"Impossible+ counts only on Impossible")

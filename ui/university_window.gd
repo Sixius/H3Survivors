@@ -66,7 +66,7 @@ func _ready() -> void:
 	var window := ArtWindow.new("ui/university/window", SIZE)
 	center.add_child(window)
 	var texts: Dictionary = AssetDB.get_texts(TEXTS)
-	window.label(Rect2(0, 14, SIZE.x, 24), String(_request.get("title", texts.get("title", "University"))),
+	window.label(Rect2(0, 11, SIZE.x, 24), String(_request.get("title", texts.get("title", "University"))),
 			&"HommHeading")
 	var art: String = _request.get("picture", "")
 	if AssetDB.has_texture(art):

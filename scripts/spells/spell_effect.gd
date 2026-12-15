@@ -31,6 +31,7 @@ func show_art(art_id: String, size: Vector2, flat := false, height := 0.0) -> vo
 	var anchors: Dictionary = frames.get_meta("anchors", {})
 	_sprite.visible = true
 	_sprite.flip_h = false
+	_sprite.flip_v = false
 	if _ray != null:
 		_ray.visible = false
 	_hide_bolt()
@@ -73,6 +74,11 @@ func lift(height: float) -> void:
 		_core.position = Vector2(0, -height)
 
 
+## Draws the picture width pixels wide, keeping its proportions.
+func fit_width(width: float) -> void:
+	_sprite.scale = Vector2.ONE * width / _sprite.sprite_frames.get_frame_texture("idle", 0).get_size().x
+
+
 ## Makes the picture factor times bigger.
 func scale_by(factor: float) -> void:
 	_sprite.scale *= factor
@@ -82,6 +88,33 @@ func scale_by(factor: float) -> void:
 func stands_on_ground() -> bool:
 	var drawn := _sprite.sprite_frames.get_frame_texture("idle", 0).get_size()
 	return is_equal_approx(_sprite.offset.y, -drawn.y)
+
+
+## Turns standing art round its middle to an angle, in radians, and stands it
+## on the ground again: its lowest point at the node's position.
+func stand_turned(angle: float) -> void:
+	var drawn := _sprite.sprite_frames.get_frame_texture("idle", 0).get_size()
+	var shown := drawn * _sprite.scale.abs()
+	_sprite.offset = -drawn / 2.0
+	_sprite.rotation = angle
+	_sprite.position = Vector2(0.0, -(absf(cos(angle)) * shown.y + absf(sin(angle)) * shown.x) / 2.0)
+
+
+## Shows the picture mirrored left to right, or not; show_art sets it back.
+func mirror(mirrored: bool) -> void:
+	_sprite.flip_h = mirrored
+
+
+## Turns a picture drawn pointing down to the right by slant (radians) to point
+## at angle: mirrored left to right when it goes left and top to bottom when it
+## goes up, then turned the rest of the way.
+func turn_slanted(angle: float, slant: float) -> void:
+	var way := Vector2.from_angle(angle)
+	var across := -1.0 if way.x < 0.0 else 1.0
+	var down := -1.0 if way.y < 0.0 else 1.0
+	_sprite.flip_h = across < 0.0
+	_sprite.flip_v = down < 0.0
+	_sprite.rotation = angle - atan2(down * sin(slant), across * cos(slant))
 
 
 ## Turns the picture (and any ray) to an angle, in radians.

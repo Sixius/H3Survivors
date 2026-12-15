@@ -1,15 +1,15 @@
 {
   "_meta": {
-    "sources": "Costs: BUILDING.TXT (the Village Hall's 1 gold read as free); dwelling names: DWELLING.TXT; special buildings: BLDGSPEC.TXT, the Resource Silos' resources among them; war machine prices: ARTRAITS.TXT; requirements, screen spots, decorations and hordes' places: VCMI's town configs (a development reference); market values and the one-Marketplace rate: VCMI's resources.json and IMarket::getOffer. Income, the Grail building's 5000 gold a Day among it, is HoMM3's, scaled by balance.json's gold_rewards.",
+    "sources": "Costs: BUILDING.TXT (the Village Hall's 1 gold read as free); dwelling names: DWELLING.TXT; special buildings: BLDGSPEC.TXT, the Resource Silos' resources among them; war machine prices: ARTRAITS.TXT; requirements, screen spots, decorations and hordes' places: VCMI's town configs (a development reference); market values and the one-Marketplace rate: VCMI's resources.json and IMarket::getOffer. Income, the Grail building's 5000 gold a Day among it, is HoMM3's, scaled by balance.json's gold_rewards. The held-back special buildings (unused, with a cost): costs from BUILDING.TXT, requirements from VCMI's town configs; HoMM3's are the +2 of the five siege buildings, the +1 primary skill of four, the Necromancy Amplifier's 10%, the Battle Scholar Academy's 1000 Experience, the Treasury's 10% and the Mystic Pond's 1 to 4 of a rare resource.",
     "design": "Resource Silos, their resources 1 a Week (HoMM3: a Day), as the resource artifacts' are; war machines at every Blacksmith, all four, for the next run only, and specialty Heroes starting with their machine's skill; the First Aid Tent's 0.5 Hit Points a second and the Ammo Cart's +10% range; other Towns' buildings give the run nothing; buildings with no use can't be built; the one-Marketplace rate whatever the number built, and a Marketplace bought in one Town standing in all; the Grail building's growth; the spelling Aurora Borealis.",
-    "made_up": "Every other number.",
+    "made_up": "Every other number; and what the held-back special buildings' HoMM3 numbers act on here: the siege bonuses near a castle that stands or with a Month's boss on screen, the Treasury's share of the gold gathered in the run, the Mana Vortex filling every spell each Week, the Library's one more spell at the shrines, the Stables' boost for the first 7 Days.",
     "history": "Why a number is what it is: git log of this file."
   },
   "war_machines": [
-    {"id": "first_aid_tent", "name": "First Aid Tent", "skill": "first_aid", "cost": {"gold": 750}, "description": "Heals you 0.5 Hit Points each second. Adds to the First Aid skill.", "effects": [{"stat": "hp_regen", "kind": "flat", "value": 0.5}]},
+    {"id": "first_aid_tent", "name": "First Aid Tent", "skill": "first_aid", "cost": {"gold": 750}, "description": "Heals you 0.5 Hit Points each second.\nAdds to the First Aid skill.", "effects": [{"stat": "hp_regen", "kind": "flat", "value": 0.5}]},
     {"id": "ammo_cart", "name": "Ammo Cart", "cost": {"gold": 1000}, "description": "Your shooting creatures shoot 10% farther.", "effects": [{"stat": "ally_range_mult", "kind": "percent", "value": 0.1}]},
-    {"id": "ballista", "name": "Ballista", "skill": "artillery", "cost": {"gold": 2500}, "description": "Shoots at the thickest crowd of enemies near you: 1 bolt every 6 seconds. Artillery makes it shoot more and harder.", "effects": []},
-    {"id": "catapult", "name": "Catapult", "skill": "ballistics", "cost": {"gold": 1000}, "description": "1 catapult to set up outside the enemy castle. Without the Ballistics skill it is not great at aiming. Ballistics gives more and better ones.", "effects": []}
+    {"id": "ballista", "name": "Ballista", "skill": "artillery", "cost": {"gold": 2500}, "description": "Shoots at the thickest crowd of enemies near you,\n1 bolt every 9 seconds.\nArtillery makes it shoot more and harder.", "effects": []},
+    {"id": "catapult", "name": "Catapult", "skill": "ballistics", "cost": {"gold": 1000}, "description": "1 catapult to set up outside the enemy castle.\nWithout Ballistics it is not great at aiming.\nBallistics gives more and better ones.", "effects": []}
   ],
   "market": {"values": {"wood": 250, "mercury": 500, "ore": 250, "sulfur": 500, "crystal": 500, "gems": 500, "gold": 1}, "effectiveness": 0.1},
   "towns": [
@@ -32,7 +32,7 @@
         {"id": "shipyard", "name": "Shipyard", "x": 617, "y": 265, "z": -2},
         {"id": "cover_of_darkness", "name": "Cover of Darkness", "x": 18, "y": 0, "z": -1},
         {"id": "skeleton_transformer", "name": "Skeleton Transformer", "x": 247, "y": 275, "z": 4},
-        {"id": "necromancy_amplifier", "name": "Necromancy Amplifier", "x": 307, "y": 61, "z": -2}
+        {"id": "necromancy_amplifier", "name": "Necromancy Amplifier", "x": 307, "y": 61, "z": -2, "cost": {"gold": 1000}, "requires": ["mage_guild"], "start_effects": [{"stat": "raise_percent", "kind": "flat", "value": 0.1}], "description": "{Necromancy +10%} for this Town's Heroes who have the skill."}
       ],
       "buildings": [
         {"id": "fort", "name": "Fort", "cost": {"wood": 20, "ore": 20, "gold": 5000}, "requires": [], "x": 138, "y": 66, "z": 0, "from_start": true, "keep": true},
@@ -83,9 +83,9 @@
       ],
       "unused": [
         {"id": "shipyard", "name": "Shipyard", "x": 478, "y": 134, "z": -3},
-        {"id": "stables", "name": "Stables", "x": 384, "y": 193, "z": -2},
+        {"id": "stables", "name": "Stables", "x": 384, "y": 193, "z": -2, "cost": {"wood": 10, "gold": 2000}, "requires": ["dwelling_4"], "start_boost": {"place": "stables", "days": 7}, "description": "Each run starts as if you had just left the Stables on the map: you {ride faster for the first 7 Days}."},
         {"id": "lighthouse", "name": "Lighthouse", "x": 533, "y": 71, "z": -4},
-        {"id": "brotherhood_of_the_sword", "name": "Brotherhood of the Sword", "x": 0, "y": 198, "z": 2}
+        {"id": "brotherhood_of_the_sword", "name": "Brotherhood of the Sword", "x": 0, "y": 198, "z": 2, "cost": {"wood": 5, "gold": 500}, "requires": [], "upgrades": "tavern", "siege_effects": [{"stat": "morale", "kind": "flat", "value": 2}], "description": "While you besiege a castle, or a Month's boss is in sight: {+2 Morale}."}
       ],
       "buildings": [
         {"id": "fort", "name": "Fort", "cost": {"wood": 20, "ore": 20, "gold": 5000}, "requires": [], "x": 595, "y": 66, "z": -5, "from_start": true, "keep": true},
@@ -134,8 +134,8 @@
       "unused": [
         {"id": "artifact_merchants", "name": "Artifact Merchants", "x": 674, "y": 276, "z": 2},
         {"id": "lookout_tower", "name": "Lookout Tower", "x": 409, "y": 82, "z": 0},
-        {"id": "wall_of_knowledge", "name": "Wall of Knowledge", "x": 592, "y": 189, "z": 1},
-        {"id": "library", "name": "Library", "x": 702, "y": 115, "z": 0}
+        {"id": "wall_of_knowledge", "name": "Wall of Knowledge", "x": 592, "y": 189, "z": 1, "cost": {"ore": 5, "gold": 1000}, "requires": ["mage_guild"], "primary": {"knowledge": 1}, "description": "This Town's Heroes start each run with {+1 Knowledge}."},
+        {"id": "library", "name": "Library", "x": 702, "y": 115, "z": 0, "cost": {"wood": 5, "mercury": 5, "ore": 5, "sulfur": 5, "crystal": 5, "gems": 5, "gold": 1500}, "requires": ["mage_guild"], "spell_choices": 1, "description": "Shrines offer this Town's Heroes {one more spell} to choose from."}
       ],
       "buildings": [
         {"id": "fort", "name": "Fort", "cost": {"wood": 20, "ore": 20, "gold": 5000}, "requires": [], "x": 304, "y": 0, "z": -1, "from_start": true, "keep": true},
@@ -183,8 +183,8 @@
         ["dwelling_5", "dwelling_6", "dwelling_7"]
       ],
       "unused": [
-        {"id": "order_of_fire", "name": "Order of Fire", "x": 593, "y": 104, "z": -1},
-        {"id": "brimstone_stormclouds", "name": "Brimstone Stormclouds", "x": 297, "y": 0, "z": -4},
+        {"id": "order_of_fire", "name": "Order of Fire", "x": 593, "y": 104, "z": -1, "cost": {"wood": 5, "gold": 1000}, "requires": ["mage_guild"], "primary": {"spell_power": 1}, "description": "This Town's Heroes start each run with {+1 Spell Power}."},
+        {"id": "brimstone_stormclouds", "name": "Brimstone Stormclouds", "x": 297, "y": 0, "z": -4, "cost": {"sulfur": 5, "gold": 1000}, "requires": ["fort"], "siege_effects": [{"stat": "spell_power", "kind": "flat", "value": 2}], "description": "While you besiege a castle, or a Month's boss is in sight: {+2 Spell Power}."},
         {"id": "castle_gate", "name": "Castle Gate", "x": 227, "y": 174, "z": -1}
       ],
       "buildings": [
@@ -234,10 +234,10 @@
         ["dwelling_5", "dwelling_6", "dwelling_7"]
       ],
       "unused": [
-        {"id": "mana_vortex", "name": "Mana Vortex", "x": 131, "y": 26, "z": 0},
+        {"id": "mana_vortex", "name": "Mana Vortex", "x": 131, "y": 26, "z": 0, "cost": {"gold": 1000}, "requires": ["mage_guild"], "mana_fill_weeks": 1, "description": "As each Week of a run starts, {every spell is ready to cast}."},
         {"id": "portal_of_summoning", "name": "Portal of Summoning", "x": 687, "y": 177, "z": 0},
         {"id": "artifact_merchants", "name": "Artifact Merchants", "x": 746, "y": 294, "z": 1},
-        {"id": "battle_scholar_academy", "name": "Battle Scholar Academy", "x": 313, "y": 298, "z": 0}
+        {"id": "battle_scholar_academy", "name": "Battle Scholar Academy", "x": 313, "y": 298, "z": 0, "cost": {"wood": 5, "ore": 5, "gold": 1000}, "requires": [], "start_experience": 1000, "description": "This Town's Heroes start each run with {1000 Experience}."}
       ],
       "buildings": [
         {"id": "fort", "name": "Fort", "cost": {"wood": 20, "ore": 20, "gold": 5000}, "requires": [], "x": 363, "y": 87, "z": 2, "from_start": true, "keep": true},
@@ -287,7 +287,7 @@
         ["dwelling_5", "dwelling_6", "dwelling_7"]
       ],
       "unused": [
-        {"id": "hall_of_valhalla", "name": "Hall of Valhalla", "x": 313, "y": 13, "z": -1},
+        {"id": "hall_of_valhalla", "name": "Hall of Valhalla", "x": 313, "y": 13, "z": -1, "cost": {"gold": 1000}, "requires": ["fort"], "primary": {"attack": 1}, "description": "This Town's Heroes start each run with {+1 Attack}."},
         {"id": "escape_tunnel", "name": "Escape Tunnel", "x": 550, "y": 229, "z": 0},
         {"id": "freelancers_guild", "name": "Freelancer's Guild", "x": 473, "y": 282, "z": 3},
         {"id": "ballista_yard", "name": "Ballista Yard", "x": 617, "y": 286, "z": 1}
@@ -339,9 +339,9 @@
       ],
       "unused": [
         {"id": "shipyard", "name": "Shipyard", "x": 197, "y": 294, "z": 1},
-        {"id": "cage_of_warlords", "name": "Cage of Warlords", "x": 703, "y": 36, "z": 0},
-        {"id": "glyphs_of_fear", "name": "Glyphs of Fear", "x": 341, "y": 174, "z": 0},
-        {"id": "blood_obelisk", "name": "Blood Obelisk", "x": 349, "y": 79, "z": -3}
+        {"id": "cage_of_warlords", "name": "Cage of Warlords", "x": 703, "y": 36, "z": 0, "cost": {"gold": 1000}, "requires": ["town_hall", "glyphs_of_fear"], "primary": {"defense": 1}, "description": "This Town's Heroes start each run with {+1 Defense}."},
+        {"id": "glyphs_of_fear", "name": "Glyphs of Fear", "x": 341, "y": 174, "z": 0, "cost": {"gold": 1000}, "requires": ["fort"], "siege_effects": [{"stat": "defense", "kind": "flat", "value": 2}], "description": "While you besiege a castle, or a Month's boss is in sight: {+2 Defense}."},
+        {"id": "blood_obelisk", "name": "Blood Obelisk", "x": 349, "y": 79, "z": -3, "cost": {"gold": 1000}, "requires": ["glyphs_of_fear"], "siege_effects": [{"stat": "attack", "kind": "flat", "value": 2}], "description": "While you besiege a castle, or a Month's boss is in sight: {+2 Attack}."}
       ],
       "buildings": [
         {"id": "fort", "name": "Fort", "cost": {"wood": 20, "ore": 20, "gold": 5000}, "requires": [], "x": 368, "y": 118, "z": -2, "from_start": true, "keep": true},
@@ -448,9 +448,9 @@
         ["dwelling_5", "dwelling_6", "dwelling_7"]
       ],
       "unused": [
-        {"id": "treasury", "name": "Treasury", "x": 0, "y": 181, "z": 1},
-        {"id": "mystic_pond", "name": "Mystic Pond", "x": 555, "y": 297, "z": 2},
-        {"id": "fountain_of_fortune", "name": "Fountain of Fortune", "x": 555, "y": 297, "z": 2}
+        {"id": "treasury", "name": "Treasury", "x": 0, "y": 181, "z": 1, "cost": {"wood": 5, "ore": 10, "gold": 5000}, "requires": ["miners_guild"], "interest_per_week": 0.1, "description": "Each Week of a run with this Town's Hero, your kingdom earns {10% of the Gold gathered in that run so far}."},
+        {"id": "mystic_pond", "name": "Mystic Pond", "x": 555, "y": 297, "z": 2, "cost": {"wood": 2, "mercury": 2, "ore": 2, "sulfur": 2, "crystal": 2, "gems": 2, "gold": 2000}, "requires": [], "random_income_per_week": {"resources": ["mercury", "sulfur", "crystal", "gems"], "amount": [1, 4]}, "description": "Each Week of a run with this Town's Hero, the pond yields {1 to 4 of a random rare resource}."},
+        {"id": "fountain_of_fortune", "name": "Fountain of Fortune", "x": 555, "y": 297, "z": 2, "cost": {"crystal": 10, "gold": 1500}, "requires": [], "upgrades": "mystic_pond", "siege_effects": [{"stat": "luck", "kind": "flat", "value": 2}], "description": "While you besiege a castle, or a Month's boss is in sight: {+2 Luck}."}
       ],
       "buildings": [
         {"id": "fort", "name": "Fort", "cost": {"wood": 20, "ore": 20, "gold": 5000}, "requires": [], "x": 63, "y": 25, "z": -4, "from_start": true, "keep": true},

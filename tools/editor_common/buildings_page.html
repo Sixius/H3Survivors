@@ -53,7 +53,7 @@
       <input id="find" placeholder="Search">
       <label><input type="checkbox" id="upgrades" checked> Show upgrades</label>
     </div>
-    <table><thead><tr><th></th><th>Name</th><th>Tooltip</th><th>Cost</th><th title="Written as Heroes III's number; the game scales it as it loads (balance.json, gold_rewards)">Gold a Day<br>file &rarr; game</th><th>Mana a second</th><th>Requires</th></tr></thead><tbody id="rows"></tbody></table>
+    <table><thead><tr><th></th><th>Name</th><th>Tooltip</th><th>Cost</th><th title="Written as Heroes III's number; the game scales it as it loads (balance.json, gold_rewards)">Gold a Day<br>file &rarr; game</th><th>Spell Points a second</th><th>Requires</th></tr></thead><tbody id="rows"></tbody></table>
   </div>
 </div>
 <div id="side"><h2>Card (right click)</h2><p class="note">The building's right-click card, roughly as the game draws it. As in HoMM3 it has no cost: that is in the build window below. Growth rows are worked out by the game and only named here.</p><div id="card"></div>
@@ -103,7 +103,7 @@ function notes(b) {
   const out = [];
   if ('description' in b) out.push(b.description);
   else if (fixedSentence(b)) out.push(T(fixedSentence(b)));
-  if ('mana_regen' in b) out.push(fmt(T('{+%s Mana} each second.'), b.mana_regen));
+  if ('mana_regen' in b) out.push(fmt(T('{+%s Spell Points} each second.'), b.mana_regen));
   if ('gold_per_day' in b) out.push(fmt(T("Earns your kingdom {%d Gold each Day} of a run with this Town's Hero."), gold(b.gold_per_day)));
   return out;
 }

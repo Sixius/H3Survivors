@@ -334,7 +334,33 @@ func _throw(site: Dictionary) -> bool:
 			to += Vector2.from_angle(Rng.randf() * TAU) * lerpf(spread * 0.5, spread, Rng.randf())
 		_stones.append({"from": from, "to": to, "section": section, "hit": hit,
 				"age": -(float(_rules["release"]) + stone * float(_rules["stone_gap"])), "sprite": null})
+	_throw_with_creatures(marks)
 	return true
+
+
+# The Hero's creatures that attack siege walls (Cyclops) throw whenever a
+# catapult does, at the same side: one stone each stack, as with the Ballistics
+# level the creature has in HoMM3 (abilities.json attacks_walls).
+func _throw_with_creatures(marks: Array) -> void:
+	var allies: AllyManager = _hero.spellbook.allies if _hero != null and _hero.spellbook != null else null
+	if allies == null:
+		return
+	for ally: Ally in allies.fighters():
+		var level := -1
+		for ability: String in AllyAbilities.of(ally.creature_id):
+			level = maxi(level, int(AllyAbilities.entry(ability).get("ballistics", -1)))
+		if level < 0:
+			continue
+		var accuracy: Dictionary = _rules["accuracy"][clampi(level, 0, 3)]
+		var section := _aim(marks)
+		var hit := Rng.randf() < float(accuracy["gate"] if section.begins_with("gate_") else accuracy["wall"])
+		var to := _castle.target_point(section)
+		if not hit:
+			var spread := float(_rules["miss_spread"])
+			to += Vector2.from_angle(Rng.randf() * TAU) * lerpf(spread * 0.5, spread, Rng.randf())
+		ally.sprite.shoot_at(to - ally.position)
+		_stones.append({"from": ally.position - Vector2(0.0, float(_rules["release_height"])), "to": to,
+				"section": section, "hit": hit, "level": level, "age": -float(_rules["release"]), "sprite": null})
 
 
 # Where a stone goes: the gate while it stands, then a section still standing,
@@ -400,7 +426,8 @@ func _land(stone: Dictionary) -> void:
 	var section: String = stone["section"]
 	var hit: bool = stone["hit"] and not _castle.is_destroyed(section)
 	if hit:
-		var accuracy: Dictionary = _rules["accuracy"][clampi(_level(), 0, 3)]
+		# A creature's stone hits as its own Ballistics level does.
+		var accuracy: Dictionary = _rules["accuracy"][clampi(int(stone.get("level", _level())), 0, 3)]
 		var points: int = Rng.pick_weighted([0, 1, 2], accuracy["damage"])
 		_castle.damage(section, points)
 	AudioDB.play_sfx(_rules["sound_hit"] if hit else _rules["sound_miss"])

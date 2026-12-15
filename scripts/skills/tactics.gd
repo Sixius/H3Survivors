@@ -1,7 +1,7 @@
 class_name Tactics
 extends Node
-## Tactics: each new Week opens with tactics_seconds in which the horde stands
-## frozen. Enemies don't move, attack or shoot and their shots hang in the air,
+## Tactics: each new Week opens with tactics_seconds (Ultimate: the whole Monday,
+## tactics_day) in which the horde stands frozen. Enemies don't move, attack or shoot and their shots hang in the air,
 ## while the Hero and their creatures carry on. New waves wait while the Hero
 ## stands still; riding, they keep coming, frozen too. GameClock
 ## keeps running, or the Day would stop.
@@ -40,6 +40,8 @@ func setup(hero: Hero, ui: Node, top: float) -> void:
 ## run's start, with no horde yet. Returns no line; the countdown shows it.
 func begin_week(week: int) -> String:
 	var seconds := _hero.stats.get_stat("tactics_seconds")
+	if _hero.stats.get_stat("tactics_day") > 0.0:
+		seconds = maxf(seconds, Calendar.day_seconds())
 	if week > 1 and seconds > 0.0:
 		freeze(seconds)
 	return ""

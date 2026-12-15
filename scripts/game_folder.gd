@@ -8,6 +8,15 @@ extends RefCounted
 ## SAVES_OUTSIDE_KEY), so deleting the install leaves them; an update keeps them
 ## where they are.
 ##
+## The playtest (builds whose project.godot sets PLAYTEST_SETTING: the
+## preview-0.6.0 branch's) installs apart from the stable game: into
+## PLAYTEST_FOLDER inside an earlier stable install when there is one, else under
+## PLAYTEST_NAME in the usual places. It keeps its saves in its own folder (a copy
+## of the stable save is carried in when it has none, its imported art likewise,
+## and any import is done there), remembers itself in PLAYTEST_LAST_INSTALL so the
+## stable game never takes it for its own install, and before it is installed
+## works in the user folder's PLAYTEST_FOLDER, never on the stable save.
+##
 ## Installing only ever writes inside the chosen folder. It refuses a HoMM3 folder
 ## itself and any folder that already holds other files, so a HoMM3 install is
 ## never changed: inside one, only the new HOMM_FOLDER_NAME folder is added.
@@ -17,6 +26,18 @@ const MARKER := "h3survivors_install.json"
 const LICENCE_FILES: Array[String] = ["LICENSE", "THIRD-PARTY.txt"]
 ## In the user folder: where the game was last installed.
 const LAST_INSTALL := "user://install.json"
+## The project setting that makes a build the playtest.
+const PLAYTEST_SETTING := "application/config/playtest"
+## The playtest's folder inside a stable install, and in the user folder before
+## it is installed.
+const PLAYTEST_FOLDER := "Playtest"
+## The playtest's folder names where there is no stable install to go inside.
+const PLAYTEST_NAME := "H3 Survivors Playtest"
+const PLAYTEST_HOMM_NAME := "H3Survivors Playtest"
+## In the user folder: where the playtest was last installed (LAST_INSTALL's keys).
+const PLAYTEST_LAST_INSTALL := "user://install_playtest.json"
+## The MARKER key, true in a playtest's install.
+const PLAYTEST_KEY := "playtest"
 ## LAST_INSTALL's key for the path of the game that did the last install.
 const INSTALLED_FROM_KEY := "from"
 ## A file name, not words for the player: never passed through UIText.t(), so a
@@ -81,6 +102,9 @@ const SAVES_OUTSIDE_KEY := "saves_outside"
 ## Only the VERSIONS_KEPT newest are kept.
 const VERSIONS_FOLDER := "versions/"
 const VERSIONS_KEPT := 3
+## In SAVE_FOLDER: the saves kept when a finished playtest hands over to the
+## stable game (PlaytestHandover), one folder per save and time, never removed.
+const HANDOVER_FOLDER := "handover/"
 ## How much of a copied game's end is compared with the game copied, in bytes:
 ## the pack's index and the "GDPC" mark sit there.
 const COPY_CHECK_TAIL := 1 << 16
@@ -88,6 +112,9 @@ const COPY_CHECK_TAIL := 1 << 16
 ## Where an install that keeps its saves outside keeps them, with a trailing "/":
 ## the user folder. Tests point it at a folder of their own.
 static var outside := "user://"
+## True in the playtest: an exported build whose project.godot sets
+## PLAYTEST_SETTING. Never in the editor or tests, unless a test sets it.
+static var playtest: bool = OS.has_feature("template") and ProjectSettings.get_setting(PLAYTEST_SETTING, false) == true
 static var _root := ""
 
 
@@ -100,6 +127,9 @@ static func root() -> String:
 			var dir := OS.get_executable_path().get_base_dir()
 			if FileAccess.file_exists(dir.path_join(MARKER)):
 				_root = dir + "/"
+			elif playtest:
+				# Not installed yet: apart from the stable game's saves in the user folder.
+				_root = "user://" + PLAYTEST_FOLDER + "/"
 	return _root
 
 
@@ -179,7 +209,7 @@ static func move_saves(folder := root()) -> void:
 
 ## True when this game runs from an install (or has just made one).
 static func is_installed() -> bool:
-	return root() != "user://"
+	return not root().begins_with("user://")
 
 
 ## True when the install screen should come up: an exported game not run from an install.
@@ -187,17 +217,72 @@ static func should_offer() -> bool:
 	return OS.has_feature("template") and not is_installed()
 
 
-## Where the install screen suggests: <LOCALAPPDATA>/Programs/H3 Survivors.
+## Where the install screen suggests: <LOCALAPPDATA>/Programs/H3 Survivors
+## (PLAYTEST_NAME for the playtest).
 static func default_folder() -> String:
+	return _programs().path_join(PLAYTEST_NAME if playtest else FOLDER_NAME)
+
+
+# <LOCALAPPDATA>/Programs, where no administrator rights are needed.
+static func _programs() -> String:
 	var base := OS.get_environment("LOCALAPPDATA").replace("\\", "/")
 	if base.is_empty():
 		base = OS.get_data_dir()
-	return base.path_join("Programs").path_join(FOLDER_NAME)
+	return base.path_join("Programs")
+
+
+## The name of the folder made inside a HoMM3 folder.
+static func homm_folder_name() -> String:
+	return PLAYTEST_HOMM_NAME if playtest else HOMM_FOLDER_NAME
 
 
 ## The install folder inside a HoMM3 folder.
 static func in_homm(homm: String) -> String:
-	return clean(homm).path_join(HOMM_FOLDER_NAME)
+	return clean(homm).path_join(homm_folder_name())
+
+
+## The playtest's folder inside a stable install, or "" for none.
+static func playtest_in(stable: String) -> String:
+	stable = clean(stable)
+	return "" if stable.is_empty() else stable.path_join(PLAYTEST_FOLDER)
+
+
+## Whether the folder is the playtest's place inside a stable install.
+static func is_playtest_place(folder: String) -> bool:
+	folder = clean(folder)
+	return playtest and folder.get_file() == PLAYTEST_FOLDER and is_install(folder.get_base_dir()) \
+			and not is_playtest_install(folder.get_base_dir())
+
+
+## Whether the folder holds a playtest's install (its MARKER says so).
+static func is_playtest_install(folder: String) -> bool:
+	return is_install(folder) and _read_json(clean(folder).path_join(MARKER)).get(PLAYTEST_KEY, false) == true
+
+
+## The playtest's install found on this computer, or "": where the playtest was
+## last installed (PLAYTEST_LAST_INSTALL), else the Playtest folder inside this
+## install. Read by the stable game too: both share the user folder.
+static func playtest_install() -> String:
+	var places: Array[String] = [str(_read_json(PLAYTEST_LAST_INSTALL).get("folder", ""))]
+	if is_installed():
+		places.append(playtest_in(root()))
+	for folder in places:
+		if is_playtest_install(folder):
+			return clean(folder)
+	return ""
+
+
+## The stable game's install found on this computer, or "": where it was last
+## installed, its default folder, then its folder inside HoMM3. Never a playtest's.
+static func find_stable(imported_from := "") -> String:
+	var places: Array[String] = [str(_read_json(LAST_INSTALL).get("folder", "")), _programs().path_join(FOLDER_NAME)]
+	var homm := find_homm(imported_from)
+	if not homm.is_empty():
+		places.append(clean(homm).path_join(HOMM_FOLDER_NAME))
+	for folder in places:
+		if is_install(folder) and not is_playtest_install(folder):
+			return clean(folder)
+	return ""
 
 
 ## Whether the folder is a HoMM3 install (its game and Data folder are there).
@@ -259,7 +344,7 @@ static func problem(folder: String) -> String:
 	# Anywhere else inside HoMM3 would add more than the one folder, or mix with
 	# its own folders. An install already there (MARKER) can be updated.
 	var homm := homm_above(folder.get_base_dir())
-	if (not homm.is_empty() and folder != in_homm(homm)
+	if (not homm.is_empty() and folder != in_homm(homm) and not is_playtest_place(folder)
 			and not (folder.get_base_dir() == homm and FileAccess.file_exists(folder.path_join(MARKER)))):
 		return UIText.t("Inside HoMM3, the game goes straight into %s.") % in_homm(homm)
 	# Only the newer game goes over a newer install: an older one couldn't read its save.
@@ -296,6 +381,10 @@ static func begin_install(folder: String, carry_from := "", saves_outside := fal
 		marker["installed"] = before["installed"]
 		marker["updated"] = now
 		saves_outside = before.get(SAVES_OUTSIDE_KEY, false) == true
+	if playtest:
+		# Its own saves, in its own folder: the stable game's are only copied.
+		saves_outside = false
+		marker[PLAYTEST_KEY] = true
 	marker[SAVES_OUTSIDE_KEY] = saves_outside
 	if not _write_json(folder.path_join(MARKER), marker):
 		return UIText.t("Windows didn't let the game write there (it may need administrator rights). Choose another folder.")
@@ -423,14 +512,7 @@ static func same_file_end(a: String, b: String) -> bool:
 ## The folder is made even with no save, which then counts as "no save yet".
 ## False when a file couldn't be copied.
 static func keep_version_save(save_folder: String, version: String) -> bool:
-	var into := save_folder + VERSIONS_FOLDER + version + "/"
-	DirAccess.make_dir_recursive_absolute(into)
-	var whole := true
-	for file in CARRIED_FILES:
-		for copy in _SAVE_COPIES:
-			DirAccess.remove_absolute(into + file + copy)
-			if FileAccess.file_exists(save_folder + file + copy):
-				whole = DirAccess.copy_absolute(save_folder + file + copy, into + file + copy) == OK and whole
+	var whole := copy_saves(save_folder, save_folder + VERSIONS_FOLDER + version + "/")
 	var versions := version_saves(save_folder)
 	for old: String in versions.slice(VERSIONS_KEPT):
 		if old != version:
@@ -438,6 +520,20 @@ static func keep_version_save(save_folder: String, version: String) -> bool:
 			for file in DirAccess.get_files_at(dir):
 				DirAccess.remove_absolute(dir + file)
 			DirAccess.remove_absolute(dir)
+	return whole
+
+
+## Copies the save and settings files in save_folder (with a trailing "/"), with
+## their copies, into the folder into (with a trailing "/"; made, even with no
+## save), replacing what it held of them. False when a file couldn't be copied.
+static func copy_saves(save_folder: String, into: String) -> bool:
+	DirAccess.make_dir_recursive_absolute(into)
+	var whole := true
+	for file in CARRIED_FILES:
+		for copy in _SAVE_COPIES:
+			DirAccess.remove_absolute(into + file + copy)
+			if FileAccess.file_exists(save_folder + file + copy):
+				whole = DirAccess.copy_absolute(save_folder + file + copy, into + file + copy) == OK and whole
 	return whole
 
 
@@ -457,7 +553,7 @@ static func finish_install(folder: String, desktop_shortcut: bool) -> void:
 	last["folder"] = folder
 	# The game that installed it, so GameUpdates can look beside it for the next one.
 	last[INSTALLED_FROM_KEY] = OS.get_executable_path()
-	_write_json(LAST_INSTALL, last)
+	_write_json(last_install_file(), last)
 	if desktop_shortcut:
 		# With HoMM3's icon when the art is already imported (an update);
 		# otherwise AssetDB gives it to the shortcut once it is.
@@ -476,7 +572,13 @@ static func last_value(key: String, default: Variant = null) -> Variant:
 static func set_last_value(key: String, value: Variant) -> void:
 	var last := _last()
 	last[key] = value
-	_write_json(LAST_INSTALL, last)
+	_write_json(last_install_file(), last)
+
+
+## Where this game remembers its last install: LAST_INSTALL, or
+## PLAYTEST_LAST_INSTALL for the playtest.
+static func last_install_file() -> String:
+	return PLAYTEST_LAST_INSTALL if playtest else LAST_INSTALL
 
 
 ## The folder of the last install when its game is still there, or "".
@@ -504,7 +606,7 @@ static func install_version(folder: String) -> String:
 ## the folder inside the HoMM3 folder find_homm(imported_from) finds.
 static func find_install(places: Array[String] = [], imported_from := "") -> String:
 	if places.is_empty():
-		places = [last_install(), default_folder()]
+		places = [last_install(), playtest_in(find_stable(imported_from)) if playtest else "", default_folder()]
 		var homm := find_homm(imported_from)
 		if not homm.is_empty():
 			places.append(in_homm(homm))
@@ -527,7 +629,7 @@ static func make_shortcut(exe: String) -> bool:
 	var args := ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
 			"-File", ProjectSettings.globalize_path(SHORTCUT_SCRIPT),
 			"-Exe", exe.replace("/", "\\"), "-Dir", exe.get_base_dir().replace("/", "\\"),
-			"-Name", FOLDER_NAME]
+			"-Name", _shortcut_name()]
 	var icon := exe.get_base_dir().path_join(SHORTCUT_ICON)
 	if FileAccess.file_exists(icon):
 		args.append_array(["-Icon", icon.replace("/", "\\")])
@@ -553,8 +655,13 @@ static func refresh_shortcut_icon(image: Image) -> void:
 		return
 	file.store_buffer(bytes)
 	file.close()
-	if FileAccess.file_exists(OS.get_system_dir(OS.SYSTEM_DIR_DESKTOP).path_join(FOLDER_NAME + ".lnk")):
+	if FileAccess.file_exists(OS.get_system_dir(OS.SYSTEM_DIR_DESKTOP).path_join(_shortcut_name() + ".lnk")):
 		make_shortcut(folder.path_join(EXE_NAME))
+
+
+# The Desktop shortcut's name: the playtest's own, so it never replaces the stable game's.
+static func _shortcut_name() -> String:
+	return PLAYTEST_NAME if playtest else FOLDER_NAME
 
 
 # An .ico of PNG pictures (as Windows reads since Vista), in _SHORTCUT_ICON_SIZES.
@@ -626,7 +733,7 @@ static func _copy_whole(from: String, to: String) -> bool:
 
 # LAST_INSTALL's contents, {} when there is none.
 static func _last() -> Dictionary:
-	return _read_json(LAST_INSTALL)
+	return _read_json(last_install_file())
 
 
 # A JSON object from a file, {} when it is missing or not an object.

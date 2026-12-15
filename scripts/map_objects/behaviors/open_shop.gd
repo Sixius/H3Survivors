@@ -4,7 +4,7 @@ extends MapObjectBehavior
 ## "blacksmith"), whose war machines are bought for this run and ride along at
 ## once. The Trading Post opens the Marketplace ("market")
 ## at its own "effectiveness". The Weaponsmith opens the Blacksmith's with
-## "copies" 2, under its own name: a second of each war machine. It is never
+## "copies" 2, under its own name: only a second of each war machine. It is never
 ## used up: each visit opens it again. The request carries the place's name as
 ## "title" (but the War Machine Factory's says Blacksmith), the rate as "rate"
 ## and the copies as "copies".

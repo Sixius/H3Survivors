@@ -7,7 +7,10 @@
 //   tag(e)    a few words after its name
 //   texts(e)  [{label, help, path}]: its words, path inside the entry
 //   cards(e)  [{title, node}]: previews
+//   preview(e, cards)  optional, in place of drawing cards(e): the page shows its
+//             own previews (previews.js); cards() gives the drawn ones
 //   inGame(e) whether it works in the game (the "Only in the game" filter)
+//   pick(entries)  optional: which of the entries found the list shows, in order
 //   blank()   a new entry
 //   parts(e)  optional [{label, help, path} or {label, help, node}]: more to edit
 //             beside the words, a part of the entry in the shared form (path)
@@ -40,8 +43,9 @@ const Entries = (() => {
   }
   function list() {
     const find = $('find').value.toLowerCase();
-    const rows = D.entries.filter(e => (!$('ingame').checked || opts.inGame(e))
-        && (!find || (e.name + ' ' + e.id + ' ' + opts.tag(e)).toLowerCase().includes(find))).map(e => {
+    const found = D.entries.filter(e => (!$('ingame').checked || opts.inGame(e))
+        && (!find || (e.name + ' ' + e.id + ' ' + opts.tag(e)).toLowerCase().includes(find)));
+    const rows = (opts.pick ? opts.pick(found) : found).map(e => {
       const icon = el('img', {src: opts.icon(e)});
       icon.onerror = () => { icon.style.visibility = 'hidden'; };
       const was = savedEntry(e);
@@ -101,7 +105,8 @@ const Entries = (() => {
   }
   function cards() {
     if (!sel) return;
-    $('cards').replaceChildren(...opts.cards(sel).map(c => el('div', {}, el('h4', {textContent: c.title}), c.node)));
+    const drawn = () => opts.cards(sel).map(c => el('div', {}, el('h4', {textContent: c.title}), c.node));
+    if (opts.preview) opts.preview(sel, drawn); else $('cards').replaceChildren(...drawn());
   }
   Form.changed = () => {
     touched();
@@ -164,6 +169,8 @@ const Entries = (() => {
       }});
   };
   api.selected = () => sel;
+  // Draws the list again, after the page's own choices for it changed (pick).
+  api.list = () => list();
   // For a page's own editor (parts' node): after it changed the entry.
   api.changed = () => Form.changed();
   // Shows the entry again, as after picking it (a page's own editor that changes its shape).

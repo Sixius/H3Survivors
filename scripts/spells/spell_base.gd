@@ -36,20 +36,28 @@ func setup(spell_data: Dictionary, spell_manager: SpellManager, owner_hero: Hero
 
 ## A value from base plus the level blocks reached, with the Hero's multiplier.
 ## Damage is HoMM3's: per_power x Spell Power + the level's bonus, scaled down
-## by balance.json spell_damage for spells that use Spell Power.
+## by balance.json spell_damage for spells that use Spell Power, and by potency
+## for spells that hit seldom and therefore harder. A point of Spell Power comes
+## to a whole number (power_damage()), so the texts are exact.
 func stat(name: String) -> float:
-	var value := _raw(name, rules()["base"].get(name, 0.0))
+	var base: Dictionary = rules()["base"]
+	var value := _raw(name, base.get(name, 0.0))
 	if name == "damage":
-		var per_power := _raw("per_power", rules()["base"].get("per_power", 0.0))
+		var potency := float(base.get("potency", 1.0))
+		var per_power := _raw("per_power", base.get("per_power", 0.0))
+		value *= potency
 		if per_power > 0.0:
-			value = (value + per_power * effective_power(hero.stats.get_stat("spell_power", filter()))) \
-					* float(damage_rules()["scale"])
+			value = value * float(damage_rules()["scale"]) + power_damage(per_power, potency) \
+					* effective_power(hero.stats.get_stat("spell_power", filter()))
 	if MULTIPLIERS.has(name):
 		value *= hero.stats.get_stat(MULTIPLIERS[name], filter())
-	if name == "damage":
-		# For spells that hit seldom and therefore harder.
-		value *= rules()["base"].get("potency", 1.0)
 	return value
+
+
+## What one point of Spell Power adds to a damage spell's hit, as its texts say:
+## per_power after scale and potency, to the nearest whole number, at least 1.
+static func power_damage(per_power: float, potency: float) -> float:
+	return maxf(roundf(per_power * float(damage_rules()["scale"]) * potency), 1.0)
 
 
 ## Spell Power as damage spells count it: each point in full up to
@@ -74,9 +82,12 @@ func rules() -> Dictionary:
 
 
 ## Mana one cast takes now, after the levels, balance.json's cost_mult and the
-## Hero's cost cuts (magic schools).
+## Hero's cost cuts (magic schools). A living enemy Pegasus adds
+## its mana to the cost (EnemyAbilities), and a Mage beside the Hero takes its
+## own off (AllyAbilities).
 func mana_cost() -> float:
-	return maxf(_raw("mana_cost", data["mana_cost"]) * SpellManager.cost_mult()
+	return maxf((_raw("mana_cost", data["mana_cost"]) + EnemyAbilities.mana_cost_added()
+			- AllyAbilities.mana_cost_cut(hero)) * SpellManager.cost_mult()
 			* hero.stats.get_stat("mana_cost_mult", filter()), 0.0)
 
 
@@ -143,6 +154,12 @@ func update(_delta: float) -> void:
 	pass
 
 
+## Ends what the last cast left on the Hero and their stacks, if it is a
+## helpful spell still working (an enemy Serpent Fly's blow). True when it did.
+func dispel() -> bool:
+	return false
+
+
 ## Releases whatever the spell has in the world.
 func clear() -> void:
 	pass
@@ -168,21 +185,30 @@ func hit(creature: Creature, mult := 1.0, art_scale := 1.0) -> void:
 			var node := manager.impact(art("hit"), creature.position, creature)
 			if node != null and art_scale != 1.0:
 				node.scale_by(art_scale)
+			# A strike drawn to go with the hit, where the art has one (Chain Lightning's).
+			var strike := manager.impact(art("impact"), creature.position, creature)
+			if strike != null and art_scale != 1.0:
+				strike.scale_by(art_scale)
 		var damage := stat("damage") * hero.skills.spell_mult(id, creature.level) * mult
+		if not creature.abilities.is_empty():
+			EnemyAbilities.count_spell_damage(creature, data, damage)
+		damage *= EnemyAbilities.spell_damage_mult(creature, data)
 		DamageTally.add("spell/" + id, creature, damage)
 		creature.take_damage(damage)
 
 
 ## True for a creature the spell passes by: one with a flag it ignores, one
 ## without any of its only_flags (Destroy Undead), or one immune to spells of
-## its level (abilities.json spell_immunity: the Dragons).
+## its level (abilities.json spell_immunity: the Dragons). Also one whose
+## abilities turn this spell away (EnemyAbilities: fire on an Efreet, mind
+## spells on the undead, a Dwarf's magic resistance while it holds).
 func ignores(creature: Creature) -> bool:
 	if int(data["spell_level"]) <= immune_up_to(creature.creature_id):
 		return true
-	# all_kinds (Ultimate Destroy Undead) lifts the spell's only_flags.
+	if EnemyAbilities.immune(creature, data) or EnemyAbilities.resists(creature, id):
+		return true
 	var only: Array = data.get("only_flags", [])
-	if not only.is_empty() and stat("all_kinds") <= 0.0 \
-			and not only.any(func(flag: String) -> bool: return flag in creature.flags):
+	if not only.is_empty() and not only.any(func(flag: String) -> bool: return flag in creature.flags):
 		return true
 	return data["ignores_flags"].any(func(flag: String) -> bool: return flag in creature.flags)
 

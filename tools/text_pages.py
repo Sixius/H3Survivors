@@ -12,6 +12,7 @@ added in the tab for that file, or by hand.
 """
 import json
 
+from previews import with_previews
 from page_server import ART, COMMON, REPO, Tool, entries_tool, file_stamp, mana_cost_mult, read, texts, write_strings
 
 DATA = REPO / "data"
@@ -66,5 +67,5 @@ def _spells_extra() -> dict:
     return {"heroes3": heroes3, "cost_mult": mana_cost_mult()}
 
 
-SPELLS_TOOL = entries_tool("spells", "Spells", SPELLS, "spells", "spells_page.html", _spells_extra)
-SKILLS_TOOL = entries_tool("skills", "Skills", SKILLS, "skills", "skills_page.html")
+SPELLS_TOOL = with_previews(entries_tool("spells", "Spells", SPELLS, "spells", "spells_page.html", _spells_extra))
+SKILLS_TOOL = with_previews(entries_tool("skills", "Skills", SKILLS, "skills", "skills_page.html"))

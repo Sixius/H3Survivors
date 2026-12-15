@@ -61,7 +61,7 @@ func _ready() -> void:
 	for i in mini(scores.size(), ROWS):
 		var entry: Dictionary = scores[i]
 		# Entries from before Victory existed have no such field.
-		var cells := {"Rank": str(i + 1), "Hero": str(entry["hero"]).capitalize(),
+		var cells := {"Rank": rank(entry, i), "Hero": str(entry["hero"]).capitalize(),
 				"Result": _result(entry),
 				"Days": str(int(entry["days"])), "Slain": str(int(entry["creatures_defeated"]))}
 		var top := ROWS_TOP + i * ROW_STEP
@@ -125,7 +125,7 @@ func export_runs() -> String:
 	UIKit.center_window(export_notice).add_child(window)
 	var text := Label.new()
 	text.text = UIText.t("The runs could not be written.") if file_path.is_empty() \
-			else UIText.t("%d runs written to\n%s") % [SaveData.recent_runs().size(), ProjectSettings.globalize_path(file_path)]
+			else UIText.t("%d runs written to\n%s") % [RunExport.written_runs, ProjectSettings.globalize_path(file_path)]
 	text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	text.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
 	text.custom_minimum_size.x = UIKit.size("dialog_width")
@@ -177,12 +177,26 @@ func _portrait(window: Control, hero_id: String, rect: Rect2) -> void:
 	window.add_child(picture)
 
 
-# "Victory", or with the Tavern's goal: "Victory: Slayer".
+# Its place for a record; an older game's run shows that game's version in its
+# place (or "Old" with none), as records count from balance.json's records_from.
+static func rank(entry: Dictionary, index: int) -> String:
+	var version := str(entry.get("game_version", ""))
+	if SaveData.is_record(version):
+		return str(index + 1)
+	return version if not version.is_empty() else UIText.t("Old")
+
+
+# "Victory", with the Tavern's goal: "Victory: Slayer", and on an Impossible+
+# tier the tier after it: "Victory +3".
 static func _result(entry: Dictionary) -> String:
 	var result := "Victory" if entry.get("victory", false) else "Defeat"
 	if entry.get("retreat", false):
 		result = "Retreat"
-	return result if str(entry.get("goal", "")).is_empty() else "%s: %s" % [result, entry["goal"]]
+	if not str(entry.get("goal", "")).is_empty():
+		result = "%s: %s" % [result, entry["goal"]]
+	var difficulty := str(entry.get("difficulty", ""))
+	var plus := difficulty.find("+")
+	return result if plus < 0 else "%s %s" % [result, difficulty.substr(plus)]
 
 
 # Escape closes the export notice first, then the screen; Recent Runs handles

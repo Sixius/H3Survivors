@@ -86,7 +86,7 @@ const LOSS_HEADING := Rect2(419, 333, 320, 18)
 const LOSS_ICON := Vector2(417, 359)
 const LOSS_TEXT := Rect2(453, 362, 290, 18)
 ## In the painted box under the goals: what the chosen Hero's Town hunts for with its Obelisks.
-const HUNT_TEXT := Rect2(421, 399, 334, 20)
+const HUNT_TEXT := Rect2(411, 399, 335, 20)
 const REVEAL_PUZZLE := preload("res://scripts/map_objects/behaviors/reveal_puzzle.gd")
 ## The hunt line per REVEAL_PUZZLE.hunt_kind, and its hint.
 const HUNT_LINES := {
@@ -334,9 +334,18 @@ func _announce_impossible_plus() -> void:
 		return
 	SaveData.mark_notice_seen(PLUS_NOTICE)
 	plus_notice = HommDialog.new(UIText.t("Impossible+ unlocked"), UIText.t("You have won on Impossible. Impossible+ is now open: ")
-			+ UIText.t("choose Impossible, then raise it with + for more creatures and a little more Gold, up to +%d.")
-			% Settings.impossible_plus_max(), false)
+			+ UIText.t("choose Impossible, then raise it with + for more creatures and a little more Gold, up to +%d. ")
+			% Settings.impossible_plus_open()
+			+ UIText.t("A Victory on a tier opens %d tiers above it.") % _plus_open_above(), false)
 	add_child(plus_notice)
+
+
+# How many Impossible+ tiers a Victory opens above the one won (plus.open_above).
+static func _plus_open_above() -> int:
+	var blocks: Variant = JsonFile.cached_field(BALANCE_PATH, "difficulties")
+	if not blocks is Dictionary or not blocks.get("impossible") is Dictionary:
+		return 0
+	return int(blocks["impossible"].get("plus", {}).get("open_above", 0))
 
 
 ## Picks a Hero: the right page, the Town's buttons, the Secondary row and the
@@ -901,11 +910,12 @@ func _build_difficulties() -> void:
 		var title: String = blocks[id]["name"]
 		var rect := Rect2(DIFFICULTY_AT + Vector2(i * DIFFICULTY_STEP, 0), DIFFICULTY_BOX)
 		var open := Settings.difficulty_unlocked(id)
-		var hint := "Difficulty: %s" % title if open else UIText.t("%s: win a run on %s to unlock") % [
-				title, blocks[ids[i - 1]]["name"] if i > 0 else title]
+		var note := String(blocks[id].get("town_note", ""))
+		var hint := ("Difficulty: %s" % title + ("" if note.is_empty() else ". " + note)) if open 				else UIText.t("%s: win a run on %s to unlock") % [title, blocks[ids[i - 1]]["name"] if i > 0 else title]
 		var spot := _window.hotspot(rect, hint, func() -> void:
 			Settings.difficulty = id
 			_show_difficulty())
+		InfoPopup.attach(spot, difficulty_card.bind(id))
 		if not open:
 			spot.set_enabled(false)
 			# The chess piece is painted on the picture, so it is shaded over.
@@ -953,8 +963,21 @@ func step_impossible_plus(step: int) -> void:
 	_show_difficulty()
 
 
-## What a difficulty changes, as short lines: creatures against Normal, gold
-## found, and the mana it adds or takes. Impossible counts its Impossible+ tier.
+## A difficulty's right-click card: its name, the Town it is meant for
+## (town_note) and what it changes.
+static func difficulty_card(id: String) -> Control:
+	var blocks: Variant = JsonFile.cached_field(BALANCE_PATH, "difficulties")
+	var block: Dictionary = blocks.get(id, {}) if blocks is Dictionary else {}
+	var lines: Array = []
+	if not String(block.get("town_note", "")).is_empty():
+		lines.append(String(block["town_note"]))
+	lines.append_array(difficulty_lines(id))
+	return InfoCards.card(Settings.difficulty_name(id), null, lines)
+
+
+## What a difficulty changes, as short lines: creatures against Normal (and
+## how many more each Week), gold found, and the mana it adds or takes.
+## Impossible counts its Impossible+ tier.
 static func difficulty_lines(id: String) -> Array[String]:
 	var blocks: Variant = JsonFile.load_field(BALANCE_PATH, "difficulties")
 	var lines: Array[String] = []
@@ -962,14 +985,19 @@ static func difficulty_lines(id: String) -> Array[String]:
 		return lines
 	var block: Dictionary = (blocks[id] as Dictionary).duplicate()
 	var plus: Variant = block.get("plus")
-	if id == "impossible" and plus is Dictionary and Settings.impossible_plus_unlocked():
-		for key: String in ["spawn_rate", "gold_mult", "mana_regen"]:
-			block[key] = float(block[key]) + Settings.impossible_plus * float(plus.get(key, 0.0))
-	var normal: float = float(blocks.get("normal", block).get("spawn_rate", 1.0))
-	lines.append(UIText.t("Creatures: %d%% of Normal") % roundi(100.0 * float(block["spawn_rate"]) / maxf(normal, 0.001)))
+	var tier := Settings.plus_tier() if id == Settings.difficulty else 0
+	if id == "impossible" and plus is Dictionary and tier > 0:
+		for key: String in ["gold_mult", "mana_regen"]:
+			block[key] = float(block[key]) + tier * float(plus.get(key, 0.0))
+		block["heads"] = float(block["heads"]) * pow(float(plus.get("heads_mult", 1.0)), tier)
+	var normal: float = float(blocks.get("normal", block).get("heads", 1.0))
+	lines.append(UIText.t("Creatures: %d%% of Normal") % roundi(100.0 * float(block["heads"]) / maxf(normal, 0.001)))
+	var per_week := float(block.get("heads_per_week", 0.0))
+	if per_week > 0.0:
+		lines.append(UIText.t("Each Week: %d%% more") % roundi(100.0 * per_week))
 	lines.append("Gold: %d%%" % roundi(100.0 * float(block["gold_mult"])))
 	var mana := float(block["mana_regen"])
-	lines.append(UIText.t("Mana: unchanged") if is_zero_approx(mana) else UIText.t("Mana: %+.1f a second") % mana)
+	lines.append(UIText.t("Spell Points: unchanged") if is_zero_approx(mana) else UIText.t("Spell Points: %+.1f a second") % mana)
 	return lines
 
 
@@ -981,7 +1009,7 @@ func _show_difficulty() -> void:
 		var tier := Settings.plus_tier()
 		plus_label.text = "+%d" % tier if tier > 0 else ""
 		var open := Settings.difficulty == "impossible" and Settings.impossible_plus_unlocked()
-		plus_up.set_enabled(open and Settings.impossible_plus < Settings.impossible_plus_max())
+		plus_up.set_enabled(open and Settings.impossible_plus < Settings.impossible_plus_open())
 		plus_down.set_enabled(open and Settings.impossible_plus > 0)
 		# Not shown at all until a Victory on Impossible.
 		plus_up.visible = Settings.impossible_plus_unlocked()

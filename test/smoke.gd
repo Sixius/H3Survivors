@@ -65,6 +65,7 @@ const TESTS := [
 	["allies", "_test_allies"],
 	["allies", "_test_flying_allies"],
 	["allies", "_test_abilities"],
+	["allies", "_test_enemy_abilities"],
 	["allies", "_test_specialty"],
 	["allies", "_test_creature_specialty"],
 	["artifacts", "_test_artifacts"],

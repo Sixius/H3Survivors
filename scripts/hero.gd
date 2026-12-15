@@ -6,6 +6,9 @@ const BALANCE_PATH := "res://data/balance.json"
 const RESIST_SOUND := "sfx/magic_resist"
 ## Stops shorter than this, in seconds (a frame or two), still count as riding on.
 const MOVING_GAP := 0.1
+## The attack of a blow the Hero's Defense doesn't answer (siege towers, the
+## moat, mines, enemy spells): take_damage() then skips the Defense rule.
+const NO_ATTACK := -1.0
 
 var hero_id := ""
 ## The ground ridden over; null where there is none, as in some tests.
@@ -17,10 +20,15 @@ var hp := 0.0
 ## Unit vector of the last movement, for spells aimed where the Hero faces.
 var facing := Vector2.RIGHT
 var spellbook := SpellManager.new()
+## What enemy creatures' abilities have left on the Hero (Disease, Curse, ...).
+var effects := HeroEffects.new()
 var skills := SkillManager.new()
 var artifacts := ArtifactManager.new()
 ## Ids of the Blacksmith's war machines brought into this run (WarMachines.equip).
 var war_machines: Array[String] = []
+## Those of war_machines bought at a Weaponsmith, in the second slot: a
+## Blacksmith still sells the first of each beside them.
+var second_war_machines: Array[String] = []
 ## Class id, for the odds in classes.json.
 var hero_class := ""
 ## The Secondary Hero's id (Ultimate Heroes), or "" without one.
@@ -30,11 +38,28 @@ var invulnerable := false
 ## Keeps the Hit Points bar hidden whatever Settings.hero_hp_bar says (the
 ## Victory and Defeat moments).
 var hp_bar_hidden := false
+## Camera shake's part of the camera's offset (FeelEffects sets it); the Hero
+## adds what keeps the view on whole pixels.
+var camera_shake := Vector2.ZERO
 ## Navigation's wind, 0 to 1: how much of momentum_max riding on has built up.
 var wind := 0.0
+## The share of speed kept from the enemies touching the Hero this frame
+## (molasses()), 1 while standing still or riding free, for the run log.
+var shove_now := 1.0
+## The share of speed enemies take this frame, molasses and their abilities'
+## slowing together, at most slow_limit(); 0 while standing still.
+var slow_now := 0.0
 ## After a blow nothing else gets through until then, on GameClock.
 var _safe_until := 0.0
+## Ultimate First Aid: what is left to heal of the last blows, {"rate": Hit Points
+## a second, "until": by GameClock}, strongest first; only the first one heals.
+var _mends: Array[Dictionary] = []
 var _grace := 0.0
+## Seconds of the same safety after an enemy's shot (hero_hit.shot_invulnerable_seconds).
+var _shot_grace := 0.0
+## Ultimate Scholar's "Choose randomly for me" was ticked: chance chooses for the
+## rest of the run.
+var study_by_chance := false
 ## The Hit Points bar under the rider (Settings.hero_hp_bar).
 var hp_bar: WorldBar
 ## When the moat next hurts the Hero; negative while out of it.
@@ -53,25 +78,38 @@ var _shove: Dictionary = {}
 var _collision: Dictionary = {}
 ## Seconds until enemies pressing on the Hero next hurt them.
 var _collision_wait := 0.0
+## hero_defense in balance.json: the Hero's Defense against a creature's Attack.
+var _defense_rule: Dictionary = {}
+## enemy_behavior.hero_slow_limit: difficulty -> the most enemies slow the Hero.
+var _slow_limits: Dictionary = {}
 ## No damage at all until then, on GameClock (the Sanctuary); _safe_until also
 ## holds a blow's short grace.
 var _shielded_until := 0.0
+## What made the Hero safe until _shielded_until (shield_until's why), for
+## HurtTally.
+var _shielded_by := ""
 
 signal defeated
 ## A hit slid off (Resistance).
 signal resisted
 ## A blow or shot was thrown back by Ultimate Shield or Air Shield.
 signal reflected
+## Defense, Armorer, artifacts and spells stopped amount of a blow or shot that
+## would have done whole without them.
+signal blocked(amount: float, whole: float)
 ## A hit took Hit Points. source: "contact/<creature>", "shot/<creature>",
 ## "collision/<creature>" (one signal for each creature pressing), "moat",
 ## "mine", "collision" when no creature is named, or "" when unknown. <creature>
 ## is Creature.log_name(): its id, and its kind when it has one.
 signal hurt(amount: float, source: String)
-## heal gave Hit Points back. source: "spell/<id>" or "creature/<id>" (one of
+## A creature's blow or shot got through to the Hero (Counterstrike answers it).
+signal struck(attacker: Creature)
+## heal gave Hit Points back. source: "spell/<id>", "necromancy" or "creature/<id>" (one of
 ## the Hero's creatures). Regeneration sends none: it comes every frame.
 signal healed(amount: float, source: String)
 
 @onready var sprite: UnitSprite = $UnitSprite
+@onready var _camera := get_node_or_null("Camera2D") as Camera2D
 
 
 func _ready() -> void:
@@ -92,6 +130,10 @@ func setup(data: Dictionary, secondary: Dictionary = {}) -> void:
 	var upgrades := UltimateUpgrades.bonus(town)
 	for skill: String in upgrades:
 		primary[skill] = int(primary.get(skill, 0)) + int(upgrades[skill])
+	# And the points of the Town's special buildings (the Hall of Valhalla).
+	var buildings := TownSpecials.primary(town)
+	for skill: String in buildings:
+		primary[skill] = int(primary.get(skill, 0)) + int(buildings[skill])
 	stats.set_primary_skills(primary)
 	artifacts.setup(stats)
 	skills.setup(stats)
@@ -108,15 +150,21 @@ func setup(data: Dictionary, secondary: Dictionary = {}) -> void:
 		var machine_skill: String = WarMachines.find(machine).get("skill", "")
 		if not machine_skill.is_empty():
 			skills.acquire(machine_skill)
+	effects.setup(self)
 	hp = max_hp()
+	study_by_chance = false
 	_safe_until = 0.0
 	_shielded_until = 0.0
+	_shielded_by = ""
 	_collision_wait = 0.0
 	wind = 0.0
 	_heading = Vector2.ZERO
 	var skill_rules: Variant = JsonFile.load_field(BALANCE_PATH, "skills")
 	_navigation = skill_rules["navigation"] if skill_rules is Dictionary else {}
+	var defense_rule: Variant = JsonFile.load_field(BALANCE_PATH, "hero_defense")
+	_defense_rule = defense_rule if defense_rule is Dictionary else {}
 	var behavior: Variant = JsonFile.load_field(BALANCE_PATH, "enemy_behavior")
+	_slow_limits = behavior.get("hero_slow_limit", {}) if behavior is Dictionary else {}
 	_shove = behavior.get("shove", {}) if behavior is Dictionary else {}
 	if not _shove.is_empty():
 		_shove = _shove.duplicate()
@@ -129,6 +177,7 @@ func setup(data: Dictionary, secondary: Dictionary = {}) -> void:
 		_collision["fly_height"] = float(behavior.get("fly_height", 0.0))
 	var hit: Variant = JsonFile.load_field("res://data/feel.json", "hero_hit")
 	_grace = hit["invulnerable_seconds"] if hit is Dictionary else 0.0
+	_shot_grace = float((hit as Dictionary).get("shot_invulnerable_seconds", 0.0)) if hit is Dictionary else 0.0
 	sprite.setup("hero/" + hero_id)
 	if hp_bar == null:
 		hp_bar = WorldBar.new("hero")
@@ -178,56 +227,247 @@ func heal(amount: float, source: String) -> float:
 	var gained := clampf(amount, 0.0, max_hp() - hp)
 	if gained > 0.0:
 		hp += gained
+		HurtTally.add_healed(source, gained)
 		healed.emit(gained, source)
 	return gained
 
 
+# Ultimate First Aid: wound_mend's share of a blow heals back
+# over mend_seconds. Only the strongest of the healings under way counts; a weaker
+# one takes over when it ends, if that still has time left.
+func _start_mend(taken: float) -> void:
+	var share := stats.get_stat("wound_mend")
+	if share <= 0.0 or taken <= 0.0:
+		return
+	var seconds := float(JsonFile.cached_field(EnemyFactory.BALANCE_PATH, "skills")["first_aid"]["mend_seconds"])
+	var rate := taken * share / seconds
+	# One no stronger than this would end before it, so it never counts again:
+	# the list stays strongest first.
+	while not _mends.is_empty() and float(_mends[-1]["rate"]) <= rate:
+		_mends.pop_back()
+	_mends.append({"rate": rate, "until": GameClock.now() + seconds})
+
+
+# The Hit Points the strongest wound still mending gives back this frame.
+func _mended(delta: float) -> float:
+	while not _mends.is_empty() and GameClock.now() >= float(_mends[0]["until"]):
+		_mends.pop_front()
+	return 0.0 if _mends.is_empty() else float(_mends[0]["rate"]) * delta
+
+
 ## Takes no damage until then, on GameClock (the Sanctuary). A later time
-## already set is kept.
-func shield_until(time: float) -> void:
+## already set is kept. why: what made the Hero safe, for HurtTally.
+func shield_until(time: float, why := "") -> void:
+	if time > _shielded_until:
+		_shielded_by = why
 	_safe_until = maxf(_safe_until, time)
 	_shielded_until = maxf(_shielded_until, time)
 
 
-## Defense lowers the damage. defeated is sent once, when Hit Points run out.
+## The Hero's Defense against attack (HoMM3's rule) lowers or raises the damage,
+## never below least_blow and never above most_share of the most Hit Points (one
+## blow is never most of a life); then Armorer, artifacts and spells cut it.
+## defeated is sent once, when Hit Points run out.
 ## contact: dealt by a creature touching the Hero, which leaves them briefly
-## invulnerable. shot: an enemy's projectile. Shield cuts the first, Air Shield
-## the second. A resisted hit counts for nothing. source: what dealt it, for hurt.
+## invulnerable. shot: an enemy's projectile, which does too, for its own while
+## (shot_invulnerable_seconds), so shooters can't land together. Shield cuts
+## the first, Air Shield the second. A resisted hit counts for nothing. source: what dealt it, for hurt.
 ## attacker: the creature that dealt it, if any; Ultimate Shield and Air Shield
 ## may throw a blow or a shot back at it (contact_reflect_chance,
 ## shot_reflect_chance), and the Hero then takes nothing.
-func take_damage(amount: float, contact := false, shot := false, source := "", attacker: Creature = null) -> void:
+## follow_up: the second blow of a creature that strikes twice, which the short
+## safety after a blow doesn't stop (the Sanctuary still does).
+## attack: the striking creature's Attack; NO_ATTACK for damage Defense doesn't
+## answer.
+## Returns the Hit Points taken, 0 when nothing got through.
+func take_damage(amount: float, contact := false, shot := false, source := "", attacker: Creature = null,
+		follow_up := false, attack := NO_ATTACK) -> float:
 	# Debug builds only: a NaN or negative blow is a bug in what dealt it.
 	assert(is_finite(amount) and amount >= 0.0, "Hero: a blow of %s from %s" % [amount, source])
-	if invulnerable or not is_alive() or GameClock.now() < _safe_until:
-		return
+	if invulnerable or not is_alive():
+		return 0.0
+	if GameClock.now() < (_shielded_until if follow_up else _safe_until):
+		# The Sanctuary's safety counts as prevented; a blow's short grace not.
+		if GameClock.now() < _shielded_until:
+			HurtTally.add(source, 0.0, {}, {_safe_cause(): amount})
+		return 0.0
 	if resists():
-		return
+		HurtTally.add(source, 0.0, {}, {"skill_resistance": amount})
+		return 0.0
 	var reflect := stats.get_stat("contact_reflect_chance") if contact else \
 			(stats.get_stat("shot_reflect_chance") if shot else 0.0)
 	if reflect > 0.0 and attacker != null and Rng.randf() < reflect:
 		if contact:
-			_safe_until = GameClock.now() + _grace
+			_safe_until = GameClock.now() + _grace * stats.get_stat("blow_grace_mult")
 		if attacker.is_alive():
 			DamageTally.add("spell/shield" if contact else "spell/air_shield", attacker, amount)
 			attacker.take_damage(amount)
+		HurtTally.add(source, 0.0, {}, {"spell_shield" if contact else "spell_air_shield": amount})
 		reflected.emit()
-		return
+		return 0.0
 	wind = 0.0
 	if contact:
-		_safe_until = GameClock.now() + _grace
-	var taken := maxf(amount * (1.0 - stats.get_stat("damage_reduction")), 0.0)
-	if contact:
-		taken *= 1.0 - stats.get_stat("contact_damage_reduction")
+		_safe_until = GameClock.now() + _grace * stats.get_stat("blow_grace_mult")
 	elif shot:
-		taken *= 1.0 - stats.get_stat("shot_damage_reduction")
+		_safe_until = maxf(_safe_until, GameClock.now() + _shot_grace)
+	var taken := amount
+	if attack >= 0.0 and amount > 0.0:
+		taken = maxf(amount * defense_mult(attack), float(_defense_rule.get("least_blow", 0.0)))
+	var cut := damage_cut(contact, shot)
+	# What the armour alone left, before the limit on one blow.
+	var stopped := amount - taken * cut
+	var after_defense := taken
+	var capped := minf(taken, most_blow())
+	taken = capped * cut
 	hp = maxf(hp - taken, 0.0)
+	var blocked_by := blocked_parts(capped * (1.0 - cut), contact, shot)
+	# What the max damage per hit cut off is left out: it is no one's block.
+	blocked_by["defense"] = amount - after_defense
+	HurtTally.add(source, taken, blocked_by)
+	_start_mend(taken)
 	sprite.play("hit")
 	AudioDB.play_sfx("sfx/hero_hit")
 	Events.hero_damaged.emit(taken)
 	hurt.emit(taken, source)
+	if stopped > 0.0:
+		blocked.emit(stopped, amount)
+	if attacker != null:
+		struck.emit(attacker)
 	if not is_alive():
+		if not _rise():
+			defeated.emit()
+	elif contact and attacker != null and taken > 0.0:
+		strike_back(attacker)
+	return taken
+
+
+## Ultimate Offense: an enemy whose blow landed is struck
+## back at once for contact_counter x (Attack + 1), by the Hero's Attack against
+## its Defense, as a creature's blow (AllyManager.damage_bonus). Returns the
+## damage dealt, 0 without the stat.
+func strike_back(attacker: Creature) -> float:
+	var counter := stats.get_stat("contact_counter")
+	if counter <= 0.0 or not attacker.is_alive():
+		return 0.0
+	var attack := stats.get_stat("attack")
+	var damage := maxf(counter * (attack + 1.0) * AllyManager.damage_bonus(attack - attacker.defense_now()), 1.0)
+	DamageTally.add("offense", attacker, damage)
+	attacker.take_damage(damage)
+	return damage
+
+
+## What a creature's blow, shot or pressing is multiplied by against the Hero's
+## Defense (hero_defense in balance.json, HoMM3's rule): `above` less for each
+## point the Defense is above attack, down to 1 - most_cut, and `below` more for
+## each point under it, up to most_mult for the difficulty. defense_left: the share of the Defense
+## that counts (a Behemoth sees through the rest). 1 without the rule.
+func defense_mult(attack: float, defense_left := 1.0) -> float:
+	if _defense_rule.is_empty():
+		return 1.0
+	var gap := stats.get_stat("defense") * defense_left - attack
+	if gap >= 0.0:
+		return maxf(1.0 - float(_defense_rule["above"]) * gap, 1.0 - float(_defense_rule["most_cut"]))
+	return minf(1.0 - float(_defense_rule["below"]) * gap, for_difficulty(_defense_rule, "most_mult", 1.0))
+
+
+## The most one blow or shot takes before Armorer and the like: most_share for
+## the difficulty of the most Hit Points (hero_defense; 1 is the whole life).
+func most_blow() -> float:
+	return for_difficulty(_defense_rule, "most_share", 1.0) * max_hp()
+
+
+## rules[key] for the difficulty chosen: a number for every difficulty, or one per
+## difficulty id (Impossible+ takes Impossible's); fallback where there is none.
+static func for_difficulty(rules: Dictionary, key: String, fallback: float) -> float:
+	var value: Variant = rules.get(key, fallback)
+	if value is Dictionary:
+		return float(value.get(Settings.difficulty, fallback))
+	return float(value)
+
+
+## What Armorer, artifacts and spells stopped of a hit (cut: the damage they
+## took off), shared out by what lowers it: each of damage_reduction and
+## contact_ or shot_damage_reduction by how much it cuts, and within it by each
+## source's flat modifier. {StatBlock source: damage}, "other" for what no flat
+## modifier names.
+func blocked_parts(cut: float, contact: bool, shot: bool) -> Dictionary:
+	var parts := {}
+	if cut <= 0.0:
+		return parts
+	var lowered: Array[String] = ["damage_reduction"]
+	if contact:
+		lowered.append("contact_damage_reduction")
+	elif shot:
+		lowered.append("shot_damage_reduction")
+	var weights := {}
+	var whole := 0.0
+	for stat in lowered:
+		var value := clampf(stats.get_stat(stat), 0.0, 0.999)
+		if value > 0.0:
+			weights[stat] = -log(1.0 - value)
+			whole += weights[stat]
+	if whole <= 0.0:
+		return {"other": cut}
+	for stat: String in weights:
+		var share := cut * float(weights[stat]) / whole
+		var sources := stats.flat_sources(stat).filter(func(entry: Dictionary) -> bool: return float(entry["value"]) > 0.0)
+		var named := 0.0
+		for entry: Dictionary in sources:
+			named += float(entry["value"])
+		if named <= 0.0:
+			parts["other"] = float(parts.get("other", 0.0)) + share
+			continue
+		for entry: Dictionary in sources:
+			parts[entry["source"]] = float(parts.get(entry["source"], 0.0)) + share * float(entry["value"]) / named
+	return parts
+
+
+# What made the Hero safe now, for HurtTally: shield_until's why, else "other".
+func _safe_cause() -> String:
+	return _shielded_by if not _shielded_by.is_empty() else "other"
+
+
+## What is left of damage after Armorer, artifacts and spells (damage_reduction,
+## and contact_ or shot_damage_reduction for a blow or a shot), last of all.
+func damage_cut(contact: bool, shot: bool) -> float:
+	var kept := maxf(1.0 - stats.get_stat("damage_reduction"), 0.0)
+	if contact:
+		kept *= 1.0 - stats.get_stat("contact_damage_reduction")
+	elif shot:
+		kept *= 1.0 - stats.get_stat("shot_damage_reduction")
+	return kept
+
+
+## Takes amount Hit Points straight off, past Defense, Resistance and the
+## safety after a blow (a Mighty Gorgon's death stare). source: for hurt.
+## attacker: the creature that took them, for HurtTally, if any.
+func lose(amount: float, source: String, attacker: Creature = null) -> void:
+	if invulnerable or not is_alive() or amount <= 0.0:
+		return
+	var counted := "ability/" + attacker.log_name() if attacker != null else source
+	if GameClock.now() < _shielded_until:
+		HurtTally.add(counted, 0.0, {}, {_safe_cause(): amount})
+		return
+	hp = maxf(hp - amount, 0.0)
+	HurtTally.add(counted, amount)
+	Events.hero_damaged.emit(amount)
+	hurt.emit(amount, source)
+	if not is_alive() and not _rise():
 		defeated.emit()
+
+
+# Fallen while a Phoenix fights beside them, the Hero rises once a run with a
+# share of their Hit Points (AllyAbilities.rebirth), safe for a moment. False
+# when they stay down.
+func _rise() -> bool:
+	var share := AllyAbilities.rebirth(self)
+	if share <= 0.0:
+		return false
+	hp = max_hp() * share
+	HurtTally.add_healed("rebirth", hp)
+	shield_until(GameClock.now() + float(AllyAbilities.entry("rebirth").get("seconds", 0.0)), "rebirth")
+	effects.applied.emit("rebirth", UIText.t("Reborn"))
+	return true
 
 
 # Each frame: rides by the movement keys (faster with Navigation's wind, slower
@@ -236,9 +476,14 @@ func take_damage(amount: float, contact := false, shot := false, source := "", a
 func _process(delta: float) -> void:
 	var velocity := Input.get_vector("move_left", "move_right", "move_up", "move_down") \
 			* stats.get_stat("move_speed") * (1.0 + wind * stats.get_stat("momentum_max"))
+	shove_now = 1.0
+	slow_now = 0.0
 	if not velocity.is_zero_approx():
 		facing = velocity.normalized()
-		velocity *= shove_factor(facing)
+		var dragged := molasses()
+		shove_now = 1.0 - dragged
+		slow_now = minf(dragged + effects.slow(), slow_limit())
+		velocity *= 1.0 - slow_now
 	var ground := map.siege_ground if map != null else null
 	if ground != null and ground.is_moat(position):
 		velocity *= float(ground.rules["moat_speed"])
@@ -260,9 +505,30 @@ func _process(delta: float) -> void:
 	if ground != null:
 		_wade(ground)
 	_collide(delta)
+	effects.update()
 	if is_alive():
-		hp = minf(hp + stats.get_stat("hp_regen") * delta, max_hp())
+		var regen := stats.get_stat("hp_regen") * delta
+		var mended := _mended(delta)
+		var before := hp
+		hp = minf(hp + regen + mended, max_hp())
+		if hp > before:
+			HurtTally.add_healed("regeneration", (hp - before) * regen / (regen + mended))
+			HurtTally.add_healed("first_aid", (hp - before) * mended / (regen + mended))
 	_show_hp_bar()
+	_steady_view()
+
+
+# Keeps the view's corner a quarter of a pixel past a whole pixel, wherever
+# between pixels the Hero rides: the ground and what lies still on it (piles,
+# chests, places) then move on the screen together, instead of each stepping to
+# the next pixel at its own moment. The quarter keeps pictures on whole and on
+# half pixels (centred ones of odd size) off a pixel's very edge, where the
+# picture's own edge row would be drawn from beside it.
+func _steady_view() -> void:
+	if _camera == null:
+		return
+	var corner := get_viewport().get_visible_rect().size / 2.0 - _camera.global_position
+	_camera.offset = corner - corner.floor() - Vector2.ONE * 0.25 + camera_shake
 
 
 # Shows or hides the bar under the Hero and fills it to the Hit Points left.
@@ -292,6 +558,23 @@ static func collision_factor(rules: Dictionary) -> float:
 			+ float(rules.get("per_plus", 0.0)) * Settings.plus_tier()
 
 
+## How much the crowd round the Hero adds to its pressing (collision.crowd):
+## 1 + growth for the difficulty x the enemies within reach pixels of the space
+## round the Hero, so twenty pressing in are deadly where three are nothing.
+## 1 where the difficulty has no growth.
+func crowd_factor(rules: Dictionary) -> float:
+	var crowd: Dictionary = rules.get("crowd", {})
+	var growth := float(crowd.get("growth", {}).get(Settings.difficulty, 0.0))
+	if growth <= 0.0:
+		return 1.0
+	var edge := float(rules.get("clearance", 0.0)) + float(crowd.get("reach", 0.0))
+	var near := 0
+	for creature in SpatialGrid.in_radius(position, edge + SpatialGrid.max_radius()):
+		if creature.is_alive() and creature.behavior != null 				and position.distance_to(creature.position) - creature.radius <= edge:
+			near += 1
+	return 1.0 + growth * near
+
+
 ## The enemies pressing on the Hero now: those within margin pixels of the edge
 ## of the space round the Hero, the nearest first, at most most of them. The
 ## blind, the frozen and the berserk don't press.
@@ -314,11 +597,12 @@ func pressing(margin: float, most: int) -> Array[Creature]:
 
 
 # Collision damage: every tick the enemies pressing on the
-# Hero each do share of one of their blows, times the difficulty's factor. It
-# is apart from their blows: it leaves no moment of invulnerability and that
-# moment doesn't stop it. Options' Collision damage switches it off.
+# Hero each do share of one of their blows against the Hero's Defense
+# (defense_mult()), times the difficulty's factor and crowd_factor(). It is
+# apart from their blows: it leaves no moment of invulnerability and that moment
+# doesn't stop it.
 func _collide(delta: float) -> void:
-	if _collision.is_empty() or not Settings.collision_damage or not is_alive():
+	if _collision.is_empty() or not is_alive():
 		return
 	_collision_wait -= delta
 	if _collision_wait > 0.0:
@@ -328,31 +612,46 @@ func _collide(delta: float) -> void:
 	if factor <= 0.0:
 		return
 	var total := 0.0
+	var whole := 0.0
 	var by := {}
-	for creature in pressing(float(_collision["margin"]), int(_collision["most"])):
-		var dealt := creature.damage_dealt()
+	var pressed := pressing(float(_collision["margin"]), int(_collision["most"]))
+	if not pressed.is_empty():
+		factor *= crowd_factor(_collision)
+	for creature in pressed:
+		var dealt := creature.damage_dealt() * defense_mult(creature.attack)
 		total += dealt
+		whole += creature.damage_dealt()
 		by[creature.log_name()] = float(by.get(creature.log_name(), 0.0)) + dealt
 	if total > 0.0:
-		take_collision(total * float(_collision["share"]) * factor, by)
+		take_collision(total * float(_collision["share"]) * factor, by,
+				whole * float(_collision["share"]) * factor)
 
 
-## Damage from enemies pressing on the Hero: Defense and Shield lower it as they
-## do a blow, the Sanctuary stops it, a blow's moment of invulnerability does
+## Damage from enemies pressing on the Hero, after the Defense rule: Armorer and
+## Shield lower it as they do a blow (damage_cut()), the Sanctuary stops it, a blow's moment of invulnerability does
 ## not. No sound and no wince: it comes too often. by: creature (log_name) ->
 ## its part of the damage, to tell who it came from; empty for none named.
-func take_collision(amount: float, by := {}) -> void:
-	if invulnerable or not is_alive() or GameClock.now() < _shielded_until:
+## before_defense: amount before the Defense rule, for HurtTally's blocked;
+## negative when it is amount.
+func take_collision(amount: float, by := {}, before_defense := -1.0) -> void:
+	if invulnerable or not is_alive():
 		return
-	var taken := maxf(amount * (1.0 - stats.get_stat("damage_reduction")), 0.0) \
-			* (1.0 - stats.get_stat("contact_damage_reduction"))
-	if taken <= 0.0:
-		return
-	hp = maxf(hp - taken, 0.0)
-	Events.hero_damaged.emit(taken)
 	var whole := 0.0
 	for part: float in by.values():
 		whole += part
+	var raw := before_defense if before_defense >= 0.0 else amount
+	if GameClock.now() < _shielded_until:
+		_count_collision(by, whole, 0.0, {}, {_safe_cause(): raw})
+		return
+	var taken := amount * damage_cut(true, false)
+	if taken <= 0.0:
+		return
+	hp = maxf(hp - taken, 0.0)
+	_start_mend(taken)
+	Events.hero_damaged.emit(taken)
+	var blocked_by := blocked_parts(amount - taken, true, false)
+	blocked_by["defense"] = raw - amount
+	_count_collision(by, whole, taken, blocked_by, {})
 	if whole <= 0.0:
 		hurt.emit(taken, "collision")
 	else:
@@ -362,19 +661,56 @@ func take_collision(amount: float, by := {}) -> void:
 		defeated.emit()
 
 
-## Riding into enemies held at the edge of the space round the Hero shoves them
-## aside, which is slower: the share of speed kept riding that way, 1 when free.
-func shove_factor(direction: Vector2) -> float:
+# Shares out a collision tick's taken, blocked and prevented (cause -> damage)
+# between the creatures pressing, by their part of it (by, adding up to whole).
+func _count_collision(by: Dictionary, whole: float, taken: float, blocked_by: Dictionary,
+		prevented_by: Dictionary) -> void:
+	if whole <= 0.0:
+		HurtTally.add("collision", taken, blocked_by, prevented_by)
+		return
+	for creature: String in by:
+		var part := float(by[creature]) / whole
+		var blocked := {}
+		for cause: String in blocked_by:
+			blocked[cause] = float(blocked_by[cause]) * part
+		var prevented := {}
+		for cause: String in prevented_by:
+			prevented[cause] = float(prevented_by[cause]) * part
+		HurtTally.add("collision/" + creature, taken * part, blocked, prevented)
+
+
+## Molasses: how much the enemies touching the Hero slow them, whichever way
+## they ride, from 0 up to slow_limit(). It goes by the crowd's weight, its
+## Hit Points (a stack's count in full), against half_weight, which the Hero's
+## Defense raises by per_defense a point: the limit x most_share x weight /
+## (weight + half).
+func molasses() -> float:
 	if _shove.is_empty():
-		return 1.0
+		return 0.0
 	var edge := float(_shove["clearance"]) + float(_shove["margin"])
-	var pressed := 0
+	var weight := 0.0
 	for creature in SpatialGrid.in_radius(position, edge + float(_shove["fly_height"]) + SpatialGrid.max_radius()):
-		var to := creature.position - position
 		var lift := float(_shove["fly_height"]) if creature.airborne else 0.0
-		if to.length() - creature.radius - lift <= edge and to.normalized().dot(direction) >= float(_shove["cone"]):
-			pressed += 1
-	return 1.0 - minf(pressed * float(_shove["slow_per_creature"]), float(_shove["max_slow"]))
+		if creature.is_alive() and creature.behavior != null \
+				and position.distance_to(creature.position) - creature.radius - lift <= edge:
+			weight += creature.hp
+	if weight <= 0.0:
+		return 0.0
+	var half := float(_shove["half_weight"]) \
+			* maxf(1.0 + float(_shove["per_defense"]) * stats.get_stat("defense"), 0.1)
+	return slow_limit() * float(_shove.get("most_share", 1.0)) * weight / (weight + half)
+
+
+## The most enemies may slow the Hero together on the difficulty chosen,
+## molasses and their abilities alike (enemy_behavior.hero_slow_limit; Impossible+
+## keeps Impossible's). 1 where it has none.
+func slow_limit() -> float:
+	return clampf(float(_slow_limits.get(Settings.difficulty, 1.0)), 0.0, 1.0)
+
+
+## How fast the Hero rides now, with what slows them this frame.
+func speed_now() -> float:
+	return stats.get_stat("move_speed") * (1.0 - slow_now)
 
 
 ## Navigation: riding on fills the wind over momentum_seconds; standing still

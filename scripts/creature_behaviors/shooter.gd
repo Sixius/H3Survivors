@@ -19,6 +19,12 @@ func update(creature: Creature, delta: float) -> void:
 		return
 	var to_hero := creature.target.position - creature.position
 	var velocity := Vector2.ZERO
+	# The second shot of one that shoots twice (a Marksman).
+	if _second_at >= 0.0 and GameClock.now() >= _second_at:
+		_second_at = -1.0
+		if creature.shots != null:
+			_shoot(creature)
+			EnemyAbilities.count("double_shot")
 	if creature.sprite.current_group() == "shoot":
 		pass
 	# Run into by the Hero, it strikes as the others do.
@@ -35,13 +41,25 @@ func update(creature: Creature, delta: float) -> void:
 			return
 		if morale > 0:
 			_next_attack = GameClock.now() + extra_blow_gap()
-		creature.sprite.face(creature.target.position.x - creature.position.x)
-		creature.sprite.shoot_at(creature.target.position - creature.position)
-		AudioDB.play_sfx("sfx/creature/%s/shoot" % creature.creature_id)
-		_pending = {"target": creature.target, "damage": creature.blow() * creature.shot_mult()}
-		if creature.sprite.climax_reached():
-			_release(creature)
+		_shoot(creature)
+		var gap := EnemyAbilities.second_attack_gap(creature, "double_shot")
+		if gap >= 0.0:
+			_second_at = GameClock.now() + gap
 	_move(creature, velocity, delta)
+
+
+# Begins one shot at the Hero, with what the creature's abilities add to it; it
+# leaves at the animation's climax. One still waiting goes first.
+func _shoot(creature: Creature) -> void:
+	if not _pending.is_empty():
+		_release(creature)
+	creature.sprite.face(creature.target.position.x - creature.position.x)
+	creature.sprite.shoot_at(creature.target.position - creature.position)
+	AudioDB.play_sfx("sfx/creature/%s/shoot" % creature.creature_id)
+	_pending = {"target": creature.target, "damage": creature.blow() * creature.shot_mult()
+			* EnemyAbilities.blow_mult(creature, creature.target, false)}
+	if creature.sprite.climax_reached():
+		_release(creature)
 
 
 # Lets the shot begun go, from where the art lets it go, at the target as it

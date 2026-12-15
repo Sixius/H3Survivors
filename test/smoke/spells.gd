@@ -132,10 +132,16 @@ func _test_spells() -> void:
 
 	_learn_ready(book, "slayer")
 	await _frames(3)
-	_check(stack.attack_against("red_dragon") == 8.0 and stack.attack_against("angel") == 0.0,
+	var foe: Node2D = load("res://scenes/creature.tscn").instantiate()
+	foe.creature_id = "red_dragon"
+	var angel: Node2D = load("res://scenes/creature.tscn").instantiate()
+	angel.creature_id = "angel"
+	_check(stack.added_against(foe, "attack") == 8.0 and stack.added_against(angel, "attack") == 0.0,
 			"Basic Slayer: +8 Attack against Dragons, not yet Angels")
 	book.remove("slayer")
-	_check(stack.attack_against("red_dragon") == 0.0, "removing Slayer takes it back")
+	_check(stack.added_against(foe, "attack") == 0.0, "removing Slayer takes it back")
+	foe.free()
+	angel.free()
 	run.allies.remove("skeleton")
 
 	hero.hp = hero.max_hp()
@@ -180,10 +186,10 @@ func _test_spells() -> void:
 	var arrow: RefCounted = book.get_spell("magic_arrow")
 	var basic: float = arrow.stat("damage")
 	var scale: float = arrow.damage_rules()["scale"]
-	_check(is_equal_approx(basic, 34.0 * scale * 1.0525 * 1.05),
-			"Magic Arrow: (12 x Spell Power 2 + 10) x spell_damage scale, plus Sandro's Basic Sorcery and its potency")
+	_check(is_equal_approx(basic, (9.0 * 2.0 + 10.0 * scale * 1.05) * 1.0525),
+			"Magic Arrow: 9 x Spell Power 2 + 10 scaled and with its potency, plus Sandro's Basic Sorcery")
 	hero.stats.set_primary_skills({"attack": 9, "defense": 0, "spell_power": 5, "knowledge": 2})
-	_check(is_equal_approx(arrow.stat("damage"), 70.0 * scale * 1.0525 * 1.05), "spell damage grows with Spell Power, not Attack")
+	_check(is_equal_approx(arrow.stat("damage"), (9.0 * 5.0 + 10.0 * scale * 1.05) * 1.0525), "spell damage grows with Spell Power, not Attack")
 	var full: float = arrow.damage_rules()["full_power_up_to"]
 	var after: float = arrow.damage_rules()["power_after"]
 	_check(arrow.effective_power(full) == full
@@ -207,8 +213,8 @@ func _test_mana() -> void:
 	await _frames(2)
 	var book: Node = run.hero.spellbook
 	var difficulty_mana: float = _node("Settings").difficulty_multipliers()["mana_regen"]
-	_check(is_equal_approx(book.mana_per_second(), maxf(1.0 + difficulty_mana, 0.0)),
-			"Knowledge 2 gives 1 mana per second, and the difficulty adds its share")
+	_check(is_equal_approx(book.mana_per_second(), maxf(2.0 + difficulty_mana, 0.0)),
+			"Knowledge 2 gives 2 mana per second, and the difficulty adds its share")
 	book.remove("slow")
 	var target: Node2D = load("res://scenes/creature.tscn").instantiate()
 	target.position = Vector2(50, 0)
@@ -224,7 +230,8 @@ func _test_mana() -> void:
 		_check(book.set_mana_mode(mode), "mana mode " + mode)
 		var counts := [0, 0]
 		var last := [arrow.last_cast, ripple.last_cast]
-		var until: float = _node("GameClock").now() + 2.0
+		# Long enough for several casts each with the shortest gap (mana.min_gap) between.
+		var until: float = _node("GameClock").now() + 5.0
 		while _node("GameClock").now() < until:
 			await process_frame
 			for i in 2:
@@ -233,8 +240,10 @@ func _test_mana() -> void:
 					last[i] = at
 					counts[i] += 1
 		if mode == "separate":
-			_check(counts[0] >= 5 and counts[1] >= 5, "both cast, no faster than the shortest gap")
-			_check(counts[0] <= 7, "shortest gap holds")
+			# The regeneration is shared among the spells still filling (mana.split).
+			_check(counts[0] >= 4 and counts[1] >= 2, "both cast, sharing the regeneration")
+			var gap := float(JsonFile.load_field("res://data/balance.json", "mana")["min_gap"])
+			_check(counts[0] <= ceili(5.0 / gap) + 1, "shortest gap holds")
 		else:
 			_check(counts[1] >= 4 and absi(counts[0] - counts[1]) <= 1, "shared spells take turns")
 	_check(not book.set_mana_mode("nope"), "unknown mana mode is refused")
@@ -304,6 +313,9 @@ func _test_more_spells() -> void:
 	while near.max_hp - near.hp < burnt * 1.5 and _node("GameClock").now() < until:
 		await process_frame
 	_check(is_equal_approx(near.max_hp - near.hp, burnt * 2.0), "Fire Wall burns again a second later")
+	for i in int(wall.stat("most_walls")) + 2:
+		wall.fire()
+	_check(wall._groups.size() == int(wall.stat("most_walls")), "Fire Wall never burns past most_walls")
 	book.remove("fire_wall")
 	_check(not wall.is_busy(), "removing Fire Wall clears its flames")
 
@@ -425,6 +437,14 @@ func _test_more_spells_2() -> void:
 	_place(walker, spots[0])
 	await _frames(2)
 	_check(walker.is_stuck() and walker.speed_mult() == 0.0, "a creature on foot stepping in is stuck")
+	var oldest: Vector2 = spots[0]
+	for i in 3:
+		sand.fire()
+	var lying := 0
+	for group: Dictionary in sand._groups:
+		lying += group["spots"].size()
+	_check(lying == int(sand.stat("most_patches")), "Quicksand never lies past most_patches")
+	_check(not sand._groups[0]["spots"].has(oldest), "the oldest patch goes first")
 	book.remove("quicksand")
 
 	_place(walker, Vector2(140, 0))
@@ -437,6 +457,14 @@ func _test_more_spells_2() -> void:
 	_place(walker, wall[0])
 	await _frames(2)
 	_check(walker.position.distance_to(wall[0]) >= field.stat("area"), "Force Field puts a creature back at its edge")
+	var first: Dictionary = field._groups[0]
+	for i in int(field.stat("most_walls")) + 2:
+		field.fire()
+	var standing := 0
+	for group: Dictionary in field._groups:
+		standing += int(group["walls"])
+	_check(standing == int(field.stat("most_walls")), "Force Field never stands past most_walls")
+	_check(not field._groups.any(func(group: Dictionary) -> bool: return is_same(group, first)), "the oldest wall goes first")
 	book.remove("force_field")
 	walker.queue_free()
 
@@ -470,6 +498,125 @@ func _test_more_spells_2() -> void:
 	_check(book.get_spell("clone").fire() and run.allies.spell_guests().size() == 2
 			and run.allies.spell_guests()[1].count() == stack.count(), "Clone copies the stack, as many as it holds")
 	book.remove("clone")
+	run.queue_free()
+	await _frames(2)
+
+
+# The spells of 2026-12-09: Implosion, Armageddon, the Elementals, Animate Dead
+# and Resurrection, Frenzy, Counterstrike, Sacrifice and Titan's Lightning Bolt.
+func _test_more_spells_3() -> void:
+	var run: Node2D = load("res://scenes/run.tscn").instantiate()
+	root.add_child(run)
+	run.start("sandro")
+	run.set_spawning(false)
+	run.experience.set_process(false)
+	await _frames(2)
+	var hero: Node2D = run.hero
+	var book: Node = hero.spellbook
+	book.remove("slow")
+	book.set_process(false)
+	var power: float = hero.stats.get_stat("spell_power")
+
+	var weak: Node2D = _enemy(run, "zz_none", hero.position + Vector2(80, 0))
+	var tough: Node2D = _enemy(run, "zz_none", hero.position + Vector2(-120, 0))
+	weak.hp = 500.0
+	await _frames(1)
+	book.acquire("implosion")
+	_check(book.get_spell("implosion").fire() and tough.hp < tough.max_hp and weak.hp == 500.0,
+			"Implosion strikes the toughest enemy near and no other")
+	book.remove("implosion")
+
+	var far: Node2D = _enemy(run, "zz_none", hero.position + Vector2(0, 500))
+	await _frames(1)
+	book.acquire("armageddon")
+	_check(book.get_spell("armageddon").fire() and far.hp < far.max_hp and weak.hp < 500.0,
+			"Armageddon strikes every enemy in sight")
+	book.remove("armageddon")
+	for one: Node2D in [weak, tough, far]:
+		one.queue_free()
+	await _frames(1)
+
+	book.acquire("fire_elemental")
+	book.acquire("water_elemental")
+	var fire: RefCounted = book.get_spell("fire_elemental")
+	_check(fire.fire() and run.allies.spell_guests().size() == 1
+			and run.allies.spell_guests()[0].creature_id == "fire_elemental"
+			and run.allies.spell_guests()[0].count() == maxi(floori(2.0 * power), 1),
+			"Fire Elemental summons 2 for each point of Spell Power")
+	_check(not book.get_spell("water_elemental").has_target(), "only one kind of elemental at a time")
+	_check(fire.is_busy(), "a summon waits for its elementals to leave")
+	book.remove("fire_elemental")
+	book.remove("water_elemental")
+	run.allies.dismiss_spell_guests(0.01)
+	await _frames(2)
+
+	run.allies.add_creatures(1, 20.0)
+	var stack: Node2D = run.allies.all()[0]
+	var own: int = stack.own_count()
+	book.acquire("resurrection")
+	_check(not book.get_spell("resurrection").has_target(), "Resurrection passes the undead by")
+	book.remove("resurrection")
+	book.acquire("animate_dead")
+	_check(book.get_spell("animate_dead").fire() and stack.count() > own and stack.count() <= own * 2
+			and stack.own_count() == own, "Animate Dead raises creatures in an undead stack, at most as many again")
+	book.remove("animate_dead")
+	_check(stack.count() == own, "the raised creatures go when the spell does")
+
+	book.acquire("frenzy")
+	var attack: float = stack.attack_now()
+	var defense: float = stack.defense_now()
+	_check(book.get_spell("frenzy").fire() and is_equal_approx(stack.attack_now(), attack + defense)
+			and is_zero_approx(stack.defense_now()), "Frenzy turns a stack's Defense into Attack")
+	book.remove("frenzy")
+
+	var attacker: Node2D = _enemy(run, "zz_none", hero.position + Vector2(300, 0))
+	book.acquire("counterstrike")
+	hero.struck.emit(attacker)
+	_check(attacker.hp == attacker.max_hp, "no stack strikes back without Counterstrike")
+	_check(book.get_spell("counterstrike").fire(), "Counterstrike is cast on a stack")
+	hero.struck.emit(attacker)
+	var left: float = attacker.hp
+	_check(left < attacker.max_hp, "under Counterstrike a stack strikes back at whoever hits the Hero")
+	hero.struck.emit(attacker)
+	_check(attacker.hp == left, "Basic Counterstrike answers once a second")
+	book.remove("counterstrike")
+	attacker.queue_free()
+
+	book.acquire("sacrifice")
+	_check(not book.get_spell("sacrifice").has_target(), "Sacrifice needs two stacks")
+	_check(run.allies.add("walking_dead") == "", "a second stack joins")
+	await _frames(1)
+	var low: Node2D = run.allies.all()[0]
+	var high: Node2D = run.allies.all()[1]
+	var before: int = high.count()
+	_check(book.get_spell("sacrifice").fire() and low.count() == 0 and high.count() > before,
+			"Sacrifice gives up the lowest stack and the highest fights with more")
+	book.remove("sacrifice")
+	_check(low.count() == low.own_count() and high.count() == before, "both are as before once it is over")
+
+	var Pool: Script = load("res://scripts/level_up_pool.gd")
+	var Data: Script = load("res://scripts/spells/spell_data.gd")
+	book.set_process(true)
+	hero.artifacts.equip("titans_thunder")
+	await _frames(2)
+	_check("titans_lightning_bolt" in book.ids(), "Titan's Thunder puts Titan's Lightning Bolt in the Spellbook")
+	_check(Pool.spell_offers(hero, 5, 99, "test").all(func(offer: Dictionary) -> bool:
+		return offer.get("id") != "titans_lightning_bolt"), "which no shrine offers")
+	hero.artifacts.take_off("titans_thunder")
+	await _frames(2)
+	_check(not "titans_lightning_bolt" in book.ids(), "and leaves with the artifact")
+	book.acquire("haste")
+	hero.artifacts.equip("ironfist_of_the_ogre")
+	await _frames(2)
+	_check(["bloodlust", "fire_shield", "counterstrike"].all(func(id: String) -> bool:
+		return id in book.ids() and book.get_spell(id).level == 3) and book.get_spell("haste").level == 1,
+			"Ironfist of the Ogre casts its spells at Expert, and leaves a known one as it is")
+	hero.artifacts.take_off("ironfist_of_the_ogre")
+	await _frames(2)
+	_check(book.ids() == ["haste"], "they leave with it, the known one stays")
+	_check(Data.is_offered(Data.find("inferno")) and not Data.is_offered(Data.find("armageddon"))
+			and Pool.spell_offers(hero, 4, 99, "test").all(func(offer: Dictionary) -> bool:
+				return offer.get("id") != "armageddon"), "Armageddon is held back from runs")
 	run.queue_free()
 	await _frames(2)
 
@@ -508,7 +655,7 @@ func _test_ultimate_spells() -> void:
 		book.remove(id)
 	var with_level: Array = data.all().filter(func(s: Dictionary) -> bool:
 		return s["status"] == "enabled" and int(s["max_level"]) == 4)
-	_check(with_level.size() == 37, "every working spell but Town Portal has an Ultimate level: %d" % with_level.size())
+	_check(with_level.size() == 50, "every working spell but Town Portal has an Ultimate level: %d" % with_level.size())
 	var uncast: Array[String] = []
 	var below: Array[String] = []
 	for spell: Dictionary in with_level:
@@ -541,6 +688,8 @@ func _test_ultimate_spells() -> void:
 		if known.last_cast == -INF:
 			uncast.append(id)
 		book.remove(id)
+		# Summoned elementals would keep the next kind from coming.
+		run.allies.dismiss_spell_guests(0.01)
 		# Taken off the field, not freed: the Hero's stacks may still be after them.
 		for foe in foes:
 			if is_instance_valid(foe) and foe.is_alive():
@@ -552,6 +701,9 @@ func _test_ultimate_spells() -> void:
 	_check(below.is_empty(), "each reaches its Ultimate level: %s" % [below])
 	# Sandro's skeletons don't shoot, so Precision has no stack to go on.
 	uncast.erase("precision")
+	# Nor are they living, for Resurrection, and they are his only stack, for Sacrifice.
+	uncast.erase("resurrection")
+	uncast.erase("sacrifice")
 	_check(uncast.is_empty(), "each is cast at its Ultimate level: %s" % [uncast])
 	_check(hero.is_alive() and run.portal_window == null, "the Hero is still in the run")
 	hero.skills.acquire(skill_id)

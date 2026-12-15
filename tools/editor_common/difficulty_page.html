@@ -1,0 +1,427 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Difficulty</title>
+<link rel="stylesheet" href="../common/base.css">
+<script src="../common/panels.js"></script>
+<link rel="stylesheet" href="../common/entries.css">
+<style>
+  #left { width: 260px; }
+  #main > .pane { display: block; }
+  .opts { font-size: calc(12px * var(--text, 1)); color: #b8b09a; margin: 6px 0 14px; }
+  .opts label { display: block; padding: 2px 0; }
+  .opts input[type=number] { width: 52px; }
+  .swatch { display: inline-block; width: 18px; height: 4px; vertical-align: middle; margin-right: 6px; }
+  .legend { color: #8a8474; font-size: calc(12px * var(--text, 1)); max-width: 120ch; margin: 0 0 10px; }
+  .charts { display: flex; flex-wrap: wrap; gap: 18px; margin-bottom: 18px; }
+  .chart { background: #1a1814; border: 1px solid #3a342a; }
+  .chart text { fill: #b8b09a; font-size: calc(11px * var(--text, 1)); }
+  .chart .title { fill: #f0d878; font-size: calc(13px * var(--text, 1)); }
+  .chart line.grid { stroke: #2c271f; }
+  .chart line.target { stroke-dasharray: 4 3; }
+  table.t { border-collapse: collapse; font-size: calc(12px * var(--text, 1)); margin-bottom: 18px; }
+  .t th, .t td { border: 1px solid #3a342a; padding: 2px 6px; text-align: right; white-space: nowrap; }
+  .t th { background: #26221c; color: #d8cfb4; font-weight: normal; }
+  .t th.group { color: #f0d878; text-align: center; }
+  .t td.name, .t th.name { text-align: left; }
+  .t td.boss { color: #ffb070; }
+  .t tr.month td { border-top: 2px solid #554a36; }
+  .t input { width: 58px; text-align: right; padding: 0 2px; }
+  .t input.wide { width: 120px; text-align: left; }
+  .t input.changed, .lists input.changed { outline: 1px solid #ffd040; }
+  .t td.dim { color: #5a5446; }
+  .lists { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 14px; }
+  .lists label { display: flex; flex-direction: column; font-size: calc(11px * var(--text, 1)); color: #8a8474; }
+  .lists input { width: 64px; text-align: right; }
+  h2 { margin: 14px 0 6px; }
+</style>
+<div id="left">
+  <h3>Shown</h3>
+  <div class="opts" id="shown"></div>
+  <h3>Impossible+</h3>
+  <div class="opts">
+    <label>Also show tier <input type="number" id="plus" min="0" max="50" value="5"> (0: none)</label>
+    <div>Drawn only; tiers add <span id="plus-rule"></span>.</div>
+  </div>
+  <h3>Chart scale</h3>
+  <div class="opts">
+    <label><input type="checkbox" id="log" checked> Logarithmic (each line a doubling)</label>
+  </div>
+</div>
+<div id="main">
+  <div class="bar"><button id="save">Save</button><button id="revert">Revert</button><span class="state" id="state"></span></div>
+  <div class="pane">
+    <div class="notes" id="notes"></div>
+    <div id="body"></div>
+  </div>
+</div>
+<script src="../common/form.js"></script>
+<script src="../common/page.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => { const n = document.createElement(tag); Object.assign(n, props); n.append(...kids); return n; };
+const NS = 'http://www.w3.org/2000/svg';
+const svg = (tag, attrs = {}, text = '') => { const n = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v); if (text !== '') n.textContent = text; return n; };
+const IDS = ['easy', 'normal', 'hard', 'expert', 'impossible'];
+const COLORS = {easy: '#7ac06a', normal: '#6aa8e0', hard: '#e0c050', expert: '#e08a40', impossible: '#e05050', plus: '#b070e0'};
+const WEEKS = 12;
+let D = null, orig = null;
+const hidden = new Set();
+
+async function load() {
+  D = await (await fetch('data')).json();
+  // The per-difficulty blocks the Mustering table fills in, empty where the file has none.
+  D.spawner.stacks.blue_growth ||= {}; D.spawner.stacks.red_growth ||= {}; D.spawner.crowded ||= {};
+  if (!Page.restoring) orig = JSON.parse(JSON.stringify(D));
+  shownList();
+  touched(true);
+  draw();
+}
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+// What changed since the file was read: whole blocks, as save() takes them.
+function body() {
+  const changes = {};
+  for (const id of IDS) if (!same(D.difficulties[id], orig.difficulties[id])) (changes.difficulties ||= {})[id] = D.difficulties[id];
+  for (const key of ['wave_budget', 'week_values', 'week_pace', 'stacks', 'single_limit', 'crowded_red', 'crowded'])
+    if (!same(D.spawner[key], orig.spawner[key])) (changes.spawner ||= {})[key] = D.spawner[key];
+  for (const key of ['boss', 'mini_boss']) if (!same(D.enemies[key], orig.enemies[key])) (changes.enemies ||= {})[key] = D.enemies[key];
+  if (!same(D.targets, orig.targets)) changes.targets = D.targets;
+  return {stamp: D.stamp, changes};
+}
+function touched(quiet) {
+  Object.keys(body().changes).length ? Page.dirty() : Page.clean();
+  if (!quiet) draw();
+}
+
+// ---- The game's sums (Spawner, WeekMonthEvents, EnemyFactory) ----
+const pace = d => (D.spawner.week_pace || {})[d.base] ?? 1;
+const step = (d, week) => Math.floor((week - 1) * pace(d) + 0.0001);
+function waveBudget(d, week) {
+  const list = D.spawner.wave_budget, s = step(d, week), last = list.length - 1;
+  return s <= last ? list[Math.max(s, 0)] : list[last] * (1 + (D.spawner.wave_budget_after || 0) * (s - last));
+}
+const aim = (d, week) => D.spawner.week_values[Math.min(Math.max(step(d, week), 0), D.spawner.week_values.length - 1)];
+// The AI value range a Week may draw from (value_range).
+function band(d, week) {
+  const a = aim(d, week), s = step(d, week), past = s - (D.spawner.week_values.length - 1);
+  const low = s <= 0 ? 0 : a * D.spawner.week_band[0] * Math.pow(D.spawner.week_band_widen, Math.max(past, 0));
+  return [low, past >= 0 ? Infinity : a * D.spawner.week_band[1]];
+}
+const weekSeconds = () => D.calendar.month_seconds / 4;
+const wavesPerWeek = () => weekSeconds() / D.spawner.interval;
+const monthOf = week => Math.floor((week - 1) / 4) + 1;
+// Each line drawn: a difficulty, or Impossible+ at a tier.
+function lines() {
+  const result = IDS.filter(id => !hidden.has(id)).map(id => ({id, base: id, name: D.difficulties[id].name,
+    plus: 0, color: COLORS[id]}));
+  const tier = +$('plus').value || 0;
+  const plus = D.difficulties.impossible.plus;
+  if (tier > 0 && plus && !hidden.has('plus'))
+    result.push({id: 'plus', base: 'impossible', name: `Impossible+${tier}`, plus: tier, color: COLORS.plus});
+  return result;
+}
+// The budget's multiplier in a Week (Settings.heads): heads, grown by heads_per_week, compounding per Impossible+ tier.
+function headsAt(d, week) {
+  const b = D.difficulties[d.base], plus = D.difficulties.impossible.plus || {};
+  return (b.heads ?? 1) * (1 + (b.heads_per_week || 0) * Math.max(week - 1, 0)) * Math.pow(plus.heads_mult || 1, d.plus);
+}
+function stackChances(d, week) {
+  const st = D.spawner.stacks || {}, ch = (st.chance || {})[d.base] || {};
+  const from = st.from_week || {};
+  // As Spawner.blue_chance() and red_chance(): each rises every Week after its first, up to most.
+  const grown = tier => {
+    const growth = (st[tier + '_growth'] || {})[d.base], start = ch[tier] || 0;
+    if (week < (from[tier] ?? 1)) return 0;
+    return growth ? Math.min(start + growth.per_week * Math.max(week - (from[tier] ?? 1), 0), Math.max(growth.most, start)) : start;
+  };
+  return {blue: grown('blue'), red: grown('red')};
+}
+// A difficulty's own crowd rule (spawner.crowded), or the common one.
+const crowdRule = (id, key, common) => ((D.spawner.crowded || {})[id] || {})[key] ?? D.spawner[common];
+function redCount(d, week) {
+  const growth = (D.spawner.stacks || {}).red_count, limits = D.enemies.stacks.red.count;
+  if (!growth) return limits[0];
+  const weeks = Math.max(week - ((D.spawner.stacks.from_week || {}).red ?? 1), 0);
+  const need = ((growth.start || {})[d.base] ?? limits[0]) * Math.pow(growth.per_week || 1, weeks) * (1 + (growth.per_plus || 0) * d.plus);
+  const pts = growth.most_by_plus || [], most = Math.max(limits[1], Math.round(curve(pts, d.plus) ?? limits[1]));
+  return Math.min(Math.max(Math.round(need), limits[0]), most);
+}
+// Straight lines between [x, y] points, flat past the ends (EnemyFactory.curve); null without points.
+function curve(pts, x) {
+  if (!pts.length) return null;
+  if (x <= pts[0][0]) return pts[0][1];
+  for (let i = 1; i < pts.length; i++)
+    if (x <= pts[i][0]) return pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * (x - pts[i - 1][0]) / Math.max(pts[i][0] - pts[i - 1][0], 1e-9);
+  return pts[pts.length - 1][1];
+}
+const rare = c => ((D.spawner.rare_creatures || {}).ids || []).includes(c.id);
+// The creatures a Week may draw (candidates()), rare ones before their Month left out.
+function candidates(d, week) {
+  const a = aim(d, week), from = (D.spawner.upgraded_from_value || {})[d.base] ?? -1;
+  const upgradedToo = from >= 0 && a >= from;
+  const r = D.spawner.rare_creatures || {};
+  const all = D.creatures.filter(c => (upgradedToo || !c.upgraded) && !(rare(c) && monthOf(week) < (r.from_month || 1)));
+  const [lo, hi] = band(d, week);
+  const pool = all.filter(c => c.ai_value >= lo && c.ai_value <= hi);
+  if (pool.length) return pool;
+  return all.length ? [all.reduce((x, c) => Math.abs(c.ai_value - a) < Math.abs(x.ai_value - a) ? c : x)] : [];
+}
+const upgradeOf = c => c.town === 'neutral' ? c : D.creatures.find(o => o.town === c.town && o.upgraded && o.level === c.level) || c;
+const range = values => values.length ? [Math.min(...values), Math.max(...values)] : null;
+// EnemyFactory.army_dps: a typical army's damage a second to a boss in a Week (enemies.life); 0 when not listed.
+function armyDps(d, week) {
+  const life = D.enemies.life || {}, months = (life.army_dps || {})[d.base] || [];
+  if (!months.length) return 0;
+  return curve([[1, months[0] * (life.week_one ?? 1)], ...months.map((v, i) => [4 * (i + 1), v])], week);
+}
+// EnemyFactory.life_hit_points: kind 'boss' or 'mini_boss'; 0 on a difficulty enemies.life doesn't list.
+function lifeHp(d, c, kind, week) {
+  const life = D.enemies.life || {}, listed = (life[kind + '_seconds'] || {})[d.base] || 0;
+  const seconds = Array.isArray(listed) ? (listed[Math.min(Math.max(Math.ceil(week / 4), 1), listed.length) - 1] || 0) : listed;
+  if (seconds <= 0) return 0;
+  const danger = ((D.enemies.boss.by_value || {}).danger || {})[c.id] || 1;
+  const plus = Math.pow((D.difficulties.impossible.plus || {}).bordered_hp_mult || 1, d.plus);
+  return armyDps(d, week) * seconds / danger * plus;
+}
+function miniBossHp(d, week) {
+  return range(candidates(d, week).map(c => lifeHp(d, upgradeOf(c), 'mini_boss', week) || upgradeOf(c).hp * D.enemies.hp_scale * D.enemies.mini_boss.hp));
+}
+// EnemyFactory.boss_ratio: a boss scaled by AI value for the Month and difficulty.
+function bossRatio(d, c, month, upgraded) {
+  const by = D.enemies.boss.by_value;
+  if (!by) return 1;
+  const towns = D.creatures.filter(o => o.level === 7 && o.town !== 'neutral' && o.upgraded === upgraded);
+  const mean = towns.reduce((t, o) => t + o.ai_value, 0) / Math.max(towns.length, 1);
+  const months = by.by_difficulty[d.base] || [1];
+  const factor = months[Math.min(Math.max(month, 1), months.length) - 1];
+  const ratio = mean * factor / (Math.max(c.ai_value, 1) * (by.danger[c.id] || 1));
+  return Math.min(Math.max(ratio, by.least), by.most);
+}
+function bossHp(d, month) {
+  const upgraded = (D.spawner.upgraded_bosses_from_month || 0) > 0 && month >= D.spawner.upgraded_bosses_from_month;
+  const r = D.spawner.rare_creatures || {};
+  const pool = D.creatures.filter(c => c.level === 7 && !c.upgraded && !(rare(c) && month < (r.from_month || 1)));
+  return range(pool.map(c => upgraded ? upgradeOf(c) : c).map(c => lifeHp(d, c, 'boss', month * 4) ||
+    c.hp * D.enemies.hp_scale * D.enemies.boss.hp * bossRatio(d, c, month, upgraded)));
+}
+const bossWeek = week => (D.spawner.bosses_by_week_of_month || {})[String((week - 1) % 4 + 1)] === 'boss' && week > 1;
+function week(d, w) {
+  const perWave = waveBudget(d, w) * headsAt(d, w);
+  const perWeek = perWave * wavesPerWeek();
+  return {perWave, perWeek, aim: aim(d, w), heads: perWeek / Math.max(aim(d, w), 1), stacks: stackChances(d, w),
+    red: redCount(d, w), mini: miniBossHp(d, w), boss: bossWeek(w) ? bossHp(d, monthOf(w)) : null};
+}
+
+// ---- Drawing ----
+const fmtN = v => v == null ? '-' : v >= 10000 ? Math.round(v / 1000) + 'k' : v >= 100 ? Math.round(v).toString() : v >= 10 ? v.toFixed(0) : v.toFixed(1);
+const pctN = v => (100 * v).toFixed(v < 0.01 ? 1 : 0) + '%';
+function chart(title, get, unit, targets = [], share = false) {
+  const W = 560, H = 260, L = 54, R = 12, T = 26, B = 30;
+  const shown = lines();
+  const values = shown.flatMap(d => Array.from({length: WEEKS}, (_, i) => get(d, i + 1))).concat(targets.map(t => t.value)).filter(v => v > 0);
+  if (!values.length) values.push(1);
+  const log = $('log').checked && !share;
+  let lo = log ? Math.min(...values) : 0, hi = Math.max(...values);
+  if (log) { lo = Math.pow(2, Math.floor(Math.log2(lo))); hi = Math.pow(2, Math.ceil(Math.log2(hi))); }
+  const y = v => T + (H - T - B) * (1 - (log ? (Math.log2(v) - Math.log2(lo)) / Math.max(Math.log2(hi) - Math.log2(lo), 1e-9) : v / Math.max(hi, 1e-9)));
+  const x = w => L + (W - L - R) * (w - 1) / (WEEKS - 1);
+  const s = svg('svg', {width: W, height: H, class: 'chart'});
+  s.append(svg('text', {x: L, y: 16, class: 'title'}, title));
+  const ticks = log ? (() => { const t = []; for (let v = lo; v <= hi * 1.001; v *= 2) t.push(v); return t.length > 9 ? t.filter((_, i) => i % 2 === 0) : t; })()
+    : Array.from({length: 6}, (_, i) => hi * i / 5);
+  for (const v of ticks) {
+    s.append(svg('line', {x1: L, x2: W - R, y1: y(Math.max(v, lo)), y2: y(Math.max(v, lo)), class: 'grid'}));
+    s.append(svg('text', {x: L - 4, y: y(Math.max(v, lo)) + 4, 'text-anchor': 'end'}, share ? pctN(v) : fmtN(v)));
+  }
+  for (let w = 1; w <= WEEKS; w++) s.append(svg('text', {x: x(w), y: H - 12, 'text-anchor': 'middle'}, w));
+  s.append(svg('text', {x: W - R, y: H - 1, 'text-anchor': 'end'}, 'Week' + (unit ? ' · ' + unit : '')));
+  for (const t of targets) {
+    if (!(t.value > 0)) continue;
+    s.append(svg('line', {x1: x(t.from), x2: x(WEEKS), y1: y(t.value), y2: y(t.value), stroke: t.color, class: 'target'}));
+  }
+  for (const d of shown) {
+    const pts = Array.from({length: WEEKS}, (_, i) => [x(i + 1), y(Math.max(get(d, i + 1), lo))]);
+    s.append(svg('polyline', {points: pts.map(p => p.join(',')).join(' '), fill: 'none', stroke: d.color, 'stroke-width': 2}));
+    for (const [px, py] of pts) s.append(svg('circle', {cx: px, cy: py, r: 2.5, fill: d.color}));
+  }
+  return s;
+}
+function shownList() {
+  const box = $('shown');
+  box.replaceChildren();
+  for (const id of [...IDS, 'plus']) {
+    const cb = el('input', {type: 'checkbox', checked: !hidden.has(id)});
+    cb.onchange = () => { cb.checked ? hidden.delete(id) : hidden.add(id); draw(); };
+    box.append(el('label', {}, cb, el('span', {className: 'swatch', style: `background:${COLORS[id]}`}),
+      id === 'plus' ? 'Impossible+ (tier at right)' : D.difficulties[id].name));
+  }
+  const plus = D.difficulties.impossible.plus || {};
+  $('plus-rule').textContent = `heads x${plus.heads_mult ?? 1} each (compounding), bordered Hit Points x${plus.bordered_hp_mult ?? 1}, and ${(D.spawner.stacks.red_count || {}).per_plus ?? 0} of a red stack's count`;
+}
+// A number input bound to get/put; marks itself when unlike the file's value.
+function num(get, put, was, props = {}) {
+  const input = el('input', {type: 'number', step: 'any', value: get() ?? '', ...props});
+  input.classList.toggle('changed', !same(get(), was()));
+  input.onchange = () => {
+    const raw = input.value.trim();
+    put(raw === '' ? null : Number(raw));
+    touched();
+  };
+  return input;
+}
+function settingsTable() {
+  const t = el('table', {className: 't'});
+  t.append(el('thead', {}, el('tr', {},
+    el('th', {className: 'name', textContent: 'Difficulty'}), el('th', {textContent: 'Heads'}), el('th', {textContent: 'Heads per Week'}), el('th', {textContent: 'Week pace'}),
+    el('th', {textContent: 'Warbands (blue)'}), el('th', {textContent: 'Warhosts (red)'}), el('th', {textContent: 'Warhost count at start'}),
+    el('th', {className: 'group', textContent: 'Targets →'}), el('th', {textContent: 'Meant for (Town)'}), el('th', {textContent: 'Alive, last Month'}),
+    el('th', {textContent: 'Low HP share'}), el('th', {textContent: 'Days below'}), el('th', {textContent: 'Danger Months'}),
+    el('th', {textContent: 'Boss lives, s'}), el('th', {textContent: 'Wins'}))));
+  const tb = el('tbody');
+  for (const id of IDS) {
+    const d = D.difficulties[id], o = orig.difficulties[id];
+    const st = D.spawner.stacks, ost = orig.spawner.stacks;
+    const chance = (tier) => (st.chance[id] ? num(() => st.chance[id][tier], v => { st.chance[id][tier] = v ?? 0; }, () => (ost.chance[id] || {})[tier], {step: 0.001}) : el('span', {className: 'dim', textContent: 'none'}));
+    const tg = (D.targets.by_difficulty || {})[id], otg = (orig.targets.by_difficulty || {})[id] || {};
+    const tr = el('tr', {},
+      el('td', {className: 'name', style: `color:${COLORS[id]}`, textContent: d.name}),
+      el('td', {}, num(() => d.heads, v => { d.heads = v ?? 0; }, () => o.heads, {step: 0.1})),
+      el('td', {}, num(() => d.heads_per_week, v => { d.heads_per_week = v ?? 0; }, () => o.heads_per_week, {step: 0.05})),
+      el('td', {}, num(() => D.spawner.week_pace[id], v => { D.spawner.week_pace[id] = v ?? 1; }, () => orig.spawner.week_pace[id], {step: 0.1})),
+      el('td', {}, chance('blue')), el('td', {}, chance('red')),
+      el('td', {}, st.red_count && st.red_count.start[id] != null ? num(() => st.red_count.start[id], v => { st.red_count.start[id] = v ?? 1; }, () => ost.red_count.start[id]) : el('span', {className: 'dim', textContent: '-'})),
+      el('td', {className: 'dim', textContent: ''}));
+    if (tg) {
+      const towns = el('input', {className: 'wide', value: tg.towns.join(', '), title: 'Town profiles from autoplay.towns: ' + D.profiles.join(', ')});
+      towns.classList.toggle('changed', !same(tg.towns, otg.towns));
+      towns.onchange = () => { tg.towns = towns.value.split(',').map(s => s.trim()).filter(Boolean); touched(); };
+      const months = el('input', {className: 'wide', value: tg.danger_months.join(', ')});
+      months.classList.toggle('changed', !same(tg.danger_months, otg.danger_months));
+      months.onchange = () => { tg.danger_months = months.value.split(',').map(s => parseInt(s, 10)).filter(n => n > 0); touched(); };
+      const boss = el('span', {},
+        num(() => tg.boss_seconds ? tg.boss_seconds[0] : null, v => { tg.boss_seconds = v == null ? null : [v, (tg.boss_seconds || [v, v])[1]]; }, () => (otg.boss_seconds || [null])[0], {title: 'shortest; empty: as now'}),
+        ' to ',
+        num(() => tg.boss_seconds ? tg.boss_seconds[1] : null, v => { tg.boss_seconds = v == null ? null : [(tg.boss_seconds || [v, v])[0], v]; }, () => (otg.boss_seconds || [null, null])[1], {title: 'longest; empty: as now'}));
+      tr.append(el('td', {}, towns),
+        el('td', {}, num(() => tg.alive_last_month, v => { tg.alive_last_month = v; }, () => otg.alive_last_month, {title: 'empty: as now'})),
+        el('td', {}, num(() => tg.low_hit_points, v => { tg.low_hit_points = v; }, () => otg.low_hit_points, {step: 0.05, title: 'empty: as now'})),
+        el('td', {}, num(() => tg.low_days, v => { tg.low_days = v == null ? null : Math.round(v); }, () => otg.low_days, {title: 'empty: as now'})),
+        el('td', {}, months), el('td', {}, boss),
+        el('td', {}, num(() => tg.wins, v => { tg.wins = v ?? 0; }, () => otg.wins, {step: 0.05})));
+    } else tr.append(el('td', {colSpan: 7, className: 'dim', textContent: 'no targets'}));
+    tb.append(tr);
+  }
+  t.append(tb);
+  return t;
+}
+// A number in an optional per-difficulty block (blue_growth, red_growth, crowded):
+// setting one makes the block (with required keys at 0), emptying the last one removes it.
+function blockNum(parent, oparent, id, key, needs, props = {}) {
+  return num(() => ((parent() || {})[id] || {})[key], v => {
+    const p = parent();
+    if (v == null) {
+      if (!p[id]) return;
+      delete p[id][key];
+      if (!Object.keys(p[id]).some(k => !needs.includes(k)) && needs.every(k => !p[id][k])) delete p[id];
+      return;
+    }
+    p[id] ||= Object.fromEntries(needs.map(k => [k, 0]));
+    p[id][key] = v;
+  }, () => (((oparent() || {})[id]) || {})[key], {placeholder: props.common ?? '', ...props});
+}
+function musterTable() {
+  const t = el('table', {className: 't'});
+  t.append(el('thead', {}, el('tr', {},
+    el('th', {className: 'name', rowSpan: 2, textContent: 'Difficulty'}),
+    el('th', {className: 'group', colSpan: 4, textContent: 'Warbands (blue): growth'}),
+    el('th', {className: 'group', colSpan: 2, textContent: 'Warhosts (red): growth'}),
+    el('th', {className: 'group', colSpan: 2, textContent: 'Crowded: every buy a stack'})),
+    el('tr', {}, ...['+ a Week', 'Most', 'Max worth ×', 'Least worth', '+ a Week', 'Most', 'From alive', 'Warhost share'].map(h => el('th', {textContent: h})))));
+  const tb = el('tbody');
+  const st = D.spawner.stacks;
+  const ost = () => orig.spawner.stacks;
+  const growth = ['per_week', 'most'];
+  for (const id of IDS) {
+    tb.append(el('tr', {},
+      el('td', {className: 'name', style: `color:${COLORS[id]}`, textContent: D.difficulties[id].name}),
+      el('td', {}, blockNum(() => st.blue_growth, () => ost().blue_growth, id, 'per_week', growth, {step: 0.001, title: 'added to the Warband chance each Week after its first'})),
+      el('td', {}, blockNum(() => st.blue_growth, () => ost().blue_growth, id, 'most', growth, {step: 0.01, title: 'the highest the Warband chance grows to'})),
+      el('td', {}, blockNum(() => st.blue_growth, () => ost().blue_growth, id, 'max_worth', growth, {step: 0.5, common: st.max_worth.blue, title: "the most a Warband may be worth, × the Week's creature's AI value; empty: stacks.max_worth's"})),
+      el('td', {}, blockNum(() => st.blue_growth, () => ost().blue_growth, id, 'least_worth', growth, {step: 0.05, title: 'a Warband is made of a creature worth at least this share of the most it may be; empty: any cheap enough'})),
+      el('td', {}, blockNum(() => st.red_growth, () => ost().red_growth, id, 'per_week', growth, {step: 0.001, title: 'added to the Warhost chance each Week after its first'})),
+      el('td', {}, blockNum(() => st.red_growth, () => ost().red_growth, id, 'most', growth, {step: 0.01, title: 'the highest the Warhost chance grows to'})),
+      el('td', {}, blockNum(() => D.spawner.crowded, () => orig.spawner.crowded, id, 'single_limit', [], {step: 10, common: D.spawner.single_limit, title: 'once this many enemies are out, every creature bought comes as a stack; empty: the common one'})),
+      el('td', {}, blockNum(() => D.spawner.crowded, () => orig.spawner.crowded, id, 'red', [], {step: 0.05, common: D.spawner.crowded_red, title: "the share of those stacks that are Warhosts; empty: the common one"}))));
+  }
+  t.append(tb);
+  const common = el('div', {className: 'lists'},
+    el('label', {}, 'Every buy a stack from alive (common)', num(() => D.spawner.single_limit, v => { D.spawner.single_limit = v ?? 1; }, () => orig.spawner.single_limit, {step: 10})),
+    el('label', {}, 'Warhost share then (common)', num(() => D.spawner.crowded_red, v => { D.spawner.crowded_red = v ?? 0; }, () => orig.spawner.crowded_red, {step: 0.05})));
+  return [t, common];
+}
+function listEditor(title, key, help) {
+  const box = el('div', {className: 'lists'});
+  D.spawner[key].forEach((_, i) => box.append(el('label', {}, `step ${i + 1}`,
+    num(() => D.spawner[key][i], v => { D.spawner[key][i] = v ?? 0; }, () => orig.spawner[key][i]))));
+  return [el('h2', {textContent: title}), el('p', {className: 'legend', textContent: help}), box];
+}
+function weekTable() {
+  const shown = lines();
+  const t = el('table', {className: 't'});
+  const head1 = el('tr', {}, el('th', {className: 'name', rowSpan: 2, textContent: 'Week'}));
+  const head2 = el('tr');
+  for (const d of shown) {
+    head1.append(el('th', {className: 'group', colSpan: 6, style: `color:${d.color}`, textContent: d.name}));
+    for (const h of ['AI / wave', 'AI / Week', 'Aim', 'Heads / Week', 'Blue / red', 'Mini boss HP']) head2.append(el('th', {textContent: h}));
+  }
+  t.append(el('thead', {}, head1, head2));
+  const tb = el('tbody');
+  for (let w = 1; w <= WEEKS; w++) {
+    const tr = el('tr', {className: w % 4 === 1 && w > 1 ? 'month' : ''}, el('td', {className: 'name', textContent: w + (bossWeek(w) ? ' · boss' : '')}));
+    for (const d of shown) {
+      const k = week(d, w);
+      tr.append(el('td', {textContent: fmtN(k.perWave)}), el('td', {textContent: fmtN(k.perWeek)}), el('td', {textContent: fmtN(k.aim)}),
+        el('td', {textContent: fmtN(k.heads)}),
+        el('td', {className: k.stacks.blue || k.stacks.red ? '' : 'dim', textContent: k.stacks.blue || k.stacks.red ? `${pctN(k.stacks.blue)} / ${pctN(k.stacks.red)} ×${k.red}` : '-'}),
+        el('td', {className: k.boss ? 'boss' : '', textContent: (k.mini ? `${fmtN(k.mini[0])}–${fmtN(k.mini[1])}` : '-') + (k.boss ? ` · boss ${fmtN(k.boss[0])}–${fmtN(k.boss[1])}` : '')}));
+    }
+    tb.append(tr);
+  }
+  t.append(tb);
+  return t;
+}
+function draw() {
+  const box = $('body');
+  const scroll = box.parentElement.scrollTop;
+  box.replaceChildren();
+  const waves = wavesPerWeek();
+  box.append(el('h1', {textContent: 'Difficulty by Week'}),
+    el('p', {className: 'legend', textContent: `Worked out from data/balance.json as the game's Spawner does: a wave every ${D.spawner.interval} s, ${waves.toFixed(1)} a Week (a Month is ${D.calendar.month_seconds} s). A wave spends spawner.wave_budget at the difficulty's Week pace, times its spawn rate. Heads are an estimate: a Week's AI value over the Week's aim (week_values), as if every creature cost the aim; stacks, the terrain's creatures and the limit of ${D.spawner.max_alive} alive aren't counted. Dashed lines: the targets' enemies alive in the last Month (a stack as one), for Weeks 9 to 12; they compare with the heads alive at once, not those that come in a Week.`}));
+  const targets = lines().map(d => ({value: ((D.targets.by_difficulty || {})[d.base] || {}).alive_last_month, from: 9, color: d.color})).filter(t => t.value > 0);
+  box.append(el('div', {className: 'charts'},
+    chart('Heads that come each Week', (d, w) => week(d, w).heads, 'creatures', targets),
+    chart('AI value each Week', (d, w) => week(d, w).perWeek, 'AI value'),
+    chart('Heads in one wave', (d, w) => week(d, w).heads / waves, 'creatures'),
+    chart('Mustering: Warbands and Warhosts, share of buys', (d, w) => { const s = week(d, w).stacks; return s.blue + s.red; }, 'share of buys', [], true)));
+  box.append(el('h2', {textContent: 'Difficulties and their targets'}),
+    el('p', {className: 'legend', textContent: 'Spawn rate multiplies every wave; Week pace moves along wave_budget and week_values faster (1: a step a Week). Warband and Warhost chances are per buy, in their first Week (spawner.stacks.from_week); blue_growth raises that of Warbands after it. Targets are read by tools/run_report.py --targets; an empty target means "as now". Meant for: the bot\'s Town profiles (autoplay.towns) the difficulty is tuned against.'}),
+    settingsTable());
+  box.append(el('h2', {textContent: 'Mustering by difficulty'}),
+    el('p', {className: 'legend', textContent: `How Warbands and Warhosts grow through a run (spawner.stacks.blue_growth, red_growth) and when the crowd turns into stacks (spawner.crowded; grey: the common rule below). Growth starts from the chances above, in the tier's first Week (Warbands Week ${(D.spawner.stacks.from_week || {}).blue ?? 1}, Warhosts Week ${(D.spawner.stacks.from_week || {}).red ?? 1}). Max worth: the dearer a Warband may be, the stronger its creatures and the fewer bodies a wave brings; least worth keeps it from the cheapest creatures. Once "from alive" enemies are out, every creature bought comes as a stack, the Warhost share of them red, while the Weeks allow them; the limit of ${D.spawner.max_alive} alive stays.`}),
+    ...musterTable());
+  const bossBox = el('div', {className: 'lists'},
+    el('label', {}, 'Boss Hit Points ×', num(() => D.enemies.boss.hp, v => { D.enemies.boss.hp = v ?? 1; }, () => orig.enemies.boss.hp)),
+    el('label', {}, 'Mini boss Hit Points ×', num(() => D.enemies.mini_boss.hp, v => { D.enemies.mini_boss.hp = v ?? 1; }, () => orig.enemies.mini_boss.hp)),
+    el('label', {}, 'Creatures\' Hit Points ×', el('input', {type: 'number', value: D.enemies.hp_scale, disabled: true, title: 'enemies.hp_scale: changed in the Balance tab'})));
+  box.append(el('h2', {textContent: 'Bosses and mini bosses'}),
+    el('p', {className: 'legend', textContent: `A Month's boss is a level 7 creature${D.spawner.upgraded_bosses_from_month ? `, upgraded from Month ${D.spawner.upgraded_bosses_from_month}` : ''}: its HoMM3 Hit Points × ${D.enemies.hp_scale} × the boss multiplier. The Week's mini boss is the upgrade of a creature the Week may draw, × the mini boss multiplier. On the difficulties enemies.life lists, both instead live a set number of seconds against a typical army's damage a second, shorter for a deadly boss (Balance tab).`}),
+    bossBox);
+  box.append(el('h2', {textContent: 'Week by Week'}), weekTable());
+  box.append(...listEditor('Wave budget (spawner.wave_budget)', 'wave_budget', `The AI value one wave may spend at each step; past the end it grows by ${D.spawner.wave_budget_after} of the last each step.`));
+  box.append(...listEditor('Weeks\' aims (spawner.week_values)', 'week_values', `The AI value a Week's creature is drawn near, at each step (from ${D.spawner.week_band[0]} to ${D.spawner.week_band[1]} of it).`));
+  box.parentElement.scrollTop = scroll;
+}
+$('plus').onchange = draw;
+$('log').onchange = draw;
+Page.init({tool: 'difficulty', load, body});
+</script>

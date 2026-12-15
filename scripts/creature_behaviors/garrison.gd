@@ -103,7 +103,7 @@ func _release(creature: Creature) -> void:
 	var launch := ShotArt.launch(creature.sprite, creature.position, (target as Node2D).position,
 			rules()["shot_height"])
 	creature.shots.fire(launch["from"], target as Hero, damage, creature.creature_id, creature.level, null,
-			0.0, 0.0, launch["lift"])
+			0.0, 0.0, launch["lift"], null, creature.attack)
 
 
 # Back to its post: a flyer over the walls, landing there; one on foot straight

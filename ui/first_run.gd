@@ -90,6 +90,8 @@ func _build() -> void:
 	_browse.visible = DisplayServer.has_feature(DisplayServer.FEATURE_NATIVE_DIALOG_FILE)
 	_browse.pressed.connect(_choose_folder)
 	_import.pressed.connect(_start)
+	# Enter in the folder line imports, as the Import button does.
+	_path.text_submitted.connect(func(_text: String) -> void: _start())
 	_skip.pressed.connect(func() -> void: closed.emit())
 
 

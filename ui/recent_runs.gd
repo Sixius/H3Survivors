@@ -68,6 +68,8 @@ func _ready() -> void:
 
 ## "Sandro: Defeat on Day 24, level 10, Normal", or with a Secondary Hero
 ## "Sandro with Gunnar: ...". A run left from System Options reads "Quit" or "Restarted".
+## A run from before records_from ends with its game version: " (0.5.17)", or
+## " (an older game)" when its log is too old to say.
 static func line(run: Dictionary) -> String:
 	var hero: Dictionary = HeroData.find(str(run.get("hero", "")))
 	var ending := "Victory" if run.get("victory", false) else ("Retreat" if run.get("retreat", false) else "Defeat")
@@ -81,6 +83,10 @@ static func line(run: Dictionary) -> String:
 			int(run.get("days", 0)), int(run.get("level", 0))]
 	if not str(run.get("difficulty", "")).is_empty():
 		text += ", " + str(run["difficulty"])
+	var log: Variant = run.get("log")
+	var version := str(log.get("game_version", "")) if log is Dictionary else ""
+	if not SaveData.is_record(version):
+		text += " (%s)" % (version if not version.is_empty() else UIText.t("an older game"))
 	return text
 
 

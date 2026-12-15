@@ -89,3 +89,37 @@ func test_a_blow_up_without_the_art_shows_the_straight_attack() -> void:
 	var sprite := _sprite_with(["idle", "attack"])
 	sprite.attack_at(Vector2(0, -10))
 	assert_eq(sprite.current_animation(), "attack")
+
+
+func test_casting_shows_the_cast_that_way_and_holds_against_hits() -> void:
+	var sprite := _sprite_with(["idle", "attack", "hit", "cast", "cast_up", "cast_down"])
+	sprite.cast_at(Vector2(10, 10))
+	assert_eq(sprite.current_animation(), "cast_down")
+	sprite.play("hit")
+	assert_eq(sprite.current_group(), "cast", "a hit doesn't cut the cast short")
+
+
+func test_casting_without_the_art_attacks_only_when_asked() -> void:
+	var sprite := _sprite_with(["idle", "attack"])
+	sprite.cast_at(Vector2.RIGHT, false)
+	assert_eq(sprite.current_group(), "idle")
+	sprite.cast_at(Vector2.RIGHT)
+	assert_eq(sprite.current_group(), "attack")
+
+
+func test_a_walk_starts_and_stops_with_its_steps() -> void:
+	var sprite := _sprite_with(["idle", "move", "move_start", "move_stop"])
+	sprite.update_motion(Vector2(30, 0))
+	assert_eq(sprite.current_group(), "move_start")
+	sprite._on_animation_finished()
+	assert_eq(sprite.current_group(), "move")
+	sprite.update_motion(Vector2.ZERO)
+	assert_eq(sprite.current_group(), "move_stop")
+	sprite._on_animation_finished()
+	assert_eq(sprite.current_group(), "idle")
+
+
+func test_a_walk_without_steps_just_walks() -> void:
+	var sprite := _sprite_with(["idle", "move"])
+	sprite.update_motion(Vector2(30, 0))
+	assert_eq(sprite.current_group(), "move")

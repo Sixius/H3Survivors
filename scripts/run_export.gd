@@ -3,13 +3,23 @@ extends RefCounted
 ## Writes the runs SaveData keeps (the High Scores and the Recent Runs, each
 ## with its RunLog) to a JSON file in the game's exports folder, to balance
 ## the game from, and opens that folder for the player. Nothing leaves the computer.
+## Each export holds only the Recent Runs begun after the last one exported
+## from this folder, so files sent one after another don't repeat runs.
 
 ## 2: player, a random id for this computer's exports.
 ## 3: progress' ultimate.
-const FORMAT := 3
+## 4: since; only the runs begun after it; no history beside a log; no indents.
+const FORMAT := 4
 const FOLDER := "exports"
 ## Holds the id, in the exports folder.
 const PLAYER_FILE := "player-id.txt"
+## Holds when the newest run exported began, in the exports folder.
+const SINCE_FILE := "last-export.txt"
+
+## A start time before every run's.
+const EARLIEST := "0000-00-00T00:00:00"
+## How many runs the last file written holds.
+static var written_runs := 0
 
 ## A folder used in place of the exports folder when set (an absolute path): the
 ## smoke tests write into their own run's folder, so runs at the same time don't
@@ -33,7 +43,23 @@ const NOTE := "H3 Survivors run data, for balancing. player: a random id made on
 		+ "last_hits and hurt_by are named <id>/<kind> when not plain (boss, mini_boss, blue or red stack, " \
 		+ "guard of a creature bank, garrison of a besieged castle), collision/<creature> splits being crushed " \
 		+ "by who pressed, spawned and slain count each creature and kind that came and died, and each " \
-		+ "week's hurt_by is what the Hero took that Week, by source. progress: what this computer has now, " \
+		+ "week's hurt_by is what the Hero took that Week, by source. Since log format 8: enemy_abilities " \
+		+ "(hatred added, effects landed, what each ability did). Since log format 9: siege_fight (the Day " \
+		+ "the garrison woke, its size, AI value and top level, seconds near the castle and Hit Points lost " \
+		+ "there, took: seconds from waking to taken), bank_fights (each bank's level, guards' AI value, " \
+		+ "seconds awake, Hit Points lost meanwhile, beaten), slowed (seconds the Hero was slowed by enemies " \
+		+ "and the average share of speed taken, in all, by shoving through them and by their abilities), " \
+		+ "mana (regenerated, and wasted on full meters by spell), and each week's slowed_seconds, " \
+		+ "slowed_average, held_average and held_peak (enemies slowed by the Hero's creatures), " \
+		+ "alive_at_end and heads_at_end (enemies on the field as the Week ended, sleeping bank guards left out: a stack one body, or all its creatures). " \
+		+ "Since log format 10: each week's defend, by tier: the army stack's creature, its average count and " \
+		+ "need (the creatures it would take to stop every enemy in its Defend's reach that may be stopped), " \
+		+ "peak need, and samples (half seconds a crowd was in reach). " \
+		+ "Since log format 11: days holds every Day of the first Week and of the last 28 Days before the " \
+		+ "end, and between them each Week's last Day and the Day of the lowest Hit Points. " \
+		+ "since: runs begun after this were exported (the earlier ones went in an earlier file; \"\" for all); " \
+		+ "a run with a log has no history (the log's days hold it). " \
+		+ "progress: what this computer has now, " \
 		+ "with ultimate as it stands (Grail buildings, unlocks, Prestige). " \
 		+ "Runs from before the log existed have none."
 
@@ -55,8 +81,9 @@ static func player_id() -> String:
 	return id
 
 
-## What the file holds.
-static func data() -> Dictionary:
+## What the file holds: the runs begun after since ("" for every run), a
+## run with a log without its history (the log's days hold the same and more).
+static func data(since := "") -> Dictionary:
 	var towns := {}
 	for town: String in SaveData.towns_unlocked():
 		towns[town] = SaveData.built(town)
@@ -67,7 +94,22 @@ static func data() -> Dictionary:
 					"resources": SaveData.resources(),
 					"ultimate": {"grail_buildings": Ultimate.grail_buildings(), "prestige": SaveData.prestige(),
 							"unlocked": Ultimate.unlocked().map(func(entry: Dictionary) -> String: return entry["id"])}},
-			"high_scores": SaveData.high_scores(), "runs": SaveData.recent_runs()}
+			"high_scores": SaveData.high_scores(), "since": since, "runs": runs_since(since)}
+
+
+## The Recent Runs begun after since, newest first; "" for all of them. A run
+## from before the log existed has no start time and goes only with all.
+static func runs_since(since: String) -> Array:
+	var runs := []
+	for run: Dictionary in SaveData.recent_runs():
+		var run_log: Dictionary = run.get("log", {})
+		if not since.is_empty() and str(run_log.get("started", "")) <= since:
+			continue
+		run = run.duplicate()
+		if not run_log.is_empty():
+			run.erase("history")
+		runs.append(run)
+	return runs
 
 
 ## The exports folder, inside the H3 Survivors folder: the install folder of an
@@ -87,9 +129,14 @@ static func open_folder() -> void:
 	OS.shell_open(ProjectSettings.globalize_path(folder_path()))
 
 
-## Writes the file, opens its folder, and returns its path, or "" when it couldn't be written.
-static func write() -> String:
+## Writes the file, opens its folder, and returns its path, or "" when it
+## couldn't be written. Holds only the runs begun since the last file written
+## here, unless every_run.
+static func write(every_run := false) -> String:
 	var folder := folder_path()
+	var since_path := folder.path_join(SINCE_FILE)
+	var since := "" if every_run or not FileAccess.file_exists(since_path) \
+			else FileAccess.get_file_as_string(since_path).strip_edges()
 	DirAccess.make_dir_recursive_absolute(folder)
 	var stamp := Time.get_datetime_string_from_system().replace(":", "-").replace("T", "_")
 	var file_path := folder.path_join("runs-%s.json" % stamp)
@@ -97,6 +144,22 @@ static func write() -> String:
 	if file == null:
 		push_error("RunExport: cannot write %s (%s)" % [file_path, error_string(FileAccess.get_open_error())])
 		return ""
-	file.store_string(JSON.stringify(data(), "\t"))
+	var written := data(since)
+	file.store_string(JSON.stringify(written))
 	file.close()
+	written_runs = written["runs"].size()
+	# Before every run when none named its start, so the next export still
+	# holds only runs begun after this one.
+	var newest := since if not since.is_empty() else EARLIEST
+	for run: Dictionary in written["runs"]:
+		newest = _later(newest, str(run.get("log", {}).get("started", "")))
+	var mark := FileAccess.open(since_path, FileAccess.WRITE)
+	if mark != null:
+		mark.store_string(newest)
+		mark.close()
 	return file_path
+
+
+# The later of two start times (they sort as text).
+static func _later(a: String, b: String) -> String:
+	return b if b > a else a

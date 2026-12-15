@@ -36,20 +36,20 @@
     "forge": {
       "name": "Artifact Forge",
       "places": {
-        "title": {"x": 0, "y": 10, "w": 760, "h": 26},
+        "title": {"x": 0, "y": 10, "w": 760, "h": 32},
         "grid_at": {"x": 20, "y": 50},
         "count": {"x": 2, "y": 26, "w": 40, "h": 16, "kind": "inner"},
-        "page_back": {"x": 20, "y": 284, "w": 40, "h": 24},
-        "page_line": {"x": 64, "y": 284, "w": 232, "h": 24},
-        "page_on": {"x": 300, "y": 284, "w": 40, "h": 24},
+        "page_back": {"x": 20, "y": 284, "w": 40, "h": 32},
+        "page_line": {"x": 64, "y": 284, "w": 232, "h": 32},
+        "page_on": {"x": 300, "y": 284, "w": 40, "h": 32},
         "combination_line": {"x": 20, "y": 318, "w": 342, "h": 18},
         "combination_at": {"x": 20, "y": 340},
         "owned_line": {"x": 20, "y": 394, "w": 342, "h": 18},
         "owned_at": {"x": 20, "y": 416},
         "row_arrow": {"x": 20, "y": 18, "kind": "offset"},
-        "trash": {"x": 20, "y": 490, "w": 160, "h": 28},
+        "trash": {"x": 20, "y": 490, "w": 160, "h": 32},
         "kind_at": {"x": 380, "y": 50, "about": "The anvil, right of the collection."},
-        "kind_size": {"w": 174, "h": 28},
+        "kind_size": {"w": 174, "h": 32},
         "parts_middle": {"x": 560, "y": 92},
         "hint": {"x": 380, "y": 142, "w": 360, "h": 18},
         "preview": {"x": 516, "y": 144, "w": 88, "h": 88, "about": "The forged artifact's picture stands where the hint was: the hint only shows while parts are missing. Under it the kind and each part on a line of its own, five lines for a Quarterfact."},
@@ -57,11 +57,11 @@
         "effects": {"x": 380, "y": 322, "w": 360, "h": 98},
         "cost": {"x": 380, "y": 424, "w": 360, "h": 18},
         "state": {"x": 380, "y": 446, "w": 360, "h": 36},
-        "forge": {"x": 380, "y": 490, "w": 160, "h": 28},
-        "exit": {"x": 650, "y": 490, "w": 90, "h": 28},
+        "forge": {"x": 380, "y": 490, "w": 160, "h": 32},
+        "exit": {"x": 650, "y": 490, "w": 90, "h": 32},
         "status": {"x": 12, "y": 526, "w": 736, "h": 18},
-        "filter_button": {"x": 20, "y": 10, "w": 160, "h": 26, "about": "In the title's row, over the collection: shows one slot's artifacts at a time."},
-        "recipes_button": {"w": 130, "h": 26, "about": "In the window's top right corner: folds the list of combination artifacts out beside the window and back in. Pressed, with the list out, at first; the choice is kept between visits, in Settings. Its right edge is the OK button's."},
+        "filter_button": {"x": 20, "y": 10, "w": 160, "h": 32, "about": "In the title's row, over the collection: shows one slot's artifacts at a time."},
+        "recipes_button": {"w": 130, "h": 32, "about": "In the window's top right corner: folds the list of combination artifacts out beside the window and back in. Pressed, with the list out, at first; the choice is kept between visits, in Settings. Its right edge is the OK button's."},
         "recipe_icon": {"w": 30, "h": 30}
       }
     },
@@ -99,24 +99,24 @@
     "artifacts_screen": {
       "name": "Artifacts screen",
       "places": {
-        "title": {"x": 0, "y": 10, "w": 760, "h": 26},
+        "title": {"x": 0, "y": 10, "w": 760, "h": 32},
         "figure_at": {"x": 398, "y": 44},
         "grid_at": {"x": 20, "y": 50},
         "count": {"x": 2, "y": 26, "w": 40, "h": 16, "kind": "inner", "about": "The number of copies, in the box's lower right corner."},
-        "page_back": {"x": 20, "y": 376, "w": 40, "h": 24},
-        "page_line": {"x": 64, "y": 376, "w": 232, "h": 24},
-        "page_on": {"x": 300, "y": 376, "w": 40, "h": 24},
-        "totals": {"x": 20, "y": 406, "w": 342, "h": 18},
+        "page_back": {"x": 20, "y": 376, "w": 40, "h": 32},
+        "page_line": {"x": 64, "y": 376, "w": 232, "h": 32},
+        "page_on": {"x": 300, "y": 376, "w": 40, "h": 32},
+        "totals": {"x": 20, "y": 410, "w": 342, "h": 18},
         "forge_line": {"x": 20, "y": 446, "w": 60, "h": 24, "about": "Combination artifacts that can be forged now, from one copy of each part."},
         "forge_at": {"x": 84, "y": 436},
-        "clear": {"x": 20, "y": 490, "w": 160, "h": 28},
+        "clear": {"x": 20, "y": 490, "w": 160, "h": 32},
         "preset_at": {"x": 372, "y": 414},
-        "preset_size": {"w": 120, "h": 28},
-        "exit": {"x": 650, "y": 490, "w": 90, "h": 28},
+        "preset_size": {"w": 120, "h": 32},
+        "exit": {"x": 650, "y": 490, "w": 90, "h": 32},
         "status": {"x": 12, "y": 526, "w": 736, "h": 18},
         "town_note": {"x": 186, "y": 495, "w": 458, "h": 18, "about": "Whose collection this is, between Take All Off and OK."},
-        "forge_button": {"x": 20, "y": 10, "w": 110, "h": 26, "about": "Ultimate's Artifact Forge, in the title's row, once the Town has one."},
-        "filter_button": {"x": 580, "y": 10, "w": 160, "h": 26, "about": "Opposite it: shows the collection's artifacts of one slot at a time."}
+        "forge_button": {"x": 630, "y": 10, "w": 110, "h": 32, "about": "Ultimate's Artifact Forge, in the title's row, once the Town has one."},
+        "filter_button": {"x": 20, "y": 10, "w": 160, "h": 32, "about": "In the title's row, over the collection, as in the Forge: shows one slot's artifacts at a time."}
       }
     },
     "market": {
@@ -172,7 +172,7 @@
         "buy": {"x": 45, "y": 446, "w": 64, "h": 30},
         "close": {"x": 290, "y": 445, "w": 64, "h": 30},
         "status": {"x": 8, "y": 495, "w": 379, "h": 18},
-        "forge": {"x": 140, "y": 447, "w": 116, "h": 28, "about": "Between Buy and Close: the Town's Artifact Forge (Ultimate), when it has one."},
+        "forge": {"x": 140, "y": 445, "w": 116, "h": 32, "about": "Between Buy and Close: the Town's Artifact Forge (Ultimate), when it has one."},
         "option_box": {"w": 32, "h": 24}
       }
     },
@@ -208,7 +208,7 @@
     "university": {
       "name": "University",
       "places": {
-        "picture_middle": {"x": 232, "y": 76},
+        "picture_middle": {"x": 232, "y": 78},
         "speech": {"x": 26, "y": 128, "w": 414, "h": 74},
         "first_icon": {"x": 54, "y": 234},
         "icon": {"w": 44, "h": 44},
@@ -230,6 +230,7 @@
         "cost_step": {"x": 80, "y": 62, "kind": "offset"},
         "ok": {"x": 45, "y": 446, "w": 64, "h": 30},
         "cancel": {"x": 290, "y": 445, "w": 64, "h": 30},
+        "prestige": {"x": 45, "y": 445, "w": 170, "h": 30},
         "status": {"x": 8, "y": 495, "w": 379, "h": 18}
       }
     },

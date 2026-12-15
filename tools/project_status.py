@@ -217,6 +217,10 @@ def main():
         w(f"| {label} | {c['enabled'] or '—'} | {c['unbuilt'] or '—'} |")
     w(f"\n**Working:** {join(s['name'] for s in battle_done)}.\n")
     w(f"**Still to do ({len(battle_todo)}):** {join(s['name'] for s in battle_todo)}.\n")
+    battle_out = [s for s in battle if s["status"] == "no_use"]
+    if battle_out:
+        w(f"**Left out ({len(battle_out)}):** {join(s['name'] for s in battle_out)}. "
+          "These have nothing to act on in this game.\n")
 
     w(f"### Adventure spells: {len(adv_done)} of {len(adventure)}\n")
     w(f"**Working:** {join(s['name'] for s in adv_done) or 'none'}.\n")

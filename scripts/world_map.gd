@@ -228,6 +228,16 @@ func road_of(cell: Vector2i) -> String:
 	return ROADS[kind] if kind != NO_ROAD else ""
 
 
+## Whether a road runs on a tile within reach tiles of pos (a square round it).
+func near_road(pos: Vector2, reach: int) -> bool:
+	var middle := cell_at(pos)
+	for y in range(-reach, reach + 1):
+		for x in range(-reach, reach + 1):
+			if not road_of(middle + Vector2i(x, y)).is_empty():
+				return true
+	return false
+
+
 ## One of RIVERS, or "" where no river runs.
 func river_of(cell: Vector2i) -> String:
 	if not has_cell(cell) or _river.is_empty():

@@ -165,7 +165,13 @@ function shots(box, e) {
   const pictures = e.shots.map(name => el('img', {className: 'shot', src: 'shot/' + name + '.png', alt: 'Godot is drawing the picture…', title: 'Click to open it full size'}));
   pictures.forEach(img => { img.style.cursor = 'zoom-in'; img.onclick = () => open(img.src, '_blank'); });
   const again = el('button', {className: 'small', textContent: 'Draw again'});
-  again.onclick = () => { pictures.forEach((img, i) => { img.src = (i ? 'shot/' : 'shot/again/') + e.shots[i] + '.png?' + Date.now(); }); };
+  // All are drawn at once: the others are asked for once the first is there.
+  again.onclick = async () => {
+    const first = new Image();
+    first.src = 'shot/again/' + e.shots[0] + '.png?' + Date.now();
+    try { await first.decode(); } catch (err) { /* it couldn't be drawn: the kept ones stay */ }
+    pictures.forEach((img, i) => { img.src = 'shot/' + e.shots[i] + '.png?' + Date.now(); });
+  };
   box.append(el('h2', {}, 'As the game draws it (an example Town) ', again), ...pictures);
 }
 // A text box that grows with its words; changed() marks it against the saved words.

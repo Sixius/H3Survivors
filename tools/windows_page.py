@@ -23,11 +23,11 @@ import json
 import re
 import subprocess
 import tempfile
-import threading
-from collections import OrderedDict
 from pathlib import Path
 
 import ui_texts_page
+import hidden_game
+import kept_pictures
 from page_server import COMMON, REPO, Tool, file_stamp, godot, read, write_values
 
 LAYOUTS = REPO / "data" / "window_layouts.json"
@@ -103,23 +103,28 @@ def _as_regex(text: str):
     return re.compile(r"(?:.+?)".join(re.escape(p) for p in pieces))
 
 
-def sources(words: list, heard: list) -> list:
-    """Each word shown, with where it can be changed: {text, x, y, w, h, code, data: [{file, path, text}]}."""
+def sources(words: list, heard: list, changes: dict) -> list:
+    """Each word shown, with where it can be changed: {text, x, y, w, h, code, data: [{file, path, text}]}.
+    The picture has the unsaved changes, so words are looked up by them; code and text are as saved."""
     code = ui_texts_page.scan()
-    everything = data_texts()
-    patterns = [(file, path, text, _as_regex(text)) for file, path, text in everything]
-    heard_patterns = [(text, _as_regex(text)) for text in heard if text in code]
+    rewritten = {**read(TEXTS).get("texts", {}), **changes.get("texts", {})}
+    written = {new: old for old, new in rewritten.items() if old in code}
+    unsaved = {(c["file"], json.dumps(c["path"])): c["value"] for c in changes.get("data", []) if isinstance(c["value"], str)}
+    # (file, path, the text as saved, the text as the picture has it)
+    everything = [(f, p, t, unsaved.get((f, json.dumps(p)), t)) for f, p, t in data_texts()]
+    patterns = [(*each, _as_regex(each[3])) for each in everything]
+    heard_patterns = [(text, _as_regex(rewritten.get(text, text))) for text in heard if text in code]
     out = []
     for word in words:
         text = word["text"]
         entry = dict(word)
-        entry["code"] = text if text in code else next(
+        entry["code"] = text if text in code else written.get(text) or next(
             (h for h, rx in heard_patterns if rx is not None and rx.search(text)), "")
-        exact = [{"file": f, "path": p, "text": t} for f, p, t in everything if t == text]
+        exact = [{"file": f, "path": p, "text": t} for f, p, t, now in everything if now == text]
         # Texts put together: each part found inside, as a pattern or as it is.
-        inside = [{"file": f, "path": p, "text": t} for f, p, t, rx in patterns
-                  if (rx.search(text) if rx is not None else len(t.strip()) > 12 and t.strip() in text)
-                  and len(t) > 6] if not exact else []
+        inside = [{"file": f, "path": p, "text": t} for f, p, t, now, rx in patterns
+                  if (rx.search(text) if rx is not None else len(now.strip()) > 12 and now.strip() in text)
+                  and len(now) > 6] if not exact else []
         entry["data"] = (exact or inside)[:6]
         out.append(entry)
     return out
@@ -144,41 +149,41 @@ def _value(data, path):
     return data
 
 
-# The game's pictures and words, by window and changes: a few kept.
-_shots: OrderedDict = OrderedDict()
-_shot_lock = threading.Lock()
+SHELF = kept_pictures.Shelf("windows", 100)
+SCRIPT = "tools/window_shot.gd"
 
 
 def shot(window: str, changes: dict):
     """(png, {size, words, heard}) as the game draws the window with these changes; None when it can't."""
-    key = window + json.dumps(changes, sort_keys=True)
-    with _shot_lock:
-        if key in _shots:
-            _shots.move_to_end(key)
-            return _shots[key]
-        exe = godot()
-        if not exe or window not in WINDOWS:
-            return None
-        with tempfile.TemporaryDirectory() as folder:
-            given = Path(folder) / "changes.json"
-            out = Path(folder) / "shot.png"
-            given.write_text(json.dumps(changes), encoding="utf-8")
-            try:
-                # Off the screen, so no window flashes up.
-                subprocess.run([exe, "--path", str(REPO), "--position", "-20000,-20000", "--script", "tools/window_shot.gd",
-                                "--", window, str(out), str(given), f"--seed={SEED}"],
-                               cwd=REPO, capture_output=True, timeout=120)
-            except (OSError, subprocess.SubprocessError):
-                return None
-            told = out.with_suffix(".json")
-            if not out.is_file() or not told.is_file():
-                return None
-            said = json.loads(told.read_text(encoding="utf-8"))
-            said["words"] = sources(said["words"], said["heard"])
-            _shots[key] = (out.read_bytes(), said)
-        while len(_shots) > 16:
-            _shots.popitem(last=False)
-        return _shots[key]
+    if window not in WINDOWS:
+        return None
+    given = json.dumps(changes, sort_keys=True)
+    folder = SHELF.get([window, given, str(SEED), kept_pictures.source(SCRIPT, kept_pictures.data_files())],
+                       lambda: _draw(window, given))
+    if folder is None:
+        return None
+    said = json.loads((folder / "shot.json").read_text(encoding="utf-8"))
+    said["words"] = sources(said["words"], said["heard"], changes)
+    return (folder / "shot.png").read_bytes(), said
+
+
+def _draw(window: str, changes: str) -> dict:
+    """{file name: bytes}: the window's picture and what it says, {} when the game can't."""
+    exe = godot()
+    if not exe:
+        return {}
+    with tempfile.TemporaryDirectory() as folder:
+        given = Path(folder) / "changes.json"
+        out = Path(folder) / "shot.png"
+        given.write_text(changes, encoding="utf-8")
+        try:
+            hidden_game.run(exe, ["--script", SCRIPT, "--", window, out, given, f"--seed={SEED}"], timeout=120)
+        except (OSError, subprocess.SubprocessError):
+            return {}
+        told = out.with_suffix(".json")
+        if not out.is_file() or not told.is_file():
+            return {}
+        return {each.name: each.read_bytes() for each in (out, told)}
 
 
 def file(path: str):
@@ -231,8 +236,6 @@ def save(body: dict) -> list:
             break
         schema = DATA / "schemas" / (name[:-5] + ".schema.json")
         errors += write_values(DATA / name, changes, read(schema) if schema.is_file() else None)
-    if not errors:
-        _shots.clear()
     return errors
 
 

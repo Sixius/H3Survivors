@@ -1,6 +1,6 @@
 extends GutTest
 ## Collision damage: enemies pressing on the Hero wear them down a little, by
-## difficulty, and Options can switch it off. With it, the Seer's gold by
+## difficulty, against the Hero's Defense. With it, the Seer's gold by
 ## difficulty.
 
 const HERO := preload("res://scenes/hero.tscn")
@@ -10,15 +10,12 @@ var hero: Hero
 var rules: Dictionary
 var _difficulty := ""
 var _plus := 0
-var _on := true
 
 
 func before_each() -> void:
 	_difficulty = Settings.difficulty
 	_plus = Settings.impossible_plus
-	_on = Settings.collision_damage
 	Settings.difficulty = "impossible"
-	Settings.collision_damage = true
 	Rng.seed_run(7)
 	hero = add_child_autofree(HERO.instantiate())
 	hero.setup(HeroData.find("sandro"))
@@ -30,7 +27,6 @@ func before_each() -> void:
 func after_each() -> void:
 	Settings.difficulty = _difficulty
 	Settings.impossible_plus = _plus
-	Settings.collision_damage = _on
 
 
 # A still Castle creature at a point, after the Hero.
@@ -42,12 +38,16 @@ func _enemy(at: Vector2) -> Creature:
 	return enemy
 
 
-func test_it_is_very_little_below_impossible() -> void:
+func test_it_is_very_little_up_to_normal_and_rises_to_impossible() -> void:
 	var by: Dictionary = rules["by_difficulty"]
+	var below := 0.0
 	for id: String in ["easy", "normal", "hard", "expert"]:
 		Settings.difficulty = id
 		assert_almost_eq(Hero.collision_factor(rules), float(by[id]), 0.0001)
-		assert_lte(float(by[id]), 0.3, "%s: a small share of Impossible's" % id)
+		assert_between(float(by[id]), below, 1.0, "%s: no less than the difficulty below, no more than Impossible" % id)
+		below = float(by[id])
+		if id in ["easy", "normal"]:
+			assert_lte(below, 0.3, "%s: a small share of Impossible's" % id)
 	Settings.difficulty = "impossible"
 	assert_almost_eq(Hero.collision_factor(rules), 1.0, 0.0001)
 	assert_almost_eq(Hero.collision_factor({"by_difficulty": {"impossible": 1.0}, "per_plus": 0.05}), 1.0, 0.0001,
@@ -64,7 +64,9 @@ func test_enemies_pressing_on_the_hero_wear_them_down() -> void:
 	hero._collide(float(rules["tick"]) + 0.01)
 	var lost := full - hero.hp
 	assert_gt(lost, 0.0)
-	assert_lte(lost, near.damage_dealt() * float(rules["share"]) + 0.0001, "a small share of one blow")
+	assert_almost_eq(lost, near.damage_dealt() * hero.defense_mult(near.attack) * float(rules["share"])
+			* Hero.collision_factor(rules) * hero.crowd_factor(hero._collision), 0.0001,
+			"a small share of one blow against the Hero's Defense, grown by the crowd round the Hero")
 	# A blow's moment of invulnerability doesn't stop it.
 	hero.take_damage(1.0)
 	var after_blow := hero.hp
@@ -90,20 +92,25 @@ func test_it_names_each_creature_pressing() -> void:
 	assert_almost_eq(parts, full - hero.hp, 0.0001, "the parts add up to what was taken")
 
 
+func test_a_crowd_makes_the_pressing_harder_above_normal() -> void:
+	var edge := float(JsonFile.load_field("res://data/balance.json", "enemy_behavior")["hero_clearance"])
+	for i in 3:
+		_enemy(hero.position + Vector2.from_angle(i * 2.0) * edge)
+	var few := hero.crowd_factor(hero._collision)
+	for i in 17:
+		_enemy(hero.position + Vector2.from_angle(i * 0.37) * (edge + 30.0))
+	var many := hero.crowd_factor(hero._collision)
+	assert_gt(few, 1.0)
+	assert_gt(many, few * 2.0, "twenty in the crowd are far worse than three")
+	Settings.difficulty = "normal"
+	assert_eq(hero.crowd_factor(hero._collision), 1.0, "Normal keeps today's small ticks")
+
+
 func test_no_more_than_most_enemies_count() -> void:
 	var edge := float(JsonFile.load_field("res://data/balance.json", "enemy_behavior")["hero_clearance"])
 	for i in int(rules["most"]) + 6:
 		_enemy(hero.position + Vector2.from_angle(i * 0.4) * edge)
 	assert_eq(hero.pressing(float(rules["margin"]), int(rules["most"])).size(), int(rules["most"]))
-
-
-func test_options_switch_it_off() -> void:
-	var edge := float(JsonFile.load_field("res://data/balance.json", "enemy_behavior")["hero_clearance"])
-	_enemy(hero.position + Vector2(edge, 0))
-	Settings.collision_damage = false
-	var full := hero.hp
-	hero._collide(float(rules["tick"]) + 0.01)
-	assert_eq(hero.hp, full)
 
 
 func test_the_sanctuary_and_invulnerability_stop_it() -> void:
@@ -234,3 +241,24 @@ func test_a_boss_or_a_stack_of_level_1_is_guarded_a_lone_creature_not() -> void:
 		else:
 			assert_almost_eq(enemy.hp, 1000.0 - Creature.softened(900.0, 1000.0, 1, blow, true), 0.001,
 					"a level 1 %s takes less" % kind)
+
+
+func test_a_waves_blue_or_red_stack_takes_great_blows_in_full_a_bank_stack_not() -> void:
+	var blow: Dictionary = CreatureBehavior.rules()["cheaty_oneshot_protection"]
+	assert_false(bool(blow.get("stacks", true)), "the rules leave wave stacks out")
+	for tier in ["blue", "red"]:
+		var enemy := _enemy(hero.position + Vector2(300, 0))
+		enemy.level = 7
+		enemy.elite = EnemyFactory.stack_size(10)
+		enemy.stack_tier = tier
+		enemy.max_hp = 1000.0
+		enemy.hp = 1000.0
+		enemy.take_damage(900.0)
+		assert_almost_eq(enemy.hp, 100.0, 0.001, "a %s stack takes it all, even of level 7" % tier)
+	var guard := _enemy(hero.position + Vector2(300, 0))
+	guard.level = 1
+	guard.stack_size = 10
+	guard.max_hp = 1000.0
+	guard.hp = 1000.0
+	guard.take_damage(900.0)
+	assert_gt(guard.hp, 100.0, "a bank's stack is still guarded")

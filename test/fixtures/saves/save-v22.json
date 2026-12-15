@@ -1,0 +1,70 @@
+{
+	"artifact_preset": {},
+	"artifact_presets": {
+		"necropolis": [
+			[
+				"cards_of_prophecy",
+				"inexhaustible_cart_of_ore",
+				"endless_purse_of_gold"
+			],
+			[],
+			[]
+		]
+	},
+	"artifacts": {
+		"necropolis": {
+			"cards_of_prophecy": 1,
+			"endless_purse_of_gold": 1,
+			"inexhaustible_cart_of_ore": 1
+		}
+	},
+	"artifacts_seen": {},
+	"difficulties_unlocked": [
+		"normal"
+	],
+	"difficulties_won": [
+		"easy"
+	],
+	"favored_skills": {},
+	"grail_scroll_town": "",
+	"grails": [],
+	"grails_crumbled": false,
+	"hero_towns": {},
+	"heroes_freed": [],
+	"high_scores": [],
+	"last_siege_town": "dungeon",
+	"last_town": "",
+	"notices_seen": [],
+	"plus_won": {},
+	"prestige": 0,
+	"recent_runs": [],
+	"research": {},
+	"resources": {
+		"crystal": 3,
+		"gems": 6,
+		"gold": 1468,
+		"mercury": 1,
+		"ore": 25,
+		"sulfur": 4,
+		"wood": 11
+	},
+	"secondary_hero_joins": false,
+	"secondary_heroes": {},
+	"tavern": {
+		"goal": "",
+		"mode": "instead",
+		"months": 0,
+		"offers": [
+			"free_prison",
+			"clear_bank",
+			"defeat_bosses"
+		]
+	},
+	"towns": {},
+	"towns_unlocked": [],
+	"ultimate_seen": {},
+	"ultimate_upgrades": {},
+	"version": 22,
+	"war_machine_options": {},
+	"war_machines": []
+}

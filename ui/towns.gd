@@ -22,6 +22,8 @@ const TAVERN := preload("res://ui/tavern_window.gd")
 const MAGE_GUILD := preload("res://ui/mage_guild_window.gd")
 const CREATURE_WINDOW := preload("res://ui/creature_window.gd")
 const HERO_PICK := preload("res://ui/hero_pick.gd")
+## For the Ultimate Prestige's questions, asked as Options asks them.
+const OPTIONS := preload("res://ui/options.gd")
 ## Clicked in the Town picture, every stage of these opens the Town Hall or the Fort.
 const HALLS: Array[String] = ["village_hall", "town_hall", "city_hall", "capitol"]
 const FORTS: Array[String] = ["fort", "citadel", "castle"]
@@ -119,8 +121,12 @@ var _new_layer: Dictionary = {}
 var _built_at := 0.0
 ## Open while asking whether to build the Grail building.
 var grail_question: HommDialog
-## The Hero's portrait and the small creature pictures in the panel, by creature.
+## Ultimate Prestige's questions from a Grail building, while one is open.
+var prestige_question: HommDialog
+## The Hero's portrait, the creatures beside it and the small creature pictures in
+## the panel, by creature.
 var hero_spot: ChoiceIcon
+var army_spots: Dictionary[String, ChoiceIcon] = {}
 var small_spots: Dictionary[String, ChoiceIcon] = {}
 ## A creature's or the Hero's window, open over the Town; null otherwise.
 var card_window: Control
@@ -211,12 +217,18 @@ func _unhandled_input(event: InputEvent) -> void:
 			leave()
 
 
-## The Hero RUN rides out with: this Town's first freed Hero, or "" with none.
+## The Hero RUN rides out with: the last one begun (Settings.last_hero) when
+## they are this Town's and freed, else this Town's first freed Hero, or "" with
+## none.
 func run_hero() -> String:
+	var first := ""
 	for data: Dictionary in HeroData.unlocked():
 		if data["town"] == _town_id:
-			return data["id"]
-	return ""
+			if data["id"] == Settings.last_hero:
+				return data["id"]
+			if first.is_empty():
+				first = data["id"]
+	return first
 
 
 ## RUN: the New Game screen with this Town's Hero picked; with none yet, the
@@ -404,7 +416,7 @@ func close_mage_guild() -> void:
 func _window_open() -> bool:
 	return _hall != null or _fort != null or _market != null or _blacksmith != null \
 			or _tavern != null or _mage_guild != null or grail_question != null \
-			or crumbled_notice != null or scroll_reader != null or _forge != null
+			or crumbled_notice != null or scroll_reader != null or _forge != null 			or prestige_question != null
 
 
 ## The Towns shown: those with buildings that have been unlocked, in the order
@@ -483,7 +495,30 @@ func show_building(building_id: String) -> BUILD:
 	# Every Grail building keeps Ultimate's scrolls so far, strewn round its window.
 	if building_id == TownRules.GRAIL and TownRules.is_built(_town_id, building_id):
 		window.add_child(UltimateScrolls.new(Ultimate.unlocked()))
+		# And the Ultimate Prestige, once unlocked.
+		if Ultimate.is_unlocked(OPTIONS.PRESTIGE):
+			window.add_prestige(ask_prestige)
 	return window
+
+
+## Ultimate Prestige, as Options' asks it: twice, then gives up every unlock
+## for the badge (SaveData.take_prestige), tells so and goes back to the main
+## menu, as no Town is open any more.
+func ask_prestige() -> void:
+	_prestige_step(0)
+
+
+# One of Options' questions, or with step past them the telling.
+func _prestige_step(step: int) -> void:
+	var questions: Array[String] = OPTIONS.PRESTIGE_QUESTIONS
+	var last := step >= questions.size()
+	if last:
+		SaveData.take_prestige()
+	prestige_question = HommDialog.new("", UIText.t(OPTIONS.PRESTIGE_DONE) % SaveData.prestige() if last
+			else UIText.t(questions[step]), not last)
+	prestige_question.confirmed.connect(leave if last else _prestige_step.bind(step + 1), CONNECT_DEFERRED)
+	prestige_question.tree_exited.connect(func() -> void: prestige_question = null)
+	add_child(prestige_question)
 
 
 # As in HoMM3, building returns to the town, where the new building appears.
@@ -722,11 +757,13 @@ func _build_panel() -> void:
 			InfoPopup.attach(hero_spot, func() -> Control: return HERO_PICK.hero_card(hero_id))
 			break
 	var army := TownRules.creatures(_town_id)
+	army_spots = {}
 	for i in army.size():
 		var rect := Rect2(Vector2(ARMY_LEFT + i * ARMY_STEP, HERO_SLOT.position.y), HERO_SLOT.size)
-		var icon := panel.hotspot(rect, army[i].capitalize(), open_fort, "ui/creature_big/" + army[i])
-		icon.focus_mode = Control.FOCUS_NONE
 		var creature := army[i]
+		var icon := panel.hotspot(rect, creature.capitalize(), show_creature.bind(creature), "ui/creature_big/" + creature)
+		icon.focus_mode = Control.FOCUS_NONE
+		army_spots[creature] = icon
 		InfoPopup.attach(icon, func() -> Control: return CreatureCard.new(_town_id, creature))
 	var dwellings := TownRules.dwellings(_town_id)
 	for i in dwellings.size():

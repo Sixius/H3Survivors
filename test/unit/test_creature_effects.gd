@@ -1,0 +1,150 @@
+extends GutTest
+## What spells and abilities leave on a Creature for a while: each effect's
+## numbers while it lasts, its end, and a pooled creature starting clean.
+
+const CREATURE := preload("res://scenes/creature.tscn")
+
+
+var _elapsed := 0.0
+
+
+func before_each() -> void:
+	_elapsed = GameClock._elapsed
+
+
+func after_each() -> void:
+	GameClock._elapsed = _elapsed
+
+
+# A still creature of Castle's with a damage range of 2 to 10 and 5 Defense.
+func _enemy() -> Creature:
+	var enemy: Creature = add_child_autofree(CREATURE.instantiate())
+	enemy.launch(EnemyFactory.create(ContentFilter.creatures("castle")[0]), null, null)
+	enemy.set_process(false)
+	enemy.min_damage = 2.0
+	enemy.damage = 10.0
+	enemy.defense = 5.0
+	return enemy
+
+
+func test_nothing_is_on_a_new_creature() -> void:
+	var enemy := _enemy()
+	assert_eq(enemy.damage_dealt(), 10.0)
+	assert_eq(enemy.defense_now(), 5.0)
+	assert_eq(enemy.shot_mult(), 1.0)
+	assert_eq(enemy.effect_left(Creature.SICK), 0.0)
+	assert_false(enemy.is_blind() or enemy.is_stuck() or enemy.is_berserk() or enemy.is_boosted())
+
+
+func test_each_effect_changes_its_numbers() -> void:
+	var enemy := _enemy()
+	enemy.sicken(0.5, 2.0, 10.0)
+	assert_almost_eq(enemy.damage_dealt(), 5.0, 0.0001, "disease halves the blow")
+	assert_almost_eq(enemy.defense_now(), 3.0, 0.0001, "and takes Defense")
+	enemy.weaken(0.2, 10.0)
+	assert_almost_eq(enemy.damage_dealt(), 4.0, 0.0001, "Weakness on top")
+	enemy.boost(2.0, 4.0, 10.0)
+	assert_almost_eq(enemy.damage_dealt(), 8.0, 0.0001, "a caster's spell on top")
+	assert_almost_eq(enemy.defense_now(), 7.0, 0.0001)
+	enemy.curse(10.0, 0.5)
+	assert_almost_eq(enemy.damage_dealt(), 2.0 * 0.5 * 0.8 * 2.0 * 0.5, 0.0001, "cursed: from the bottom of the range")
+	enemy.forget(0.25, 10.0)
+	assert_almost_eq(enemy.shot_mult(), 0.75, 0.0001)
+	enemy.forget(1.5, 10.0)
+	assert_eq(enemy.shot_mult(), 0.0, "it forgets to shoot")
+	enemy.guard("fire", 0.5, 10.0)
+	assert_eq(enemy.spell_guard("fire"), 0.5)
+	assert_eq(enemy.spell_guard("air"), 1.0, "only its own school")
+
+
+func test_an_effect_ends_with_its_time() -> void:
+	var enemy := _enemy()
+	enemy.weaken(0.5, 4.0)
+	enemy.blind(6.0)
+	enemy.go_berserk(6.0, 120.0)
+	assert_almost_eq(enemy.effect_left(Creature.WEAK), 4.0, 0.0001)
+	assert_eq(enemy.berserk_seek(), 120.0)
+	GameClock._elapsed += 5.0
+	assert_eq(enemy.damage_dealt(), 10.0, "Weakness is over")
+	assert_eq(enemy.effect_left(Creature.WEAK), 0.0)
+	assert_true(enemy.is_blind() and enemy.is_berserk(), "the longer ones go on")
+	assert_almost_eq(enemy.effect_left(Creature.BLIND), 1.0, 0.0001)
+	GameClock._elapsed += 2.0
+	assert_false(enemy.is_blind() or enemy.is_berserk())
+	assert_eq(enemy.berserk_seek(), 0.0)
+
+
+func test_the_latest_replaces_the_last_but_quicksand_keeps_the_longer() -> void:
+	var enemy := _enemy()
+	enemy.weaken(0.5, 10.0)
+	enemy.weaken(0.1, 2.0)
+	assert_almost_eq(enemy.damage_dealt(), 9.0, 0.0001)
+	assert_almost_eq(enemy.effect_left(Creature.WEAK), 2.0, 0.0001)
+	enemy.stick(8.0)
+	enemy.stick(3.0)
+	assert_almost_eq(enemy.effect_left(Creature.STUCK), 8.0, 0.0001, "a shorter one doesn't cut it short")
+	enemy.stick(12.0)
+	assert_almost_eq(enemy.effect_left(Creature.STUCK), 12.0, 0.0001)
+	assert_eq(enemy.speed_mult(), 0.0)
+
+
+func test_a_blow_wakes_the_blind_and_dispel_ends_casters_spells() -> void:
+	var enemy := _enemy()
+	enemy.blind(10.0)
+	enemy.take_damage(1.0)
+	assert_false(enemy.is_blind())
+	assert_false(enemy.dispel(), "nothing of a caster's on it")
+	enemy.boost(2.0, 0.0, 10.0)
+	enemy.guard("fire", 0.5, 10.0)
+	enemy.weaken(0.5, 10.0)
+	assert_true(enemy.dispel())
+	assert_false(enemy.is_boosted())
+	assert_eq(enemy.spell_guard("fire"), 1.0)
+	assert_almost_eq(enemy.damage_dealt(), 5.0, 0.0001, "the Hero's Weakness stays")
+
+
+func test_luck_and_morale_last_their_time() -> void:
+	var enemy := _enemy()
+	enemy.change_luck(-2, 5.0)
+	enemy.change_morale(-1, 5.0)
+	assert_eq(enemy.luck(), -2)
+	assert_eq(enemy.morale(), -1)
+	GameClock._elapsed += 6.0
+	assert_eq(enemy.luck(), 0)
+	assert_eq(enemy.morale(), 0)
+
+
+func test_berserk_spreads_for_the_time_left() -> void:
+	var enemy := _enemy()
+	var victim := _enemy()
+	enemy.go_berserk(10.0, 90.0, false)
+	enemy.spread_berserk(victim)
+	assert_false(victim.is_berserk(), "plain Berserk doesn't spread")
+	enemy.go_berserk(10.0, 90.0, true)
+	GameClock._elapsed += 4.0
+	enemy.spread_berserk(victim)
+	assert_almost_eq(victim.effect_left(Creature.BERSERK), 6.0, 0.0001)
+	assert_eq(victim.berserk_seek(), 90.0)
+
+
+func test_a_pooled_creature_starts_clean() -> void:
+	var enemy := _enemy()
+	for effect: Callable in [enemy.sicken.bind(0.5, 2.0, 99.0), enemy.curse.bind(99.0), enemy.weaken.bind(0.5, 99.0),
+			enemy.blind.bind(99.0), enemy.forget.bind(1.0, 99.0), enemy.stick.bind(99.0),
+			enemy.change_luck.bind(-3, 99.0), enemy.change_morale.bind(-3, 99.0),
+			enemy.go_berserk.bind(99.0, 50.0, true), enemy.boost.bind(3.0, 9.0, 99.0),
+			enemy.guard.bind("fire", 0.1, 99.0)]:
+		effect.call()
+	# As the pool hands it out again.
+	enemy.launch(EnemyFactory.create(ContentFilter.creatures("castle")[0]), null, null)
+	enemy.set_process(false)
+	enemy.damage = 10.0
+	enemy.defense = 5.0
+	for id: StringName in [Creature.SICK, Creature.CURSED, Creature.WEAK, Creature.BLIND, Creature.FORGETFUL,
+			Creature.STUCK, Creature.LUCK, Creature.MORALE, Creature.BERSERK, Creature.BOOSTED, Creature.GUARDED]:
+		assert_eq(enemy.effect_left(id), 0.0, str(id))
+	assert_eq(enemy.damage_dealt(), 10.0)
+	assert_eq(enemy.defense_now(), 5.0)
+	assert_eq(enemy.shot_mult(), 1.0)
+	assert_eq(enemy.speed_mult(), 1.0)
+	assert_eq(enemy.spell_guard("fire"), 1.0)

@@ -70,17 +70,41 @@ static func guard_count(level: Dictionary, bank_rules: Dictionary, week := 1) ->
 
 ## A level's guard in this game, as [creature id, count] pairs: its one stack
 ## of the bank's guard (upgraded or not), or one of each kind in its "stacks".
-## The effect's own guard_scale goes before rules.bank's.
+## The effect's own guard_scale goes before rules.bank's. HoMM3's counts are
+## the floor and the make-up: all of them are raised alike until the guard is
+## worth least_worth() in AI value.
 static func guard_stacks(effect: Dictionary, level: Dictionary, upgraded: bool, bank_rules: Dictionary, week := 1) -> Array:
 	var rules := bank_rules
 	if effect.has("guard_scale"):
 		rules = bank_rules.merged({"guard_scale": effect["guard_scale"]}, true)
-	if not level.has("stacks"):
-		return [[effect["upgraded_guard"] if upgraded else effect["guard"], guard_count(level, rules, week)]]
 	var result := []
-	for id: String in level["stacks"]:
-		result.append([id, _scaled(float(level["stacks"][id]), rules, week)])
+	if not level.has("stacks"):
+		result.append([effect["upgraded_guard"] if upgraded else effect["guard"], guard_count(level, rules, week)])
+	else:
+		for id: String in level["stacks"]:
+			result.append([id, _scaled(float(level["stacks"][id]), rules, week)])
+	var worth := 0.0
+	for pair: Array in result:
+		var raw := _creature(pair[0])
+		if not raw.is_empty():
+			worth += EnemyFactory.stack_cost(raw, int(pair[1]))
+	var least := least_worth(effect, (effect["levels"] as Array).find(level), bank_rules, week)
+	if worth > 0.0 and least > worth:
+		for pair: Array in result:
+			pair[1] = maxi(ceili(int(pair[1]) * least / worth), int(pair[1]))
 	return result
+
+
+## The least AI value a bank's guard is worth in this Week, at a bank level
+## counted from 0: its effect's least_waves of the Week's waves
+## (Spawner.wave_worth), and least_waves_per_level more of them for each level
+## above the first (rules.bank). 0 for a bank without least_waves.
+static func least_worth(effect: Dictionary, bank_level: int, bank_rules: Dictionary, week: int) -> float:
+	var waves := float(effect.get("least_waves", 0.0))
+	if waves <= 0.0:
+		return 0.0
+	waves *= 1.0 + float(bank_rules.get("least_waves_per_level", 0.0)) * maxi(bank_level, 0)
+	return waves * Spawner.wave_worth(week)
 
 
 ## The least share of every slowing a bank's guards shrug off (the Dragon
@@ -110,7 +134,7 @@ static func _scaled(count: float, bank_rules: Dictionary, week: int) -> int:
 
 
 # Shows the guard once the Hero comes within sight, grows it each Week while it
-# stands, says the bank is guarded while it does, and once beaten lets the
+# sleeps at its post, says the bank is guarded while it does, and once beaten lets the
 # Hero take the reward.
 func update(site: MapSite, near: bool, _delta: float) -> void:
 	var effect: Dictionary = site.entry["effect"]
@@ -123,11 +147,28 @@ func update(site: MapSite, near: bool, _delta: float) -> void:
 	if not state.has("guard") and manager.hero != null \
 			and site.position.distance_to(manager.hero.position) <= float(_bank_rules()["show"]):
 		spawn_guard(site)
-	elif state.has("guard") and int(state.get("guard_week", Calendar.week)) < Calendar.week:
+	elif state.has("guard") and int(state.get("guard_week", Calendar.week)) < Calendar.week and _at_rest(site):
 		_grow_guards(site)
 	if near:
 		manager.announce.call(effect["guarded_text"])
 		site.leave_first = true
+
+
+# Whether every guard still standing sleeps at its post. One that is out
+# fighting grows only once it is home again, never in front of the Hero.
+func _at_rest(site: MapSite) -> bool:
+	for guard: Variant in site.state.get("guards", []):
+		if not _stands(guard):
+			continue
+		var behavior := (guard as Creature).behavior as BankGuardBehavior
+		if behavior != null and (behavior.awake or not behavior.at_post(guard)):
+			return false
+	return true
+
+
+# Whether a guard is still this bank's: alive or dying, not used again by the pool.
+func _stands(guard: Variant) -> bool:
+	return is_instance_valid(guard) and _guarding.get(guard, [null, -1])[1] == (guard as Creature).serial
 
 
 # A guard still standing when a Week starts grows to that Week's count, as if
@@ -136,13 +177,15 @@ func _grow_guards(site: MapSite) -> void:
 	site.state["guard_week"] = Calendar.week
 	var effect: Dictionary = site.entry["effect"]
 	var level: Dictionary = effect["levels"][site.state["level"]]
-	var stacks := guard_stacks(effect, level, site.state["upgraded"], _bank_rules(), Calendar.week)
+	var stacks := guard_stacks(effect, level, site.state["upgraded"], _bank_rules(), Calendar.curve_week())
 	for guard: Variant in site.state.get("guards", []):
-		if not is_instance_valid(guard) or _guarding.get(guard, [null, -1])[1] != (guard as Creature).serial:
+		if not _stands(guard):
 			continue
 		for pair: Array in stacks:
 			if (guard as Creature).creature_id == pair[0]:
-				(guard as Creature).grow_stack(int(pair[1]))
+				var behavior := (guard as Creature).behavior as BankGuardBehavior
+				if behavior != null:
+					behavior.grow(guard, int(pair[1]))
 
 
 ## Where the index-th of count stacks of a mixed guard waits: evenly around the
@@ -168,7 +211,7 @@ func spawn_guard(site: MapSite) -> Creature:
 	var rules := _bank_rules()
 	state_defaults(site)
 	var level: Dictionary = effect["levels"][site.state["level"]]
-	var stacks := guard_stacks(effect, level, site.state["upgraded"], rules, Calendar.week)
+	var stacks := guard_stacks(effect, level, site.state["upgraded"], rules, Calendar.curve_week())
 	var guards: Array = []
 	for i in stacks.size():
 		var guard := _spawn_stack(site, stacks[i][0], stacks[i][1], i, stacks.size())

@@ -16,14 +16,30 @@ extends Node
 ## 7: creatures named with their kind (Creature.log_name) in hurt and
 ## last_hits, collision by creature, spawned and slain by creature and kind,
 ## each Week's hurt_by.
-const FORMAT := 7
+## 8: enemy abilities: what hatred added, by creature, how often each effect
+## landed on the Hero and their creatures, what every ability did (tally).
+## 9: sieges and bank fights (when, how long, the defenders' AI value, the Hero
+## hurt), the Hero slowed by enemies, enemies held by the Hero's creatures,
+## enemies alive as each Week ends, mana lost on full meters (0.6 rebalance, step 1).
+## 10: each Week's defend: by army stack, the creatures it had and how many the
+## crowd in its Defend's reach asked for (0.6 rebalance, step 7).
+## 11: days keeps every Day only in the first Week and the last Month before the
+## end; between them each Week's last Day and the Day of the lowest Hit Points.
+const FORMAT := 11
+## Days at the start and before the end of a run that keep a sample each.
+const DAYS_ALL_FIRST := Calendar.DAYS_PER_WEEK
+const DAYS_ALL_LAST := Calendar.DAYS_PER_WEEK * Calendar.WEEKS_PER_MONTH
+## Seconds between counts of the enemies held and looks at sieges and banks.
+const SAMPLE_SECONDS := 0.5
+## Below this share of speed taken the Hero doesn't count as slowed.
+const SLOW_FLOOR := 0.01
 ## The last hits on the Hero kept, to see what a Defeat came from.
 const LAST_HITS := 12
 const TIERS := 7
 ## Settings that change how a run plays.
 const SETTINGS: Array[String] = ["difficulty", "impossible_plus", "grail_hunt",
 		"level_up_spells", "enemy_morale_luck", "one_stack_target", "mass_spells_at", "cast_when_full",
-		"attacks_hold_still", "mountain_hop", "castle_courtyard", "protection_on_creatures", "collision_damage",
+		"attacks_hold_still", "mountain_hop", "held_no_contact", "castle_courtyard", "protection_on_creatures",
 		"town_portal_cancel"]
 ## Data files whose numbers decide the balance: their checksums tell runs
 ## played with different tuning apart.
@@ -97,6 +113,31 @@ var _week_hurt: Dictionary = {}
 ## The Week the damage dealt now counts for. A run can end as a Day starts,
 ## before the new Week is announced.
 var _open_week := 1
+## Creature id -> AI value, to price sieges' and banks' defenders.
+var _ai_values: Dictionary = {}
+## The Hero slowed by enemies: "all", "molasses" (shoving through them) and
+## "effects" (their abilities), each {seconds, share}: share is the share of
+## speed taken added up over those seconds; "most" the most at once.
+var _slowed := {"all": {"seconds": 0.0, "share": 0.0}, "molasses": {"seconds": 0.0, "share": 0.0},
+		"effects": {"seconds": 0.0, "share": 0.0}, "most": 0.0}
+## Week -> {seconds, share} of the Hero slowed, as _slowed's "all".
+var _week_slowed: Dictionary = {}
+## Week -> {sum, samples, peak} of enemies held by the Hero's creatures.
+var _week_held: Dictionary = {}
+## Week -> tier -> {id, count, need, samples, peak}: an army stack's creatures
+## and the creatures it would need to stop the whole crowd in its Defend's reach
+## (summed over the samples it met one), as each Week's "defend".
+var _week_defend: Dictionary = {}
+## Week -> {alive_at_end, heads_at_end} as it ended: bodies (a stack is one) and creatures.
+var _week_end: Dictionary = {}
+var _sample_in := 0.0
+## The siege, once the garrison has woken: {day, seconds, garrison, garrison_value,
+## top_level, near_seconds, hero_hurt, taken, took, taken_day}. {} before.
+var _siege: Dictionary = {}
+## Each bank fought: {bank, level, day, seconds, guards, guard_value, awake_seconds,
+## hero_hurt, beaten, took}; MapSite -> its entry while being fought.
+var _banks: Array[Dictionary] = []
+var _bank_of: Dictionary = {}
 
 
 ## Call once the run is set up, before its first Day goes by.
@@ -112,6 +153,10 @@ func setup(run: Run) -> void:
 	_ultimate_start = {"prestige": SaveData.prestige(), "grail_buildings": Ultimate.grail_buildings(),
 			"unlocked": Ultimate.unlocked().map(func(entry: Dictionary) -> String: return entry["id"]),
 			"secondary_hero": run.hero.secondary_id}
+	for raw: Dictionary in ContentFilter.all_creatures():
+		_ai_values[raw["id"]] = float(raw["ai_value"])
+	if run.siege_castle() != null:
+		run.siege_castle().keep.taken.connect(_on_castle_taken)
 	Events.creature_died.connect(_on_creature_died)
 	Events.upgrade_chosen.connect(_on_upgrade_chosen)
 	Events.level_up.connect(_on_level_up)
@@ -136,6 +181,148 @@ func _process(delta: float) -> void:
 	_day_peak = maxi(_day_peak, _run.enemies_alive())
 	_day_fps_low = minf(_day_fps_low, Engine.get_frames_per_second())
 	_see_hit_points()
+	_see_slowing(delta)
+	_sample_in -= delta
+	if _sample_in <= 0.0:
+		_sample_in += SAMPLE_SECONDS
+		_count_held()
+		_see_siege()
+		_see_banks()
+
+
+# How much of the Hero's speed enemies take this frame: shoving through them
+# and their abilities' slowing, together as the Hero rides.
+func _see_slowing(delta: float) -> void:
+	var hero := _run.hero
+	if not hero.is_alive():
+		return
+	var molasses := 1.0 - hero.shove_now
+	var effects := hero.effects.slow()
+	var all := hero.slow_now
+	for part: Array in [["molasses", molasses], ["effects", effects], ["all", all]]:
+		if part[1] >= SLOW_FLOOR:
+			_slowed[part[0]]["seconds"] += delta
+			_slowed[part[0]]["share"] += part[1] * delta
+	_slowed["most"] = maxf(_slowed["most"], all)
+	if all >= SLOW_FLOOR:
+		var week: Dictionary = _week_slowed.get_or_add(Calendar.week, {"seconds": 0.0, "share": 0.0})
+		week["seconds"] += delta
+		week["share"] += all * delta
+
+
+# Counts the enemies the Hero's creatures have stopped now (Defend), for the Week.
+func _count_held() -> void:
+	var held := 0
+	for creature in SpatialGrid.all():
+		if creature.is_alive() and creature.held_by_allies():
+			held += 1
+	var week: Dictionary = _week_held.get_or_add(Calendar.week, {"sum": 0, "samples": 0, "peak": 0})
+	week["sum"] += held
+	week["samples"] += 1
+	week["peak"] = maxi(week["peak"], held)
+	_count_defend()
+
+
+# For each army stack that holds and has enemies in its reach: how many of its
+# creatures it would take to stop them all, beside how many it has.
+func _count_defend() -> void:
+	var tiers: Dictionary = _week_defend.get_or_add(Calendar.week, {})
+	for ally in _run.allies.all():
+		var full := ally.defend()
+		if ally.pressing <= 0.0 or full <= 0.0:
+			continue
+		var need := ally.pressing / (full / maxi(ally.count(), 1))
+		var tier := int(ally.raw["level"])
+		var entry: Dictionary = tiers.get_or_add(tier, {"id": ally.creature_id, "count": 0.0, "need": 0.0,
+				"samples": 0, "peak": 0.0})
+		entry["id"] = ally.creature_id
+		entry["count"] += ally.count()
+		entry["need"] += need
+		entry["samples"] += 1
+		entry["peak"] = maxf(entry["peak"], need)
+
+
+# A Week's defend: tier (as text) -> {id, count, need, peak, samples}, count and
+# need the averages over the samples a crowd was in reach.
+func _defend_entry(tiers: Dictionary) -> Dictionary:
+	var result := {}
+	for tier: int in tiers:
+		var entry: Dictionary = tiers[tier]
+		var samples := maxi(entry["samples"], 1)
+		result[str(tier)] = {"id": entry["id"], "count": snappedf(entry["count"] / samples, 0.1),
+				"need": snappedf(entry["need"] / samples, 0.1), "peak": snappedf(entry["peak"], 0.1),
+				"samples": entry["samples"]}
+	return result
+
+
+# The AI value of creatures on the field: each creature's, times a stack's count.
+func _value_of(creatures: Array) -> float:
+	var total := 0.0
+	for creature: Variant in creatures:
+		if creature is Creature and is_instance_valid(creature) and (creature as Creature).is_alive():
+			total += float(_ai_values.get(creature.creature_id, 0.0)) * maxi(creature.stack_count(), 1)
+	return total
+
+
+# Opens the siege's entry once the garrison wakes, and adds up the seconds and
+# Hit Points lost near the castle until it falls.
+func _see_siege() -> void:
+	var castle := _run.siege_castle()
+	if castle == null or not castle.garrison.is_awake():
+		return
+	if _siege.is_empty():
+		var members := castle.garrison.members()
+		_siege = {"day": Calendar.day, "seconds": snappedf(GameClock.now(), 0.1), "garrison": members.size(),
+				"garrison_value": roundi(_value_of(members)), "top_level": castle.garrison.top_level(),
+				"near_seconds": 0.0, "hero_hurt": 0.0, "taken": false, "hurt_seen": _hurt_total}
+	if _siege["taken"]:
+		return
+	if castle.garrison.near():
+		_siege["near_seconds"] += SAMPLE_SECONDS
+		_siege["hero_hurt"] += _hurt_total - float(_siege["hurt_seen"])
+	_siege["hurt_seen"] = _hurt_total
+
+
+func _on_castle_taken() -> void:
+	_see_siege()
+	if _siege.is_empty():
+		return
+	_siege["taken"] = true
+	_siege["took"] = snappedf(GameClock.now() - float(_siege["seconds"]), 0.1)
+	_siege["taken_day"] = Calendar.day
+
+
+# Opens an entry for each bank whose guards wake, and adds up the seconds they
+# are awake and the Hit Points lost meanwhile, until they are beaten.
+func _see_banks() -> void:
+	for site in _run.map_objects.sites:
+		var guards: Variant = site.state.get("guards")
+		if not guards is Array:
+			continue
+		var entry: Dictionary = _bank_of.get(site, {})
+		var awake := false
+		for guard: Variant in guards:
+			if guard is Creature and (guard as Creature).is_alive() and guard.behavior is BankGuardBehavior \
+					and (guard.behavior as BankGuardBehavior).awake:
+				awake = true
+				break
+		if entry.is_empty():
+			if not awake:
+				continue
+			entry = {"bank": site.entry["id"], "level": int(site.state.get("level", 0)) + 1, "day": Calendar.day,
+					"seconds": snappedf(GameClock.now(), 0.1), "guards": (guards as Array).size(),
+					"guard_value": roundi(_value_of(guards)), "awake_seconds": 0.0, "hero_hurt": 0.0,
+					"beaten": false, "hurt_seen": _hurt_total}
+			_banks.append(entry)
+			_bank_of[site] = entry
+		if awake:
+			entry["awake_seconds"] += SAMPLE_SECONDS
+			entry["hero_hurt"] += _hurt_total - float(entry["hurt_seen"])
+		entry["hurt_seen"] = _hurt_total
+		if site.state.get("beaten", false):
+			entry["beaten"] = true
+			entry["took"] = snappedf(GameClock.now() - float(entry["seconds"]), 0.1)
+			_bank_of.erase(site)
 
 
 # Hit Points only go down through hurt, so the rest of a change is healing.
@@ -188,6 +375,8 @@ func finish(extra: Dictionary = {}) -> Dictionary:
 	for boss in _bosses:
 		if boss.has("hurt_before"):
 			_close_boss(boss)
+	_see_siege()
+	_see_banks()
 	var healed_by := _rounded(_healed_by)
 	var known := 0.0
 	for source: String in _healed_by:
@@ -213,6 +402,14 @@ func finish(extra: Dictionary = {}) -> Dictionary:
 		entry["dealt"] = _rounded(DamageTally.by_week.get(week, {}))
 		entry["dealt_by"] = _rounded(_week_dealt.get(week, {}))
 		entry["hurt_by"] = _rounded(_week_hurt.get(week, {}))
+		var slowed: Dictionary = _week_slowed.get(week, {"seconds": 0.0, "share": 0.0})
+		entry["slowed_seconds"] = snappedf(slowed["seconds"], 0.1)
+		entry["slowed_average"] = snappedf(slowed["share"] / maxf(slowed["seconds"], 0.001), 0.01)
+		var held: Dictionary = _week_held.get(week, {"sum": 0, "samples": 0, "peak": 0})
+		entry["held_average"] = snappedf(float(held["sum"]) / maxi(held["samples"], 1), 0.1)
+		entry["held_peak"] = held["peak"]
+		entry["defend"] = _defend_entry(_week_defend.get(week, {}))
+		entry.merge(_week_end.get(week, {}), true)
 		weeks.append(entry)
 	var result := {"format": FORMAT,
 			"game_version": String(ProjectSettings.get_setting("application/config/version", "")),
@@ -225,8 +422,13 @@ func finish(extra: Dictionary = {}) -> Dictionary:
 			"bosses": _bosses, "redraws": _redraws, "banished": Array(_run.banished),
 			"artifacts_found": _artifacts, "visits": _visits,
 			"last_hits": _last_hits, "weeks": weeks,
+			"enemy_abilities": {"hatred": _rounded(EnemyAbilities.hatred), "landed": EnemyAbilities.landed.duplicate(),
+					"landed_creatures": EnemyAbilities.landed_creatures.duplicate(),
+					"tally": _rounded(EnemyAbilities.tally), "off": _abilities_off()},
 			"places": _places, "chests": _chests, "piles": _piles,
-			"peak_enemies": _peak_enemies, "days": _days, "spawned": _spawned, "slain": _slain}
+			"peak_enemies": _peak_enemies, "days": _kept_days(), "spawned": _spawned, "slain": _slain,
+			"siege_fight": _closed(_siege), "bank_fights": _banks.map(_closed), "slowed": _slowed_summary(),
+			"mana": _mana()}
 	result.merge(extra, true)
 	return result
 
@@ -252,6 +454,36 @@ func _ultimate() -> Dictionary:
 			"skills": skills, "spells": spells, "upgrades": UltimateUpgrades.bonus(hero.town), "wishes": _wishes.duplicate(),
 			"moved_from": home if home != hero.town else ""})
 	return result
+
+
+# A siege's or bank's entry as written out: rounded, without its bookkeeping;
+# {} stays {}.
+func _closed(entry: Dictionary) -> Dictionary:
+	var result := _rounded(entry)
+	result.erase("hurt_seen")
+	return result
+
+
+# The Hero slowed by enemies over the run: seconds slowed and the average share
+# of speed taken over them, in all, by shoving through them and by their abilities.
+func _slowed_summary() -> Dictionary:
+	var result := {"most": snappedf(_slowed["most"], 0.01)}
+	for part: String in ["all", "molasses", "effects"]:
+		var entry: Dictionary = _slowed[part]
+		result[part] = {"seconds": snappedf(entry["seconds"], 0.1),
+				"average": snappedf(entry["share"] / maxf(entry["seconds"], 0.001), 0.01)}
+	return result
+
+
+# Mana over the run: what came in at mana_regen (each spell's meter fills by it
+# in separate mode) and what was lost on full meters, by spell.
+func _mana() -> Dictionary:
+	var book := _run.hero.spellbook
+	var wasted := 0.0
+	for id: String in book.mana_wasted:
+		wasted += float(book.mana_wasted[id])
+	return {"regenerated": snappedf(book.mana_in, 0.1), "wasted": snappedf(wasted, 0.1),
+			"wasted_by": _rounded(book.mana_wasted)}
 
 
 # What the Hero has now.
@@ -291,6 +523,27 @@ func _army_size() -> int:
 	return total
 
 
+# The Day samples the log keeps: every Day of the first Week and of the last
+# Month before the end; between them each Week's last Day and the Day the Hit
+# Points fell lowest (by share), so the export stays small.
+func _kept_days() -> Array[Dictionary]:
+	if _days.is_empty():
+		return _days
+	var last_day: int = _days.back()["day"]
+	var lowest: Dictionary = _days[0]
+	for sample in _days:
+		if sample["hit_points_low"] / maxf(sample["max_hit_points"], 1.0) \
+				< lowest["hit_points_low"] / maxf(lowest["max_hit_points"], 1.0):
+			lowest = sample
+	var kept: Array[Dictionary] = []
+	for sample in _days:
+		var day: int = sample["day"]
+		if day <= DAYS_ALL_FIRST or day > last_day - DAYS_ALL_LAST or day % Calendar.DAYS_PER_WEEK == 0 \
+				or day == lowest["day"]:
+			kept.append(sample)
+	return kept
+
+
 # One entry per Day, as that Day ends (a later one for the same Day replaces it).
 func _sample(day: int) -> void:
 	var hero := _run.hero
@@ -319,8 +572,16 @@ func _week() -> Dictionary:
 	return _weeks.get_or_add(Calendar.week, {"kills": 0, "experience": 0, "hurt": 0.0, "hits": 0})
 
 
-# What was dealt since the last Week ended, by source.
+# What was dealt since the last Week ended, by source, and the enemies alive on
+# the field (bank guards asleep at their posts left out): bodies and creatures.
 func _close_week(week: int) -> void:
+	var bodies := 0
+	var heads := 0
+	for creature in SpatialGrid.all():
+		if creature.is_alive():
+			bodies += 1
+			heads += maxi(creature.stack_count(), 1)
+	_week_end[week] = {"alive_at_end": bodies, "heads_at_end": heads}
 	var dealt: Dictionary = _week_dealt.get_or_add(week, {})
 	for source: String in DamageTally.totals:
 		var more: float = DamageTally.totals[source] - float(_dealt_seen.get(source, 0.0))
@@ -480,6 +741,14 @@ func _on_place_visited(place_id: String) -> void:
 
 
 # Numbers to one decimal, through nested dictionaries.
+# The enemy abilities switched off for this run, in the data or for the session.
+static func _abilities_off() -> Array:
+	var abilities: Variant = JsonFile.cached_field(EnemyAbilities.PATH, "enemy_abilities")
+	if not abilities is Dictionary:
+		return []
+	return (abilities as Dictionary).keys().filter(func(id: String) -> bool: return not EnemyAbilities.is_on(id))
+
+
 static func _rounded(values: Dictionary) -> Dictionary:
 	var result := {}
 	for key: Variant in values:

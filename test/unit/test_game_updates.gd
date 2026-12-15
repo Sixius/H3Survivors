@@ -117,3 +117,40 @@ func _clear(folder: String) -> void:
 	for sub in DirAccess.get_directories_at(folder):
 		_clear(folder.path_join(sub))
 	DirAccess.remove_absolute(folder)
+
+
+func test_a_builds_name_is_its_kind_and_version() -> void:
+	assert_eq(GameUpdates.build_name("0.6.1"), "H3Survivors-beta-0.6.1.exe")
+	GameFolder.playtest = true
+	assert_eq(GameUpdates.build_name("0.6.0.17"), "H3Survivors-playtest-0.6.0.17.exe")
+	GameFolder.playtest = false
+
+
+func test_the_finishing_arguments_are_read() -> void:
+	var args := PackedStringArray([GameUpdates.FINISH_ARG, "C:\\Games\\H3 Survivors", GameUpdates.WAIT_ARG, "4242"])
+	assert_eq(GameUpdates.finish_args(args), {"folder": "C:/Games/H3 Survivors", "wait_for": 4242, "return_to": ""})
+	assert_eq(GameUpdates.finish_args(PackedStringArray([GameUpdates.FINISH_ARG, "C:/Games/H3"])),
+			{"folder": "C:/Games/H3", "wait_for": 0, "return_to": ""}, "no process to wait for")
+	args.append_array([GameUpdates.RETURN_ARG, "C:\\Games\\H3 Survivors\\Playtest\\H3 Survivors Playtest.exe"])
+	assert_eq(GameUpdates.finish_args(args)["return_to"], "C:/Games/H3 Survivors/Playtest/H3 Survivors Playtest.exe",
+			"the playtest to start again when the stable install fails")
+	assert_eq(GameUpdates.finish_args(PackedStringArray([GameUpdates.FINISH_ARG])), {}, "no folder: no update")
+	assert_eq(GameUpdates.finish_args(PackedStringArray(["--as=0.5.19"])), {})
+	assert_eq(GameUpdates.finish_args(PackedStringArray()), {})
+
+
+func test_a_files_sha256_is_read() -> void:
+	var file := _base.path_join("hashed.bin")
+	_write(file, "abc")
+	assert_eq(GameUpdates.file_sha256(file), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
+	assert_eq(GameUpdates.file_sha256(_base.path_join("missing.bin")), "")
+
+
+func test_a_finished_updates_download_is_removed() -> void:
+	var update := _install.path_join(GameUpdates.UPDATE_FOLDER)
+	_write(update.path_join("H3Survivors-beta-9.9.9.exe"), "build")
+	_write(update.path_join("H3Survivors-beta-9.9.9.exe.part"), "half")
+	GameUpdates.remove_download(_install)
+	assert_false(DirAccess.dir_exists_absolute(update))
+	GameUpdates.remove_download(_install)
+	assert_true(DirAccess.dir_exists_absolute(_install), "nothing else goes")

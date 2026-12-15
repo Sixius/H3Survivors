@@ -24,6 +24,10 @@ func _process(_delta: float) -> void:
 func register() -> void:
 	DebugConsole.register_command("spawn_dummy", _command_spawn_dummy)
 	DebugConsole.register_command("zoom", _command_zoom)
+	DebugConsole.register_command("pixel_edges", func() -> String:
+		var found := PixelEdges.find(run)
+		return "no picture's edge on a pixel's centre" if found.is_empty() \
+				else "%d on a pixel's centre:\n%s" % [found.size(), "\n".join(found.slice(0, 20))])
 	# Whether resources picked up wait to be saved (SaveData.hold_saves); saves them.
 	DebugConsole.register_command("save_now", func() -> String:
 		var waited := SaveData.has_unsaved()
@@ -52,6 +56,7 @@ func register() -> void:
 	DebugConsole.register_command("place_overlaps", _command_place_overlaps)
 	DebugConsole.register_command("ambush", _command_ambush)
 	DebugConsole.register_command("damage", _command_damage)
+	DebugConsole.register_command("damage_taken", _command_damage_taken)
 	DebugConsole.register_command("obelisks", _command_obelisks)
 	DebugConsole.register_command("puzzle", _command_puzzle)
 	DebugConsole.register_command("seer_spot", _command_seer_spot)
@@ -77,6 +82,7 @@ func register() -> void:
 	DebugConsole.register_command("siege_mines", _command_siege_mines)
 	DebugConsole.register_command("garrison", _command_garrison)
 	DebugConsole.register_command("siege_flag", _command_siege_flag)
+	DebugConsole.register_command("own_towers", _command_own_towers)
 	DebugConsole.register_command("siege_reward", _command_siege_reward)
 	DebugConsole.register_command("hero_note", _command_hero_note)
 	DebugConsole.register_command("boss_music", _command_boss_music)
@@ -93,12 +99,16 @@ func register() -> void:
 	DebugOverlay.register_stat("Experience", _experience_text)
 	DebugConsole.register_command("give_ally", _command_give_ally)
 	DebugConsole.register_command("remove_ally", _command_remove_ally)
+	DebugConsole.register_command("give_guest", _command_give_guest)
 	DebugConsole.register_command("allies", _command_allies)
 	DebugConsole.register_command("specialty", _command_specialty)
+	DebugConsole.register_command("defend", _command_defend)
+	DebugConsole.register_command("charge", _command_charge)
 	DebugOverlay.register_stat("Allies", _ally_text)
 	DebugConsole.register_command("god", _command_god)
 	DebugConsole.register_command("death_scene", _command_death_scene)
 	DebugConsole.register_command("mountain_hop", _command_mountain_hop)
+	DebugConsole.register_command("held_no_contact", _command_held_no_contact)
 	DebugConsole.register_command("level_up_skip", _command_level_up_skip)
 	DebugConsole.register_command("rerolls", _command_rerolls)
 	DebugConsole.register_command("banishes", _command_banishes)
@@ -106,19 +116,26 @@ func register() -> void:
 	DebugConsole.register_command("far_every", _command_far_every)
 	DebugConsole.register_command("recent_runs", func() -> String:
 		return "%d recent runs kept" % SaveData.recent_runs().size())
-	DebugConsole.register_command("export_runs", func() -> String:
-		var file_path := RunExport.write()
+	# export_runs all: every Recent Run, not only those since the last export.
+	DebugConsole.register_command("export_runs", func(which := "") -> String:
+		if not which in ["", "all"]:
+			return "usage: export_runs [all]"
+		var file_path := RunExport.write(which == "all")
 		return "could not write the runs" if file_path.is_empty() \
-				else "runs written to " + ProjectSettings.globalize_path(file_path))
+				else "%d runs written to %s" % [RunExport.written_runs, ProjectSettings.globalize_path(file_path)], 1)
 	DebugConsole.register_command("set_day", _command_set_day)
 	DebugConsole.register_command("spawn", _command_spawn)
 	DebugConsole.register_command("spawning", _command_spawning)
 	DebugConsole.register_command("week_of", _command_week_of)
 	DebugConsole.register_command("week_value", _command_week_value)
 	DebugConsole.register_command("spawn_boss", _command_spawn_boss)
+	DebugConsole.register_command("spawn_mini_boss", _command_spawn_mini_boss)
 	DebugConsole.register_command("spawn_stack", _command_spawn_stack)
 	DebugOverlay.register_stat("Day / Week / Month", _calendar_text)
 	DebugConsole.register_command("hurt", _command_hurt)
+	DebugConsole.register_command("enemy_abilities", _command_enemy_abilities)
+	DebugConsole.register_command("afflict", _command_afflict)
+	DebugConsole.register_command("enemy_ability", _command_enemy_ability)
 	DebugConsole.register_command("enemy_luck", _command_enemy_luck)
 	DebugConsole.register_command("stat_mod", _command_stat_mod)
 	DebugConsole.register_command("stat_clear", _command_stat_clear)
@@ -557,7 +574,17 @@ func _command_siege_flag(action: String = "status") -> String:
 			"can be set up" if run._siege.catapults.in_season() else "wait for Week %d" % int(run._siege.rules()["catapult"]["first_week"])]
 
 
-# Shows a short note in a box over the Hero's head.
+# Whether the Hero's own shooters stand in a taken castle's towers.
+func _command_own_towers() -> String:
+	if run.map == null or run.map.siege_ground == null or run._siege.rules().is_empty():
+		return "this map has no castle"
+	var garrison := run._siege.garrison
+	if not garrison.has_fallen():
+		return "the castle isn't taken yet (siege_flag raise)"
+	return "your shooters %s the towers" % ("stand in" if garrison.own_manned() else "are not in")
+
+
+# Shows a short note as plain text over the Hero's head.
 func _command_hero_note(text: String = "No creatures to upgrade") -> String:
 	run.hero_note.show_text(text)
 	return "shown over the Hero: " + text
@@ -695,6 +722,22 @@ func _command_damage() -> String:
 	sources.sort_custom(func(a: String, b: String) -> bool: return totals[a] > totals[b])
 	return "\n".join(sources.map(func(source: String) -> String:
 		return "%s %.0f" % [source, totals[source]]))
+
+
+# The Hero's damage taken so far by source, most first, with what was blocked
+# and prevented, then the Hit Points healed by source, as the end screen's
+# Damage taken shows them.
+func _command_damage_taken() -> String:
+	var rows := HurtTally.taken
+	var lines: Array[String] = []
+	var sources := rows.keys()
+	sources.sort_custom(func(a: String, b: String) -> bool: return rows[a]["taken"] > rows[b]["taken"])
+	for source: String in sources:
+		var row: Dictionary = rows[source]
+		lines.append("%s taken %.0f, blocked %.0f, prevented %.0f" % [source, row["taken"], row["blocked"], row["prevented"]])
+	for source: String in HurtTally.healed:
+		lines.append("healed by %s %.0f" % [source, HurtTally.healed[source]])
+	return "\n".join(lines) if not lines.is_empty() else "no damage taken or healed yet"
 
 
 # Takes the Hero to the nearest Seer's dig spot whose treasure is still buried.
@@ -878,6 +921,20 @@ func _command_give_ally(creature_id: String) -> String:
 	return "%s joins you" % creature_id if problem.is_empty() else problem
 
 
+# Any creature, of another Town or of none, fights beside the Hero for a Week
+# as a creature bank's guest does: for trying an ability the Hero's own Town
+# doesn't have.
+func _command_give_guest(creature_id: String) -> String:
+	if run.hero == null:
+		return "no run"
+	var raw := EnemyAbilities.raw_of(creature_id)
+	if raw.is_empty():
+		return "no creature with id '%s'" % creature_id
+	run.allies.add_week_guest(raw, run.hero.position + Vector2(60, 0), 1.5)
+	var names := AllyAbilities.names(creature_id)
+	return "%s fights beside you for a Week (%s)" % [raw["name"], ", ".join(names) if not names.is_empty() else "no abilities"]
+
+
 # Takes a creature out of the army.
 func _command_remove_ally(creature_id: String) -> String:
 	return "removed" if run.hero != null and run.allies.remove(creature_id) else "not with you"
@@ -891,6 +948,38 @@ func _command_allies() -> String:
 			func(c: Dictionary) -> String: return "%s (%s)" % [c["id"],
 					", ".join([AllyManager.role_for(c)] + AllyAbilities.names(c["id"]))])
 	return "can be given: " + ", ".join(names)
+
+
+# Gives every jousting stack a full charge, so its next blow rides on through
+# those behind (jousting.ram).
+func _command_charge() -> String:
+	if run.hero == null:
+		return "no run"
+	var charged: Array[String] = []
+	for ally in run.allies.fighters():
+		if not AllyAbilities.ram(ally.creature_id).is_empty():
+			ally.movement.travelled = 100000.0
+			charged.append(ally.creature_id)
+	return "charged: " + ", ".join(charged) if not charged.is_empty() else "no jousting stack in the army"
+
+
+# Each stack's Defend, whom each defender guards against, the enemies stopped
+# now, and where the crowd presses.
+func _command_defend() -> String:
+	if run.hero == null:
+		return "no run"
+	var lines: Array[String] = []
+	for ally in run.allies.fighters():
+		var line := "%s x%d (%s): Defend %.0f" % [ally.creature_id, ally.count(), ally.role, ally.defend()]
+		if ally.role == "defender" and ally.target != null:
+			line += ", guards against %s %.0f px from the Hero" % [ally.target.creature_id,
+					ally.target.position.distance_to(run.hero.position)]
+		lines.append(line)
+	var held := SpatialGrid.all().filter(func(c: Creature) -> bool: return c.is_alive() and c.held_by_allies()).size()
+	var crowd := run.allies.crowd_heading()
+	lines.append("stopped now: %d; crowd %.0f degrees, %.0f%% one side" % [held, rad_to_deg(crowd.angle()), crowd.length() * 100.0])
+	return "
+".join(lines)
 
 
 # What a creature specialty adds now to each of the Town's creatures it covers.
@@ -970,6 +1059,16 @@ func _command_mountain_hop(state := "") -> String:
 	return "far enemies hop mountains: " + ("on" if Settings.mountain_hop else "off")
 
 
+func _command_held_no_contact(state := "") -> String:
+	if state == "on" or state == "off":
+		Settings.held_no_contact = state == "on"
+	elif state.is_empty():
+		Settings.held_no_contact = not Settings.held_no_contact
+	else:
+		return "held_no_contact [on|off]"
+	return "held enemies don't strike: " + ("on" if Settings.held_no_contact else "off")
+
+
 # Jumps to a later Day, with every Day's, Week's and Month's signal on the way.
 func _command_set_day(day: String) -> String:
 	if not day.is_valid_int() or day.to_int() <= Calendar.day:
@@ -1009,13 +1108,27 @@ func _command_week_value(week_text := "") -> String:
 			limits[0], "any" if limits[1] == INF else str(int(limits[1])), names.size(), ", ".join(names)]
 
 
-# A Month's boss of this creature, to see its outline.
+# A Month's boss of this creature with its escort, to see its outline.
 func _command_spawn_boss(creature_id := "") -> String:
 	var raw := _find_creature(creature_id)
 	if run.hero == null or raw.is_empty():
 		return "usage: spawn_boss <creature id>, e.g. spawn_boss angel"
-	run.spawn_creature(EnemyFactory.create(raw, "boss"), run._spawner.edge_position())
-	return "A %s boss approaches" % raw["name"]
+	var boss: Variant = run._events.send_boss(raw, bool(raw["upgraded"]))
+	var hit_points: int = int((boss as Creature).max_hp) if boss is Creature else 0
+	return "A %s boss approaches: %d Hit Points, blows x%.2f by AI value, %d red stacks escorting" % [raw["name"],
+			hit_points, EnemyFactory.boss_ratio(raw, Calendar.month, bool(raw["upgraded"])),
+			WeekMonthEvents.escort_count(Calendar.month)]
+
+
+# The Week's mini bosses of this creature, as many as the difficulty sends.
+func _command_spawn_mini_boss(creature_id := "") -> String:
+	var raw := _find_creature(creature_id)
+	if run.hero == null or raw.is_empty():
+		return "usage: spawn_mini_boss <creature id>, e.g. spawn_mini_boss royal_griffin"
+	var count: int = run._events.send_mini_bosses(raw)
+	var stats := EnemyFactory.create(raw, "mini_boss")
+	EnemyFactory.scale_mini_boss(stats, raw, Calendar.week)
+	return "%d mighty %s approach: %d Hit Points each" % [count, raw["name"], int(stats["hit_points"])]
 
 
 # A stack of this creature: a blue one, or a red one of the count given (this
@@ -1051,6 +1164,71 @@ func _command_spawning(state: String) -> String:
 # The overlay's Day / Week / Month line.
 func _calendar_text() -> String:
 	return "Day %d, Week %d, Month %d" % [Calendar.day_of_week(), Calendar.week_of_month(), Calendar.month]
+
+
+# An enemy creature's abilities, or every creature that has any; with a run
+# on, also what is on the Hero now and what the abilities have done so far.
+func _command_enemy_abilities(creature_id := "") -> String:
+	if not creature_id.is_empty():
+		var names := EnemyAbilities.names(creature_id)
+		return "%s: %s" % [creature_id, ", ".join(names) if not names.is_empty() else "none"]
+	var creatures: Variant = JsonFile.cached_field(EnemyAbilities.PATH, "enemy_creatures")
+	var lines: Array[String] = ["with abilities: " + ", ".join((creatures as Dictionary).keys())]
+	if run.hero != null:
+		lines.append("on the Hero: " + ", ".join(run.hero.effects.active().map(func(effect: Dictionary) -> String:
+			return "%s x%d %.1fs" % [effect["name"], effect["times"], effect["left"]])))
+		lines.append("on the Hero's creatures: " + ", ".join(run.allies.fighters().filter(
+				func(ally: Ally) -> bool: return ally.is_afflicted()).map(func(ally: Ally) -> String:
+			return "%s %s" % [ally.creature_id, ", ".join(ally.afflictions().map(
+					func(effect: Dictionary) -> String: return "%s %.1fs" % [effect["name"], effect["left"]]))])))
+		lines.append("hatred: %s" % [EnemyAbilities.hatred])
+		lines.append("landed: %s" % [EnemyAbilities.landed])
+		lines.append("landed on creatures: %s" % [EnemyAbilities.landed_creatures])
+		lines.append("tally (creatures/times/amount): " + ", ".join(EnemyAbilities.tally.keys().map(func(id: String) -> String:
+			var row: Dictionary = EnemyAbilities.tally[id]
+			return "%s %d/%d/%.0f" % [id, row["creatures"], row["times"], row["amount"]])))
+	var off: Array = (JsonFile.cached_field(EnemyAbilities.PATH, "enemy_abilities") as Dictionary).keys().filter(
+			func(id: String) -> bool: return not EnemyAbilities.is_on(id))
+	lines.append("off: " + (", ".join(off) if not off.is_empty() else "none"))
+	lines.append("changed this session: %s" % [EnemyAbilities.overrides()])
+	return "\n".join(lines)
+
+
+# Switches an enemy ability, or changes one of its numbers, for this session.
+func _command_enemy_ability(ability := "", key := "", value := "") -> String:
+	const USAGE := "usage: enemy_ability <id|all> on|off, enemy_ability <id> <key> <number> (e.g. enemy_ability curse chance 1), enemy_ability reset"
+	if ability == "reset":
+		EnemyAbilities.clear_overrides()
+		return "every enemy ability is as the data has it"
+	if ability == "all" and key in ["on", "off"]:
+		EnemyAbilities.switch_all(key == "on")
+		return "every enemy ability is %s, for creatures that take the field from now on" % key
+	var data := EnemyAbilities.entry(ability)
+	if data.is_empty() or key.is_empty():
+		return USAGE
+	if key in ["on", "off"]:
+		EnemyAbilities.override(ability, "off", key == "off")
+		return "%s is %s, for creatures that take the field from now on" % [ability, key]
+	if not value.is_valid_float() or not (data.get(key) is float or data.get(key) is int):
+		return "%s has these numbers: %s" % [ability, ", ".join(data.keys().filter(
+				func(name: String) -> bool: return data[name] is float or data[name] is int).map(
+				func(name: String) -> String: return "%s %s" % [name, data[name]]))]
+	EnemyAbilities.override(ability, key, value.to_float())
+	return "%s %s is %s (the data has %s)" % [ability, key, value, data[key]]
+
+
+# Leaves an enemy ability's effect on the Hero, as its blow would.
+func _command_afflict(ability := "", on := "") -> String:
+	if run.hero == null or EnemyAbilities.entry(ability).is_empty():
+		return "usage: afflict <ability> [creatures], e.g. afflict curse (disease, aging, poison, weakness, acid_breath, binding, paralyze, fear); with 'creatures' it lands on the Hero's creatures near them"
+	if on == "creatures":
+		var reached: Array = EnemyAbilities.creatures_near(run.hero, run.hero.position).filter(
+				func(ally: Ally) -> bool: return EnemyAbilities.afflict_creature(ally, ability))
+		return "on %d of the Hero's creatures: %s" % [reached.size(), ", ".join(reached.map(
+				func(ally: Ally) -> String: return ally.creature_id))]
+	EnemyAbilities.afflict(run.hero, ability)
+	return "on the Hero: " + ", ".join(run.hero.effects.active().map(func(effect: Dictionary) -> String:
+		return String(effect["name"])))
 
 
 # Hurts the Hero by that much, as a blow.
@@ -1135,6 +1313,8 @@ func _mana_text() -> String:
 	var text := "%s, %.1f/s" % [book.mana_mode, book.mana_per_second()]
 	if book.mana_mode == "shared":
 		text += ", meter %.0f" % book.shared_mana
+	else:
+		text += ", %d filling, %.0f%% each" % [book.filling_count(), 100.0 * book.filling_share()]
 	for id: String in book.ids():
 		var spell := book.get_spell(id)
 		text += "\n  %s: cost %.0f, %.2f casts/s" % [id, spell.mana_cost(), spell.casts_per_second()]

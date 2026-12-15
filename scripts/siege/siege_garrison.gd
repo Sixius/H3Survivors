@@ -24,11 +24,18 @@ extends Node
 ##
 ## In each tower stands the town's shooter, inside its battlement as in the
 ## battle: idling, and turning to shoot with each arrow.
+##
+## Once the castle is taken, while the Hero stays near it the Hero's own Town's
+## tower shooter stands in each tower and shoots the nearest enemy in reach; it
+## goes a few seconds after the Hero leaves (towers.own).
 
 ## The box a tower's shooter is drawn in, round its feet, in battlefield pixels:
 ## wide and tall enough for any creature; only its bottom edge (the cut) clips.
 const CLIP_HALF_WIDTH := 200.0
 const CLIP_HEIGHT := 300.0
+## How much of a tower shooter over its battlement is measured for its body's
+## middle (AssetDB.body_middle), in battlefield pixels.
+const WAIST := 24.0
 
 ## Takes (stats, position) and returns the Creature, as Run.spawn_creature.
 var spawn: Callable
@@ -71,6 +78,12 @@ var _dwellings_at := -1.0
 var _towers: Array[Dictionary] = []
 var _shooter := ""
 var _arrow_damage := 0.0
+## The Hero's own Town's tower shooter, for a taken castle's towers ("" for none).
+var _own_shooter := ""
+## Whether the Hero's shooters stand in the towers now, and since when the Hero
+## has been away from the castle (below 0: near it).
+var _own_manned := false
+var _own_away_since := -1.0
 ## Inside the walls: near the walls (for shooters), and anywhere (the rest).
 var _wall_posts: Array[Vector2] = []
 var _posts: Array[Vector2] = []
@@ -96,6 +109,8 @@ func setup(castle: SiegeCastle, map: WorldMap, hero: Hero, siege_rules: Dictiona
 	_posts = ground.inside_points()
 	var towers: Dictionary = rules["towers"]
 	_shooter = towers["shooter"]
+	if towers.has("own") and hero != null and not hero.town.is_empty():
+		_own_shooter = String(SiegeRules.read(hero.town).get("garrison", {}).get("towers", {}).get("shooter", ""))
 	for post: Dictionary in towers["posts"]:
 		for mirrored: bool in [false] if post.get("middle", false) else [false, true]:
 			_towers.append(_man_tower(castle, siege_rules, post, mirrored))
@@ -160,17 +175,39 @@ func engaged(creature: Creature, role: String) -> bool:
 	return _map.siege_ground.can_reach(creature.position, _hero.position)
 
 
-## The garrison's full size for the run's Week.
+## The garrison's full size for the run's Week: grown by the Towns unlocked and
+## by the difficulty's heads (heads_factor()), within size_cap.
 func full_size() -> int:
 	var size: Array = rules["size"]
-	var grow := 1.0 + _by_towns("size")
-	return mini(roundi((int(size[0]) + int(size[1]) * (Calendar.week - 1)) * grow), roundi(int(size[2]) * grow))
+	var grow := (1.0 + _by_towns("size")) * heads_factor()
+	var full := mini(roundi((int(size[0]) + int(size[1]) * (Calendar.curve_week() - 1)) * grow), roundi(int(size[2]) * grow))
+	return mini(full, int(rules.get("size_cap", full)))
 
 
-## The highest creature level the garrison fields in the run's Week.
+## How much the difficulty's heads grow the garrison: its heads this Week over
+## Normal's, to the power heads_power (0 or left out: 1), never below 1.
+func heads_factor() -> float:
+	var power := float(rules.get("heads_power", 0.0))
+	var normal := Settings.heads(Calendar.curve_week(), "normal")
+	if power <= 0.0 or normal <= 0.0:
+		return 1.0
+	return maxf(pow(Settings.heads(Calendar.curve_week()) / normal, power), 1.0)
+
+
+## The Week the garrison's level and upgrades follow: the run's Week moved on at
+## the difficulty's Week pace (spawner.week_pace), as the Weeks' creatures are.
+func paced_week() -> int:
+	var spawner: Variant = JsonFile.cached_field(Spawner.BALANCE_PATH, "spawner")
+	var pace := float(spawner.get("week_pace", {}).get(Settings.difficulty, 1.0)) if spawner is Dictionary else 1.0
+	return floori((Calendar.curve_week() - 1) * pace + 0.0001) + 1
+
+
+## The highest creature level the garrison fields in the run's Week, by the
+## paced Week, the Towns unlocked and level_by_difficulty.
 func top_level() -> int:
 	var levels: Array = rules["level_by_week"]
-	return mini(int(levels[clampi(Calendar.week, 1, levels.size()) - 1]) + roundi(_by_towns("level")), 7)
+	var extra := int(rules.get("level_by_difficulty", {}).get(Settings.difficulty, 0))
+	return mini(int(levels[clampi(paced_week(), 1, levels.size()) - 1]) + roundi(_by_towns("level")) + extra, 7)
 
 
 # by_towns' value for key, scaled by how many Towns are unlocked.
@@ -223,6 +260,9 @@ func clear() -> void:
 # defenders (from the dwellings, or the keep's trickle) and shoots the towers.
 func _process(_delta: float) -> void:
 	_prune()
+	if _fallen:
+		_guard_taken(GameClock.now())
+		return
 	if not near():
 		_dwellings_at = -1.0
 		return
@@ -253,7 +293,7 @@ func _sending_levels() -> Array[int]:
 
 # Moves each dwelling's timer on and sends a defender out of those that have
 # run out, while the garrison is short. Each takes the trickle's gap times the
-# whole roster's growth over its own creature's.
+# whole roster's weight over its own creature's (_weight).
 func _run_dwellings(levels: Array[int], now: float) -> void:
 	var step := maxf(now - _dwellings_at, 0.0) if _dwellings_at >= 0.0 else 0.0
 	_dwellings_at = now
@@ -262,8 +302,8 @@ func _run_dwellings(levels: Array[int], now: float) -> void:
 	var all := 0.0
 	for creature: Dictionary in ContentFilter.creatures(_town):
 		if not creature["upgraded"] and int(creature["level"]) in levels:
-			growth[int(creature["level"])] = float(creature["growth"])
-			all += float(creature["growth"])
+			growth[int(creature["level"])] = _weight(creature)
+			all += _weight(creature)
 	for level in levels:
 		if growth.get(level, 0.0) <= 0.0:
 			continue
@@ -323,7 +363,7 @@ func _add(from: Variant, level := 0) -> Creature:
 
 
 # A creature of the castle's town: no higher in level than the Week allows, the
-# lower ones more often (by growth), and upgraded more often as the run goes on.
+# lower ones more often (_weight), and upgraded more often as the run goes on.
 func _roll(level := 0) -> Dictionary:
 	var top := top_level()
 	var roster := ContentFilter.creatures(_town)
@@ -332,14 +372,25 @@ func _roll(level := 0) -> Dictionary:
 				and (level <= 0 or int(creature["level"]) == level))
 	if plain.is_empty():
 		return {}
-	var picked: Dictionary = Rng.pick_weighted(plain, plain.map(func(creature: Dictionary) -> float: return creature["growth"]))
-	var upgraded := minf(float(rules["upgraded_per_week"]) * (Calendar.week - 1), float(rules["upgraded_most"])) \
-			+ _by_towns("upgraded")
+	var picked: Dictionary = Rng.pick_weighted(plain, plain.map(_weight))
+	var upgraded := minf(float(rules["upgraded_per_week"]) * (paced_week() - 1), float(rules["upgraded_most"])) \
+			+ _by_towns("upgraded") + float(rules.get("upgraded_by_difficulty", {}).get(Settings.difficulty, 0.0))
 	if Rng.randf() < upgraded:
 		for creature: Dictionary in roster:
 			if creature["upgraded"] and creature["level"] == picked["level"]:
 				return creature
 	return picked
+
+
+# How often a creature comes against the others: its growth, times the
+# difficulty's for a medium level (garrison.medium).
+func _weight(creature: Dictionary) -> float:
+	var medium: Dictionary = rules.get("medium", {})
+	var weight := float(creature["growth"])
+	if not medium.is_empty() and int(creature["level"]) >= int(medium["levels"][0]) \
+			and int(creature["level"]) <= int(medium["levels"][1]):
+		weight *= float(medium["by_difficulty"].get(Settings.difficulty, 1.0))
+	return weight
 
 
 # The keep and towers each loose an arrow every interval at the nearest of the
@@ -393,6 +444,133 @@ func _loose(tower: Dictionary) -> void:
 	tower["aim"] = null
 	shots.fire(tower["at"], _hero, _arrow_damage, _shooter, 1, aim if is_instance_valid(aim) else null, speed,
 			float(towers["reach"]) / speed + 0.2)
+
+
+## Whether the Hero's own shooters stand in the taken castle's towers now.
+func own_manned() -> bool:
+	return _own_manned
+
+
+# A taken castle: the Hero near it brings their own Town's shooters into the
+# towers, who shoot the nearest enemy each; linger seconds after the Hero has
+# gone further they leave.
+func _guard_taken(now: float) -> void:
+	var own: Dictionary = rules["towers"].get("own", {})
+	if own.is_empty() or _own_shooter.is_empty() or _hero == null:
+		return
+	var close := _hero.is_alive() and _from_walls(_hero.position) <= float(own["near"])
+	if close:
+		_own_away_since = -1.0
+		if not _own_manned:
+			_man_own(true)
+	elif _own_manned:
+		if _own_away_since < 0.0:
+			_own_away_since = now
+		elif now - _own_away_since >= float(own["linger"]):
+			_man_own(false)
+	if _own_manned and not Tactics.frozen():
+		_shoot_own(now, own)
+
+
+# Puts the Hero's shooters in the towers, or takes them away.
+func _man_own(on: bool) -> void:
+	_own_manned = on
+	_own_away_since = -1.0
+	var interval := float(rules["towers"]["own"]["interval"])
+	for i in _towers.size():
+		var tower := _towers[i]
+		var sprite: UnitSprite = tower["sprite"]
+		tower["pending"] = false
+		tower["aim"] = null
+		sprite.visible = on
+		if on:
+			sprite.setup("creature/" + _own_shooter)
+			# The battle's size, as the garrison's: setup() gives the map's.
+			sprite.scale = Vector2.ONE * float(tower["scale"])
+			# Facing out of the castle, as the garrison's did.
+			_face_own(tower, 1.0 if (tower["at"] as Vector2).x > _middle_x else -1.0)
+			tower["next"] = GameClock.now() + interval * (i + 1) / _towers.size()
+
+
+# Turns one of the Hero's tower shooters to face along x and stands it so that
+# its body, not its feet, is where the garrison's shooter's was: Medusas and
+# others have their feet far from under them.
+func _face_own(tower: Dictionary, x: float) -> void:
+	var hidden := float(tower["hidden"])
+	var own := "creature/" + _own_shooter
+	var theirs := "creature/" + _shooter
+	var own_height := AssetDB.body_height(own)
+	var their_height := AssetDB.body_height(theirs)
+	var own_hidden := hidden * own_height / their_height if their_height > 0.0 else hidden
+	# The garrison's keeps the side its spot was fitted to: facing out.
+	var out := 1.0 if (tower["at"] as Vector2).x > _middle_x else -1.0
+	var way := -1.0 if x < 0.0 else 1.0
+	var shift := out * AssetDB.body_middle(theirs, hidden, hidden + WAIST) \
+			- way * AssetDB.body_middle(own, own_hidden, own_hidden + WAIST)
+	var sprite: UnitSprite = tower["sprite"]
+	sprite.face(x, true)
+	sprite.position = tower["place"] + Vector2(shift, -own_raise(hidden, own_height, their_height)) * float(tower["scale"])
+
+
+## How much higher than the garrison's shooter the Hero's stands, in the battle's
+## pixels: the battlement hides the same share of either body (hidden pixels of
+## the garrison's), so a short creature still shows over it.
+static func own_raise(hidden: float, own_height: float, garrison_height: float) -> float:
+	if garrison_height <= 0.0:
+		return 0.0
+	return hidden * (1.0 - own_height / garrison_height)
+
+
+# Each tower looses an arrow every interval at the enemy nearest it in reach,
+# on its side of the castle; it leaves at the shooting's climax, as the
+# garrison's do.
+func _shoot_own(now: float, own: Dictionary) -> void:
+	if allies == null:
+		return
+	var towers: Dictionary = rules["towers"]
+	var reach := float(towers["reach"])
+	for tower in _towers:
+		var sprite: UnitSprite = tower["sprite"]
+		if tower["pending"]:
+			if sprite.climax_reached():
+				_loose_own(tower, own)
+			continue
+		if now < tower["next"]:
+			continue
+		var at: Vector2 = tower["at"]
+		var aim: Creature = null
+		var nearest := reach
+		for creature in SpatialGrid.in_radius(at, reach):
+			var gap := at.distance_to(creature.position)
+			if creature.is_alive() and gap <= nearest and _on_side(creature.position, tower["side"]):
+				nearest = gap
+				aim = creature
+		if aim == null:
+			continue
+		tower["next"] = now + float(own["interval"])
+		_face_own(tower, aim.position.x - at.x)
+		sprite.play("shoot")
+		AudioDB.play_sfx("sfx/creature/%s/shoot" % _own_shooter)
+		tower["pending"] = true
+		tower["aim"] = aim
+		if sprite.climax_reached():
+			_loose_own(tower, own)
+
+
+# One of the Hero's tower arrows leaves, at the enemy it aimed at if that one is
+# still there: the roll times the Hero's Attack + 1, as a Ballista bolt's.
+func _loose_own(tower: Dictionary, own: Dictionary) -> void:
+	tower["pending"] = false
+	var aim: Variant = tower["aim"]
+	tower["aim"] = null
+	if not is_instance_valid(aim) or not (aim as Creature).is_alive():
+		return
+	var enemy := aim as Creature
+	var roll: Array = own["damage"]
+	var damage := WarMachines.shot_damage(_hero, float(own["attack"]), enemy.defense_now(),
+			Rng.randi_range(int(roll[0]), int(roll[1])), true)
+	var towers: Dictionary = rules["towers"]
+	allies.shoot_from(tower["at"], enemy, damage, _own_shooter, float(towers["speed"]), float(towers["reach"]), "towers")
 
 
 # Whether pos is on a tower's side of the castle (side -1 west, 1 east, 0 either).
@@ -449,7 +627,7 @@ func _man_tower(castle: SiegeCastle, siege_rules: Dictionary, post: Dictionary, 
 	var half := maxf(anchor.x, canvas.x - anchor.x)
 	var drawn := Rect2(stand.x - half, stand.y - anchor.y, half * 2.0, maxf(cut - (stand.y - anchor.y), 0.0))
 	return {"at": _map.siege_point(muzzle), "next": 0.0, "sprite": sprite, "side": side, "drawn": drawn, "foot": foot,
-			"pending": false, "aim": null}
+			"pending": false, "aim": null, "scale": scale, "place": sprite.position, "hidden": maxf(stand.y - cut, 0.0)}
 
 
 # One picture over a tower's shooter, placed against the tower node's spot

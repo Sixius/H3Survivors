@@ -6,10 +6,14 @@ extends SpellBase
 ##   boss, elite or bank guard's stack, and none the spell can't touch.
 ## - "stack" (Clone): a copy of the Hero's stack of the highest tier up to
 ##   creature level effect, as many as it holds.
+## - "summon" (the Elemental spells): effect x Spell Power of the creature the
+##   spell's summons names, at least one, range from the Hero. As in HoMM3, it waits
+##   while another spell's summoned creatures are still there.
 ## It isn't cast again while its last guest is still there.
 ## Ultimate: with more, Hypnotize wins over that many more enemies in one cast.
 ## With daily, Clone is cast once each Day and its copy stays for days Days, so
-## several fight at once ("Clones").
+## several fight at once ("Clones"). With upgraded, a summon brings the creature
+## its summons_upgraded names instead.
 
 var _until := 0.0
 ## The Day a daily spell was last cast on.
@@ -18,13 +22,17 @@ var _cast_day := 0
 
 static func needs(data: Dictionary) -> Array[String]:
 	var result: Array[String] = ["duration", "leave", "effect"]
+	if data.get("guest_source") == "summon":
+		result.append("range")
 	if data.get("guest_source") == "enemy":
 		result.append_array(["range", "per_power"])
 	return result
 
 
-# An enemy it could win over, or a stack it could copy.
+# An enemy it could win over, a stack it could copy, or room to summon.
 func has_target() -> bool:
+	if _summons():
+		return manager.allies != null and not _summoned().is_empty() and not _others_summoned()
 	return (_enemy() if _from_enemies() else _stack()) != null
 
 
@@ -57,6 +65,14 @@ func fire() -> bool:
 			manager.impact(art("hit"), guest.position, guest)
 		if guest == null:
 			return false
+	elif _summons():
+		var creature := _summoned()
+		if creature.is_empty() or _others_summoned():
+			return false
+		var at := hero.position + Vector2.from_angle(Rng.randf() * TAU) * stat("range")
+		var number := floori(stat("effect") * hero.stats.get_stat("spell_power", filter()))
+		guest = manager.allies.add_spell_guest(creature, at, seconds, stat("leave"), maxi(number, 1))
+		manager.impact(art("hit"), guest.position, guest)
 	else:
 		var stack := _stack()
 		if stack == null:
@@ -75,6 +91,32 @@ func fire() -> bool:
 # Hypnotize's way (enemies), not Clone's (the Hero's own stack).
 func _from_enemies() -> bool:
 	return data.get("guest_source") == "enemy"
+
+
+# The Elemental spells' way: a creature from nowhere.
+func _summons() -> bool:
+	return data.get("guest_source") == "summon"
+
+
+# The creature a summon brings at its level; {} when there is no such creature.
+func _summoned() -> Dictionary:
+	var upgraded := stat("upgraded") > 0.0 and data.has("summons_upgraded")
+	return _entry(data["summons_upgraded"] if upgraded else data.get("summons", ""))
+
+
+# Whether another spell's summoned creatures still fight: HoMM3 lets only one
+# kind be summoned at a time.
+func _others_summoned() -> bool:
+	var own: Array = [data.get("summons", ""), data.get("summons_upgraded", "")]
+	var others := {}
+	for spell: Dictionary in SpellData.all():
+		if spell.get("guest_source") == "summon" and spell["id"] != id:
+			others[spell.get("summons", "")] = true
+			others[spell.get("summons_upgraded", "")] = true
+	for ally in manager.allies.spell_guests():
+		if others.has(ally.creature_id) and not ally.creature_id in own:
+			return true
+	return false
 
 
 # The toughest enemy in range the spell can win over; null for none.

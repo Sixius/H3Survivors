@@ -31,6 +31,10 @@ static var CANCEL: Rect2:
 	get: return WindowLayout.rect(LAYOUT, "cancel")
 static var STATUS: Rect2:
 	get: return WindowLayout.rect(LAYOUT, "status")
+## Without Cancel, the art's black place for it (CANCEL and its border) is
+## covered with the leather this far to its left.
+const CANCEL_BORDER := 2.0
+const COVER_FROM := 88.0
 const TITLE_TEXT := "Town Portal"
 
 ## For tests: a row for each Town, by id.
@@ -72,6 +76,16 @@ func _init(town_ids: Array = [], _home_id := "") -> void:
 	if Settings.town_portal_cancel:
 		cancel_button = _window.image_button("ui/cancel", "Cancel", CANCEL, "")
 		cancel_button.pressed.connect(_answer.bind(false))
+	elif AssetDB.has_texture(ART):
+		var place := CANCEL.grow(CANCEL_BORDER)
+		var leather := AtlasTexture.new()
+		leather.atlas = AssetDB.get_texture(ART)
+		leather.region = Rect2(place.position - Vector2(COVER_FROM, 0.0), place.size)
+		var cover := TextureRect.new()
+		cover.texture = leather
+		cover.position = place.position
+		cover.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_window.add_child(cover)
 	if not shown.is_empty():
 		select(shown[0])
 

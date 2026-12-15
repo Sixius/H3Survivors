@@ -11,6 +11,22 @@ signal hurt(creature: Creature, amount: float)
 signal finished(creature: Creature)
 ## A spell it is immune to reached it (feel.json immune_text sets how often).
 signal immune(creature: Creature)
+## Its blow all around (attack_all_around) landed: it also strikes the Hero's
+## creatures within radius of at.
+signal struck_around(creature: Creature, at: Vector2, radius: float)
+
+## What a spell or an ability leaves on it for a while (effect_left()).
+const SICK := &"sick"
+const CURSED := &"cursed"
+const WEAK := &"weak"
+const BLIND := &"blind"
+const FORGETFUL := &"forgetful"
+const STUCK := &"stuck"
+const LUCK := &"luck"
+const MORALE := &"morale"
+const BERSERK := &"berserk"
+const BOOSTED := &"boosted"
+const GUARDED := &"guarded"
 
 var creature_id := ""
 ## Which creature of the run this is, counted from 0 as they arrive. Stands in
@@ -30,19 +46,28 @@ var damage := 0.0
 var min_damage := 0.0
 ## Lowers what allies deal. Spells ignore it.
 var defense := 0.0
+## HoMM3's Attack, set against the Hero's Defense when it strikes them
+## (Hero.defense_mult()).
+var attack := 0.0
 var is_boss := false
 ## Drawn height above the feet, scaled: see body_center().
 var body_height := 0.0
 ## "", "mini_boss" or "boss".
 var elite := ""
 ## The least share of every slowing it shrugs off, whatever its level (a Dragon
-## Utopia's guards); 0 for its level's own.
+## Utopia's guards, a bordered creature's resistance); 0 for its level's own.
 var slow_resist_floor := 0.0
+## The share cut from Blind's and Berserk's time on this creature: a bordered
+## creature's resistance (EnemyFactory "resist"); 0 for most.
+var control_resist := 0.0
 ## The most of its Hit Points, as a share, it can lose within burst_window
 ## seconds (a creature bank's guard); 0 for no limit. Keeps a guard from falling
 ## to one blow or one moment's blows.
 var burst_share := 0.0
 var burst_window := 0.0
+## What its shots are multiplied by for coming with the waves
+## (Settings.crowd_shots()); 1 for bosses, guards, garrisons and the Hero's own.
+var crowd_shots := 1.0
 ## Flying creatures in the air: they pass over others and are drawn above them.
 var airborne := false
 ## A flyer forced down by a flying ally can't take off before this time.
@@ -58,6 +83,26 @@ var flies := false
 ## Creatures in the stack this one stands for when it started (a creature
 ## bank's guard), or 0 for a single creature. See make_stack().
 var stack_size := 0
+## Its ability ids (EnemyAbilities), set as it takes the field.
+var abilities: Array = []
+## Whether EnemyAbilities counts it among the living with those abilities.
+var ability_counted := false
+## What its abilities keep for this life: casts left by ability, "reborn",
+## "raised", "blow" (what multiplied its last blow), and what was counted.
+var ability_state: Dictionary = {}
+## When its next round begins, on GameClock, and how many it has had.
+var ability_next := 0.0
+var ability_round := 0
+## Blows and shots so far, for the abilities' rolls.
+var ability_rolls := 0
+## Pixels moved since its last blow by contact (jousting).
+var charged := 0.0
+## Pixels its blow reaches past the usual (breath), and how near where its shot
+## lands the Hero is still hit (a Fireball). EnemyAbilities sets them.
+var ability_reach := 0.0
+var ability_burst := 0.0
+## The share of a bursting shot's damage its burst deals the Hero (burst_share).
+var ability_burst_share := 1.0
 ## A wave's stack: "blue" or "red" (EnemyFactory.create_stack); "" for none.
 var stack_tier := ""
 ## The run's CreatureDriver, which updates this creature along with the others;
@@ -76,40 +121,15 @@ var _burst_taken := 0.0
 
 ## When "Immune" last rose over it, on GameClock.
 var _immune_shown_at := -INF
-## Disease and curse, until these times on GameClock.
-var _sick_until := 0.0
-var _sick_damage_mult := 1.0
-var _sick_defense := 0.0
-var _cursed_until := 0.0
-## Taken off the bottom of the damage range while cursed (Expert Curse).
-var _curse_cut := 0.0
-## Weakness: blows do this much less, until then.
-var _weak_until := 0.0
-var _weak_cut := 0.0
-## Blind: stands still and does nothing until then, or until hurt.
-var _blind_until := 0.0
+## What is on it for a while: effect (SICK and the rest) -> {until, on
+## GameClock, and the effect's own values}. Each effect's function (sicken(),
+## curse() and so on) says what its values are. One that has run out goes the
+## next time it is asked for (_has); empty for most creatures.
+var _effects: Dictionary[StringName, Dictionary] = {}
 ## Defense taken away for good by Disrupting Ray, which adds up.
 var _defense_cut := 0.0
-## Forgetfulness: shots do this much less until then; 1 or more and it doesn't
-## shoot at all.
-var _forget_until := 0.0
-var _forget_cut := 0.0
 var _aged := false
 var _poisoned := 0.0
-## Quicksand: can't move until then, though it still strikes what it touches.
-var _stuck_until := 0.0
-## Luck and morale points given or taken (Misfortune and Sorrow take) until
-## these times. Every enemy starts at 0.
-var _luck_until := 0.0
-var _luck := 0
-var _morale_until := 0.0
-var _morale := 0
-## Berserk: attacks the nearest other creature within seek instead of the Hero
-## until then.
-var _berserk_until := 0.0
-var _berserk_seek := 0.0
-## Ultimate Berserk: those it strikes go berserk too.
-var _berserk_spreads := false
 ## Whether it was last drawn berserk, so the tint goes when Berserk ends.
 var _berserk_shown := false
 ## Frozen by Tactics, as last seen.
@@ -119,6 +139,15 @@ var _frosted := false
 
 ## Source id -> {percent, until}. Only processed while there are any.
 var _speed_effects: Dictionary[String, Dictionary] = {}
+## Stopped by one of the Hero's stacks (Defend) until then, on GameClock; the
+## stack renews it while it touches.
+var _hold_until := 0.0
+## When the hold under way wears through and it breaks free.
+var _hold_breaks := 0.0
+## No stack can stop it again before then.
+var _hold_free_until := 0.0
+## While thrown back: {"from", "to": Vector2, "seconds", "gone"}; else empty.
+var _throw: Dictionary = {}
 
 @onready var sprite: UnitSprite = $UnitSprite
 
@@ -135,6 +164,7 @@ func setup(id: String, hit_points: float, body_radius: float, experience := 0) -
 	max_hp = hit_points
 	hp = hit_points
 	defense = 0.0
+	attack = 0.0
 	radius = body_radius
 	xp = experience
 	flags.clear()
@@ -144,11 +174,28 @@ func setup(id: String, hit_points: float, body_radius: float, experience := 0) -
 	is_boss = false
 	elite = ""
 	slow_resist_floor = 0.0
+	control_resist = 0.0
 	burst_share = 0.0
 	burst_window = 0.0
+	crowd_shots = 1.0
 	_burst_start = -INF
 	_burst_taken = 0.0
 	stack_size = 0
+	EnemyAbilities.left(self)
+	abilities = []
+	ability_state.clear()
+	ability_next = 0.0
+	ability_round = 0
+	ability_rolls = 0
+	charged = 0.0
+	ability_reach = 0.0
+	ability_burst = 0.0
+	ability_burst_share = 1.0
+	_effects.clear()
+	_hold_until = 0.0
+	_hold_breaks = 0.0
+	_hold_free_until = 0.0
+	_throw = {}
 	stack_tier = ""
 	if _count_box != null:
 		_count_box.visible = false
@@ -156,21 +203,9 @@ func setup(id: String, hit_points: float, body_radius: float, experience := 0) -
 		hp_bar.visible = false
 	grounded_until = 0.0
 	_immune_shown_at = -INF
-	_sick_until = 0.0
-	_cursed_until = 0.0
-	_curse_cut = 0.0
-	_weak_until = 0.0
-	_weak_cut = 0.0
-	_blind_until = 0.0
 	_defense_cut = 0.0
-	_forget_until = 0.0
-	_forget_cut = 0.0
 	_aged = false
 	_poisoned = 0.0
-	_stuck_until = 0.0
-	_luck_until = 0.0
-	_morale_until = 0.0
-	_berserk_until = 0.0
 	_berserk_shown = false
 	_held = false
 	_frosted = false
@@ -194,9 +229,14 @@ func launch(stats: Dictionary, hero: Hero, enemy_shots: EnemyShots) -> void:
 	damage = stats["damage"]
 	min_damage = stats["min_damage"]
 	defense = stats["defense"]
+	attack = float(stats.get("attack", 0.0))
+	crowd_shots = float(stats.get("crowd_shots", 1.0))
 	is_boss = stats.get("boss", false)
 	elite = stats.get("elite", "")
 	stack_tier = stats.get("stack_tier", "")
+	# A bordered creature's resistance (EnemyFactory): slowing and Blind and Berserk.
+	slow_resist_floor = float(stats.get("resist", 0.0))
+	control_resist = slow_resist_floor
 	sprite.scale *= stats["scale"]
 	# Wide creatures take more room than their level alone gives them.
 	var drawn := AssetDB.body_width("creature/" + creature_id) * sprite.scale.x
@@ -205,7 +245,7 @@ func launch(stats: Dictionary, hero: Hero, enemy_shots: EnemyShots) -> void:
 	_show_hp_bar()
 	var outlines := JsonFile.feel("outlines")
 	var line: Dictionary = outlines.get("elites", {}).get(elite, {})
-	if not line.is_empty() and Calendar.month >= int(line.get("from_month", 1)):
+	if not line.is_empty() and Calendar.curve_month() >= int(line.get("from_month", 1)):
 		sprite.set_outline(Color(line["color"] as String), float(outlines["width"]),
 				float(outlines["pulse"]) if line.get("pulsing", false) else 0.0, float(outlines["pulse_seconds"]))
 	SpatialGrid.unregister(self)
@@ -214,6 +254,7 @@ func launch(stats: Dictionary, hero: Hero, enemy_shots: EnemyShots) -> void:
 	shots = enemy_shots
 	behavior = CreatureBehavior.for_flags(flags)
 	set_airborne("flying" in flags)
+	EnemyAbilities.joined(self)
 	_update_processing()
 
 
@@ -321,6 +362,14 @@ func heal_top() -> void:
 	_show_count()
 
 
+## Gets up to amount Hit Points back, the fallen of a stack too (a Vampire
+## Lord's drained life).
+func heal(amount: float) -> void:
+	if is_alive() and amount > 0.0:
+		hp = minf(hp + amount, max_hp)
+		_show_count()
+
+
 # Shows the stack's count and the boss bar's fill as they are now.
 func _show_count() -> void:
 	if _count_box != null and stack_size > 0:
@@ -377,8 +426,7 @@ func take_damage(amount: float, whole := false) -> void:
 	var braced := false
 	if not whole:
 		var asked := amount
-		amount = softened(amount, max_hp, level, CreatureBehavior.rules().get("cheaty_oneshot_protection", {}),
-				is_guarded())
+		amount = softened(amount, max_hp, level, oneshot_rules(), is_guarded())
 		amount = _burst_limited(amount)
 		braced = amount < asked
 		# Shrugged off whole: no flash, no 0 rising over it.
@@ -388,7 +436,10 @@ func take_damage(amount: float, whole := false) -> void:
 			return
 	hp = maxf(hp - amount, 0.0)
 	# A blow wakes a blinded creature, as in HoMM3.
-	_blind_until = 0.0
+	_effects.erase(BLIND)
+	if not is_alive():
+		# A Phoenix may rise again, once.
+		EnemyAbilities.reborn(self)
 	_show_count()
 	if is_alive():
 		sprite.play("defend" if braced else "hit")
@@ -405,6 +456,7 @@ func take_damage(amount: float, whole := false) -> void:
 	_frost(false)
 	sprite.hold(false)
 	_clear_effects()
+	EnemyAbilities.left(self)
 	if _count_box != null:
 		_count_box.visible = false
 	sprite.play("death")
@@ -412,6 +464,7 @@ func take_damage(amount: float, whole := false) -> void:
 	AudioDB.play_sfx("sfx/creature/%s/death" % creature_id)
 	Events.creature_died.emit(creature_id, position, xp)
 	died.emit(self)
+	EnemyAbilities.on_died(self)
 
 
 # What lands of a blow within the burst window: no more than is left of
@@ -426,6 +479,15 @@ func _burst_limited(amount: float) -> float:
 	var landed := minf(amount, maxf(max_hp * burst_share - _burst_taken, 0.0))
 	_burst_taken += landed
 	return landed
+
+
+## The one-shot protection that covers it (enemy_behavior.cheaty_oneshot_protection):
+## none for a wave's blue or red stack unless the rules' stacks says so.
+func oneshot_rules() -> Dictionary:
+	var rules: Dictionary = CreatureBehavior.rules().get("cheaty_oneshot_protection", {})
+	if not stack_tier.is_empty() and not bool(rules.get("stacks", true)):
+		return {}
+	return rules
 
 
 ## What a blow of amount does to a creature of this level with these Hit Points
@@ -455,86 +517,109 @@ func vanish() -> void:
 	_frost(false)
 	sprite.hold(false)
 	_clear_effects()
+	EnemyAbilities.left(self)
 	finished.emit(self)
+
+
+## Seconds left of an effect (SICK and the rest); 0 when it isn't on.
+func effect_left(id: StringName) -> float:
+	return float(_effects[id]["until"]) - GameClock.now() if _has(id) else 0.0
+
+
+# Whether an effect is on now. One that has run out is taken off here, so a
+# creature with nothing on it is told by the one look at _effects.
+func _has(id: StringName) -> bool:
+	if _effects.is_empty() or not _effects.has(id):
+		return false
+	if GameClock.now() < _effects[id]["until"]:
+		return true
+	_effects.erase(id)
+	return false
 
 
 ## Weaker blows and a lower Defense for a while.
 func sicken(damage_mult: float, defense_loss: float, duration: float) -> void:
-	_sick_until = GameClock.now() + duration
-	_sick_damage_mult = damage_mult
-	_sick_defense = defense_loss
+	_effects[SICK] = {"until": GameClock.now() + duration, "damage_mult": damage_mult, "defense": defense_loss}
 
 
 ## Only the bottom of the damage range for a while.
 ## cut: a fraction taken off that bottom too.
 func curse(duration: float, cut := 0.0) -> void:
-	_cursed_until = GameClock.now() + duration
-	_curse_cut = cut
+	_effects[CURSED] = {"until": GameClock.now() + duration, "cut": cut}
 
 
 ## Blows do cut (a fraction) less for a while.
 func weaken(cut: float, duration: float) -> void:
-	_weak_until = GameClock.now() + duration
-	_weak_cut = cut
+	_effects[WEAK] = {"until": GameClock.now() + duration, "cut": cut}
 
 
 ## Stands still and does nothing for a while, or until something hurts it.
-func blind(duration: float) -> void:
+## resist_cut: the share of control_resist taken off (the Hero's Spell Power,
+## EnemyFactory.resist_cut()).
+func blind(duration: float, resist_cut := 0.0) -> void:
 	if is_alive():
-		_blind_until = GameClock.now() + duration
+		_effects[BLIND] = {"until": GameClock.now() + duration * (1.0 - control_resist * (1.0 - resist_cut))}
 		_update_processing()
 
 
 ## True while Blind holds it.
 func is_blind() -> bool:
-	return GameClock.now() < _blind_until
+	return _has(BLIND)
 
 
 ## Its shots do cut (a fraction) less for a while; at 1 it forgets to shoot
 ## and comes to fight hand to hand.
 func forget(cut: float, duration: float) -> void:
-	_forget_until = GameClock.now() + duration
-	_forget_cut = cut
+	_effects[FORGETFUL] = {"until": GameClock.now() + duration, "cut": cut}
 
 
-## What its shots are multiplied by now; 0 when it has forgotten to shoot.
+## What its shots are multiplied by now: its crowd_shots, less what it has
+## forgotten; 0 when it has forgotten to shoot.
 func shot_mult() -> float:
-	return maxf(1.0 - _forget_cut, 0.0) if GameClock.now() < _forget_until else 1.0
+	return crowd_shots * (maxf(1.0 - float(_effects[FORGETFUL]["cut"]), 0.0) if _has(FORGETFUL) else 1.0)
 
 
 ## Can't move for a while (Quicksand); it still strikes what it touches.
 func stick(duration: float) -> void:
 	if is_alive():
-		_stuck_until = maxf(_stuck_until, GameClock.now() + duration)
+		# A shorter one never cuts short the one under way.
+		var until := GameClock.now() + duration
+		if _has(STUCK):
+			until = maxf(until, _effects[STUCK]["until"])
+		_effects[STUCK] = {"until": until}
 
 
 ## True while Quicksand holds it.
 func is_stuck() -> bool:
-	return GameClock.now() < _stuck_until
+	return _has(STUCK)
 
 
 ## Luck changed by points for a while: below 0 (Misfortune) its blows may land
 ## weak, above 0 lucky ones land double. The latest change replaces the last.
 func change_luck(points: int, duration: float) -> void:
-	_luck = points
-	_luck_until = GameClock.now() + duration
+	_effects[LUCK] = {"until": GameClock.now() + duration, "points": points}
 
 
 ## Morale changed by points for a while: below 0 (Sorrow) it may let a blow go
 ## by, above 0 it may win a quick extra one.
 func change_morale(points: int, duration: float) -> void:
-	_morale = points
-	_morale_until = GameClock.now() + duration
+	_effects[MORALE] = {"until": GameClock.now() + duration, "points": points}
 
 
-## Its luck now, from -3 up to MoraleLuck.enemy_most() (0 unless the option allows more).
+## Its luck now, from -3 up to MoraleLuck.enemy_most() (0 unless the option
+## allows more). A Halfling's own is at least +1.
 func luck() -> int:
-	return clampi(_luck if GameClock.now() < _luck_until else 0, -MoraleLuck.LIMIT, MoraleLuck.enemy_most())
+	var own := EnemyAbilities.least_luck(self, int(_effects[LUCK]["points"]) if _has(LUCK) else 0) \
+			- AllyAbilities.enemy_luck_cut(target)
+	return clampi(own, -MoraleLuck.LIMIT, MoraleLuck.enemy_most())
 
 
-## Its morale now, from -3 up to MoraleLuck.enemy_most().
+## Its morale now, from -3 up to MoraleLuck.enemy_most(): +1 while an Angel
+## lives, and a Minotaur's own at least +1.
 func morale() -> int:
-	return clampi(_morale if GameClock.now() < _morale_until else 0, -MoraleLuck.LIMIT, MoraleLuck.enemy_most())
+	var own := (int(_effects[MORALE]["points"]) if _has(MORALE) else 0) + EnemyAbilities.morale(self) \
+			- AllyAbilities.enemy_morale_cut(target)
+	return clampi(EnemyAbilities.least_morale(self, own), -MoraleLuck.LIMIT, MoraleLuck.enemy_most())
 
 
 ## The damage of one blow or shot of its own: damage_dealt() with its luck
@@ -552,30 +637,30 @@ func morale_roll() -> int:
 
 
 ## Turns on the other creatures for a while (Berserk): it goes for the nearest
-## one within seek, and leaves the Hero alone.
-func go_berserk(duration: float, seek: float, spreads := false) -> void:
+## one within seek, and leaves the Hero alone. resist_cut as for blind().
+func go_berserk(duration: float, seek: float, spreads := false, resist_cut := 0.0) -> void:
 	if is_alive():
-		_berserk_until = GameClock.now() + duration
-		_berserk_seek = seek
-		_berserk_spreads = spreads
+		_effects[BERSERK] = {"until": GameClock.now() + duration * (1.0 - control_resist * (1.0 - resist_cut)),
+				"seek": seek, "spreads": spreads}
 		_tint()
 
 
 ## Passes its Berserk on to a creature it struck, for as long as its own lasts
 ## (Ultimate Berserk). Bosses are left out, as the spell leaves none it can't touch.
 func spread_berserk(victim: Creature) -> void:
-	if _berserk_spreads and is_berserk() and victim.is_alive() and not victim.is_berserk() and not victim.is_boss:
-		victim.go_berserk(_berserk_until - GameClock.now(), _berserk_seek, true)
+	if is_berserk() and _effects[BERSERK]["spreads"] and victim.is_alive() and not victim.is_berserk() \
+			and not victim.is_boss:
+		victim.go_berserk(effect_left(BERSERK), berserk_seek(), true)
 
 
 ## True while Berserk lasts.
 func is_berserk() -> bool:
-	return GameClock.now() < _berserk_until
+	return _has(BERSERK)
 
 
-## How far a berserk creature looks for another to attack.
+## How far a berserk creature looks for another to attack; 0 for one that isn't.
 func berserk_seek() -> float:
-	return _berserk_seek
+	return float(_effects[BERSERK]["seek"]) if _has(BERSERK) else 0.0
 
 
 ## Lowers Defense for the rest of its life. Repeated casts add up.
@@ -605,17 +690,53 @@ func poison(fraction: float, most: float) -> void:
 	_show_count()
 
 
+## A caster's spell on it for a while: blows damage_mult harder and Defense
+## added. The latest replaces the last.
+func boost(damage_mult: float, defense_added: float, duration: float) -> void:
+	if is_alive():
+		_effects[BOOSTED] = {"until": GameClock.now() + duration, "damage_mult": damage_mult, "defense": defense_added}
+
+
+func is_boosted() -> bool:
+	return _has(BOOSTED)
+
+
+## Ends what casters' spells gave it (a Serpent Fly's blow). True if any was on it.
+func dispel() -> bool:
+	var had := is_boosted() or _has(GUARDED)
+	_effects.erase(BOOSTED)
+	_effects.erase(GUARDED)
+	return had
+
+
+## A Protection spell on it for a while: the Hero's spells of school do only
+## mult of their damage.
+func guard(school: String, mult: float, duration: float) -> void:
+	if is_alive():
+		_effects[GUARDED] = {"until": GameClock.now() + duration, "school": school, "mult": mult}
+
+
+## What the damage of a spell of school is multiplied by now: 1 unless a
+## Protection spell from that school is on it.
+func spell_guard(school: String) -> float:
+	return float(_effects[GUARDED]["mult"]) if _has(GUARDED) and school == _effects[GUARDED]["school"] else 1.0
+
+
 ## What a blow of this creature's does now.
 func damage_dealt() -> float:
-	var dealt := min_damage * (1.0 - _curse_cut) if GameClock.now() < _cursed_until else damage
-	if GameClock.now() < _weak_until:
-		dealt *= 1.0 - _weak_cut
-	return dealt * (_sick_damage_mult if GameClock.now() < _sick_until else 1.0)
+	var dealt := min_damage * (1.0 - float(_effects[CURSED]["cut"])) if _has(CURSED) else damage
+	if _has(WEAK):
+		dealt *= 1.0 - float(_effects[WEAK]["cut"])
+	if _has(BOOSTED):
+		dealt *= float(_effects[BOOSTED]["damage_mult"])
+	return dealt * (float(_effects[SICK]["damage_mult"]) if _has(SICK) else 1.0)
 
 
 ## Its Defense with Disrupting Ray and disease taken off, never below 0.
 func defense_now() -> float:
-	return maxf(defense - _defense_cut - (_sick_defense if GameClock.now() < _sick_until else 0.0), 0.0)
+	var boosted := float(_effects[BOOSTED]["defense"]) if _has(BOOSTED) else 0.0
+	var sick := float(_effects[SICK]["defense"]) if _has(SICK) else 0.0
+	return maxf(defense + boosted - _defense_cut - sick, 0.0)
 
 
 ## percent is a fraction: -0.25 makes it 25% slower. The same source refreshes
@@ -628,10 +749,69 @@ func apply_speed_effect(source_id: String, percent: float, duration: float) -> v
 	_update_processing()
 
 
+## Whether one of the Hero's stacks has stopped it now (Defend), for the run
+## log, the bot and the allies' choice of whom to strike.
+func held_by_allies() -> bool:
+	return GameClock.now() < _hold_until
+
+
+## Its weight against a stack's Defend: its Hit Points left in HoMM3's (a
+## stack's whole count), as count x Hit Points.
+func weight() -> float:
+	return hp / maxf(float(JsonFile.cached_field(EnemyFactory.BALANCE_PATH, "enemies")["hp_scale"]), 0.001)
+
+
+## Whether a stack of the Hero's can stop it at all: bosses, mini bosses, blue
+## and red stacks, bank guards and a siege's garrison are only ever slowed.
+func may_be_held() -> bool:
+	return is_alive() and not is_guarded() and not behavior is BankGuardBehavior 			and not behavior is GarrisonBehavior
+
+
+## Stopped by a stack's Defend: break_seconds is how long until it wears the
+## hold through, from the hold's start; linger how long this touch keeps it.
+## A hold cut short and taken up again before then goes on with the same time.
+## Once broken it can't be stopped again for free_seconds. False when it can't
+## be stopped now.
+func hold(break_seconds: float, linger: float, free_seconds: float) -> bool:
+	var now := GameClock.now()
+	if now >= _hold_breaks:
+		if now < _hold_free_until:
+			return false
+		_hold_breaks = now + break_seconds
+		_hold_free_until = _hold_breaks + free_seconds
+	_hold_until = minf(now + linger, _hold_breaks)
+	return true
+
+
+## Thrown back (Ultimate Force Field): it slides to a point over seconds, braced
+## in HoMM3's defending pose, and does nothing else meanwhile.
+func throw_to(at: Vector2, seconds: float) -> void:
+	if seconds <= 0.0:
+		move_to(at)
+	elif is_alive():
+		_throw = {"from": position, "to": at, "seconds": seconds, "gone": 0.0}
+
+
+## True while it slides back from a throw.
+func is_thrown() -> bool:
+	return not _throw.is_empty()
+
+
+# The slide: fast at first, then slower. A charge under way is lost with it.
+func _slide(delta: float) -> void:
+	_throw["gone"] += delta
+	var share := clampf(float(_throw["gone"]) / float(_throw["seconds"]), 0.0, 1.0)
+	move_to((_throw["from"] as Vector2).lerp(_throw["to"], 1.0 - (1.0 - share) * (1.0 - share)))
+	charged = 0.0
+	if share >= 1.0:
+		_throw = {}
+
+
 ## What movement speed is multiplied by. All slowing together stops at max_slow,
 ## so nothing comes to a standstill, and higher levels shrug off part of it.
+## Quicksand and a stack's Defend stop it.
 func speed_mult() -> float:
-	if is_stuck():
+	if is_stuck() or GameClock.now() < _hold_until:
 		return 0.0
 	# Nothing slowing it, as for most: resisted() leaves 1 as it is.
 	if _speed_effects.is_empty():
@@ -677,11 +857,18 @@ func tick(delta: float) -> void:
 		sprite.hold(frozen)
 		_tint()
 		_frost(frozen)
-	if behavior != null and not frozen:
+	# Stopped by a stack's Defend, it shows HoMM3's defending pose.
+	# So does one sliding back from a throw.
+	sprite.brace(behavior != null and not frozen and (held_by_allies() or is_thrown()))
+	if behavior != null and not frozen and is_thrown():
+		_slide(delta)
+	elif behavior != null and not frozen:
 		if is_berserk():
 			behavior.rampage(self, delta)
 		else:
 			behavior.update(self, delta)
+			if not abilities.is_empty():
+				EnemyAbilities.update(self)
 	if hp_bar != null and hp_bar.visible:
 		_place_hp_bar()
 	_update_processing()
@@ -731,12 +918,14 @@ func _tint() -> void:
 ## Puts the creature at a point, keeping SpatialGrid up to date. Every move of a
 ## creature goes through here.
 func move_to(at: Vector2) -> void:
+	charged += position.distance_to(at)
 	position = at
 	SpatialGrid.update(self)
 
 
 # Leaving the tree (back to its pool or freed): out of the grid and the driver.
 func _exit_tree() -> void:
+	EnemyAbilities.left(self)
 	SpatialGrid.unregister(self)
 	if driver != null:
 		driver.drive(self, false)

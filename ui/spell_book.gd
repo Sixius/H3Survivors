@@ -19,6 +19,9 @@ const SPELLS_TOP := 90.0
 const SPELL_STEP := Vector2(85, 97)
 ## A spell's place: its picture at full size, with three lines of words under it.
 const SPELL := Vector2(78, 97)
+## How far under the picture's top a spell's frame starts, so it holds the last
+## line of words, which ends below SPELL.
+const SPELL_FRAME_DROP := 4.0
 const ICON := Vector2(78, 65)
 ## How far down the middle of each line under the picture is, as in the original.
 const LINES: Array[float] = [70, 82, 94]
@@ -226,7 +229,7 @@ func _add_spell(id: String, place: int) -> void:
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_pages.add_child(icon)
 	_add_words(id, at)
-	var spot := (_pages as ArtWindow).hotspot(Rect2(at, SPELL), _hint(id), func() -> void: pass)
+	var spot := (_pages as ArtWindow).hotspot(Rect2(at + Vector2(0.0, SPELL_FRAME_DROP), SPELL), _hint(id), func() -> void: pass)
 	InfoPopup.attach(spot, _card.bind(id))
 	spell_spots.append(spot)
 	_decorate(id, icon, spot)
