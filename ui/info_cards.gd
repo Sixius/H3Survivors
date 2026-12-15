@@ -458,16 +458,45 @@ static func artifact_compared(id: String, worn: Array) -> Control:
 	row.add_child(own)
 	# As many worn ones under each other as the screen's height has room for, then
 	# another column. Should the columns be too wide, InfoPopup draws all smaller.
-	var columns := VFlowContainer.new()
-	columns.add_theme_constant_override("h_separation", COMPARED_GAP)
-	columns.add_theme_constant_override("v_separation", COMPARED_GAP)
-	columns.alignment = FlowContainer.ALIGNMENT_CENTER
-	columns.tree_entered.connect(func() -> void:
-		columns.custom_minimum_size.y = columns.get_viewport_rect().size.y - InfoPopup.MARGIN * 2.0)
+	# They start in one column and are shared out once laid out, when their heights
+	# are known. Not a VFlowContainer: with cards of wrapping text it can keep
+	# sorting itself again until the game crashes.
+	var columns := HBoxContainer.new()
+	columns.add_theme_constant_override("separation", COMPARED_GAP)
+	columns.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var first := _compared_column()
 	for other in others:
-		columns.add_child(other)
+		first.add_child(other)
+	columns.add_child(first)
+	columns.ready.connect(_share_out.bind(columns), CONNECT_DEFERRED | CONNECT_ONE_SHOT)
 	row.add_child(columns)
 	return row
+
+
+# Moves the worn cards of artifact_compared() into as many columns as the
+# screen's height needs, in order.
+static func _share_out(columns: HBoxContainer) -> void:
+	if not is_instance_valid(columns) or not columns.is_inside_tree():
+		return
+	var room := columns.get_viewport_rect().size.y - InfoPopup.MARGIN * 2.0
+	var column: VBoxContainer = columns.get_child(0)
+	var height := 0.0
+	for card: Control in column.get_children():
+		var tall := card.get_combined_minimum_size().y
+		if height > 0.0 and height + COMPARED_GAP + tall > room:
+			column = _compared_column()
+			columns.add_child(column)
+			height = 0.0
+		if card.get_parent() != column:
+			card.reparent(column, false)
+		height += tall if height == 0.0 else COMPARED_GAP + tall
+
+
+static func _compared_column() -> VBoxContainer:
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", COMPARED_GAP)
+	column.alignment = BoxContainer.ALIGNMENT_CENTER
+	return column
 
 
 ## A Blacksmith's war machine: what it does, and that it lasts one run.

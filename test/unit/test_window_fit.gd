@@ -8,10 +8,16 @@ const VICTORY := preload("res://ui/victory_screen.tscn")
 const HUD := preload("res://ui/hud.gd")
 ## The biggest set of misc artifacts that can be worn at once.
 const MISC := ["statue_of_legion", "cornucopia", "wizards_well", "bow_of_the_sharpshooter", "elixir_of_life"]
+## Tall misc cards: a Quarterfact of the four Orbs beside another Quarterfact and
+## more, which once crashed the game in a window (the worn cards' layout).
+const ORBS := "quarter:orb_of_driving_rain+orb_of_silt+orb_of_tempestuous_fire+orb_of_the_firmament"
+const TALL_MISC := ["head_of_legion", "mystic_orb_of_mana", "elixir_of_life",
+		"quarter:tome_of_air_magic+tome_of_earth_magic+tome_of_fire_magic+tome_of_water_magic"]
 
 
 func test_compared_artifacts_never_leave_the_screen() -> void:
-	for case: Array in [["badge_of_courage", MISC], ["power_of_the_dragon_father", ["armor_of_the_damned"]]]:
+	for case: Array in [["badge_of_courage", MISC], ["power_of_the_dragon_father", ["armor_of_the_damned"]],
+			[ORBS, TALL_MISC]]:
 		var holder: Control = add_child_autofree(Control.new())
 		var content := InfoCards.artifact_compared(case[0], case[1])
 		var popup := InfoPopup.open(holder, content)
