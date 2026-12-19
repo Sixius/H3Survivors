@@ -11,13 +11,24 @@ signal closed
 const STATISTICS := preload("res://ui/statistics.gd")
 const CREATURES_PATH := "res://data/creatures_h3.json"
 ## Pictures in each row of the Hero page.
-const HERO_COLUMNS := 6
+const HERO_COLUMNS := 5
 ## The Hero page's pictures' box.
 const HERO_ICON := Vector2(44, 44)
 ## Rows the Damage dealt table shows before it scrolls.
 const DAMAGE_ROWS := 8
 ## Rows it keeps at the least when the window would be taller than its room.
 const DAMAGE_ROWS_LEAST := 3
+## The most the window grows to, however long the run was: the rest scrolls.
+const WINDOW_HEIGHT_MOST := 560.0
+## The widest a name in the tables gets before it is cut with "...".
+const NAME_WIDTH := 160.0
+## The widest a value beside its heading in the results gets before it wraps.
+const VALUE_WIDTH := 180.0
+## Each picture's place on the Hero page; its words wrap within it.
+const HERO_CELL := 100.0
+## The least a tab is wide, so four stand over the tables without widening them.
+const TAB_WIDTH := 120.0
+const HERO_CAPTION_LINES := 3
 ## What the window leaves free of the height it has, above and below it together.
 const SCREEN_MARGIN := 48.0
 ## Bar colours in the damage table: the Hero's creatures, spells, the rest.
@@ -57,8 +68,8 @@ var _towns := HommButton.new("Towns")
 var back_button := HommButton.new("Back")
 
 
-# The results with the damage table beside them, the mine bonus, the resources
-# and the buttons.
+# The results with the tabs (damage, Hero, mine bonus) beside them, the
+# resources and the buttons.
 func _ready() -> void:
 	# Town Portal's ending, neither Victory nor Defeat.
 	if stats.get("retreat", false):
@@ -81,9 +92,6 @@ func _ready() -> void:
 	if damage != null:
 		top.add_child(damage)
 	window.add_content(top)
-	var mine_bonus := mine_bonus_table()
-	if mine_bonus != null:
-		window.add_content(mine_bonus)
 	_add_resources(window)
 	window.add_content(_button_row())
 	_link_buttons()
@@ -103,26 +111,32 @@ func _fit_pages(window: Control, top: Control, damage: Control) -> void:
 	for page: Control in pages:
 		for other: Control in pages:
 			other.visible = other == page
-		_fit_height(window, top, page)
+		_fit_height(window, top, page, damage.get_combined_minimum_size().y - page.get_combined_minimum_size().y)
 		most = most.max(page.get_combined_minimum_size())
 	for page: Control in pages:
 		page.visible = page == pages[0]
 		page.custom_minimum_size = most
 
 
-# Keeps the window within the screen (above the HUD's bar in a run): the damage
+# Keeps the window within the screen (above the HUD's bar in a run) and no
+# higher than WINDOW_HEIGHT_MOST: the damage
 # table gives up the height that is too much, in whole rows, and scrolls.
-func _fit_height(window: Control, top: Control, damage: Control) -> void:
+func _fit_height(window: Control, top: Control, damage: Control, above := 0.0) -> void:
 	var room := get_viewport_rect().size.y - SCREEN_MARGIN - (0.0 if review else float(UIKit.size("hud_bar_height")))
+	room = minf(room, WINDOW_HEIGHT_MOST)
 	var over := window.get_combined_minimum_size().y - room
 	if over <= 0.0:
 		return
 	var scroll: ScrollContainer = damage.find_child("Scroll", true, false)
-	# What the table may be: the top row's height less the excess.
-	var spare := damage.get_combined_minimum_size().y - (top.get_combined_minimum_size().y - over)
+	# What the table may be: the top row's height less the excess and what is above it (the tabs).
+	var spare := damage.get_combined_minimum_size().y + above - (top.get_combined_minimum_size().y - over)
 	var gap := UIKit.size("separation")
 	var row := gap * 4
 	var rows := maxi(floori((scroll.get_combined_minimum_size().y - spare + gap) / row), DAMAGE_ROWS_LEAST)
+	# Short enough already: something else makes the window this tall.
+	if scroll.vertical_scroll_mode == ScrollContainer.SCROLL_MODE_DISABLED \
+			and rows * row - gap >= scroll.get_combined_minimum_size().y:
+		return
 	scroll.custom_minimum_size.y = rows * row - gap
 	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_ALWAYS
 
@@ -179,7 +193,23 @@ func _add_row(table: GridContainer, heading: String, value: String) -> void:
 	table.add_child(title)
 	var number := Label.new()
 	number.text = value
+	_keep_width(number, VALUE_WIDTH, TextServer.AUTOWRAP_WORD_SMART)
 	table.add_child(number)
+
+
+# Keeps a label no wider than most: longer words wrap, or without wrap are cut
+# with "...", the whole of them in its tooltip.
+func _keep_width(label: Label, most: float, wrap := TextServer.AUTOWRAP_OFF) -> void:
+	var font := UIKit.theme().get_font("font", label.theme_type_variation if label.theme_type_variation != &"" else &"Label")
+	var font_size := UIKit.theme().get_font_size("font_size", label.theme_type_variation if label.theme_type_variation != &"" else &"Label")
+	if font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x <= most:
+		return
+	label.custom_minimum_size.x = most
+	label.autowrap_mode = wrap
+	if wrap == TextServer.AUTOWRAP_OFF:
+		label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		label.tooltip_text = label.text
+		label.mouse_filter = Control.MOUSE_FILTER_PASS
 
 
 # The Hero's small portrait in front of the name in the table's last row.
@@ -284,7 +314,7 @@ func _mark_goal(table: GridContainer, met: bool) -> void:
 	cell.add_child(value)
 
 
-## How the mines held added to the run's resources, two resources a line:
+## How the mines held added to the run's resources, a resource a line:
 ## "Ore  40 found + 20% from 2 mines = 48". Null when no mine was held.
 func mine_bonus_table() -> PanelContainer:
 	var held: Dictionary = stats.get("mines_held", {})
@@ -292,14 +322,12 @@ func mine_bonus_table() -> PanelContainer:
 		return null
 	var bonus: Dictionary = stats.get("mine_bonus", {})
 	var table := GridContainer.new()
-	table.columns = 4
+	table.columns = 2
 	table.add_theme_constant_override("h_separation", UIKit.size("separation") * 4)
 	var title := Label.new()
+	title.name = "Title"
 	title.text = UIText.t("Mine bonus")
 	title.theme_type_variation = &"HommHeading"
-	table.add_child(title)
-	for i in table.columns - 1:
-		table.add_child(Control.new())
 	for resource: String in held:
 		var row: Dictionary = held[resource]
 		var label := Label.new()
@@ -313,20 +341,28 @@ func mine_bonus_table() -> PanelContainer:
 				roundi(float(row["share"]) * 100.0), mines, "mine" if mines == 1 else "mines",
 				found + int(bonus.get(resource, 0))]
 		table.add_child(sum)
+	var scroll := ScrollContainer.new()
+	scroll.name = "Scroll"
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.add_child(table)
+	var column := VBoxContainer.new()
+	column.add_child(title)
+	column.add_child(scroll)
 	var panel := PanelContainer.new()
 	panel.theme_type_variation = &"HommPanel"
-	panel.add_child(table)
+	panel.add_child(column)
 	return panel
 
 
-## The Damage dealt and Damage taken tables, with a tab for each above them
-## when both have something to show (the "pages" meta lists them then). Null
+## The Damage dealt and Damage taken tables, the Hero's page and the mine bonus,
+## with a tab for each above them when more than one has something to show (the "pages" meta lists them then). Null
 ## when neither does.
 func damage_tabs() -> Control:
 	var pages: Array[Control] = []
 	var titles: Array[String] = []
 	for page: Array in [[damage_table(), UIText.t("Damage dealt")], [taken_table(), UIText.t("Damage taken")],
-			[hero_page(), UIText.t("Hero")]]:
+			[hero_page(), UIText.t("Hero")], [mine_bonus_table(), UIText.t("Mines")]]:
 		if page[0] != null:
 			pages.append(page[0])
 			titles.append(page[1])
@@ -342,6 +378,7 @@ func damage_tabs() -> Control:
 		var tab := HommButton.new(titles[i])
 		tab.name = "Tab%d" % i
 		tab.toggle_mode = true
+		tab.custom_minimum_size.x = TAB_WIDTH
 		tab.button_group = group
 		tab.focus_mode = Control.FOCUS_NONE
 		tab.set_pressed_no_signal(i == 0)
@@ -439,15 +476,13 @@ func _hero_section(column: VBoxContainer, heading: String, entries: Array) -> vo
 		var caption := Label.new()
 		caption.text = entry[1]
 		caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		caption.custom_minimum_size.x = HERO_CELL
+		caption.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		caption.max_lines_visible = HERO_CAPTION_LINES
+		caption.text_overrun_behavior = TextServer.OVERRUN_TRIM_WORD_ELLIPSIS
 		cell.add_child(caption)
 		InfoPopup.attach(cell, entry[2])
 		grid.add_child(cell)
-	# Every cell as wide as the widest, so the pictures stand evenly apart.
-	var widest := 0.0
-	for cell: Control in grid.get_children():
-		widest = maxf(widest, cell.get_combined_minimum_size().x)
-	for cell: Control in grid.get_children():
-		cell.custom_minimum_size.x = widest
 	column.add_child(grid)
 
 
@@ -624,6 +659,7 @@ func _taken_row(table: GridContainer, row_height: float, source: String, amount:
 	var name_label := Label.new()
 	name_label.text = shown if not shown.is_empty() else source_name(source)
 	name_label.theme_type_variation = &"HommHeading"
+	_keep_width(name_label, NAME_WIDTH)
 	table.add_child(name_label)
 	var card := source_card(source)
 	if card.is_valid():
@@ -689,6 +725,7 @@ func damage_table() -> PanelContainer:
 		var name_label := Label.new()
 		name_label.text = source_name(source)
 		name_label.theme_type_variation = &"HommHeading"
+		_keep_width(name_label, NAME_WIDTH)
 		table.add_child(name_label)
 		# A spell's or war machine's card while right-clicked.
 		var card := source_card(source)

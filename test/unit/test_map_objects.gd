@@ -338,6 +338,13 @@ func test_at_most_one_prison_in_a_run() -> void:
 		assert_eq(ids.count("prison"), 1, "seed %d" % run_seed)
 
 
+func test_the_dragon_utopia_takes_a_corner_in_every_run() -> void:
+	for run_seed in range(1, 31):
+		var ids := MapObjectManager.layout(map, run_seed, MapObjectManager.entries(), rules).map(
+				func(spot: Dictionary) -> String: return spot["entry"]["id"])
+		assert_eq(ids.count("dragon_utopia"), 1, "seed %d" % run_seed)
+
+
 func test_a_creature_bank_stands_towards_each_corner() -> void:
 	var start := map.cell_at(Vector2.ZERO)
 	for run_seed: int in [1, 2, 3, 4, 5, 6]:

@@ -352,10 +352,25 @@ static func _farthest(map: WorldMap, size: Array, clear: float, cells: Array[Vec
 	return best
 
 
+# Moves the kinds marked "always" that the shuffle left without a corner into
+# one, rolled by the seed, in the place of a kind that isn't.
+static func _ensure_always(kinds: Array, run_seed: int) -> void:
+	for index in range(4, kinds.size()):
+		if not kinds[index].get("always", false):
+			continue
+		var open := range(4).filter(func(corner: int) -> bool: return not kinds[corner].get("always", false))
+		if open.is_empty():
+			return
+		var corner: int = open[mini(int(_hashed([run_seed, "bank_always", kinds[index]["id"]]) * open.size()), open.size() - 1)]
+		var other: Dictionary = kinds[corner]
+		kinds[corner] = kinds[index]
+		kinds[index] = other
+
+
 # One creature bank towards each of the map's four corners, within cone degrees
 # of the corner's direction and the bank's own distance shares. Each corner takes
 # a different kind while there are kinds enough (shuffled by the seed); with
-# fewer, kinds repeat. A corner where the bank's distance finds no spot tries
+# fewer, kinds repeat. A kind marked "always" is sure of a corner. A corner where the bank's distance finds no spot tries
 # again at any distance up to the edge, and then takes the open tile of its
 # quarter of the map farthest from the other places.
 static func _corner_banks(map: WorldMap, run_seed: int, banks: Array, rules: Dictionary,
@@ -363,6 +378,7 @@ static func _corner_banks(map: WorldMap, run_seed: int, banks: Array, rules: Dic
 	var kinds := banks.duplicate()
 	kinds.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return _hashed([run_seed, "bank_kind", a["id"]]) < _hashed([run_seed, "bank_kind", b["id"]]))
+	_ensure_always(kinds, run_seed)
 	var start := map.cell_at(Vector2.ZERO)
 	var half := map.size / 2.0
 	var cone := deg_to_rad(float(corners["cone_degrees"]))

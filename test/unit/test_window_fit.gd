@@ -55,6 +55,50 @@ func test_the_damage_table_shows_whole_rows_and_leaves_a_margin() -> void:
 	assert_lte(scroll.custom_minimum_size.y, float(screen.DAMAGE_ROWS * gap * 4))
 
 
+func test_a_long_runs_victory_screen_keeps_its_size() -> void:
+	var damage := {}
+	var taken := {}
+	var held := {}
+	var gathered := {}
+	for raw: Dictionary in ContentFilter.all_creatures().slice(0, 40):
+		damage["creature/" + raw["id"]] = 900000.0
+		taken["creature/" + raw["id"]] = {"taken": 90000.0, "blocked": 90000.0, "prevented": 0.0, "hits": 4000}
+	for resource: String in TownRules.RESOURCES:
+		held[resource] = {"mines": 3, "share": 0.6, "found": 99999}
+		gathered[resource] = 999999
+	var spells := {}
+	for id: String in ["magic_arrow", "chain_lightning", "meteor_shower", "slow", "haste", "implosion", "shield"]:
+		spells[id] = 3
+	var screen: Control = VICTORY.instantiate()
+	screen.stats = {"days": 84, "level": 41, "creatures_defeated": 12473, "scrolls_read": 31, "won_over": 48, "raised": 1250,
+			"hero": "orrin", "secondary_hero": "rion", "difficulty": "Impossible+11", "grail": "kept",
+			"goal": {"name": "A goal with a rather long name", "met": true, "won": true, "gold": 12500, "mult": 1.25,
+					"progress": 2500, "count": 2500},
+			"damage": damage, "damage_taken": taken, "healed": {"spell/cure": 900.0}, "resources": gathered, "mines_held": held,
+			"end": {"primary_skills": {"attack": 20, "defense": 20, "spell_power": 20, "knowledge": 20}, "spells": spells,
+					"skills": {"necromancy": 3, "intelligence": 3}, "artifacts": [ORBS] + TALL_MISC}}
+	add_child_autofree(screen)
+	await wait_process_frames(3)
+	var window: Control = screen.find_children("*", "HommWindow", true, false)[0]
+	assert_lte(window.size.y, screen.WINDOW_HEIGHT_MOST)
+	assert_lte(window.size.x, screen.get_viewport_rect().size.x - UIKit.size("hud_panel_width"), "beside the HUD's panel")
+
+
+func test_the_most_resources_fit_the_bars_boxes() -> void:
+	assert_eq(ResourceDateBar.short_amount(9999), "9999")
+	assert_eq(ResourceDateBar.short_amount(999999), "999K")
+	var before := SaveData.resources().duplicate()
+	for style: ResourceDateBar.Style in [ResourceDateBar.Style.NARROW, ResourceDateBar.Style.WIDE]:
+		var bar: ResourceDateBar = add_child_autofree(ResourceDateBar.new(style))
+		bar._texts["gold"] = ["999999", "999K"]
+		bar._fit_text("gold")
+		assert_eq(bar.amounts["gold"].text, "999999", "in full in a Town")
+		bar._texts["gold"] = ["123456 (999999)", "123K (999K)"]
+		bar._fit_text("gold")
+		assert_eq(bar.amounts["gold"].text, "123K (999K)", "in thousands where it is too long")
+	assert_eq(SaveData.resources(), before)
+
+
 func test_morale_past_three_shows_one_symbol_and_the_number() -> void:
 	var hud: Control = autofree(HUD.new())
 	hud._show_morale_luck(hud._morale_icon, hud._morale_more, "morale_small", 3)

@@ -142,6 +142,18 @@ func test_month_bosses_are_scaled_by_ai_value_and_difficulty() -> void:
 			"a great neutral Dragon is cut no further than least")
 
 
+func test_the_first_boss_gives_less_of_a_great_worth() -> void:
+	var cap: Dictionary = rules["boss"]["xp_soft_cap"][0]
+	assert_eq(EnemyFactory.boss_experience(int(cap["from"]), 1), int(cap["from"]), "a small one gives all")
+	assert_eq(EnemyFactory.boss_experience(int(cap["from"]) + 1000, 1), int(cap["from"]) + roundi(1000 * float(cap["over"])))
+	assert_eq(EnemyFactory.boss_experience(5000, 2), 5000, "later Months give all")
+	var devil := _level7("devil")
+	var stats := EnemyFactory.create(devil, "boss")
+	var worth := int(stats["xp"])
+	EnemyFactory.scale_boss(stats, devil, 1, false)
+	assert_eq(stats["xp"], EnemyFactory.boss_experience(worth, 1))
+
+
 func test_bosses_and_mini_bosses_live_as_long_as_the_difficulty_says() -> void:
 	var life: Dictionary = rules["life"]
 	Settings.difficulty = "hard"

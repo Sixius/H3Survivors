@@ -443,6 +443,37 @@ func test_diplomacy_doubles_the_chance_for_the_heros_town_and_spares_strong_ones
 	assert_false(diplomacy.may_join(other, 2))
 
 
+func test_a_hovering_flyer_is_in_diplomacys_reach_from_further_off() -> void:
+	var diplomacy: Diplomacy = add_child_autofree(Diplomacy.new())
+	diplomacy.setup(hero, add_child_autofree(AllyManager.new()))
+	var griffin: Creature = add_child_autofree(CREATURE.instantiate())
+	griffin.launch(EnemyFactory.create(ContentFilter.creatures("castle").filter(
+			func(raw: Dictionary) -> bool: return raw["id"] == "griffin")[0]), hero, null)
+	var rules := CreatureBehavior.rules()
+	# Where one without room to land waits (Flyer).
+	var waits := griffin.radius + float(rules["hero_clearance"]) + float(rules["fly_height"]) + float(rules["landing_distance"])
+	for side: Vector2 in [Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
+		griffin.position = griffin.contact_spot(hero) + side * waits
+		griffin.set_airborne(true)
+		assert_true(diplomacy.in_reach(griffin, 36.0), "in the air, %s" % side)
+		griffin.set_airborne(false)
+		assert_false(diplomacy.in_reach(griffin, 36.0), "on the ground it must come nearer, %s" % side)
+
+
+func test_resistance_past_thirty_percent_counts_less_and_never_reaches_half() -> void:
+	hero.stats.add_modifier("a", "resist_chance", "flat", 0.3 - hero.stats.get_stat("resist_chance"))
+	assert_almost_eq(hero.stats.get_stat("resist_chance"), 0.3, 0.0001, "in full up to there")
+	var last := 0.3
+	var gain := 1.0
+	for i in 4:
+		hero.stats.add_modifier("b%d" % i, "resist_chance", "flat", 0.15)
+		var now := hero.stats.get_stat("resist_chance")
+		assert_between(now - last, 0.0001, gain - 0.0001, "each more gives less")
+		gain = now - last
+		last = now
+	assert_lt(last, 0.5)
+
+
 # Necromancy for the Hero, with an army.
 func _necromancy() -> Necromancy:
 	var allies: AllyManager = add_child_autofree(AllyManager.new())

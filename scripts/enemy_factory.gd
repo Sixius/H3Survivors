@@ -51,10 +51,12 @@ static func create(raw: Dictionary, elite := "") -> Dictionary:
 ## A Month's boss scaled by AI value (enemies.boss.by_value): its Hit Points
 ## times boss_ratio() and its blows times boss_ratio() ^ damage_power. Nothing
 ## without by_value.
+## Its Experience goes through boss_experience().
 ## On a difficulty enemies.life lists, its Hit Points come from life_hit_points()
 ## instead. Slow ones get more (slow_life_mult()). week: the Week it comes in
 ## (0: the Month's last, when bosses come).
 static func scale_boss(stats: Dictionary, raw: Dictionary, month: int, upgraded: bool, week := 0) -> void:
+	stats["xp"] = boss_experience(int(stats["xp"]), month)
 	var by: Dictionary = JsonFile.cached_field(BALANCE_PATH, "enemies")["boss"].get("by_value", {})
 	if by.is_empty():
 		return
@@ -64,6 +66,19 @@ static func scale_boss(stats: Dictionary, raw: Dictionary, month: int, upgraded:
 	stats["hit_points"] = (lives if lives > 0.0 else stats["hit_points"] * ratio) * slow_life_mult(raw)
 	stats["damage"] *= hits
 	stats["min_damage"] *= hits
+
+
+## The Experience a Month's boss gives, of what it is worth: past the Month's
+## enemies.boss.xp_soft_cap "from" only the share "over" counts, so an early
+## boss doesn't raise the Hero many levels at once. A Month past the list gives all.
+static func boss_experience(worth: int, month: int) -> int:
+	var caps: Array = JsonFile.cached_field(BALANCE_PATH, "enemies")["boss"].get("xp_soft_cap", [])
+	if month < 1 or month > caps.size():
+		return worth
+	var from := float(caps[month - 1]["from"])
+	if worth <= from:
+		return worth
+	return roundi(from + (worth - from) * float(caps[month - 1]["over"]))
 
 
 ## What a Month's boss's blows are multiplied by on the run's difficulty

@@ -80,6 +80,7 @@ func test_the_short_safety_after_a_blow_is_not_prevented_but_the_sanctuary_is() 
 
 
 func test_a_resisted_hit_is_prevented() -> void:
+	hero.stats._limits = {}
 	hero.stats.add_modifier("test_resist", "resist_chance", "flat", 2.0)
 	hero.take_damage(15.0, false, true, "shot/archer", null, false, 0.0)
 	assert_eq(HurtTally.taken["creature/archer"]["prevented_by"], {"skill_resistance": 15.0})

@@ -811,7 +811,7 @@ func _test_mines(run: Node2D, places: Node, clock: Node) -> void:
 	_check(stats["mines_captured"] == 1 and stats["mine_bonus"].get("ore", 0) == roundi(ore * 0.1)
 			and stats["resources"]["ore"] == ore + roundi(ore * 0.1), "a mine adds to the run's ore: " + str(stats["mine_bonus"]))
 	var held: Dictionary = stats["mines_held"].get("ore", {})
-	var sum: Label = run._end_screen.mine_bonus_table().get_child(0).get_child(5)
+	var sum: Label = run._end_screen.mine_bonus_table().find_child("Scroll", true, false).get_child(0).get_child(1)
 	_check(held.get("mines") == 1 and is_equal_approx(held.get("share", 0.0), 0.1) and held.get("found") == ore
 			and sum.text == "%d found + 10%% from 1 mine = %d" % [ore, ore + roundi(ore * 0.1)],
 			"the end screen shows how the mine bonus is worked out: " + sum.text)

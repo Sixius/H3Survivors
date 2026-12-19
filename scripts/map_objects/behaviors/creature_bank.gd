@@ -22,7 +22,8 @@ extends MapObjectBehavior
 ## (rules.bank.burst_guard, Creature.burst_share).
 
 ## Per place, in site.state: "level" (its entry in levels), "upgraded", "guards"
-## (the Creatures still standing), "guard" (the first of them) and "beaten".
+## (the Creatures still standing), "guard" (the first of them), "fought" (a guard
+## has been out since the bank last grew) and "beaten".
 
 ## Guard -> [its MapSite, its serial]. Guards are pooled creatures, which may
 ## leave without dying and come back as others, so each keeps one lasting died
@@ -72,7 +73,7 @@ static func guard_count(level: Dictionary, bank_rules: Dictionary, week := 1) ->
 ## of the bank's guard (upgraded or not), or one of each kind in its "stacks".
 ## The effect's own guard_scale goes before rules.bank's. HoMM3's counts are
 ## the floor and the make-up: all of them are raised alike until the guard is
-## worth least_worth() in AI value.
+## worth least_worth() in AI value, and at least least_start().
 static func guard_stacks(effect: Dictionary, level: Dictionary, upgraded: bool, bank_rules: Dictionary, week := 1) -> Array:
 	var rules := bank_rules
 	if effect.has("guard_scale"):
@@ -88,7 +89,8 @@ static func guard_stacks(effect: Dictionary, level: Dictionary, upgraded: bool, 
 		var raw := _creature(pair[0])
 		if not raw.is_empty():
 			worth += EnemyFactory.stack_cost(raw, int(pair[1]))
-	var least := least_worth(effect, (effect["levels"] as Array).find(level), bank_rules, week)
+	var bank_level := (effect["levels"] as Array).find(level)
+	var least := maxf(least_worth(effect, bank_level, bank_rules, week), least_start(bank_level, bank_rules, week))
 	if worth > 0.0 and least > worth:
 		for pair: Array in result:
 			pair[1] = maxi(ceili(int(pair[1]) * least / worth), int(pair[1]))
@@ -105,6 +107,16 @@ static func least_worth(effect: Dictionary, bank_level: int, bank_rules: Diction
 		return 0.0
 	waves *= 1.0 + float(bank_rules.get("least_waves_per_level", 0.0)) * maxi(bank_level, 0)
 	return waves * Spawner.wave_worth(week)
+
+
+## The least AI value any bank's guard is worth on this difficulty (its
+## by_difficulty entry's least_start, at the first bank level in Week 1): more
+## for each bank level above the first, by least_waves_per_level, and growing
+## each Week as the guards do. 0 for a difficulty without one.
+static func least_start(bank_level: int, bank_rules: Dictionary, week: int) -> float:
+	return float(bank_rules.get("least_start", 0.0)) \
+			* (1.0 + float(bank_rules.get("least_waves_per_level", 0.0)) * maxi(bank_level, 0)) \
+			* (1.0 + float(bank_rules.get("guard_growth_per_week", 0.0)) * maxi(week - 1, 0))
 
 
 ## The least share of every slowing a bank's guards shrug off (the Dragon
@@ -147,16 +159,34 @@ func update(site: MapSite, near: bool, _delta: float) -> void:
 	if not state.has("guard") and manager.hero != null \
 			and site.position.distance_to(manager.hero.position) <= float(_bank_rules()["show"]):
 		spawn_guard(site)
-	elif state.has("guard") and int(state.get("guard_week", Calendar.week)) < Calendar.week and _at_rest(site):
-		_grow_guards(site)
+	elif state.has("guard"):
+		_note_fight(site)
+		if int(state.get("guard_week", Calendar.week)) < Calendar.week and _at_rest(site):
+			_grow_guards(site)
 	if near:
 		manager.announce.call(effect["guarded_text"])
 		site.leave_first = true
 
 
-# Whether every guard still standing sleeps at its post. One that is out
-# fighting grows only once it is home again, never in front of the Hero.
+# Remembers that a guard has been out to fight, until the bank next grows.
+func _note_fight(site: MapSite) -> void:
+	if site.state.get("fought", false):
+		return
+	for guard: Variant in site.state.get("guards", []):
+		if _stands(guard):
+			var behavior := (guard as Creature).behavior as BankGuardBehavior
+			if behavior != null and behavior.awake:
+				site.state["fought"] = true
+				return
+
+
+# Whether the guards may grow: every one still standing sleeps at its post and,
+# once they have fought, the Hero has gone out of sight (rules.bank.show). A
+# lull in a fight, with the guards home for a moment, is no rest.
 func _at_rest(site: MapSite) -> bool:
+	if site.state.get("fought", false) and manager.hero != null and manager.hero.is_alive() \
+			and site.position.distance_to(manager.hero.position) <= float(_bank_rules()["show"]):
+		return false
 	for guard: Variant in site.state.get("guards", []):
 		if not _stands(guard):
 			continue
@@ -175,6 +205,7 @@ func _stands(guard: Variant) -> bool:
 # it had first appeared then: the new creatures join at full Hit Points.
 func _grow_guards(site: MapSite) -> void:
 	site.state["guard_week"] = Calendar.week
+	site.state["fought"] = false
 	var effect: Dictionary = site.entry["effect"]
 	var level: Dictionary = effect["levels"][site.state["level"]]
 	var stacks := guard_stacks(effect, level, site.state["upgraded"], _bank_rules(), Calendar.curve_week())
@@ -349,7 +380,8 @@ func _bank_rules() -> Dictionary:
 ## rules.bank as the difficulty makes it: its by_difficulty
 ## entry multiplies how fast guards grow each Week (growth), how far they wake
 ## and chase (reach: wake and leash) and how their blows grow with the stack
-## (damage: damage_per_guard). A difficulty not listed changes nothing.
+## (damage: damage_per_guard), and may set the least a guard is worth
+## (least_start). A difficulty not listed changes nothing.
 static func for_difficulty(bank_rules: Dictionary, difficulty: String) -> Dictionary:
 	var mults: Dictionary = bank_rules.get("by_difficulty", {}).get(difficulty, {})
 	if mults.is_empty():
@@ -359,6 +391,7 @@ static func for_difficulty(bank_rules: Dictionary, difficulty: String) -> Dictio
 	result["guard_growth_per_week"] = float(bank_rules.get("guard_growth_per_week", 0.0)) * growth
 	for field: String in ["wake", "leash"]:
 		result[field] = float(bank_rules[field]) * float(mults.get("reach", 1.0))
+	result["least_start"] = float(mults.get("least_start", 0.0))
 	result["damage_per_guard"] = float(bank_rules["damage_per_guard"]) * float(mults.get("damage", 1.0))
 	return result
 

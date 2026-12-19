@@ -8,7 +8,7 @@ const PAUSE_SOURCE := "debug_console"
 const SLOW_LOAD_MSEC := 4.0
 const SLOW_LOADS_KEPT := 40
 ## What unlock_all adds of each resource.
-const UNLOCK_ALL_AMOUNT := 99999
+const UNLOCK_ALL_AMOUNT := 999999
 
 var _commands: Dictionary[String, Callable] = {}
 ## How many of a command's last arguments may be left out, by name (absent: none).

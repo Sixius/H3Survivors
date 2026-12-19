@@ -2,7 +2,8 @@ class_name StatBlock
 extends RefCounted
 ## Derived stats: (base + flat modifiers) x (1 + percent modifiers), then limited.
 ## Percent values are fractions, so 0.2 is +20%. Primary skills are turned into
-## flat modifiers using the mapping in balance.json.
+## flat modifiers using the mapping in balance.json. A limit with soft_from gives
+## diminishing returns past it.
 
 signal changed
 
@@ -134,9 +135,7 @@ func get_stat(stat: String, filter: Dictionary = {}) -> float:
 				percent += modifier["value"]
 	flat += _best(by_school["flat"])
 	percent += _best(by_school["percent"])
-	var result := flat * (1.0 + percent)
-	var limit: Dictionary = _limits.get(stat, {})
-	result = clampf(result, limit.get("min", -INF), limit.get("max", INF))
+	var result := _limited(stat, flat * (1.0 + percent))
 	# A copy of the filter, so the caller changing theirs leaves the key alone.
 	_known[stat if filter.is_empty() else [stat, filter.duplicate()]] = result
 	return result
@@ -154,8 +153,17 @@ func get_stat_without(stat: String, source_id: String) -> float:
 			flat += modifier["value"]
 		else:
 			percent += modifier["value"]
+	return _limited(stat, flat * (1.0 + percent))
+
+
+# A value held within its stat's limits. With soft_from, what is past it counts
+# for less and less, so the value nears max but never reaches it.
+func _limited(stat: String, value: float) -> float:
 	var limit: Dictionary = _limits.get(stat, {})
-	return clampf(flat * (1.0 + percent), limit.get("min", -INF), limit.get("max", INF))
+	if limit.has("soft_from") and limit.has("max") and value > float(limit["soft_from"]):
+		var room := float(limit["max"]) - float(limit["soft_from"])
+		return float(limit["soft_from"]) + room * (1.0 - exp(-(value - float(limit["soft_from"])) / room))
+	return clampf(value, limit.get("min", -INF), limit.get("max", INF))
 
 
 ## The flat, unfiltered modifiers of a stat, as {source, value}, for telling

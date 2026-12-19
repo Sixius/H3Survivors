@@ -78,14 +78,15 @@
             "show": {"type": "number", "minimum": 0, "description": "Pixels from the bank at which its guard first appears at its post."},
             "by_difficulty": {
               "type": "object",
-              "description": "Difficulty id -> multipliers on the bank rules at that difficulty: growth on guard_growth_per_week, reach on wake and leash, damage on damage_per_guard. Each left out is 1; a difficulty left out changes nothing.",
+              "description": "Difficulty id -> multipliers on the bank rules at that difficulty: growth on guard_growth_per_week, reach on wake and leash, damage on damage_per_guard. Each left out is 1. least_start is the least AI value of any bank's guard at the first bank level in Week 1, raised by least_waves_per_level and the Weekly growth; none when left out; a difficulty left out changes nothing.",
               "additionalProperties": {
                 "type": "object",
                 "additionalProperties": false,
                 "properties": {
                   "growth": {"type": "number", "minimum": 0},
                   "reach": {"type": "number", "minimum": 0},
-                  "damage": {"type": "number", "minimum": 0}
+                  "damage": {"type": "number", "minimum": 0},
+                  "least_start": {"type": "number", "minimum": 0}
                 }
               }
             },
@@ -145,6 +146,7 @@
           "count": {"type": "integer", "minimum": 0, "description": "map: how many are laid (the most, with count_min)."},
           "count_min": {"type": "integer", "minimum": 0, "description": "map: with it, each run lays a number from count_min to count, rolled by the run's seed."},
           "difficulties": {"type": "array", "minItems": 1, "items": {"type": "string"}, "description": "The place appears only on these difficulties (ids in balance.json); on all when missing."},
+          "always": {"type": "boolean", "description": "A creature bank that is sure to take one of the map's four corners in every run it can appear in."},
           "per_run": {"type": "integer", "minimum": 1, "description": "drift: the most times it turns up in a run."},
           "gold_weight": {"$ref": "#/$defs/range", "description": "drift: weight in full while the Gold owned is below the first number, falling evenly to nothing at the second."},
           "distance": {"$ref": "#/$defs/range", "description": "map: between these shares of the way from the start to the edge."},

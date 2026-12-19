@@ -9,6 +9,8 @@ extends Node
 const BALANCE_PATH := "res://data/balance.json"
 ## How far the debug command looks, about a screen.
 const PARLEY_RADIUS := 800.0
+## How far a tall creature's contact spot may lie from the Hero's feet, for the search.
+const SPOT_ROOM := 80.0
 
 ## Creatures won over this run, for the end screen.
 var won_over := 0
@@ -74,13 +76,29 @@ func chance_for(creature: Creature) -> float:
 func _process(_delta: float) -> void:
 	if _hero == null or _rules.is_empty() or _hero.stats.get_stat("join_chance") <= 0.0:
 		return
-	for creature in SpatialGrid.overlap_circle(_hero.position, float(_rules["reach"])):
-		if _rolled.has(creature.serial):
+	var reach := float(_rules["reach"])
+	var widest := reach + _air_room() + _hero.body_middle() + SPOT_ROOM + SpatialGrid.max_radius()
+	for creature in SpatialGrid.in_radius(_hero.position, widest):
+		if _rolled.has(creature.serial) or not in_reach(creature, reach):
 			continue
 		_rolled[creature.serial] = true
 		if may_join(creature, level_limit(creature)) and _allies.guests().size() < int(_rules["max_at_once"]) \
 				and Rng.randf() < chance_for(creature):
 			join(creature)
+
+
+## Whether a creature has come up to the Hero: its edge within reach pixels,
+## body to body as its blows measure. A flyer in the air counts from where it
+## hovers waiting for room to land, which is further off.
+func in_reach(creature: Creature, reach: float) -> bool:
+	var room := reach + creature.radius + (_air_room() if creature.airborne else 0.0)
+	return creature.position.distance_squared_to(creature.contact_spot(_hero)) <= room * room
+
+
+# How much further off a flyer in the air hovers than one on the ground stands.
+func _air_room() -> float:
+	var rules := CreatureBehavior.rules()
+	return float(rules["fly_height"]) + float(rules["landing_distance"])
 
 
 ## The creature changes sides now. False if it can't.

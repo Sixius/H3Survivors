@@ -156,6 +156,44 @@ func test_a_guard_out_fighting_grows_only_once_home() -> void:
 	Calendar.week = week
 
 
+func test_a_guard_home_for_a_moment_in_a_fight_does_not_grow() -> void:
+	var week := Calendar.week
+	var show := float(manager.rules()["bank"]["show"])
+	var site := _bank(0, "dragon_utopia")
+	var bank: Variant = manager.behavior_of(site)
+	var guard: Creature = bank.spawn_guard(site)
+	var behavior := guard.behavior as BankGuardBehavior
+	var count := guard.stack_count()
+	hero.position = site.position + Vector2(100.0, 0.0)
+	guard._process(0.1)
+	bank.update(site, false, 0.1)
+	hero.position = site.position + Vector2(show - 50.0, 0.0)
+	for i in 100:
+		guard._process(0.1)
+	assert_true(behavior.at_post(guard) and not behavior.awake, "a lull: asleep at its post")
+	Calendar.week = week + 1
+	bank.update(site, false, 0.1)
+	assert_eq(guard.stack_count(), count, "the Hero still in sight")
+	hero.position = site.position + Vector2(show + 50.0, 0.0)
+	bank.update(site, false, 0.1)
+	assert_gt(guard.stack_count(), count, "once the Hero is gone")
+	Calendar.week = week
+
+
+func test_small_banks_start_higher_on_expert_and_impossible() -> void:
+	var cache: Dictionary = MapObjectManager.find("imp_cache")["effect"]
+	var worth := {}
+	for difficulty: String in ["hard", "expert", "impossible"]:
+		var bank_rules: Dictionary = BANK.for_difficulty(manager.rules()["bank"], difficulty)
+		worth[difficulty] = BANK.guard_stacks(cache, cache["levels"][0], false, bank_rules)[0][1] \
+				* EnemyFactory.stack_cost(_raw(cache["guard"]), 1)
+		if difficulty != "hard":
+			assert_gte(worth[difficulty], BANK.least_start(0, bank_rules, 1), difficulty)
+			assert_gt(BANK.least_start(3, bank_rules, 1), BANK.least_start(0, bank_rules, 1), "more at higher bank levels")
+	assert_gt(worth["expert"], worth["hard"])
+	assert_gt(worth["impossible"], worth["expert"])
+
+
 func test_the_guard_wakes_near_the_bank_and_goes_home_to_heal_past_the_leash() -> void:
 	var bank_rules: Dictionary = manager.rules()["bank"]
 	var site := _bank(0)

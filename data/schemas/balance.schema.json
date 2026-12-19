@@ -383,7 +383,7 @@
           "properties": {
             "own_town_factor": { "type": "number", "minimum": 0 },
             "max_at_once": { "type": "integer", "minimum": 0 },
-            "reach": { "type": "number", "minimum": 0 },
+            "reach": { "type": "number", "minimum": 0, "description": "Pixels between an enemy's edge and the Hero, body to body, at which it rolls to join; a flyer in the air rolls from fly_height and landing_distance further off." },
             "leave_seconds": { "type": "number", "minimum": 0 },
             "days": { "type": "integer", "minimum": 1, "description": "A creature won over stays this many Days, the one it joined on counting as the first." }
           }
@@ -870,6 +870,10 @@
               },
               "max": {
                 "type": "number"
+              },
+              "soft_from": {
+                "description": "Diminishing returns: past this, each bit more counts for less, so the stat nears max (which it needs, above this) but never reaches it.",
+                "type": "number"
               }
             }
           }
@@ -1333,6 +1337,7 @@
               "type": "number",
               "minimum": 0
             },
+            "xp_soft_cap": { "description": "For each Month from Month 1: a boss worth more Experience than from gives from, and the share over of the rest. A Month past the list gives all of it.", "type": "array", "items": { "type": "object", "additionalProperties": false, "required": ["from", "over"], "properties": { "from": { "type": "number", "minimum": 0 }, "over": { "type": "number", "minimum": 0, "maximum": 1 } } } },
             "by_value": {
               "description": "A Month's boss scaled by AI value: its Hit Points times a ratio and its blows times the ratio ^ damage_power. The ratio is the mean AI value of the Towns' level 7 creatures (upgraded ones once bosses come upgraded) times the difficulty's factor for the Month, over the boss creature's own AI value times its danger, within least and most. Left out, bosses are as HoMM3's creature times hp and damage.",
               "type": "object",

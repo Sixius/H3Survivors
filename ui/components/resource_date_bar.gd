@@ -32,6 +32,9 @@ const BOX_MARGINS := [0, 4, 6, 4]
 const ICON := Vector2(5, 1)
 const ICON_SIZE := Vector2(20, 18)
 const DATE_TEXT_LEFT := 6.0
+## What a long amount may take of the gap after the icon, and of the box's end.
+const ICON_GAP := 5.0
+const END_GAP := 2.0
 ## Moves the text down from the middle of its line; at 0 the game's small font
 ## is centred on the box between its bevels, as the icons are.
 const TEXT_DROP := 0.0
@@ -40,7 +43,7 @@ const TEXT_DROP := 0.0
 var amounts: Dictionary[String, Label] = {}
 ## In a run: returns what the run has gathered, {resource: amount}. Each box
 ## then shows that, with the Town purse (what is owned) after it in brackets,
-## "120 (5120)". Unset elsewhere: only what is owned.
+## "120 (5120)", in thousands where the box is too narrow. Unset elsewhere: only what is owned.
 var gathered: Callable
 var date_label := Label.new()
 ## The places over each resource, in the bar's order: right-click shows its card.
@@ -52,6 +55,10 @@ var _boxes: Array[Control] = []
 var _icons: Array[Control] = []
 var _date_box: Control
 var _shown := ""
+## Where each resource's amount is written.
+var _rooms: Dictionary[String, Rect2] = {}
+## Each resource's amounts, [in full, in thousands].
+var _texts: Dictionary[String, Array] = {}
 
 
 ## focusable gives each resource a place that can be picked, for keyboard and
@@ -100,7 +107,31 @@ func refresh() -> void:
 	_shown = shown
 	for resource: String in amounts:
 		var purse := str(int(owned.get(resource, 0)))
-		amounts[resource].text = "%d (%s)" % [int(run.get(resource, 0)), purse] if gathered.is_valid() else purse
+		var whole := "%d (%s)" % [int(run.get(resource, 0)), purse] if gathered.is_valid() else purse
+		_texts[resource] = [whole, "%s (%s)" % [short_amount(int(run.get(resource, 0))), short_amount(int(owned.get(resource, 0)))] \
+				if gathered.is_valid() else short_amount(int(owned.get(resource, 0)))]
+		_fit_text(resource)
+
+
+# Writes a resource's amounts in full, moving into the gap after the icon if
+# they need it, or in thousands where its box is still too narrow.
+func _fit_text(resource: String) -> void:
+	if not _texts.has(resource) or not _rooms.has(resource):
+		return
+	var label := amounts[resource]
+	var room := _rooms[resource]
+	# The theme's own: a label outside the tree doesn't know its font yet.
+	var width := theme.get_font("font", label.theme_type_variation).get_string_size(_texts[resource][0],
+			HORIZONTAL_ALIGNMENT_LEFT, -1, theme.get_font_size("font_size", label.theme_type_variation)).x
+	if width > room.size.x:
+		room = room.grow_individual(ICON_GAP, 0, END_GAP, 0)
+	label.text = _texts[resource][0] if width <= room.size.x else _texts[resource][1]
+	_place(label, room)
+
+
+## An amount in thousands from 10,000 up, rounded down: "999K". Smaller ones in full.
+static func short_amount(amount: int) -> String:
+	return "%dK" % (amount / 1000) if amount >= 10000 else str(amount)
 
 
 ## The date in a run, as the bar writes it.
@@ -127,7 +158,9 @@ func _lay_out() -> void:
 		else:
 			_icons[i].position = rect.position + ICON
 			_place(_boxes[i], rect)
-		_place(amounts[TownRules.RESOURCES[i]], Rect2(left + text_left, TEXT_DROP, width - text_left - BOX_MARGINS[2], HEIGHT))
+		_rooms[TownRules.RESOURCES[i]] = Rect2(left + text_left, TEXT_DROP, width - text_left - BOX_MARGINS[2], HEIGHT)
+		_place(amounts[TownRules.RESOURCES[i]], _rooms[TownRules.RESOURCES[i]])
+		_fit_text(TownRules.RESOURCES[i])
 		left += width
 	_place(_date_box, Rect2(left, 0, date_width, HEIGHT))
 	_place(date_label, Rect2(left + DATE_TEXT_LEFT, TEXT_DROP, date_width - 2.0 * DATE_TEXT_LEFT, HEIGHT))
