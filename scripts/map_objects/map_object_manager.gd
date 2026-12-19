@@ -270,7 +270,7 @@ func _on_week_started(week: int) -> void:
 ## its distance shares of the way to the edge, apart from the others. The fewest
 ## go first. None is left out: one that finds no spot that far from the others
 ## stands nearer to them, or elsewhere on the map (see _spot).
-## Creature banks go before all: one towards each corner (see _corner_banks).
+## Creature banks go before all, one of every kind (see _lay_banks).
 static func layout(map: WorldMap, run_seed: int, objects: Array, rules: Dictionary) -> Array[Dictionary]:
 	var wanted := objects.filter(func(entry: Dictionary) -> bool:
 		return entry["placement"] == "map" and int(entry.get("count", 0)) > 0)
@@ -286,7 +286,7 @@ static func layout(map: WorldMap, run_seed: int, objects: Array, rules: Dictiona
 			return entry["effect"]["type"] == "creature_bank")
 		if not banks.is_empty():
 			wanted = wanted.filter(func(entry: Dictionary) -> bool: return not entry in banks)
-			_corner_banks(map, run_seed, banks, rules, corners, cells, taken, result)
+			_lay_banks(map, run_seed, banks, rules, corners, cells, taken, result)
 	for entry: Dictionary in wanted:
 		var distance: Array = entry.get("distance", [0.0, 1.0])
 		var size: Array = entry.get("size", [1, 1])
@@ -352,67 +352,67 @@ static func _farthest(map: WorldMap, size: Array, clear: float, cells: Array[Vec
 	return best
 
 
-# Moves the kinds marked "always" that the shuffle left without a corner into
-# one, rolled by the seed, in the place of a kind that isn't.
-static func _ensure_always(kinds: Array, run_seed: int) -> void:
-	for index in range(4, kinds.size()):
-		if not kinds[index].get("always", false):
-			continue
-		var open := range(4).filter(func(corner: int) -> bool: return not kinds[corner].get("always", false))
-		if open.is_empty():
-			return
-		var corner: int = open[mini(int(_hashed([run_seed, "bank_always", kinds[index]["id"]]) * open.size()), open.size() - 1)]
-		var other: Dictionary = kinds[corner]
-		kinds[corner] = kinds[index]
-		kinds[index] = other
-
-
-# One creature bank towards each of the map's four corners, within cone degrees
-# of the corner's direction and the bank's own distance shares. Each corner takes
-# a different kind while there are kinds enough (shuffled by the seed); with
-# fewer, kinds repeat. A kind marked "always" is sure of a corner. A corner where the bank's distance finds no spot tries
-# again at any distance up to the edge, and then takes the open tile of its
-# quarter of the map farthest from the other places.
-static func _corner_banks(map: WorldMap, run_seed: int, banks: Array, rules: Dictionary,
+# Every kind of creature bank, once each: the four strongest (effect.least_waves)
+# one towards each of the map's four corners, which one where shuffled by the
+# seed; the rest round the middle, spread evenly over the directions between.
+# With fewer than four kinds, they repeat in the corners.
+static func _lay_banks(map: WorldMap, run_seed: int, banks: Array, rules: Dictionary,
 		corners: Dictionary, cells: Array[Vector2i], taken: Array[Rect2i], result: Array[Dictionary]) -> void:
 	var kinds := banks.duplicate()
 	kinds.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-		return _hashed([run_seed, "bank_kind", a["id"]]) < _hashed([run_seed, "bank_kind", b["id"]]))
-	_ensure_always(kinds, run_seed)
+		var first := float(a["effect"].get("least_waves", 0.0))
+		var second := float(b["effect"].get("least_waves", 0.0))
+		return first > second or (first == second and a["id"] < b["id"]))
+	var shuffle := func(a: Dictionary, b: Dictionary) -> bool:
+		return _hashed([run_seed, "bank_kind", a["id"]]) < _hashed([run_seed, "bank_kind", b["id"]])
+	var strong := kinds.slice(0, 4)
+	strong.sort_custom(shuffle)
+	for corner in 4:
+		_lay_bank(map, [run_seed, "bank_corner", corner], strong[corner % strong.size()],
+				PI / 4.0 + corner * PI / 2.0, PI / 4.0, rules, corners, cells, taken, result)
+	var easy := kinds.slice(4)
+	easy.sort_custom(shuffle)
+	for i in easy.size():
+		_lay_bank(map, [run_seed, "bank_middle", i], easy[i], i * TAU / easy.size(), PI / easy.size(),
+				rules, corners, cells, taken, result)
+
+
+# One creature bank in a direction, within cone degrees of it and the bank's own
+# distance shares. Where that finds no spot it tries again at any distance up to
+# the edge (fallback_distance), then takes the open tile within side (an angle to
+# either hand) farthest from the other places, and at last any such tile.
+static func _lay_bank(map: WorldMap, roll: Array, entry: Dictionary, direction: float, side: float, rules: Dictionary,
+		corners: Dictionary, cells: Array[Vector2i], taken: Array[Rect2i], result: Array[Dictionary]) -> void:
 	var start := map.cell_at(Vector2.ZERO)
 	var half := map.size / 2.0
-	var cone := deg_to_rad(float(corners["cone_degrees"]))
-	var fallback: Array = corners["fallback_distance"]
-	for corner in 4:
-		var entry: Dictionary = kinds[corner % kinds.size()]
-		var size: Array = entry.get("size", [1, 1])
-		var ranges: Array = [entry.get("distance", [0.0, 1.0]), fallback]
-		var placed := false
-		for distance: Array in ranges:
-			for attempt in int(rules["tries"]):
-				if placed:
-					break
-				var key := [run_seed, "bank_corner", corner, distance, attempt]
-				var angle := PI / 4.0 + corner * PI / 2.0 + (_hashed(key + ["angle"]) - 0.5) * cone
-				var far := lerpf(distance[0], distance[1], _hashed(key + ["far"])) * half
-				var cell := start + Vector2i((Vector2.from_angle(angle) * far).round())
-				if Vector2(cell - start).length() < rules["start_clear"] or not _fits(map, cell, size) \
-						or overlaps(cell, size, taken):
-					continue
-				if cells.any(func(other: Vector2i) -> bool: return Vector2(other - cell).length() < rules["spacing"]):
-					continue
-				cells.append(cell)
-				taken.append(footprint(cell, size))
-				result.append({"entry": entry, "position": map.middle_of(cell)})
-				placed = true
-		if not placed:
-			var towards := Vector2.from_angle(PI / 4.0 + corner * PI / 2.0)
-			var last := _farthest(map, size, rules["start_clear"], cells, taken, func(offset: Vector2) -> bool:
-				return absf(towards.angle_to(offset)) <= PI / 4.0)
-			if last != NO_CELL:
-				cells.append(last)
-				taken.append(footprint(last, size))
-				result.append({"entry": entry, "position": map.middle_of(last)})
+	var cone := minf(deg_to_rad(float(corners["cone_degrees"])), side * 2.0)
+	var size: Array = entry.get("size", [1, 1])
+	var found := NO_CELL
+	for distance: Array in [entry.get("distance", [0.0, 1.0]), corners["fallback_distance"]]:
+		for attempt in int(rules["tries"]):
+			var key := roll + [distance, attempt]
+			var angle := direction + (_hashed(key + ["angle"]) - 0.5) * cone
+			var far := lerpf(distance[0], distance[1], _hashed(key + ["far"])) * half
+			var cell := start + Vector2i((Vector2.from_angle(angle) * far).round())
+			if Vector2(cell - start).length() < rules["start_clear"] or not _fits(map, cell, size) \
+					or overlaps(cell, size, taken):
+				continue
+			if cells.any(func(other: Vector2i) -> bool: return Vector2(other - cell).length() < rules["spacing"]):
+				continue
+			found = cell
+			break
+		if found != NO_CELL:
+			break
+	if found == NO_CELL:
+		var towards := Vector2.from_angle(direction)
+		found = _farthest(map, size, rules["start_clear"], cells, taken, func(offset: Vector2) -> bool:
+			return absf(towards.angle_to(offset)) <= side)
+	if found == NO_CELL:
+		found = _farthest(map, size, rules["start_clear"], cells, taken, Callable())
+	if found != NO_CELL:
+		cells.append(found)
+		taken.append(footprint(found, size))
+		result.append({"entry": entry, "position": map.middle_of(found)})
 
 
 ## The tiles a place of size (wide, high) standing on cell covers: its foot is

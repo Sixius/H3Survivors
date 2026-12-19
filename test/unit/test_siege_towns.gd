@@ -133,6 +133,35 @@ func test_the_garrison_follows_the_difficultys_week_pace_and_heads() -> void:
 	Settings.difficulty = difficulty
 
 
+func test_harder_difficulties_hold_the_keep_with_higher_creatures_from_the_start() -> void:
+	var week := Calendar.week
+	var difficulty := Settings.difficulty
+	Calendar.week = 1
+	for town in SiegeRules.towns():
+		var garrison: SiegeGarrison = autofree(SiegeGarrison.new())
+		garrison.rules = SiegeRules.read(town)["garrison"]
+		garrison.towns_share = 0.0
+		garrison._town = town
+		garrison._posts = [Vector2.ZERO]
+		var levels: Array[int] = []
+		garrison.spawn = func(creature: Dictionary, _at: Vector2) -> Creature:
+			levels.append(int(creature["level"]))
+			return null
+		var before := 0
+		for id: String in ["normal", "hard", "expert", "impossible"]:
+			Settings.difficulty = id
+			var top := garrison.top_level()
+			assert_gt(top, before, "%s: %s fields higher creatures" % [town, id])
+			before = top
+			levels.clear()
+			garrison.wake()
+			for level in range(1, top + 1):
+				assert_has(levels, level, "%s on %s: level %d stands in the keep" % [town, id, level])
+			assert_eq(levels.max(), top, "%s on %s: none above" % [town, id])
+	Calendar.week = week
+	Settings.difficulty = difficulty
+
+
 func test_medium_creatures_come_sooner_on_harder_difficulties() -> void:
 	var difficulty := Settings.difficulty
 	var garrison: SiegeGarrison = autofree(SiegeGarrison.new())

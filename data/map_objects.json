@@ -2,7 +2,7 @@
   "_meta": {
     "sources": "Names: OBJNAMES.TXT, MINENAME.TXT. Creature banks' levels, chances, guards, upgrade chances, gold, artifacts and reward creatures: CRBANKS.TXT. Object settings (the Windmill, the Morale and Luck places' points, the Hill Fort's rarity, the Wagon's odds, the Water Wheel's 500 Gold, the Witch Hut, the Campfire, the primary skill places' gains, the Trading Post's and Freelancer's Guild's rates and the Black Market's stock and price, from VCMI's market formulas), sounds and colours: VCMI's config (a development reference); art: the game's objects.txt. Gold is written as HoMM3 numbers and scaled by balance.json's gold_rewards.",
     "homm3": "the Trading Post's rate (effectiveness 0.3, as five Marketplaces); the creatures' prices at the Freelancer's Guild (creature_costs.json) and their counts (a Week's growth); the Black Market's 3 Treasure, 3 Minor and 1 Major artifact, restocked each Month (and 2 Relics of this game's). The Temple, Fountains, Oasis, Faerie Ring, Swan Pond and Rally Flag's Morale and Luck points (the Temple's +2 on Day 7, the Fountain of Fortune's -1, +1, +2 or +3, the Swan Pond's +2); the banks' figures (but at most 2 reward creatures: Angels 1/2/2/2, Wyverns 1/1/2/2, this game's); the primary skill places' gains and the Schools' 1000 Gold; the Wagon's odds; the Water Wheel's 500 Gold; the Campfire's 4-6 and 100 Gold each; the Witch Hut's one skill at Basic.",
-    "design": "The place rules of 2026-11-29; one bank towards each corner; every place laid, none dropped for room; the Prison (one a run, jingle odds 60/30/10); 8 Obelisks always; the Learning Stone pulling all Experience; the banks' design (one guard stack, leashed, guests until the Week ends, drawn at scale 1.2; the Utopia's guard_scale 5, tight_leash 380 px held 3 s after a hurt); ships off (count 0); the Hill Fort's upgrades for 7 Days, ready again 3-6 Weeks later; the Sanctuary, Magic Well and Stables for 3 Days, 1-3 a run, the Sanctuary's warning; the Gold Mine's ambush of 4-6 Troglodytes; the Seer's dig quest (3 a run, the treasure in the hole, gold 2000-6000, two resources, piles 3-5, amounts 2-7, purse_bottom 4, the minimap outline off by default); Scholars every 2 Weeks raising a known spell, staying until used, and day_one_research; one each of the Witch Hut, University, Idol of Fortune, Mystical Garden, Campfire, Skeleton and Warrior's Tomb; the Idol refilling each Week; touching a place visits it; the Market of Wishes (Ultimate unlock market; art AVXmktt0.def) and its wishes: the Cartographer, Pandora's Box (a horde for the rest of the run, as many enemies as the game can hold; each Day after counting more in the score), Black Market (with 2 Relics), Forest of Knowledge (10 levels, free), Trading Post, Freelancer's Guild (restocked each Week) and Weaponsmith (a second slot for each war machine, always sold; a Blacksmith still sells the first), only wished for (count 0); each wish once a run; the Shrines of Magic, one of each, around the Hero; a new Market of Wishes elsewhere a Week after a wish; the Black Market at 2 times an artifact's cost; the Freelancer's Guild selling creatures of other Towns, 3 kinds rolled once, the tiers rising with the Weeks; the Cartographer showing the puzzle map too, free; the War Machine Factory opening the Blacksmith; the Temple, Fountain of Youth, Oasis, Faerie Ring, Swan Pond, Fountain of Fortune and Rally Flag (one each, ready again 1-4 Weeks after a visit; the Fountain of Youth, Oasis and Rally Flag healing 1 HP a second for 10 seconds, the Swan Pond slowing); plain window text during a run; the Hero's touch box less its top 20% (hero_top_cut); creature banks' least_waves (about 5 of the Week's waves for the smallest banks, the Imp Cache and Crypt, to about 30 for the Dragon Utopia; HoMM3's guards stay the floor and the make-up).",
+    "design": "The place rules of 2026-11-29; a bank towards each corner, every kind of bank on every map with the easier ones towards the middle; every place laid, none dropped for room; the Prison (one a run, jingle odds 60/30/10); 8 Obelisks always; the Learning Stone pulling all Experience; the banks' design (one guard stack, leashed, guests until the Week ends, drawn at scale 1.2; the Utopia's guard_scale 5, tight_leash 380 px held 3 s after a hurt); ships off (count 0); the Hill Fort's upgrades for 7 Days, ready again 3-6 Weeks later; the Sanctuary, Magic Well and Stables for 3 Days, 1-3 a run, the Sanctuary's warning; the Gold Mine's ambush of 4-6 Troglodytes; the Seer's dig quest (3 a run, the treasure in the hole, gold 2000-6000, two resources, piles 3-5, amounts 2-7, purse_bottom 4, the minimap outline off by default); Scholars every 2 Weeks raising a known spell, staying until used, and day_one_research; one each of the Witch Hut, University, Idol of Fortune, Mystical Garden, Campfire, Skeleton and Warrior's Tomb; the Idol refilling each Week; touching a place visits it; the Market of Wishes (Ultimate unlock market; art AVXmktt0.def) and its wishes: the Cartographer, Pandora's Box (a horde for the rest of the run, as many enemies as the game can hold; each Day after counting more in the score), Black Market (with 2 Relics), Forest of Knowledge (10 levels, free), Trading Post, Freelancer's Guild (restocked each Week) and Weaponsmith (a second slot for each war machine, always sold; a Blacksmith still sells the first), only wished for (count 0); each wish once a run; the Shrines of Magic, one of each, around the Hero; a new Market of Wishes elsewhere a Week after a wish; the Black Market at 2 times an artifact's cost; the Freelancer's Guild selling creatures of other Towns, 3 kinds rolled once, the tiers rising with the Weeks; the Cartographer showing the puzzle map too, free; the War Machine Factory opening the Blacksmith; the Temple, Fountain of Youth, Oasis, Faerie Ring, Swan Pond, Fountain of Fortune and Rally Flag (one each, ready again 1-4 Weeks after a visit; the Fountain of Youth, Oasis and Rally Flag healing 1 HP a second for 10 seconds, the Swan Pond slowing); plain window text during a run; the Hero's touch box less its top 20% (hero_top_cut); creature banks' least_waves (about 5 of the Week's waves for the smallest banks, the Imp Cache and Crypt, to about 30 for the Dragon Utopia; HoMM3's guards stay the floor and the make-up).",
     "made_up": "Every other number: the other banks' least_waves between those ends, by their HoMM3 guards' worth, and rules.bank.least_waves_per_level; the red Obelisk's chance; the Morale and Luck places' 3 Days and the Swan Pond's slow; Pandora's Box's score_mult 3, the Freelancer's Guild's offers, top_tier_by_week and tiers_below, the rules, counts, distances, weights, reaches, capture times, the mines' counts and run bonus, the Windmill's amounts, the banks' guard growth, least_start, damage and burst guard, the dig distances, the fourth shrine. rules.leave_margin (16 px).",
     "history": "Why a number is what it is: git log of this file."
   },
@@ -116,7 +116,7 @@
       "art": "ui/map_object/griffin_conservatory",
       "placement": "map",
       "count": 1,
-      "distance": [0.3, 0.8],
+      "distance": [0.45, 0.9],
       "size": [3, 2],
       "sound": "sfx/creature_bank_visit", "ambient": "sfx/ambient/grif",
       "effect": {
@@ -218,10 +218,7 @@
       "art": "ui/map_object/dwarven_treasury",
       "placement": "map",
       "count": 1,
-      "distance": [
-        0.35,
-        0.7
-      ],
+      "distance": [0.2, 0.5],
       "size": [
         3,
         2
@@ -277,10 +274,7 @@
       "art": "ui/map_object/dragon_fly_hive",
       "placement": "map",
       "count": 1,
-      "distance": [
-        0.3,
-        0.8
-      ],
+      "distance": [0.2, 0.5],
       "size": [
         4,
         2
@@ -326,10 +320,7 @@
       "art": "ui/map_object/imp_cache",
       "placement": "map",
       "count": 1,
-      "distance": [
-        0.35,
-        0.7
-      ],
+      "distance": [0.2, 0.5],
       "size": [
         3,
         2
@@ -504,7 +495,7 @@
       "terrain_art": {"snow": "ui/map_object/crypt_snow", "sand": "ui/map_object/crypt_sand"},
       "placement": "map",
       "count": 1,
-      "distance": [0.3, 0.7],
+      "distance": [0.2, 0.5],
       "size": [3, 2],
       "sound": "sfx/crypt", "ambient": "sfx/ambient/dead",
       "effect": {
@@ -573,7 +564,6 @@
       "difficulties": ["impossible"],
       "placement": "map",
       "count": 1,
-      "always": true,
       "distance": [0.7, 1.0],
       "size": [5, 3],
       "sound": "sfx/dragon_utopia", "ambient": "sfx/ambient/drag",

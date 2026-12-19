@@ -203,11 +203,14 @@ func paced_week() -> int:
 
 
 ## The highest creature level the garrison fields in the run's Week, by the
-## paced Week, the Towns unlocked and level_by_difficulty.
+## paced Week, the Towns unlocked and level_by_difficulty, and never below the
+## difficulty's own least (top_level_least), which counts from the first Day.
 func top_level() -> int:
 	var levels: Array = rules["level_by_week"]
 	var extra := int(rules.get("level_by_difficulty", {}).get(Settings.difficulty, 0))
-	return mini(int(levels[clampi(paced_week(), 1, levels.size()) - 1]) + roundi(_by_towns("level")) + extra, 7)
+	var least := int(rules.get("top_level_least", {}).get(Settings.difficulty, 0))
+	var paced := int(levels[clampi(paced_week(), 1, levels.size()) - 1]) + roundi(_by_towns("level")) + extra
+	return mini(maxi(paced, least), 7)
 
 
 # by_towns' value for key, scaled by how many Towns are unlocked.
@@ -234,7 +237,9 @@ func tower_points() -> Array[Vector2]:
 	return points
 
 
-## Fills the garrison to full size at its posts and starts the trickle.
+## Fills the garrison to full size at its posts and starts the trickle. One of
+## each level it may field comes first, the highest before the rest, so the draw
+## can't leave the high ones out.
 func wake() -> void:
 	if _fallen or spawn.is_null() or _posts.is_empty():
 		return
@@ -245,8 +250,11 @@ func wake() -> void:
 	for i in _towers.size():
 		_towers[i]["next"] = GameClock.now() + interval * (i + 1) / _towers.size()
 	_prune()
+	var top := top_level()
 	for i in full_size() - _members.size():
-		_add(null)
+		if _add(null, maxi(top - i, 0)) == null and i < top:
+			# No such level in this Town's roster: any other instead.
+			_add(null)
 
 
 ## Takes every defender off the field without a death (console).

@@ -69,7 +69,7 @@ func test_no_place_is_left_out_on_any_map() -> void:
 		assert_eq(ids.count("obelisk"), 8, "seed %d" % run_seed)
 		var banks := spots.filter(func(spot: Dictionary) -> bool:
 			return spot["entry"]["effect"]["type"] == "creature_bank").size()
-		assert_eq(banks, 4, "seed %d: a bank towards each corner" % run_seed)
+		assert_eq(banks, _bank_kinds().size(), "seed %d: one bank of every kind" % run_seed)
 		assert_eq(spots.size() - banks, wanted, "seed %d" % run_seed)
 		# However near they stand, none is laid over another's ground.
 		var grounds: Array[Rect2i] = []
@@ -349,18 +349,40 @@ func test_a_creature_bank_stands_towards_each_corner() -> void:
 	var start := map.cell_at(Vector2.ZERO)
 	for run_seed: int in [1, 2, 3, 4, 5, 6]:
 		var spots := MapObjectManager.layout(map, run_seed, MapObjectManager.entries(), rules)
+		var strongest := _bank_kinds()
+		strongest.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+			return a["effect"]["least_waves"] > b["effect"]["least_waves"])
+		strongest = strongest.slice(0, 4)
 		var corners := {}
-		var kinds := {}
 		for spot: Dictionary in spots:
-			if spot["entry"]["effect"]["type"] != "creature_bank":
+			if not spot["entry"] in strongest:
 				continue
 			var offset := Vector2(map.cell_at(spot["position"]) - start)
 			corners[Vector2i(signi(roundi(offset.x)), signi(roundi(offset.y)))] = true
-			kinds[spot["entry"]["id"]] = true
-		assert_eq(corners.size(), 4, "seed %d: one in each corner" % run_seed)
-		var all_kinds := MapObjectManager.entries().filter(func(entry: Dictionary) -> bool:
-			return entry["effect"]["type"] == "creature_bank" and entry["placement"] == "map")
-		assert_eq(kinds.size(), mini(all_kinds.size(), 4), "seed %d: a different kind in each while there are enough" % run_seed)
+		assert_eq(corners.size(), 4, "seed %d: a strong one in each corner" % run_seed)
+
+
+func test_every_kind_of_bank_is_on_every_map_the_easy_ones_nearer() -> void:
+	var start := map.cell_at(Vector2.ZERO)
+	var far := {}
+	for run_seed in range(1, 31):
+		var spots := MapObjectManager.layout(map, run_seed, MapObjectManager.entries(), rules).filter(
+				func(spot: Dictionary) -> bool: return spot["entry"]["effect"]["type"] == "creature_bank")
+		var ids := spots.map(func(spot: Dictionary) -> String: return spot["entry"]["id"])
+		for kind: Dictionary in _bank_kinds():
+			assert_eq(ids.count(kind["id"]), 1, "seed %d: %s" % [run_seed, kind["id"]])
+		for spot: Dictionary in spots:
+			var id: String = spot["entry"]["id"]
+			far[id] = far.get(id, 0.0) + Vector2(map.cell_at(spot["position"]) - start).length() / 30.0
+	for easy: String in ["crypt", "imp_cache", "dwarven_treasury", "dragon_fly_hive"]:
+		for strong: String in ["cyclops_stockpile", "naga_bank", "griffin_conservatory", "dragon_utopia"]:
+			assert_lt(far[easy], far[strong], "%s nearer the middle than %s" % [easy, strong])
+
+
+# The kinds of creature bank that are laid.
+func _bank_kinds() -> Array:
+	return MapObjectManager.entries().filter(func(entry: Dictionary) -> bool:
+		return entry["effect"]["type"] == "creature_bank" and entry["placement"] == "map" and int(entry.get("count", 0)) > 0)
 
 
 func test_the_prison_jingles_come_sixty_thirty_ten() -> void:

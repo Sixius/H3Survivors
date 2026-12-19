@@ -27,12 +27,12 @@
         "closer": {"type": "array", "items": {"type": "number", "minimum": 0, "maximum": 1}, "description": "Shares of spacing a place may stand at when it found no spot at the full spacing, tried in turn; after the last, it takes the open tile of its ring farthest from the other places, or failing that such a tile anywhere on the map. No place is left out."},
         "bank_corners": {
           "type": "object",
-          "description": "Creature banks stand one towards each corner of the map, a different kind in each while there are kinds enough; their count only says they may appear. Left out, banks are laid as other places.",
+          "description": "One creature bank of every kind is laid: the four strongest (effect.least_waves) towards the corners of the map, the others round the middle, evenly spread. Their count only says they may appear. Left out, banks are laid as other places.",
           "required": ["cone_degrees", "fallback_distance"],
           "additionalProperties": false,
           "properties": {
-            "cone_degrees": {"type": "number", "minimum": 0, "maximum": 90, "description": "How wide round a corner's direction a bank may stand."},
-            "fallback_distance": {"$ref": "#/$defs/range", "description": "Distance shares tried when a bank's own distance finds no spot in its corner."}
+            "cone_degrees": {"type": "number", "minimum": 0, "maximum": 90, "description": "How wide round its direction a bank may stand."},
+            "fallback_distance": {"$ref": "#/$defs/range", "description": "Distance shares tried when a bank's own distance finds no spot in its direction."}
           }
         },
         "visited_tint": {"$ref": "#/$defs/color"},
@@ -146,7 +146,6 @@
           "count": {"type": "integer", "minimum": 0, "description": "map: how many are laid (the most, with count_min)."},
           "count_min": {"type": "integer", "minimum": 0, "description": "map: with it, each run lays a number from count_min to count, rolled by the run's seed."},
           "difficulties": {"type": "array", "minItems": 1, "items": {"type": "string"}, "description": "The place appears only on these difficulties (ids in balance.json); on all when missing."},
-          "always": {"type": "boolean", "description": "A creature bank that is sure to take one of the map's four corners in every run it can appear in."},
           "per_run": {"type": "integer", "minimum": 1, "description": "drift: the most times it turns up in a run."},
           "gold_weight": {"$ref": "#/$defs/range", "description": "drift: weight in full while the Gold owned is below the first number, falling evenly to nothing at the second."},
           "distance": {"$ref": "#/$defs/range", "description": "map: between these shares of the way from the start to the edge."},
