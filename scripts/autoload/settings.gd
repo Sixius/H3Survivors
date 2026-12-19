@@ -97,6 +97,14 @@ var check_updates: bool = false:
 			check_updates = value
 			changed.emit()
 
+## Options marked `debug_only` in data/options.json are in the Options window.
+## Off (the default): they are left out, and what they were set to still holds.
+var debug_options: bool = false:
+	set(value):
+		if value != debug_options:
+			debug_options = value
+			changed.emit()
+
 ## The player has answered the main menu's question about update checks.
 var check_updates_asked: bool = false:
 	set(value):

@@ -70,6 +70,16 @@ class SameFilesAsTheGame(unittest.TestCase):
         self.assertEqual(len(names), len(editors.TOOLS), "two tabs share a name")
         self.assertTrue(all(tool.group for tool in editors.TOOLS), "every tab is in a group")
 
+    def test_every_tab_can_load_its_data(self):
+        """A tab reads the game's scripts and data as they are now. Assets is left
+        out: it reads the whole install, and has tests of its own."""
+        import json
+        import main_editor as editors
+        for tool in editors.TOOLS:
+            if tool.state and tool.name != "assets" and not tool.problem():
+                with self.subTest(tool.name):
+                    json.dumps(tool.state())
+
     def test_the_play_record_is_where_the_game_writes_it(self):
         import assets_page
         project = (REPO / "project.godot").read_text(encoding="utf-8")
@@ -315,6 +325,91 @@ class OptionsTab(unittest.TestCase):
         self.assertIn("pause_on_focus_loss is on no tab", " ".join(options_page.problems(moved)))
         moved["settings"]["pause_on_focus_loss"]["state"] = "deleted"
         self.assertEqual(options_page.problems(moved), [])
+        moved["settings"]["rivers"]["debug_only"] = True
+        self.assertEqual(options_page.problems(moved), [])
+        moved["settings"]["debug_options"]["debug_only"] = True
+        self.assertIn("Debug can't be shown only with Debug on", " ".join(options_page.problems(moved)))
+
+
+class AbilitiesTab(unittest.TestCase):
+    """Both versions of the creatures' abilities (tools/abilities_page.py)."""
+
+    def test_the_files_abilities_pass(self):
+        import abilities_page
+        self.assertEqual(abilities_page.problems(abilities_page.read(abilities_page.DATA)), [])
+
+    def test_mistakes_are_refused_on_both_sides(self):
+        import abilities_page
+        for side, owners in abilities_page.SIDES.items():
+            data = abilities_page.read(abilities_page.DATA)
+            data[owners]["pikeman"] = ["no_such_ability"]
+            data[owners]["no_such_creature"] = []
+            data[side]["curse"]["kind"] = "resistance"
+            data[side]["curse"].pop("chance")
+            data[side]["jousting"]["immune"] = ["no_such_creature"]
+            self.assertEqual(len(abilities_page.problems(data)), 4, side)
+
+    def test_the_page_fills_texts_with_the_games_words(self):
+        import re
+        game = (REPO / "scripts" / "ability_text.gd").read_text(encoding="utf-8")
+        page = (REPO / "tools" / "editor_common" / "ability_text.js").read_text(encoding="utf-8")
+        targets = re.findall(r'^\t("\w+": ".+"),$', game, re.M)
+        self.assertEqual(len(targets), 3)
+        for target in targets:
+            self.assertIn(target, page)
+
+
+class Server(unittest.TestCase):
+    """The editors' server (tools/page_server.py)."""
+
+    def test_pictures_are_kept_and_a_broken_tab_says_why(self):
+        import contextlib
+        import http.client
+        import io
+        import sys
+        import threading
+        import page_server
+
+        def broken() -> dict:
+            sys.exit("the file is gone")
+
+        servers = []
+        real = page_server.ThreadingHTTPServer
+
+        def made(*args):
+            servers.append(real(("127.0.0.1", 0), args[1]))
+            return servers[-1]
+
+        page_server.ThreadingHTTPServer = made
+        tool = page_server.Tool("odd", "Odd", lambda: "", broken, lambda body: [], lambda path: (b"picture", "image/png"))
+        try:
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                thread = threading.Thread(target=page_server.serve, args=([tool], 0, False), daemon=True)
+                thread.start()
+                while not servers:
+                    thread.join(0.01)
+                line = http.client.HTTPConnection("127.0.0.1", servers[0].server_address[1], timeout=10)
+
+                def ask(method: str, path: str, headers: dict) -> tuple:
+                    line.request(method, path, b"{}" if method == "POST" else None, headers)
+                    answer = line.getresponse()
+                    return answer.status, answer.read(), answer.getheader("ETag")
+
+                code, body, tag = ask("GET", "/odd/a.png", {})
+                self.assertEqual((code, body), (200, b"picture"))
+                self.assertEqual(ask("GET", "/odd/a.png", {"If-None-Match": tag})[:2], (304, b""))
+                code, body, _ = ask("GET", "/odd/data", {})
+                self.assertEqual(code, 500)
+                self.assertIn(b"the file is gone", body)
+                self.assertEqual(ask("POST", "/odd/save", {})[0], 403)
+                self.assertEqual(ask("POST", "/odd/save", {"X-Tool": "odd"})[:2], (200, b'{"errors": []}'))
+                line.close()
+                servers[0].shutdown()
+                thread.join(10)
+        finally:
+            page_server.ThreadingHTTPServer = real
+            for server in servers:
+                server.server_close()
 
 
 class HeroesTab(unittest.TestCase):

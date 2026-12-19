@@ -207,8 +207,9 @@ def usage() -> tuple:
             consts = {m.group(1): m.group(2) for m in map(STRING_CONST.match, lines) if m}
             if file.suffix == ".gd":
                 _read_functions(lines, functions)
+            script = file.relative_to(REPO).as_posix()
             for number, line in enumerate(lines, 1):
-                where = f"{file.relative_to(REPO).as_posix()}:{number}"
+                where = f"{script}:{number}"
                 for literal in LITERAL.finditer(line):
                     text = literal.group(1)
                     add(text, where)
@@ -1016,6 +1017,13 @@ def _read(index: int, name: str) -> bytes:
     return _sources[index].read(name)
 
 
+@lru_cache(maxsize=4000)
+def _decoded(path: str):
+    """raw() for a picture drawn from a DEF or PCX, kept: the list asks for the same
+    ones each time it is drawn. A rescan forgets them."""
+    return raw(path)
+
+
 def raw(path: str):
     """raw/<source>/<name>/info, .../thumb.png, .../strip/<group>.png (the
     group's frames side by side), .../<group>/<frame>.png, or raw/<source>/<name>
@@ -1082,10 +1090,12 @@ def file(path: str):
         return terminology.file(path)
     if path == "rescan":
         catalog(rescan=True)
+        _decoded.cache_clear()
         return b"{}", "application/json"
     if path.startswith("raw/"):
+        picture = path.endswith(".png") or path.lower().endswith(".pcx")
         try:
-            return raw(path[4:])
+            return (_decoded if picture else raw)(path[4:])
         except (*importer.ASSET_ERRORS, struct.error, ValueError, KeyError) as error:
             return f"Can't show it: {error}".encode("utf-8"), "text/plain; charset=utf-8"
     if path.startswith("file/"):

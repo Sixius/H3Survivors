@@ -9,6 +9,8 @@ setting's state:
 - hidden: not in the window, the player's choice still holds;
 - disabled: shown greyed and can't be changed, holding its value;
 - deleted: not in the window, holding its value.
+A setting marked debug_only is in the window only while the Debug switch
+(debug_options) is on.
 A disabled or deleted setting holds `value`, or the game's default when it has
 none (the defaults are read from scripts/autoload/settings.gd). Settings the
 window doesn't list yet can be added. Beside it is the game's own Options
@@ -30,6 +32,8 @@ from page_server import COMMON, REPO, Tool, check, file_stamp, godot, read, writ
 DATA = REPO / "data" / "options.json"
 SCHEMA = REPO / "data" / "schemas" / "options.schema.json"
 SETTINGS = REPO / "scripts" / "autoload" / "settings.gd"
+# The switch that shows the settings marked debug_only.
+DEBUG = "debug_options"
 STATES = ["shown", "hidden", "disabled", "deleted"]
 # Settings the game keeps for itself (the chosen Hero, Town and difficulty, the
 # colour, screens already seen): not offered as new options.
@@ -111,6 +115,8 @@ def problems(data: dict) -> list:
                 errors.append(f"{name}: the choice {option.get('word')!r} has a value of the wrong kind.")
         if "value" in entry and not fits(entry["value"]):
             errors.append(f"{name}: the value it holds is of the wrong kind.")
+        if name == DEBUG and entry.get("debug_only"):
+            errors.append(f"{entry.get('title')} can't be shown only with Debug on: it is the switch for it.")
         if name != "sound" and entry.get("state") != "deleted" and name not in seen:
             errors.append(f"{name} is on no tab: put it on one, or delete it.")
     return errors
@@ -120,17 +126,18 @@ SHELF = kept_pictures.Shelf("options", 100)
 SCRIPT = "tools/options_shot.gd"
 
 
-def shot(data: dict, tab: str, in_run: bool):
-    """The game's picture of the Options window with this data on this tab, as
-    base64 PNG; "" when Godot can't be run or draws nothing."""
+def shot(data: dict, tab: str, in_run: bool, debug: bool):
+    """The game's picture of the Options window with this data on this tab, with
+    Debug on or off, as base64 PNG; "" when Godot can't be run or draws nothing."""
     given = json.dumps(data, sort_keys=True)
     # The data sent stands in for the file.
     source = kept_pictures.source(SCRIPT, kept_pictures.data_files(DATA.name))
-    folder = SHELF.get([given, tab, str(in_run), save_stamp(), source], lambda: _draw(data, tab, in_run))
+    folder = SHELF.get([given, tab, str(in_run), str(debug), save_stamp(), source],
+                       lambda: _draw(data, tab, in_run, debug))
     return base64.b64encode((folder / "shot.png").read_bytes()).decode("ascii") if folder else ""
 
 
-def _draw(data: dict, tab: str, in_run: bool) -> dict:
+def _draw(data: dict, tab: str, in_run: bool, debug: bool) -> dict:
     """{"shot.png": bytes}, {} when the game can't draw it."""
     exe = godot()
     if not exe:
@@ -141,7 +148,7 @@ def _draw(data: dict, tab: str, in_run: bool) -> dict:
         given.write_text(json.dumps(data), encoding="utf-8")
         try:
             hidden_game.run(exe, ["--script", SCRIPT, "--", out, tab, given, newest_save(),
-                                  "run" if in_run else "menu"], timeout=60)
+                                  "run" if in_run else "menu", "debug" if debug else ""], timeout=60)
         except (OSError, subprocess.SubprocessError):
             return {}
         return {out.name: out.read_bytes()} if out.is_file() else {}
@@ -153,7 +160,8 @@ def save(body: dict):
     # The page asks for the game's picture through here too: only a save may be posted.
     if "preview" in body:
         preview = body["preview"]
-        return {"errors": [], "png": shot(preview.get("data", {}), str(preview.get("tab", "")), bool(preview.get("run")))}
+        return {"errors": [], "png": shot(preview.get("data", {}), str(preview.get("tab", "")), bool(preview.get("run")),
+                                           bool(preview.get("debug")))}
     if body.get("stamp") != file_stamp(DATA):
         return ["data/options.json was changed on disk since this page loaded. Reload to see it (your changes here are lost)."]
     data = body.get("data")
@@ -162,6 +170,8 @@ def save(body: dict):
     for entry in data.get("settings", {}).values():
         if entry.get("state") not in ("disabled", "deleted"):
             entry.pop("value", None)
+        if not entry.get("debug_only"):
+            entry.pop("debug_only", None)
         if entry.get("kind") != "switch":
             entry.pop("info", None)
         if entry.get("kind") == "switch":

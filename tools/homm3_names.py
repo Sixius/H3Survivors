@@ -74,6 +74,8 @@ class Names:
         self.where: dict = {}  # name or bare token -> where it was seen first
         self.patterns: list = []  # (regex, program, printf text)
         self.effects: dict = {}  # battle effect file -> its spell or ability in HoMM3
+        self._stems: dict = {}  # a battle effect file less its number -> those files
+        self._stemmed = 0  # how many effects _stems was made from
         for program in programs:
             path = folder / program
             if path.is_file():
@@ -119,8 +121,12 @@ class Names:
         name = name.lower()
         if name in self.effects:
             return self.effects[name]
-        stem = re.sub(r"\d*\.def$", "", name)
-        alike = [known for known in self.effects if re.sub(r"\d*\.def$", "", known) == stem]
+        if self._stemmed != len(self.effects):
+            self._stems = {}
+            for known in self.effects:
+                self._stems.setdefault(re.sub(r"\d*\.def$", "", known), []).append(known)
+            self._stemmed = len(self.effects)
+        alike = self._stems.get(re.sub(r"\d*\.def$", "", name))
         if not alike:
             return ""
         # The lowest number is the effect itself; higher ones are its later stages.

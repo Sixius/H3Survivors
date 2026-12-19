@@ -38,6 +38,8 @@
   .states button.on { color: #fff; }
   .states button.on.s-shown { background: #3d5a32; } .states button.on.s-hidden { background: #4a4a4a; }
   .states button.on.s-disabled { background: #6a5a2a; } .states button.on.s-deleted { background: #7a3a2e; }
+  .debug { padding: 0 6px; font-size: calc(11px * var(--text, 1)); background: #1b1915; color: #8a8474; }
+  .debug.on { background: #2f5570; color: #fff; }
   .x { background: none; border: none; color: #ff9a6a; padding: 0 3px; visibility: hidden; }
   .row:hover .x, .tab .head:hover .x { visibility: visible; }
   .adds { display: flex; gap: 6px; margin-top: 4px; }
@@ -56,11 +58,11 @@
 </style>
 <div id="left">
   <h1>Options</h1>
-  <p>The game's Options window (<code>data/options.json</code>): its tabs, the rows of each and every setting's words. Drag a row to reorder it or onto another tab. Each setting has a state: <b>Shown</b>; <b>Hidden</b> (not in the window, the player's choice still holds); <b>Disabled</b> (shown greyed, can't be changed, holds its value); <b>Deleted</b> (not in the window, holds its value). A group title with nothing shown under it is left out. Click a setting to edit its words and the value it holds.</p>
+  <p>The game's Options window (<code>data/options.json</code>): its tabs, the rows of each and every setting's words. Drag a row to reorder it or onto another tab. Each setting has a state: <b>Shown</b>; <b>Hidden</b> (not in the window, the player's choice still holds); <b>Disabled</b> (shown greyed, can't be changed, holds its value); <b>Deleted</b> (not in the window, holds its value). <b>Debug only</b> on a setting shows it only while the game's own Debug switch is on (Options, off at first); without it the setting doesn't depend on Debug. A group title with nothing shown under it is left out. Click a setting to edit its words and the value it holds.</p>
   <div class="tools">
     <label>Show <select id="filter">
       <option value="">every setting</option><option value="shown">shown</option><option value="hidden">hidden</option>
-      <option value="disabled">disabled</option><option value="deleted">deleted</option><option value="changed">not shown</option>
+      <option value="disabled">disabled</option><option value="deleted">deleted</option><option value="changed">not shown</option><option value="debug">debug only</option>
     </select></label>
     <input id="find" placeholder="Search the words">
     <span id="count" class="note"></span>
@@ -78,6 +80,7 @@
     <div class="tools">
       <label>Tab <select id="tabpick"></select></label>
       <label title="The buttons the window has during a run (Restart, Main Menu, Quit) instead of the main menu's"><input type="checkbox" id="inrun"> In a run</label>
+      <label title="The window with the game's Debug switch on: the settings marked Debug only are there too"><input type="checkbox" id="debugon"> Debug on</label>
       <label>Zoom <select id="zoom"><option>1</option><option>1.5</option><option>2</option></select></label>
       <label title="Off: no picture (quicker)"><input type="checkbox" id="real" checked> The game's picture</label>
     </div>
@@ -124,7 +127,7 @@ const word = (id, value) => {
 };
 function visible(id) {
   const e = S()[id], f = $('filter').value, words = $('find').value.toLowerCase();
-  if (f === 'changed' ? e.state === 'shown' : f && e.state !== f) return false;
+  if (f === 'debug' ? !e.debug_only : f === 'changed' ? e.state === 'shown' : f && e.state !== f) return false;
   if (!words) return true;
   const all = [id, e.title, ...(e.info || []), ...(e.choices || []).flatMap(c => [c.word, c.hint])].join(' ').toLowerCase();
   return all.includes(words);
@@ -132,7 +135,7 @@ function visible(id) {
 function count() {
   const all = Object.values(S());
   const by = s => all.filter(e => e.state === s).length;
-  $('count').textContent = `${all.length} settings: ${by('shown')} shown, ${by('hidden')} hidden, ${by('disabled')} disabled, ${by('deleted')} deleted`;
+  $('count').textContent = `${all.length} settings: ${by('shown')} shown, ${by('hidden')} hidden, ${by('disabled')} disabled, ${by('deleted')} deleted; ${all.filter(e => e.debug_only).length} debug only`;
 }
 
 function states(id) {
@@ -144,6 +147,20 @@ function states(id) {
   }
   return box;
 }
+// Shown only while the game's Debug switch is on, or whatever it is; Debug itself has no such button.
+function debugButton(id) {
+  if (id === 'debug_options') return '';
+  const on = !!S()[id].debug_only;
+  const b = el('button', {textContent: 'Debug only', className: 'debug' + (on ? ' on' : ''),
+    title: on ? 'In the window only while Debug is on. Click to show it whatever Debug is.' : 'Click to show it only while Debug is on.'});
+  b.onclick = e => {
+    e.stopPropagation();
+    if (on) delete S()[id].debug_only; else S()[id].debug_only = true;
+    selected = id;
+    touched();
+  };
+  return b;
+}
 function setState(id, s) {
   S()[id].state = s;
   if (s !== 'disabled' && s !== 'deleted') delete S()[id].value;
@@ -154,7 +171,7 @@ function settingRow(id, where) {
   const e = S()[id];
   const row = el('div', {className: `row ${e.state}` + (selected === id ? ' sel' : ''), draggable: true});
   const name = el('span', {className: 'name', title: id}, e.title, el('i', {textContent: id}));
-  row.append(name, el('span', {className: 'kind', textContent: e.kind}), states(id));
+  row.append(name, el('span', {className: 'kind', textContent: e.kind}), debugButton(id), states(id));
   row.onclick = () => { selected = id; tab = where?.tabId ?? tab; draw(); askShot(); };
   if (where) dragRow(row, where);
   return row;
@@ -209,9 +226,12 @@ function draw() {
     hint.oninput = () => { t.hint = hint.value; touched(false); };
     card.append(el('div', {className: 'head'}, title, el('span', {}, left, right, x), hint));
     const rows = el('div', {className: 'rows'});
+    // While filtering, a group title shows only with a setting found under it.
+    const filtering = !!$('filter').value || !!$('find').value;
+    const found = index => { for (let i = index + 1; i < t.rows.length && t.rows[i].group === undefined; i++) if (S()[t.rows[i].setting] && visible(t.rows[i].setting)) return true; return false; };
     t.rows.forEach((r, index) => {
       const where = {tab: t, index, tabId: t.id};
-      if (r.group !== undefined) rows.append(groupRow(where));
+      if (r.group !== undefined) { if (!filtering || found(index)) rows.append(groupRow(where)); }
       else if (S()[r.setting] && visible(r.setting)) rows.append(settingRow(r.setting, where));
     });
     rows.ondragover = e => { if (!dragging) return; e.preventDefault(); rows.classList.add('over-end'); };
@@ -271,6 +291,10 @@ function detail() {
   box.append(el('h3', {textContent: `${e.title}  (${id})`}));
   const field = (label, ...kids) => box.append(el('div', {className: 'field'}, el('label', {textContent: label}), el('div', {}, ...kids)));
   field('State', states(id), el('div', {className: 'why', textContent: WHY[e.state]}));
+  if (id !== 'debug_options') field('Debug', debugButton(id), el('div', {className: 'why',
+    textContent: !e.debug_only ? 'Doesn\'t depend on the Debug switch.'
+      : e.state === 'shown' || e.state === 'disabled' ? 'In the window only while Debug is on. What it is set to holds either way.'
+      : 'No effect while the setting is ' + e.state + ': it is never in the window.'}));
   if (e.state === 'disabled' || e.state === 'deleted') {
     const values = e.kind === 'switch' ? [true, false] : (e.choices || []).map(c => c.value);
     const pick = el('select', {},
@@ -336,21 +360,26 @@ function detail() {
 
 // The game's own picture of the window (tools/options_shot.gd, through the
 // server), asked for a moment after a change.
-let shotWait = null, shotAsk = 0;
+let shotWait = null, shotAsk = 0, shotOf = '';
 function askShot() {
   clearTimeout(shotWait);
   if (!$('real').checked || !D) return;
   shotWait = setTimeout(getShot, 600);
 }
 async function getShot() {
+  // Nothing the picture shows has changed since the last one.
+  const body = JSON.stringify({preview: {data: D.data, tab, run: $('inrun').checked, debug: $('debugon').checked}});
+  if (body === shotOf) return;
+  shotOf = body;
   const ask = ++shotAsk;
   $('shotstate').textContent = 'The game is drawing the window...';
   let answer;
   try {
     answer = await (await fetch('save', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Tool': 'options'},
-      body: JSON.stringify({preview: {data: D.data, tab, run: $('inrun').checked}})})).json();
+      body})).json();
   } catch (e) { answer = {png: ''}; }
   if (ask !== shotAsk) return;
+  if (!answer.png) shotOf = '';
   if (!answer.png) { $('shotstate').textContent = 'The game couldn\'t draw it (Godot not found, or it failed).'; return; }
   $('shotstate').textContent = '';
   $('shot').src = 'data:image/png;base64,' + answer.png;
@@ -359,6 +388,7 @@ $('shot').onload = () => { const z = Number($('zoom').value); $('shot').style.wi
 $('zoom').onchange = () => $('shot').onload();
 $('tabpick').onchange = () => { tab = $('tabpick').value; draw(); askShot(); };
 $('inrun').onchange = askShot;
+$('debugon').onchange = askShot;
 $('real').onchange = () => { $('shot').hidden = !$('real').checked; askShot(); };
 $('filter').onchange = draw;
 $('find').oninput = draw;

@@ -246,6 +246,9 @@ func _register_builtins() -> void:
 		OptionsData.override = copy
 		OptionsData.apply_locks()
 		return "%s is %s until the game closes (reopen Options to see it)" % [id, state])
+	register_command("debug_options", func() -> String:
+		Settings.debug_options = not Settings.debug_options
+		return "options only for debugging %s (reopen Options to see it)" % ("shown" if Settings.debug_options else "hidden"))
 	register_command("seer_area", func() -> String:
 		Settings.minimap_seer_area = not Settings.minimap_seer_area
 		return "Seer's treasure area on the minimap %s" % ("on" if Settings.minimap_seer_area else "off"))

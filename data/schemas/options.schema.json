@@ -45,6 +45,7 @@
           "kind": { "enum": ["switch", "cycle", "choice"], "description": "switch: a tick box, on or off; cycle: a box naming one of several values, a click steps to the next; choice: a title over two boxes." },
           "title": { "type": "string", "description": "The words beside the box, or over a choice's two boxes." },
           "state": { "enum": ["shown", "hidden", "disabled", "deleted"], "description": "shown; hidden: not in the window, the player's choice still holds; disabled: shown greyed and can't be changed, holding value; deleted: not in the window, holding value." },
+          "debug_only": { "type": "boolean", "description": "true: a shown or disabled setting is in the window only while Debug (debug_options) is on; what it is set to holds either way. Left out, it doesn't depend on Debug." },
           "value": { "type": ["boolean", "string", "integer"], "description": "What a disabled or deleted setting holds; left out, the game's default." },
           "info": { "type": "array", "items": { "type": "string" }, "description": "A switch's right-click card, a paragraph each." },
           "choices": {

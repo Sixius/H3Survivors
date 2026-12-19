@@ -48,11 +48,12 @@ def _hero_extra() -> dict:
     creatures = read(CREATURES)["creatures"]
     return {
         "towns": _towns(),
-        "skills": [{"id": s["id"], "name": s["name"], "status": s.get("status", "enabled")}
+        # levels: what Basic, Advanced and Expert give, for what a specialty in it adds.
+        "skills": [{"id": s["id"], "name": s["name"], "status": s.get("status", "enabled"), "levels": s.get("levels", [])[:3]}
                    for s in read(DATA / "skills.json")["skills"]],
         "spells": [{key: s.get(key) for key in ("id", "name", "status", "target", "behavior", "school", "spell_level")}
                    for s in read(DATA / "spells.json")["spells"]],
-        "creatures": [{key: c.get(key) for key in ("id", "name", "town", "level", "upgraded")} for c in creatures],
+        "creatures": [{key: c.get(key) for key in ("id", "name", "town", "level", "upgraded", "att", "def")} for c in creatures],
         "war_machines": [{key: w.get(key) for key in ("id", "name", "skill")}
                          for w in read(DATA / "buildings.json")["war_machines"]],
         "stats": sorted(balance["stats"]["base"]),

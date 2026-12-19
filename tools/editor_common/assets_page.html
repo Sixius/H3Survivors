@@ -165,11 +165,11 @@
       <label>Animate tiles <select id="animate"><option value="hover">on hover</option><option value="always">always</option><option value="off">off</option></select></label>
       <label><input type="checkbox" id="play"> Play sounds when picked</label>
       <span id="log" style="color:#8a8474"></span> <span id="unreadable"></span>
-      <button class="small" id="rescan" title="Read the code, data, install and import again (half a minute)">Rescan</button>
+      <button class="small" id="rescan" title="Read the code, data, install and import again (some seconds)">Rescan</button>
     </div>
   </div>
   <div id="showing"></div>
-  <div id="wait">Reading the assets, the code, the install and what the importer takes from it. The first time takes about half a minute.</div>
+  <div id="wait">Reading the assets, the code, the install and what the importer takes from it. The first time takes some seconds.</div>
   <div id="grid"></div>
   <button id="more" style="display:none">Show more</button>
   <div class="bar"><button id="save" disabled>Save</button><button id="revert" disabled>Revert</button><span class="state" id="state"></span></div>
@@ -565,16 +565,16 @@ function toggleSound(item, button) {
 }
 player.onended = () => { if (playingTile) playingTile.textContent = '▶'; playingTile = null; };
 
-function tiles() {
+// Draws the list's first tiles; from: adds those after that many, keeping the rest.
+function tiles(from = 0) {
   const grid = $('grid');
   const zoom = Number($('zoom').value);
   const list = $('mode').value === 'list';
   grid.className = (list ? 'list' : '') + (zoom ? ' zoomed' : '') + ($('names').value === 'short' ? ' short' : '');
   grid.style.setProperty('--tile', $('tile').value + 'px');
-  watcher.disconnect();
-  playing.clear();
+  if (!from) { watcher.disconnect(); playing.clear(); }
   const mode = $('animate').value;
-  grid.replaceChildren(...shown.slice(0, limit).map(item => {
+  const drawn = shown.slice(from, limit).map(item => {
     const pic = el('div', {className: 'pic'});
     const src = thumb(item);
     if (src) {
@@ -613,7 +613,8 @@ function tiles() {
       el('span', {className: 'col', textContent: item.origin}), el('span', {className: 'col', textContent: sizeText(item.bytes)}));
     tile.onclick = () => pick(item, tile);
     return tile;
-  }));
+  });
+  if (from) grid.append(...drawn); else grid.replaceChildren(...drawn);
   $('more').style.display = shown.length > limit ? '' : 'none';
   $('more').textContent = `Show more (${shown.length - limit} left)`;
 }
@@ -936,21 +937,36 @@ $('starfirst').onclick = () => {
   $('dir').innerHTML = desc ? '&#x2193;' : '&#x2191;'; $('dir2').innerHTML = desc2 ? '&#x2193;' : '&#x2191;';
   draw();
 };
-$('mode').onchange = tiles;
+// How the tiles look is kept in this browser.
+for (const id of ['mode', 'tile', 'zoom', 'names', 'animate', 'play']) {
+  const box = $(id), key = 'editors.assets.' + id, own = id === 'play' ? 'checked' : 'value';
+  let was = null;
+  try { was = localStorage.getItem(key); } catch (e) { /* private window */ }
+  if (was !== null) box[own] = id === 'play' ? was === 'true' : was;
+  box.addEventListener('change', () => { try { localStorage.setItem(key, box[own]); } catch (e) { /* private window */ } });
+}
+$('mode').onchange = () => tiles();
 $('tile').oninput = () => $('grid').style.setProperty('--tile', $('tile').value + 'px');
-$('zoom').onchange = tiles;
-$('names').onchange = tiles;
-$('animate').onchange = tiles;
+$('zoom').onchange = () => tiles();
+$('names').onchange = () => tiles();
+$('animate').onchange = () => tiles();
 $('copyflags').onclick = () => navigator.clipboard.writeText([...flags].sort().join('\n'));
 $('clearflags').onclick = () => { if (flags.size && confirm(`Clear ${flags.size} flag(s)?`)) { flags.clear(); saveFlags(); draw(); } };
-$('more').onclick = () => { limit += 300; tiles(); };
+const showMore = () => { const from = limit; limit += 300; tiles(from); };
+$('more').onclick = showMore;
+// The next tiles come as the end of the list nears.
+new IntersectionObserver(seen => { if (seen[0].isIntersecting && shown.length > limit) showMore(); }, {root: $('main'), rootMargin: '600px'}).observe($('more'));
 $('rescan').onclick = async () => { $('rescan').disabled = true; $('rescan').textContent = 'Rescanning...'; sheets.clear(); await fetch('rescan'); await readAssets(); $('rescan').disabled = false; $('rescan').textContent = 'Rescan'; };
 addEventListener('keydown', e => {
-  if (cgroup !== null || !sel || !['ArrowDown', 'ArrowUp'].includes(e.key) || ['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
-  const at = shown.indexOf(sel) + (e.key === 'ArrowDown' ? 1 : -1);
+  const way = {ArrowDown: 1, ArrowUp: -1, ArrowRight: 1, ArrowLeft: -1}[e.key];
+  if (cgroup !== null || !sel || !way || e.altKey || e.ctrlKey || ['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
+  // Up and Down go by a row of tiles, Left and Right by one.
+  const tilesNow = [...$('grid').children], top = tilesNow[0]?.offsetTop;
+  const across = e.key === 'ArrowDown' || e.key === 'ArrowUp' ? Math.max(1, tilesNow.findIndex(t => t.offsetTop !== top)) : 1;
+  const at = shown.indexOf(sel) + way * across;
   if (at < 0 || at >= shown.length) return;
   e.preventDefault();
-  if (at >= limit) { limit += 300; tiles(); }
+  if (at >= limit) showMore();
   pick(shown[at], $('grid').children[at]);
 });
 Page.init({tool: 'assets', load, body: () => ({on: ON, stamp: STAMP}),

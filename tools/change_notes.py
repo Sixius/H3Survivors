@@ -17,12 +17,12 @@ from page_server import REPO
 NOTES = REPO / "docs" / "CHANGE-NOTES.md"
 # The kinds of entry, as the file's headings name them, in the file's order.
 KINDS = {"spell": "Spell", "skill": "Skill", "hero": "Hero specialty", "creature": "Creature specialty",
-         "ability": "Creature ability"}
+         "ability": "Creature ability", "enemy_ability": "Enemy ability"}
 HEADING = re.compile(r"^## (.+?): (.*) \[([a-z0-9_]+)\]\s*$")
 HEAD = """# Change notes
 
 Notes on how spells, skills, Hero specialties, creatures'
-specialties and creature abilities should change, written in the editors' tabs
+specialties and creature abilities (the Hero's and the enemies') should change, written in the editors' tabs
 (Spells, Skills, Heroes, Creatures, Creature abilities; `python tools/main_editor.py`).
 Each section below is one request, about the
 entry its heading names. The tabs rewrite this file on Save; a heading's id (in

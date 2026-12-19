@@ -10,6 +10,11 @@
   .spec > span { color: #b8b09a; font-size: calc(12px * var(--text, 1)); }
   .spec select, .spec input[type=text] { width: 100%; }
   .spec input[type=number] { width: 110px; }
+  .gives { border-collapse: collapse; font-size: calc(12px * var(--text, 1)); margin-top: 8px; }
+  .gives th, .gives td { padding: 3px 14px 3px 0; text-align: left; color: #b8b09a; font-weight: normal; border-bottom: 1px solid #2c271f; }
+  .gives td + td { color: #f0d878; text-align: right; } .gives th + th { text-align: right; }
+  .alike { margin-top: 10px; font-size: calc(12px * var(--text, 1)); color: #b8b09a; }
+  #left select { max-width: 100%; } button.on { background: #8a6a2a; color: #fff; }
   .warn { color: #ff9a60; margin: 6px 0 0; }
   .card .row2 { display: flex; justify-content: center; gap: 14px; margin: 4px 0 8px; }
   .card .row2 div { font-size: 13px; }
@@ -18,14 +23,18 @@
 <div id="left">
   <input id="find" placeholder="Search (name, id, Town, specialty)" style="width:100%">
   <div class="listtools"><label><input type="checkbox" id="ingame" checked> Only Heroes in the game</label><span id="count"></span></div>
+  <div class="listtools"><select id="kind"></select><select id="intown"></select><select id="ofclass"></select></div>
+  <div class="listtools"><select id="only"><option value="">Changed or not</option><option value="changed">Changed, not saved</option><option value="noted">With notes</option></select>
+    <select id="by"><option value="">As in the file</option><option value="specialty">By specialty</option><option value="kind">By kind of specialty</option><option value="town">By Town</option><option value="class">By class</option></select>
+    <button class="small" id="table"></button></div>
   <div id="list"></div>
 </div>
 <div id="main">
   <div class="bar"><button id="save">Save</button><button id="revert">Revert</button><span class="state" id="state"></span></div>
+  <div class="notes" id="notes"></div>
   <div class="pane">
     <div id="edit">
      <div id="wordscol">
-      <div class="notes" id="notes"></div>
       <h1 id="title"></h1><p id="sub"></p>
       <p>data/heroes.json is your own file: change what you like; a null stays null. Save refuses a specialty the game's data check would.</p>
       <div id="words"></div>
@@ -42,6 +51,7 @@
 <script src="../common/form.js"></script>
 <script src="../common/page.js"></script>
 <script src="../common/notes.js"></script>
+<script src="../common/overview.js"></script>
 <script src="../common/entries.js"></script>
 <script>
 const D = () => Entries.D;
@@ -89,34 +99,118 @@ function number(value, step, set) {
   box.oninput = () => { const n = Number(box.value); const ok = box.value !== '' && Number.isFinite(n) && n >= 0; box.classList.toggle('f-bad', !ok); if (ok) set(n); };
   return box;
 }
+// ---------------------------------------------------------------- what a specialty gives
+const HERO_LEVELS = [1, 5, 10, 15, 20, 30];
+const plus = (n, places = 2) => (n < 0 ? '' : '+') + +n.toFixed(places);
+const percent = n => plus(n * 100, 1) + '%';
+// As SkillManager.creature_stat_bonus.
+function creatureBonus(c, stat, level) {
+  const rules = D().creature_specialty;
+  const part = rules.percent_per_step * rules.stat_mult * Math.floor(level / Math.max(c.level, 1));
+  return Math.max(Math.ceil((c[stat] || 0) * part / 100 - 0.0001), 0);
+}
+// The specialty's creature and its upgrades (SkillManager.is_specialty_creature).
+const covered = s => { const c = byId('creatures', s.creature); return c.id ? D().creatures.filter(x => x.town === c.town && x.level === c.level) : []; };
+// Rows of [what, level => text]: what the specialty gives a Hero of that level, as
+// SkillManager counts it (specialty_mult, spell_mult, creature_stat_bonus).
+function gives(s) {
+  const per = level => (s.per_level || 0) * level;
+  switch (kindOf(s)) {
+    case 'skill': {
+      const rows = [['The skill\'s bonus grows by', level => percent(per(level))]];
+      (byId('skills', s.skill).levels || []).forEach((modifiers, i) => modifiers.filter(m => m.specialty !== false).forEach(m =>
+        rows.push([`${LEVELS[i]}: ${m.stat}`, level => (m.kind === 'percent' ? percent(m.value * (1 + per(level))) : plus(m.value * (1 + per(level)), 3))])));
+      return rows;
+    }
+    case 'spell': {
+      const spell = byId('spells', s.spell);
+      if (spell.target === 'hero') return [['Stronger by', level => percent(per(level))]];
+      return [1, 3, 5, 7].map(tier => [`Stronger ${spell.target === 'allies' ? 'on' : 'against'} level ${tier} creatures by`, level => percent(per(level) / tier)]);
+    }
+    case 'creature': return covered(s).flatMap(c => [['att', 'Attack'], ['def', 'Defense']].map(([stat, name]) =>
+      [`${c.name}: ${name} ${c[stat]}`, level => plus(creatureBonus(c, stat, level))]));
+    case 'stat': return 'value' in s ? [] : [[s.name + ' found', level => percent(per(level))]];
+  }
+  return [];
+}
+// The same in a few words, for the table.
+function inShort(s, level) {
+  switch (kindOf(s)) {
+    case 'skill': return percent((s.per_level || 0) * level);
+    case 'spell': return byId('spells', s.spell).target === 'hero' ? percent((s.per_level || 0) * level)
+      : `${percent((s.per_level || 0) * level)} (level 1), ${percent((s.per_level || 0) * level / 7)} (level 7)`;
+    case 'creature': return covered(s).map(c => `${c.name}: ${plus(creatureBonus(c, 'att', level))} Attack, ${plus(creatureBonus(c, 'def', level))} Defense`).join('; ');
+    case 'stat': return 'value' in s ? `+${s.value} each Day` : percent((s.per_level || 0) * level);
+    case 'resource': return `+${s.amount || 1} every ${D().specialty_weeks} Weeks`;
+    case 'war_machine': return 'the machine and its skill';
+  }
+  return '';
+}
+function givesTable(s) {
+  const rows = gives(s);
+  if (!rows.length) return el('div');
+  return el('table', {className: 'gives'}, el('tr', {}, el('th', {textContent: 'For a Hero of level'}), ...HERO_LEVELS.map(level => el('th', {textContent: level}))),
+    ...rows.map(([label, at]) => el('tr', {}, el('td', {textContent: label}), ...HERO_LEVELS.map(level => el('td', {textContent: at(level)})))));
+}
+const sameAs = (a, b) => { const kind = kindOf(a); return !!kind && kind === kindOf(b) && a[kind] === b[kind]; };
+// The other Heroes with the same specialty, and those of its kind whose numbers differ.
+function alikeBox(h) {
+  const s = h.specialty || {}, kind = kindOf(s);
+  const box = el('div', {className: 'alike'});
+  if (!kind) return box;
+  const others = D().entries.filter(x => x !== h && sameAs(x.specialty || {}, s));
+  if (others.length) box.append('The same specialty:', el('div', {className: 'who'}, ...others.map(x => {
+    const img = el('img', {src: 'art/hero/' + x.id + '/portrait_small.png'});
+    img.onerror = () => img.remove();
+    const chip = el('span', {title: `${cap(x.class)} of ${D().towns[x.town] || x.town}${x.status === 'enabled' ? '' : ' · ' + x.status}`}, img, x.name);
+    chip.onclick = () => Entries.select(x);
+    return chip;
+  })));
+  else box.append('No other Hero has this specialty.');
+  const key = ['per_level', 'value', 'amount'].find(k => k in s);
+  if (key) {
+    const group = kind === 'skill' || kind === 'spell' ? D().entries.filter(x => kindOf(x.specialty) === kind) : [h, ...others];
+    const differ = group.filter(x => key in x.specialty && x.specialty[key] !== s[key]);
+    if (differ.length) {
+      const all = el('button', {className: 'small', textContent: `Give them ${s[key]} too`});
+      all.onclick = () => { if (confirm(`Set ${key} to ${s[key]} for ${differ.length} Heroes?`)) { for (const x of differ) x.specialty[key] = s[key]; Entries.changed(); Entries.show(); } };
+      box.append(el('p', {}, `${differ.length} of ${group.length} Heroes with ${kind === 'skill' || kind === 'spell' ? 'a ' + KINDS[kind].toLowerCase() + ' specialty' : 'this specialty'} have another ${key} `, all));
+    }
+  }
+  return box;
+}
+
 function specialtyBox(h) {
   const s = h.specialty || {};
   const kind = kindOf(s);
   const grid = el('div', {className: 'spec'});
   const row = (label, node) => grid.append(el('span', {textContent: label}), node);
   const redo = () => { Entries.changed(); Entries.show(); };
+  const under = el('div');
+  const count = () => { Entries.changed(); under.replaceChildren(givesTable(s), alikeBox(h)); };
+  under.append(givesTable(s), alikeBox(h));
   row('Kind', select(Object.entries(KINDS), kind, k => { h.specialty = fresh(k, h); redo(); }));
   if (kind) row(KINDS[kind], select(choices(kind, h), s[kind], v => { s[kind] = v; redo(); }));
   if (kind === 'skill' || kind === 'spell') {
-    row('per_level', number(s.per_level, 0.01, n => { s.per_level = n; Entries.changed(); }));
+    row('per_level', number(s.per_level, 0.01, n => { s.per_level = n; count(); }));
   }
   if (kind === 'stat') {
     const flat = 'value' in s;
     row('Grows', select([['value', 'flat: the same each Day'], ['per_level', 'percent per Hero level']], flat ? 'value' : 'per_level', v => {
       const n = s.value ?? s.per_level ?? 0; delete s.value; delete s.per_level; s[v] = n; redo(); }));
-    row(flat ? 'value' : 'per_level', number(flat ? s.value : s.per_level, flat ? 1 : 0.01, n => { s[flat ? 'value' : 'per_level'] = n; Entries.changed(); }));
+    row(flat ? 'value' : 'per_level', number(flat ? s.value : s.per_level, flat ? 1 : 0.01, n => { s[flat ? 'value' : 'per_level'] = n; count(); }));
     for (const key of ['name', 'icon']) {
       const box = el('input', {type: 'text', value: s[key] ?? ''});
       box.oninput = () => { s[key] = box.value; Entries.changed(); };
       row(key, box);
     }
   }
-  if (kind === 'resource') row('amount', number(s.amount, 1, n => { s.amount = Math.round(n); Entries.changed(); }));
+  if (kind === 'resource') row('amount', number(s.amount, 1, n => { s.amount = Math.round(n); count(); }));
   const notes = [];
   const thing = kind === 'skill' ? byId('skills', s.skill) : kind === 'spell' ? byId('spells', s.spell) : null;
   if (thing && thing.status && thing.status !== 'enabled') notes.push(`${thing.name} is ${thing.status}: this specialty does nothing until it is built.`);
   if (h.status !== 'enabled') notes.push('This Hero is unused: set status to enabled (Every field) to put them in the game.');
-  return el('div', {}, grid, ...notes.map(n => el('p', {className: 'warn', textContent: n})));
+  return el('div', {}, grid, ...notes.map(n => el('p', {className: 'warn', textContent: n})), under);
 }
 // As HeroPick.specialty_icon: [art id, name].
 function specialtyIcon(s) {
@@ -175,12 +269,50 @@ function card(h) {
   if (starts.length) node.append(icons(starts));
   return node;
 }
+// ---------------------------------------------------------------- the list's filters and headings
+const CLASSES = h => `${cap(h.class)} (${D().towns[h.town] || h.town})`;
+const GROUPS = {
+  specialty: h => { const s = h.specialty || {}; return kindOf(s) ? `${KINDS[kindOf(s)]}: ${specialtyIcon(s)[1]}` : 'No specialty'; },
+  kind: h => KINDS[kindOf(h.specialty)] || 'No specialty',
+  town: h => D().towns[h.town] || h.town,
+  class: h => CLASSES(h),
+};
+const pickOf = id => document.getElementById(id).value;
+function fillFilters() {
+  const fill = (id, first, options) => { const box = document.getElementById(id); if (!box.children.length) box.append(...[['', first], ...options].map(([value, textContent]) => el('option', {value, textContent}))); };
+  fill('kind', 'Every kind', Object.entries(KINDS));
+  fill('intown', 'Every Town', Object.entries(D().towns));
+  fill('ofclass', 'Every class', [...new Map(D().entries.map(h => [h.class, CLASSES(h)]))]);
+}
+function picked(found) {
+  fillFilters();
+  const rows = found.filter(h => (!pickOf('kind') || kindOf(h.specialty) === pickOf('kind')) && (!pickOf('intown') || h.town === pickOf('intown'))
+    && (!pickOf('ofclass') || h.class === pickOf('ofclass')) && (pickOf('only') !== 'changed' || Entries.isChanged(h)) && (pickOf('only') !== 'noted' || Entries.hasNote(h)));
+  const by = GROUPS[pickOf('by')];
+  if (!by) return rows;
+  const at = Object.keys(D().towns), first = h => (['town', 'class'].includes(pickOf('by')) ? at.indexOf(h.town) : Object.keys(KINDS).indexOf(kindOf(h.specialty)));
+  return rows.map(h => [h, first(h), by(h)]).sort((a, b) => a[1] - b[1] || a[2].localeCompare(b[2])).map(([h]) => h);
+}
+const pic = art => Overview.picture('art/' + art + '.png');
+const COLUMNS = [
+  {label: 'Hero', cell: h => el('span', {}, pic('hero/' + h.id + '/portrait_small'), h.name), sort: h => h.name},
+  {label: 'Class', cell: h => CLASSES(h), sort: h => CLASSES(h)},
+  {label: 'Specialty', cell: h => { const [art, name] = specialtyIcon(h.specialty || {}); return el('span', {}, ...(art ? [pic(art)] : []), name); }, sort: h => GROUPS.specialty(h)},
+  {label: 'What the game says', cell: h => specialtyLine(h.specialty || {})},
+  {label: 'At Hero level 10', cell: h => inShort(h.specialty || {}, 10)},
+  {label: 'At 20', cell: h => inShort(h.specialty || {}, 20)},
+];
+for (const id of ['kind', 'intown', 'ofclass', 'only', 'by']) document.getElementById(id).onchange = () => Entries.list();
+
 Entries.init({
   tool: 'heroes',
   notes: {kind: 'hero', label: 'Change notes on the specialty'},
   icon: h => 'art/hero/' + h.id + '/portrait_small.png',
   tag: h => `${D().towns[h.town] || h.town} · ${specialtyIcon(h.specialty || {})[1]}`,
   inGame: h => h.status === 'enabled',
+  pick: picked,
+  group: h => (GROUPS[pickOf('by')] || (() => ''))(h),
+  columns: () => COLUMNS,
   sub: h => `${h.id} · ${cap(h.class)} of ${D().towns[h.town] || h.town} · ${h.status}${h.locked ? ' · locked (freed from a Prison)' : ''}`,
   texts: h => [{label: 'name', help: 'the Heroes III name', path: ['name']}],
   parts: h => [

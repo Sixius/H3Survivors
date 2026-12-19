@@ -41,6 +41,21 @@
     .town-picker .none { height: 40px; width: 36px; display: flex; align-items: center; justify-content: center; font-size: 20px; color: #6f6858; }`;
   document.head.append(style);
 
+  // ------------------------------------------------------------ a tab that can't load
+  // The server says why its data can't be read (page_server.py); the page says it.
+  const plainFetch = window.fetch;
+  window.fetch = async (url, ...rest) => {
+    const answer = await plainFetch.call(window, url, ...rest);
+    if (url === 'data' && !answer.ok) {
+      const why = (await answer.clone().json().catch(() => ({}))).error || 'error ' + answer.status;
+      const box = Object.assign(document.createElement('div'), {textContent: 'This tab can\'t load its data: ' + why
+        + '. Fix the file it names, then reload the tab.'});
+      box.style.cssText = 'position:fixed;inset:0 0 auto 0;z-index:99;background:#5a2018;color:#fff;padding:12px 16px;font:calc(14px * var(--text, 1)) sans-serif';
+      document.body.append(box);
+    }
+    return answer;
+  };
+
   // ------------------------------------------------------------ sizes
   const sizes = () => {
     document.documentElement.style.zoom = kept('editors.ui') || '';

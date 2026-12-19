@@ -16,6 +16,7 @@ import os
 import re
 import shutil
 import subprocess
+import traceback
 import webbrowser
 from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -906,26 +907,71 @@ def serve(tools: list, port: int, open_page: bool = True, first: str = "") -> No
     by_name = {tool.name: tool for tool in tools}
 
     class Handler(BaseHTTPRequestHandler):
+        # One connection carries many pictures, each sent at once.
+        protocol_version = "HTTP/1.1"
+        disable_nagle_algorithm = True
+        timeout = 120
+
         def log_message(self, *_args) -> None:
             pass
 
-        def answer(self, body: bytes, kind: str, code: int = 200) -> None:
+        def answer(self, body: bytes, kind: str, code: int = 200, tag: str = "") -> None:
             self.send_response(code)
             self.send_header("Content-Type", kind)
             self.send_header("Content-Length", str(len(body)))
-            self.send_header("Cache-Control", "no-store")
+            self.send_header("Cache-Control", "no-cache" if tag else "no-store")
+            if tag:
+                self.send_header("ETag", tag)
+            if self.close_connection:
+                self.send_header("Connection", "close")
             self.end_headers()
             self.wfile.write(body)
+
+        def kept(self, tag: str) -> bool:
+            """True, with the answer sent, when the browser already has what tag names."""
+            if self.headers.get("If-None-Match") != tag:
+                return False
+            self.send_response(304)
+            self.send_header("ETag", tag)
+            self.send_header("Cache-Control", "no-cache")
+            self.end_headers()
+            return True
+
+        def picture(self, body: bytes, kind: str) -> None:
+            """An answer the browser keeps and asks about again, not for."""
+            tag = f'"{hashlib.sha1(body).hexdigest()[:20]}"'
+            if not self.kept(tag):
+                self.answer(body, kind, tag=tag)
+
+        def disk_file(self, file: Path, kind: str) -> None:
+            """A file from disk, read only when it changed since the browser had it."""
+            found = file.stat()
+            tag = f'"{found.st_mtime_ns:x}-{found.st_size:x}"'
+            if not self.kept(tag):
+                self.answer(file.read_bytes(), kind, tag=tag)
 
         def text(self, text: str, code: int = 200) -> None:
             self.answer(text.encode("utf-8"), "text/plain; charset=utf-8", code)
 
         def do_GET(self) -> None:
+            try:
+                self.get()
+            except ConnectionError:
+                self.close_connection = True  # the browser no longer wants it
+            except (Exception, SystemExit) as error:  # pylint: disable=broad-except
+                # The page shows why (panels.js); the other tabs go on.
+                traceback.print_exc()
+                where = traceback.extract_tb(error.__traceback__)[-1]
+                words = f"{type(error).__name__}: {error} ({Path(where.filename).name}:{where.lineno})"
+                self.answer(json.dumps({"error": words}).encode("utf-8"), TYPES[".json"], 500)
+
+        def get(self) -> None:
             path = self.path.split("?")[0]
             if path == "/":
                 if len(tools) == 1:
                     self.send_response(302)
                     self.send_header("Location", f"/{tools[0].name}/")
+                    self.send_header("Content-Length", "0")
                     self.end_headers()
                     return
                 listed = [{"name": tool.name, "title": tool.title, "group": tool.group, "about": tool.about} for tool in tools]
@@ -941,7 +987,7 @@ def serve(tools: list, port: int, open_page: bool = True, first: str = "") -> No
             if name == "common":
                 file = (COMMON / rest).resolve()
                 if COMMON.resolve() in file.parents and file.is_file():
-                    self.answer(file.read_bytes(), TYPES.get(file.suffix, "application/octet-stream"))
+                    self.disk_file(file, TYPES.get(file.suffix, "application/octet-stream"))
                 else:
                     self.text("", 404)
                 return
@@ -960,13 +1006,13 @@ def serve(tools: list, port: int, open_page: bool = True, first: str = "") -> No
             elif rest.startswith("art/") and rest.endswith(".png"):
                 file = (ART / rest[4:]).resolve()
                 if ART.resolve() in file.parents and file.is_file():
-                    self.answer(file.read_bytes(), "image/png")
+                    self.disk_file(file, "image/png")
                 else:
                     self.text("", 404)
             else:
                 found = tool.file(rest) if tool.file else None
                 if found:
-                    self.answer(*found)
+                    self.picture(*found)
                 else:
                     self.text("", 404)
 
@@ -976,6 +1022,7 @@ def serve(tools: list, port: int, open_page: bool = True, first: str = "") -> No
             # Only the page itself may save: another site can't send this header.
             if tool is None or rest != "save" or tool.save is None \
                     or self.headers.get("X-Tool") != (tool.header or tool.name):
+                self.close_connection = True  # its body is left unread
                 self.text("", 403)
                 return
             try:

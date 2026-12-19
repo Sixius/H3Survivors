@@ -1,6 +1,9 @@
 /* The entry list pages (entries.js): spells, skills. */
 body { display: flex; height: 100vh; }
-#left { width: 380px; overflow: auto; background: #26221c; border-right: 2px solid #8a6a2a; padding: 8px; }
+#left { width: 380px; background: #26221c; border-right: 2px solid #8a6a2a; padding: 8px; overflow: auto; }
+/* The search and filters stay in view above the list. */
+#left:has(> #list) { display: flex; flex-direction: column; overflow: hidden; padding-bottom: 0; }
+#left:has(> #list) > * { flex: none; } #left > #list { flex: 1 1 200px; min-height: 0; overflow: auto; }
 #main { flex: 1; overflow: auto; }
 #main > .pane { padding: 10px 16px 60px; display: flex; gap: 24px; flex-wrap: wrap; align-items: flex-start; }
 /* Wide screens: the words, every field and the cards side by side. */
@@ -17,6 +20,14 @@ body { display: flex; height: 100vh; }
 #count { margin-left: auto; color: #8a8474; }
 .row.changed .name::after { content: " \2022"; color: #ffd040; }
 .row.off .name { color: #8a8474; }
+.row .tag.noted { color: #8fb0ff; }
+#list .group { color: #f0d878; font-size: calc(12px * var(--text, 1)); margin: 10px 0 2px; border-bottom: 1px solid #554a36; display: flex; justify-content: space-between; }
+#list .group span { color: #8a8474; }
+#main > .notes:not(:empty) { padding: 8px 16px 0; }
+.who { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; }
+.who > span { background: #3a3226; border: 1px solid #6a5a3a; border-radius: 3px; padding: 1px 6px; font-size: calc(12px * var(--text, 1)); display: flex; gap: 4px; align-items: center; cursor: pointer; }
+.who > span:hover { border-color: #c09a4a; }
+.who img { width: 26px; height: 26px; object-fit: contain; }
 .listtools { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0; font-size: calc(12px * var(--text, 1)); color: #b8b09a; }
 label.f { display: block; margin: 10px 0 2px; color: #b8b09a; font-size: calc(12px * var(--text, 1)); }
 label.f small { color: #8a8474; }

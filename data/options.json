@@ -1,6 +1,6 @@
 {
   "_meta": {
-    "note": "The Options window: its tabs, the rows of each in order (a yellow group title, or a setting), and every setting's words. kind: switch (a tick box, on or off), cycle (a box naming one of several values; a click steps to the next), choice (a title over two boxes). info: the paragraphs of a switch's right-click card. state: shown; hidden (not in the window, the player's choice still holds); disabled (shown greyed, can't be changed, holds value); deleted (not in the window, holds value). value: what a disabled or deleted setting holds; left out, the game's default. sound is Mute under the volumes, on every tab. The editor's Options tab edits this file."
+    "note": "The Options window: its tabs, the rows of each in order (a yellow group title, or a setting), and every setting's words. kind: switch (a tick box, on or off), cycle (a box naming one of several values; a click steps to the next), choice (a title over two boxes). info: the paragraphs of a switch's right-click card. state: shown; hidden (not in the window, the player's choice still holds); disabled (shown greyed, can't be changed, holds value); deleted (not in the window, holds value). debug_only: in the window only while the Debug switch (debug_options) is on. value: what a disabled or deleted setting holds; left out, the game's default. sound is Mute under the volumes, on every tab. The editor's Options tab edits this file."
   },
   "tabs": [
     {
@@ -11,6 +11,7 @@
         {"group": "Game"},
         {"setting": "pause_on_focus_loss"},
         {"setting": "check_updates"},
+        {"setting": "debug_options"},
         {"group": "Sound"},
         {"setting": "mute_on_focus_loss"},
         {"setting": "rapid_sounds_quieter"},
@@ -111,6 +112,15 @@
       "info": [
         "On: when the game starts, it looks online once whether a newer version is out, and tells you. It is downloaded only if you say so: then the game installs it and restarts, keeping your save.",
         "Off: the game never goes online."
+      ]
+    },
+    "debug_options": {
+      "kind": "switch",
+      "title": "Debug",
+      "state": "shown",
+      "info": [
+        "On: the options meant for testing the game are listed too.",
+        "Off: they are left out. What they were set to still holds."
       ]
     },
     "rapid_sounds_quieter": {

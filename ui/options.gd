@@ -143,6 +143,8 @@ var _pages: Dictionary[String, Control] = {}
 var _window: ArtWindow
 ## Everything placed from INSIDE.
 var _inside: Control
+## Holds the Mute switch.
+var _mute: Control
 
 
 # Lays out the frame, the lines, the tabs, the volumes, the version and the
@@ -165,6 +167,7 @@ func _ready() -> void:
 		_line(line)
 	_build_tabs()
 	_build_volumes()
+	_build_settings()
 	_build_version()
 	if in_run:
 		_build_run_buttons()
@@ -219,6 +222,10 @@ func toggle(switch: String) -> void:
 		Settings.muted = not Settings.muted
 	else:
 		Settings.set(switch, not Settings.get(switch))
+	if switch == OptionsData.DEBUG:
+		_build_settings()
+		if switch_spots.has(switch):
+			switch_spots[switch].grab_focus()
 	_refresh()
 
 
@@ -241,7 +248,7 @@ func _line(rect: Rect2) -> void:
 		_inside.add_child(part)
 
 
-# A button along the top and a page of settings for each tab.
+# A button along the top and an empty page for each tab.
 func _build_tabs() -> void:
 	var group := ButtonGroup.new()
 	var i := 0
@@ -260,8 +267,21 @@ func _build_tabs() -> void:
 		page.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_inside.add_child(page)
 		_pages[tab] = page
-		_build_page(page, _drawn_rows(entry["rows"]))
 		i += 1
+
+
+# Every tab's settings and Mute, in place of those there: Debug changes which are drawn.
+func _build_settings() -> void:
+	for built: Dictionary in [switch_spots, cycle_spots, choice_spots, _marks, _cycle_labels]:
+		built.clear()
+	for holder: Control in _pages.values() + [_mute]:
+		for child: Node in holder.get_children():
+			holder.remove_child(child)
+			child.queue_free()
+	for entry: Dictionary in OptionsData.tabs():
+		_build_page(_pages[String(entry["id"])], _drawn_rows(entry["rows"]))
+	if is_drawn("sound"):
+		_switch(_mute, Vector2(RIGHT, SOUND_TOP), SOUND_WIDTH, "sound")
 
 
 ## How far down a tab's rows reach, from the top of the window's inside; they
@@ -274,8 +294,8 @@ func page_bottom(tab: String) -> float:
 	return bottom
 
 
-## Whether a setting is drawn: shown or disabled in data/options.json, and an
-## option of Ultimate's only once what it is about is unlocked.
+## Whether a setting is drawn: shown or disabled in data/options.json (with Debug
+## on, if it is only for debugging), and an option of Ultimate's only once what it is about is unlocked.
 func is_drawn(id: String) -> bool:
 	if not OptionsData.in_window(id) or OptionsData.setting(id).is_empty():
 		return false
@@ -443,7 +463,7 @@ func _choice(page: Control, y: float, setting: String) -> void:
 	_grey(setting, parts)
 
 
-# The three volume bars and Mute.
+# The three volume bars, and the place for Mute.
 func _build_volumes() -> void:
 	_label(_inside, Rect2(RIGHT, TOP, 210, 20), "Audio", &"HommHeading")
 	for setting: String in VOLUMES:
@@ -463,8 +483,9 @@ func _build_volumes() -> void:
 			_refresh())
 		_inside.add_child(bar)
 		volume_bars[setting] = bar
-	if is_drawn("sound"):
-		_switch(_inside, Vector2(RIGHT, SOUND_TOP), SOUND_WIDTH, "sound")
+	_mute = Control.new()
+	_mute.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_inside.add_child(_mute)
 
 
 # The game's version under the settings.

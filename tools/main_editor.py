@@ -96,17 +96,13 @@ def _names(file: str, key: str):
     return lambda: {e["id"]: e.get("name", e["id"]) for e in read(REPO / "data" / file)[key]}
 
 
-def _ability_names() -> dict:
-    """Ability names by id."""
-    return {key: entry.get("name", key) for key, entry in read(REPO / "data" / "abilities.json")["abilities"].items()}
-
-
 # Change notes (docs/CHANGE-NOTES.md, tools/change_notes.py) in these tabs.
 change_notes.with_notes(text_pages.SPELLS_TOOL, {"spell": _names("spells.json", "spells")})
 change_notes.with_notes(text_pages.SKILLS_TOOL, {"skill": _names("skills.json", "skills")})
 change_notes.with_notes(hero_creature_pages.HEROES_TOOL, {"hero": _names("heroes.json", "heroes")})
 change_notes.with_notes(hero_creature_pages.CREATURES_TOOL, {"creature": _names("creatures_h3.json", "creatures")})
-change_notes.with_notes(abilities_page.TOOL, {"ability": _ability_names,
+change_notes.with_notes(abilities_page.TOOL, {"ability": lambda: abilities_page.names("abilities"),
+                                              "enemy_ability": lambda: abilities_page.names("enemy_abilities"),
                                               "creature": _names("creatures_h3.json", "creatures")})
 
 # Every editing page, by group, in the order of the tabs. test/test_editors.py

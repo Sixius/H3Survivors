@@ -28,6 +28,7 @@ from page_server import ART, REPO, Tool, serve
 DATA = REPO / "data" / "mage_guild.json"
 SCHEMA = REPO / "data" / "schemas" / "mage_guild.schema.json"
 WINDOW = REPO / "ui" / "mage_guild_window.gd"
+LAYOUTS = REPO / "data" / "window_layouts.json"
 PORT = 8137
 # The folders whose pictures the icon picker offers.
 ICON_FOLDERS = ["spell", "skill", "artifact", "ui/primary"]
@@ -52,16 +53,19 @@ def window_layout() -> dict:
     for tier, row in re.findall(r"^\t(\d+): \[(.*)\]", block.group(1) if block else "", re.M):
         slots[tier] = vectors(row)
     below = re.search(r"^const TIER_3_BELOW.*$", code, re.M)
-    mana = re.search(r"^const MANA_SPOT := (.*)$", code, re.M)
+    mana = json.loads(LAYOUTS.read_text(encoding="utf-8"))["windows"]["mage_guild"]["places"].get("mana_spot")
     mana_art = re.search(r'^const MANA_ART := "([^"]+)"', code, re.M)
     upgrades = re.search(r"^const UPGRADE_SPOTS := \{(.*?)\}", code, re.S | re.M)
-    if not (slots and below and mana and mana_art and upgrades):
-        sys.exit("mage_guild_page: ui/mage_guild_window.gd no longer has the constants this tool reads")
-    ghosts = [{"name": "Spell Points", "art": mana_art.group(1), "at": vectors(mana.group(1))[0]}]
+    growth_art = re.search(r'^const GROWTH_ART := "([^"]+)"', code, re.M)
+    if not (slots and below and mana and mana_art and upgrades and growth_art):
+        raise ValueError("ui/mage_guild_window.gd or data/window_layouts.json no longer has the places this tool reads")
+    ghosts = [{"name": "Spell Points", "art": mana_art.group(1), "at": [mana["x"], mana["y"]]}]
     for _id, name, art, x, y in re.findall(r'^\t\["(\w+)", "(\w+)", "([^"]+)",.*Vector2\((\d+), (\d+)\)\],', code, re.M):
         ghosts.append({"name": name, "art": art, "at": [int(x), int(y)]})
     for skill, x, y in re.findall(r'"(\w+)": Vector2\((\d+), (\d+)\)', upgrades.group(1)):
-        ghosts.append({"name": "Ultimate", "art": "ui/primary/" + skill, "at": [int(x), int(y)]})
+        # Growth wears the Town's own picture: the page adds the Town picked.
+        art = growth_art.group(1) if skill == "growth" else "ui/primary/" + skill
+        ghosts.append({"name": "Ultimate", "art": art, "at": [int(x), int(y)]})
     return {"slots": slots, "tier3": vectors(below.group(0)), "ghosts": ghosts}
 
 
@@ -377,7 +381,7 @@ function drawStage() {
     stage.append(view);
   }
   if ($('ghosts').checked) for (const g of D.ghosts) {
-    const node = el('div', {className: 'item ghost'}, el('img', {className: 'icon', src: art(g.art)}), el('div', {className: 'plate', textContent: g.name}));
+    const node = el('div', {className: 'item ghost'}, el('img', {className: 'icon', src: art(g.art.endsWith('/') ? g.art + ($('town').value || 'castle') : g.art)}), el('div', {className: 'plate', textContent: g.name}));
     node.style.left = g.at[0] + 'px'; node.style.top = g.at[1] + 'px';
     stage.append(node);
   }

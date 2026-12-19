@@ -9,7 +9,7 @@ var _before := {}
 
 
 func before_each() -> void:
-	for id: String in ["camera_shake", "rivers", "damage_numbers", "scaling", "mass_spells_at"]:
+	for id: String in ["camera_shake", "rivers", "damage_numbers", "scaling", "mass_spells_at", "debug_options"]:
 		_before[id] = Settings.get(id)
 
 
@@ -97,6 +97,30 @@ func test_window_follows_states() -> void:
 	var mass: String = Settings.mass_spells_at
 	options.choose("mass_spells_at", "advanced" if mass == "expert" else "expert")
 	assert_eq(Settings.mass_spells_at, mass, "a disabled choice doesn't change")
+
+
+func test_debug_only_settings_follow_the_debug_switch() -> void:
+	_with_states({})
+	for id: String in ["pause_on_focus_loss", "screen_mode", "mass_spells_at", "sound", "debug_options"]:
+		OptionsData.override["settings"][id]["debug_only"] = true
+	Settings.debug_options = false
+	var options: Control = OPTIONS.instantiate()
+	add_child_autofree(options)
+	await wait_process_frames(2)
+	assert_false(options.switch_spots.has("pause_on_focus_loss"), "Debug off: not shown")
+	assert_false(options.switch_spots.has("sound"), "nor Mute")
+	assert_true(options.switch_spots.has("check_updates"), "the others are")
+	assert_true(options.switch_spots.has("debug_options"), "Debug itself always is")
+	options.toggle("debug_options")
+	assert_true(Settings.debug_options, "the switch turns Debug on")
+	assert_true(options.switch_spots.has("pause_on_focus_loss") and options.cycle_spots.has("screen_mode")
+			and options.choice_spots.has("mass_spells_at") and options.switch_spots.has("sound"), "Debug on: shown at once")
+	for tab: String in options.tab_buttons:
+		assert_true(options.page_bottom(tab) <= options.VERSION_LINE.position.y, "the %s tab still fits" % tab)
+	options.switch_spots["debug_options"].pressed.emit()
+	await wait_process_frames(2)
+	assert_false(options.switch_spots.has("pause_on_focus_loss") or options.cycle_spots.has("screen_mode"),
+			"a click turns it off and they go at once")
 
 
 func test_group_with_nothing_left_is_not_drawn() -> void:

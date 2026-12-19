@@ -10,6 +10,8 @@ const SHOWN := "shown"
 const HIDDEN := "hidden"
 const DISABLED := "disabled"
 const DELETED := "deleted"
+## The switch that shows the settings marked `debug_only`.
+const DEBUG := "debug_options"
 
 ## Stands in for the file when set (the Options editor's picture of unsaved changes).
 static var override: Dictionary = {}
@@ -37,9 +39,15 @@ static func state(id: String) -> String:
 	return String(setting(id).get("state", SHOWN))
 
 
-## Drawn in the window: shown or disabled.
+## In the window only while Debug (Settings.debug_options) is on. Debug itself never is:
+## it could not be switched on.
+static func debug_only(id: String) -> bool:
+	return id != DEBUG and bool(setting(id).get("debug_only", false))
+
+
+## Drawn in the window: shown or disabled, and with Debug on if it needs that.
 static func in_window(id: String) -> bool:
-	return state(id) in [SHOWN, DISABLED]
+	return state(id) in [SHOWN, DISABLED] and (Settings.debug_options or not debug_only(id))
 
 
 ## The player can't change it: disabled or deleted.
