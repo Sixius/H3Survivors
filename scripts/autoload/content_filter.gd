@@ -36,6 +36,16 @@ func banned_spells(town_id: String) -> Array:
 	return []
 
 
+## The highest spell level the Town's Mage Guild holds (towns.json); 0 for a Town
+## that isn't there.
+func guild_top_level(town_id: String) -> int:
+	_load()
+	for town: Dictionary in _towns:
+		if town["id"] == town_id:
+			return int(town["mage_guild_max_level"])
+	return 0
+
+
 ## Every creature that may appear, of all Towns and of none.
 func all_creatures() -> Array:
 	var result := creatures(NEUTRAL)

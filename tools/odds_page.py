@@ -5,7 +5,12 @@ Hero and Town can get on level-up, as tables of odds.
   (data/classes.json, skill_weights), with each skill's share of the class's
   total, or its chance to be among a first level-up's cards.
 - Spells by Town: each spell's chance by Town (data/spells.json, chance), with
-  its share of the spells of its level, as the game draws one level at a time.
+  its share of the spells of its level, as the game draws one level at a time,
+  or its chance to be among a shrine's choices. A chance of 0 means the Town
+  bans the spell, or that its Mage Guild can't hold the level (then it is always
+  offered, at banned_spell_weight); the page shows the odds with the Town spell bans option on
+  (banned spells never offered) or off (offered at progression.json's
+  banned_spell_weight).
 - Banned skills: a weight of 0 means the class is never offered the skill
   (HoMM3's bans, such as Necromancy outside Necropolis); they are marked
   "banned" in the tables and listed for each class and Hero.
@@ -39,18 +44,27 @@ def state() -> dict:
                     for c in read(CLASSES)["classes"]],
         "skills": [{"id": s["id"], "name": s["name"], "status": s.get("status", "enabled")}
                    for s in read(DATA / "skills.json")["skills"]],
-        "spells": [{key: s.get(key) for key in ("id", "name", "status", "school", "spell_level", "chance", "always_offered")}
+        "spells": [{key: s.get(key) for key in ("id", "name", "status", "school", "spell_level", "chance", "always_offered", "not_offered", "artifact_only")}
                    for s in read(SPELLS)["spells"]],
-        "towns": [{"id": t["id"], "name": t["name"], "hero_classes": t.get("hero_classes") or {},
+        "towns": [{"id": t["id"], "name": t["name"], "hero_classes": t.get("hero_classes") or {}, "guild_top": t["mage_guild_max_level"],
                    "creatures": t.get("creatures") or []} for t in read(DATA / "towns.json")["towns"]],
         "heroes": [{key: h.get(key) for key in ("id", "name", "class", "town", "status", "starting_spell", "starting_skills")}
                    for h in read(DATA / "heroes.json")["heroes"]],
         "creatures": [{key: c.get(key) for key in ("id", "name", "town", "level", "upgraded", "att", "def", "flags")}
                       for c in read(DATA / "creatures_h3.json")["creatures"]],
-        "rules": {key: progression.get(key) for key in ("skill_choices", "skill_cap", "spell_cap", "owned_weight")},
+        "rules": {key: progression.get(key) for key in ("skill_choices", "skill_cap", "spell_cap", "owned_weight", "banned_spell_weight")}
+        | shrine_rules(),
         "ties_up_to_level": read(DATA / "balance.json")["allies"]["defender_ties_up_to_level"],
         "stamps": {"classes": file_stamp(CLASSES), "spells": file_stamp(SPELLS)},
     }
+
+
+def shrine_rules() -> dict:
+    """How many spells a shrine shows (the most any does), and the spell levels shrines teach."""
+    effects = [entry.get("effect", {}) for entry in read(DATA / "map_objects.json")["objects"]]
+    shrines = [e for e in effects if e.get("type") == "learn_spell"]
+    return {"shrine_choices": max((e["choices"] for e in shrines), default=1),
+            "shrine_levels": sorted({e["spell_level"] for e in shrines})}
 
 
 def save(body: dict) -> list:

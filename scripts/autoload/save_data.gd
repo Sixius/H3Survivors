@@ -69,8 +69,10 @@ const LOCK_SETTLE_MSEC := 50
 const BACKUP_FOLDER := "backups"
 ## How many copies BACKUP_FOLDER keeps; the oldest goes first.
 const BACKUPS_KEPT := 5
-## Settings carry over between game versions; raise this only if their format changes.
-const SETTINGS_VERSION := 1
+## Settings carry over between game versions; raise this only if their format changes,
+## or to set a setting anew for everyone once (see _apply_settings). Version 2:
+## town_spell_bans turned on.
+const SETTINGS_VERSION := 2
 const BALANCE_PATH := "res://data/balance.json"
 const SAVED_SETTINGS: Array[String] = [
 	"difficulty", "impossible_plus", "faction", "screen_mode", "max_fps", "vsync", "pause_on_focus_loss", "mute_on_focus_loss",
@@ -797,7 +799,7 @@ func _load_settings() -> void:
 	if FileAccess.file_exists(settings_path):
 		var data: Variant = _read_json(settings_path)
 		if _is_settings(data):
-			_apply_settings(data["settings"])
+			_apply_settings(data["settings"], int(data["version"]))
 			return
 		# A newer game's settings: the defaults are used, and the file is left whole.
 		if data is Dictionary and data.get("version") is float and int(data["version"]) > SETTINGS_VERSION:
@@ -809,20 +811,20 @@ func _load_settings() -> void:
 		var copy: Variant = _read_json(settings_path + BACKUP) if FileAccess.file_exists(settings_path + BACKUP) else null
 		if _is_settings(copy):
 			push_warning("SaveData: %s was read from %s%s instead." % [settings_path, settings_path, BACKUP])
-			_apply_settings(copy["settings"])
+			_apply_settings(copy["settings"], int(copy["version"]))
 			save_settings()
 		return
 	# Saves before game version 0.2 held the settings; take them over once.
 	var old: Variant = _read_json(path) if FileAccess.file_exists(path) else null
 	if old is Dictionary and old.get("settings") is Dictionary:
-		_apply_settings(old["settings"])
+		_apply_settings(old["settings"], 1)
 		save_settings()
 
 
-# Whether data is a settings file of this SETTINGS_VERSION.
+# Whether data is a settings file of this SETTINGS_VERSION or an older one.
 func _is_settings(data: Variant) -> bool:
 	return data is Dictionary and data.get("settings") is Dictionary and data.get("version") is float \
-			and int(data["version"]) == SETTINGS_VERSION
+			and int(data["version"]) >= 1 and int(data["version"]) <= SETTINGS_VERSION
 
 
 ## The copies in BACKUP_FOLDER, newest first.
@@ -1788,7 +1790,7 @@ func _is_valid(data: Variant) -> bool:
 
 # Puts saved values into Settings, skipping any of the wrong type. _applying
 # stops each change from writing the settings file again while this runs.
-func _apply_settings(settings: Dictionary) -> void:
+func _apply_settings(settings: Dictionary, version: int) -> void:
 	_applying = true
 	for key in SAVED_SETTINGS:
 		var value: Variant = settings.get(key)
@@ -1800,6 +1802,10 @@ func _apply_settings(settings: Dictionary) -> void:
 	# Settings from before screen_mode kept only fullscreen, the borderless way.
 	if not settings.has("screen_mode") and settings.get("fullscreen") == true:
 		Settings.screen_mode = "borderless"
+	# Off was only the old default: on once for everyone, and the next save of the
+	# settings keeps what the player makes of it.
+	if version < 2:
+		Settings.town_spell_bans = true
 	_applying = false
 
 

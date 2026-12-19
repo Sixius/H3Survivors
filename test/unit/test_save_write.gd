@@ -79,6 +79,18 @@ func test_a_newer_games_settings_are_left_as_they_are() -> void:
 	SaveData.save_settings()
 
 
+func test_older_settings_get_the_town_spell_bans_on_once() -> void:
+	_write(SaveData.settings_path, JSON.stringify({"version": 1, "settings": {"town_spell_bans": false, "grail_hunt": false}}))
+	SaveData.load_save()
+	assert_true(Settings.town_spell_bans, "turned on")
+	assert_false(Settings.grail_hunt, "the rest is kept")
+	Settings.town_spell_bans = false
+	SaveData.load_save()
+	assert_false(Settings.town_spell_bans, "the player's own choice holds from then on")
+	Settings.town_spell_bans = true
+	Settings.grail_hunt = Settings.default_value("grail_hunt")
+
+
 # No save and no backup, so none is newer than this game.
 func _clear_newer() -> void:
 	for file: String in [SaveData.path, SaveData.path + SaveData.BACKUP]:

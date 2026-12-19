@@ -274,9 +274,11 @@ var level_up_spells: bool = false:
 
 
 ## HoMM3's Town spell bans: a spell the Hero's Town's Mage Guild never holds
-## (towns.json banned_spells) is never offered to its Heroes, at shrines or
-## level-ups. Off: those spells can turn up too, as seldom as the rarest.
-var town_spell_bans: bool = false:
+## (its chance for the Town is 0 in spells.json) is never offered to its Heroes,
+## at shrines or level-ups. Off: those spells can turn up too, at
+## progression.json's banned_spell_weight. Spells of a level above the Mage
+## Guild's top are no bans: they are offered at that weight either way.
+var town_spell_bans: bool = true:
 	set(value):
 		if value != town_spell_bans:
 			town_spell_bans = value

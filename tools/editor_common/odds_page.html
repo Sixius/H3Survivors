@@ -86,10 +86,18 @@ const LEVELS = ['', 'Basic', 'Advanced', 'Expert'];
 // cls: the class picked on the left (a Town's Might or Magic Heroes);
 // heroPick: one of its Heroes, whose starting skills and spell count, or ''.
 let D = null, orig = null, mode = 'skills', show = 'share', sort = '', cls = '', heroPick = '';
+// The game's Town spell bans option, for the spell odds shown (on is its default).
+let bansOn = true;
 
 const pct = v => (v >= 9.95 ? v.toFixed(0) : v >= 0.05 ? v.toFixed(1) : v > 0 ? '<0.1' : '0') + '%';
 const town = id => D.towns.find(t => t.id === id) || {id, name: id};
 const inGame = s => s.status === 'enabled';
+// A spell a run may offer: not one only an artifact casts, nor one held back.
+const offerable = s => inGame(s) && !s.not_offered && !s.artifact_only;
+// Above the top level of the Town's Mage Guild: a chance of 0, but no ban (LevelUpPool.candidates).
+const aboveGuild = (s, townId) => s.spell_level > (town(townId).guild_top || 0) && !(s.chance[townId] > 0);
+// Banned by the Town: a chance of 0 there (Town Portal is offered anyway).
+const spellBanned = (s, townId) => offerable(s) && !s.always_offered && !(s.chance[townId] > 0) && !aboveGuild(s, townId);
 const skillById = id => D.skills.find(s => s.id === id);
 const spellById = id => D.spells.find(s => s.id === id);
 // Each class's Town: towns.json's hero_classes, else the Town of most of its Heroes.
@@ -162,7 +170,9 @@ function amongFirst(weights, k) {
 }
 // Percent of the weight, or of the first cards, per id.
 function odds(weights, k) {
-  if (show === 'first') return amongFirst(weights, Math.min(k, 4));
+  return show === 'first' ? amongFirst(weights, Math.min(k, 4)) : shareOf(weights);
+}
+function shareOf(weights) {
   const total = Object.values(weights).reduce((a, b) => a + Math.max(b, 0), 0);
   return Object.fromEntries(Object.entries(weights).map(([id, w]) => [id, total > 0 ? 100 * Math.max(w, 0) / total : 0]));
 }
@@ -170,10 +180,10 @@ function odds(weights, k) {
 const banned = c => D.skills.filter(s => inGame(s) && !(c.skill_weights[s.id] > 0));
 // A class's weights for skills in the game.
 const classWeights = c => Object.fromEntries(D.skills.filter(inGame).map(s => [s.id, c.skill_weights[s.id] || 0]));
-// The chances of a Town's new spells of one level in the game (Town Portal
-// comes first and is not drawn).
-const levelChances = (townId, level) => Object.fromEntries(D.spells.filter(s => inGame(s) && s.spell_level === level && !s.always_offered)
-  .map(s => [s.id, s.chance[townId] || 0]));
+// The weights of a Town's new spells of one level as the game draws them (Town
+// Portal comes first and is not drawn), banned ones by the bans option.
+const levelChances = (townId, level) => Object.fromEntries(D.spells.filter(s => offerable(s) && s.spell_level === level && !s.always_offered)
+  .map(s => [s.id, s.chance[townId] || (bansOn && !aboveGuild(s, townId) ? 0 : D.rules.banned_spell_weight)]));
 
 function heat(td, value, max) {
   const a = max > 0 ? Math.min(1, value / max) : 0;
@@ -183,7 +193,7 @@ function heat(td, value, max) {
 function cell(get, put, shown, max, changed, banned = false) {
   const value = get();
   const td = el('td', {className: 'cell' + (value > 0 ? '' : banned ? ' banned' : ' zero') + (changed ? ' changed' : '')});
-  td.textContent = banned && value <= 0 ? (show === 'raw' ? '0 banned' : 'banned') : show === 'raw' ? String(value) : pct(shown);
+  td.textContent = banned && value <= 0 && (show === 'raw' || !(shown > 0)) ? (show === 'raw' ? '0 banned' : 'banned') : show === 'raw' ? String(value) : pct(shown);
   td.title = `number in the data: ${value}` + (show === 'raw' ? '' : `\n${pct(shown)}`);
   heat(td, show === 'raw' ? value : shown, max);
   td.onclick = () => {
@@ -207,7 +217,7 @@ function opts() {
   box.replaceChildren();
   const k = D.rules.skill_choices;
   const choices = mode === 'spells'
-    ? [['share', 'Share of its spell level, by Town'], ['raw', 'The chance numbers (spells.json)']]
+    ? [['share', 'Share of its spell level, by Town'], ['first', `Among a shrine's ${D.rules.shrine_choices} spells`], ['raw', 'The chance numbers (spells.json)']]
     : [['share', 'Share of the class\'s weight'], ['first', `Among a level-up's ${k} skill cards`], ['raw', 'The weights (classes.json)']];
   if (!choices.some(([v]) => v === show)) show = 'share';
   for (const [value, text] of choices) {
@@ -215,8 +225,14 @@ function opts() {
     r.onchange = () => { show = value; draw(); };
     box.append(el('label', {}, r, ' ' + text));
   }
+  if (mode === 'spells' || mode === 'hero') {
+    if (mode === 'hero') box.replaceChildren();
+    const b = el('input', {type: 'checkbox', checked: bansOn});
+    b.onchange = () => { bansOn = b.checked; draw(); };
+    box.append(el('label', {title: 'Only what this page shows; the game goes by its own option.'}, b, ' Town spell bans on (the game\'s option)'));
+  }
   $('find').style.display = mode === 'spells' || mode === 'roles' ? 'none' : '';
-  box.style.display = mode === 'hero' || mode === 'roles' ? 'none' : '';
+  box.style.display = mode === 'roles' ? 'none' : '';
 }
 function list() {
   const box = $('list');
@@ -309,7 +325,7 @@ function skillsTable(box) {
 
 function spellsTable(box) {
   box.append(el('h1', {textContent: 'Spells by Town'}),
-    el('p', {className: 'legend', textContent: 'The game draws a new spell one spell level at a time (shrines, the Mage Guild), each by its Town\'s chance (spells.json, chance), within Wisdom\'s highest level and the spell cap (' + D.rules.spell_cap + '). The share is a spell\'s part of its level\'s chances for that Town; 0 means never offered there. Town Portal is always offered first, and not drawn. A known spell that can rise comes back by its chance (at least 1) times owned_weight. Spells not in the game are greyed and left out. Click a number to change it; a Town sorts by it.'}));
+    el('p', {className: 'legend', textContent: 'The game draws a new spell one spell level at a time (shrines), each by its Town\'s chance (spells.json, chance), within Wisdom\'s highest level and the spell cap (' + D.rules.spell_cap + '). The share is a spell\'s part of its level\'s chances for that Town; the shrine view is the chance to be among the spells one shrine shows a Hero who knows none. A chance of 0 bans the spell for the Town, as HoMM3 does (red): never offered with the game\'s Town spell bans on, offered at a weight of ' + D.rules.banned_spell_weight + ' (progression.json, banned_spell_weight) with them off. Spells above the Mage Guild\'s top level (Stronghold\'s and Fortress\'s 4th) are no bans and always have that weight. Town Portal is always offered first, and not drawn. A known spell that can rise comes back by its chance (at least 1) times owned_weight. Spells not in the game, or never offered, are greyed and left out. Click a number to change it; a Town sorts by it.'}));
   const table = el('table', {className: 'odds'});
   const head = el('tr', {}, el('th', {className: 'name', textContent: 'Spell'}), el('th', {textContent: 'School'}));
   for (const t of D.towns) {
@@ -322,21 +338,30 @@ function spellsTable(box) {
   const levels = [...new Set(D.spells.map(s => s.spell_level))].sort((a, b) => a - b);
   const maxRaw = Math.max(...D.spells.flatMap(s => Object.values(s.chance || {})), 1);
   for (const level of levels) {
-    const shares = Object.fromEntries(D.towns.map(t => [t.id, odds(levelChances(t.id, level), 1)]));
+    // Town Portal takes one of the shrine's places.
+    const draws = D.rules.shrine_choices - D.spells.filter(s => offerable(s) && s.spell_level === level && s.always_offered).length;
+    const shares = Object.fromEntries(D.towns.map(t => [t.id, odds(levelChances(t.id, level), draws)]));
     const max = Math.max(...Object.values(shares).flatMap(s => Object.values(s)), 1);
-    tbody.append(el('tr', {className: 'level'}, el('td', {colSpan: 2 + D.towns.length, textContent: 'Level ' + level})));
-    const spells = D.spells.filter(s => s.spell_level === level).sort((a, b) => (inGame(b) - inGame(a))
+    tbody.append(el('tr', {className: 'level'}, el('td', {colSpan: 2 + D.towns.length, textContent: 'Level ' + level + (D.rules.shrine_levels.includes(level) ? '' : ' (no shrine teaches these yet)')})));
+    const spells = D.spells.filter(s => s.spell_level === level).sort((a, b) => (offerable(b) - offerable(a))
       || (sort ? (b.chance[sort] || 0) - (a.chance[sort] || 0) : 0) || a.name.localeCompare(b.name));
     for (const s of spells) {
-      const tr = el('tr', {className: inGame(s) ? '' : 'off'},
-        el('td', {className: 'name'}, img('art/spell/' + s.id + '.png'), s.name, s.always_offered ? el('span', {className: 'tag-start tag-always', textContent: 'always offered'}) : ''),
+      const why = s.always_offered ? 'always offered' : s.artifact_only ? 'artifact only' : s.not_offered ? 'held back' : '';
+      const tr = el('tr', {className: offerable(s) ? '' : 'off'},
+        el('td', {className: 'name'}, img('art/spell/' + s.id + '.png'), s.name, why ? el('span', {className: 'tag-start tag-always', textContent: why}) : ''),
         el('td', {textContent: s.school || ''}));
       for (const t of D.towns) {
-        tr.append(cell(() => s.chance[t.id] || 0, v => { s.chance[t.id] = v; }, shares[t.id][s.id] || 0, show === 'raw' ? maxRaw : max,
-          (orig.spells.find(o => o.id === s.id).chance[t.id] || 0) !== (s.chance[t.id] || 0)));
+        const td = cell(() => s.chance[t.id] || 0, v => { s.chance[t.id] = v; }, shares[t.id][s.id] || 0, show === 'raw' ? maxRaw : max,
+          (orig.spells.find(o => o.id === s.id).chance[t.id] || 0) !== (s.chance[t.id] || 0), spellBanned(s, t.id));
+        if (offerable(s) && aboveGuild(s, t.id)) { td.classList.remove('zero'); td.title += `\nabove the Mage Guild's top level: offered at a weight of ${D.rules.banned_spell_weight}`; }
+        if (s.always_offered && show !== 'raw') { td.textContent = 'always'; td.classList.remove('zero'); }
+        tr.append(td);
       }
       tbody.append(tr);
     }
+    const bans = el('tr', {className: 'bans'}, el('td', {className: 'name', colSpan: 2, textContent: bansOn ? 'Banned (never offered)' : 'Banned (seldom offered)'}));
+    for (const t of D.towns) bans.append(el('td', {textContent: spells.filter(s => spellBanned(s, t.id)).map(s => s.name).join(', ') || 'none'}));
+    tbody.append(bans);
   }
   table.append(tbody);
   box.append(table);
@@ -360,7 +385,7 @@ function heroPage(box) {
     if (starts[s.id]) { if (starts[s.id] < TOP) weights[s.id] = Math.max(w, 1) * D.rules.owned_weight; }
     else weights[s.id] = w;
   }
-  const share = odds(weights, k);
+  const share = shareOf(weights);
   const first = amongFirst(weights, Math.min(k, 4));
   const startText = x => [...(x.starting_skills || []).map(s => `${LEVELS[s.level] || ''} ${(skillById(s.id) || {name: s.id}).name}`),
     x.starting_spell ? (spellById(x.starting_spell) || {name: x.starting_spell}).name : ''].filter(Boolean).join(', ') || 'nothing';
@@ -413,9 +438,9 @@ function heroPage(box) {
     const chances = levelChances(townId, level);
     const known = h && h.starting_spell in chances ? h.starting_spell : '';
     if (known) delete chances[known];
-    const shares = odds(chances, 1);
+    const shares = shareOf(chances);
     const rows = Object.keys(chances).filter(id => chances[id] > 0).sort((a, b) => chances[b] - chances[a]);
-    const always = D.spells.filter(s => inGame(s) && s.spell_level === level && s.always_offered);
+    const always = D.spells.filter(s => offerable(s) && s.spell_level === level && s.always_offered);
     spBody.append(el('tr', {className: 'level'}, el('td', {colSpan: 4, textContent: `Level ${level}` + (rows.length ? '' : ': none')})));
     for (const s of always) spBody.append(el('tr', {}, el('td', {className: 'name'}, img('art/spell/' + s.id + '.png'), s.name),
       el('td', {colSpan: 3, className: 'tag-always', style: 'text-align:left', textContent: 'always offered first'})));
@@ -423,10 +448,14 @@ function heroPage(box) {
       el('td', {colSpan: 3, className: 'tag-start', style: 'text-align:left', textContent: `${h.name} starts with it`})));
     for (const id of rows) {
       const s = spellById(id);
-      spBody.append(el('tr', {}, el('td', {className: 'name'}, img('art/spell/' + id + '.png'), s.name),
+      spBody.append(el('tr', {}, el('td', {className: 'name'}, img('art/spell/' + id + '.png'), s.name,
+        spellBanned(s, townId) ? el('span', {className: 'tag-start', style: 'color:#d07a5a', textContent: 'banned'}) : ''),
         el('td', {textContent: chances[id]}), el('td', {textContent: pct(shares[id])}),
         el('td', {}, el('span', {className: 'meter', style: `width:${Math.round(shares[id] * 1.2)}px`}))));
     }
+    if (bansOn) for (const s of D.spells.filter(x => x.spell_level === level && x.id !== known && spellBanned(x, townId)))
+      spBody.append(el('tr', {className: 'bans'}, el('td', {className: 'name'}, img('art/spell/' + s.id + '.png'), s.name),
+        el('td', {colSpan: 3, textContent: 'banned: never offered'})));
   }
   sp.append(spBody);
   box.append(el('div', {className: 'side'},

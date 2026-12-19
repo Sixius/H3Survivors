@@ -2,7 +2,7 @@
   "_meta": {
     "sources": "experience.table: HoMM3's total Experience for levels 1 to 12 (heroes.thelazy.net; the game files don't hold it); scale shrinks it to a run's pace.",
     "design": "luck_flatten 0 (Luck gives only lucky strikes); 'Raise a spell on level-up' off by default and no new spells at level-up; an extra slot with no spell to raise left out; no filler cards (only the primary skill rises when nothing is left); level_up_heal.",
-    "made_up": "Every other number, edge_scatter among them.",
+    "made_up": "Every other number, edge_scatter and banned_spell_weight among them.",
     "history": "Why a number is what it is: git log of this file."
   },
   "experience": {
@@ -21,6 +21,7 @@
   "spell_cap": 6,
   "skill_cap": 6,
   "owned_weight": 2.0,
+  "banned_spell_weight": 1.0,
   "luck_flatten": 0.0,
   "level_up_heal": 1
 }

@@ -21,7 +21,7 @@ func before_each() -> void:
 
 func after_each() -> void:
 	Settings.level_up_spells = false
-	Settings.town_spell_bans = false
+	Settings.town_spell_bans = true
 
 
 func test_spells_above_the_wisdom_gate_are_not_offered() -> void:
@@ -143,4 +143,17 @@ func test_town_spell_bans_keep_a_banned_spell_out_only_when_on() -> void:
 	assert_has(_ids("spell"), "bless", "with the bans off it can be offered")
 	var bless: Array = LevelUpPool.candidates(hero, rules).filter(
 			func(o: Dictionary) -> bool: return o["id"] == "bless")
-	assert_eq(float(bless[0]["weight"]), 1.0, "as seldom as the rarest")
+	assert_eq(float(bless[0]["weight"]), float(rules["banned_spell_weight"]))
+
+
+# Stronghold's Mage Guild stops at level 3, so every higher spell's chance is 0.
+func test_spells_above_the_towns_guild_are_offered_with_the_bans_on_or_off() -> void:
+	hero.town = "stronghold"
+	hero.skills.acquire("wisdom")
+	hero.skills.level_up("wisdom")
+	var ids := func() -> Array:
+		return LevelUpPool.spell_offers(hero, 4, 99, "test").map(func(o: Dictionary) -> String: return o["id"])
+	for bans: bool in [true, false]:
+		Settings.town_spell_bans = bans
+		assert_has(ids.call(), "chain_lightning")
+		assert_does_not_have(ids.call(), "armageddon", "held back from runs")

@@ -201,7 +201,7 @@ static func candidates(hero: Hero, rules: Dictionary) -> Array:
 	var known := hero.spellbook.ids()
 	# A spell an artifact casts takes no room in the Spellbook.
 	var learned := known.filter(func(id: String) -> bool: return not SpellData.is_artifact_only(SpellData.find(id)))
-	var banned := ContentFilter.banned_spells(hero.town)
+	var guild_top := ContentFilter.guild_top_level(hero.town)
 	for spell: Dictionary in SpellData.all():
 		if spell["status"] != "enabled" or SpellData.is_artifact_only(spell):
 			continue
@@ -210,10 +210,11 @@ static func candidates(hero: Hero, rules: Dictionary) -> Array:
 		if not SpellData.is_offered(spell) and not id in known:
 			continue
 		var chance: float = spell["chance"].get(hero.town, 0)
-		# A spell the Town bans (its chance there is 0): with Settings.town_spell_bans
-		# off it can be offered too, as seldom as the rarest.
-		if id in banned and chance <= 0.0 and not Settings.town_spell_bans:
-			chance = 1.0
+		# A chance of 0: the Town bans the spell, unless its Mage Guild can't hold
+		# that level at all (Stronghold's and Fortress's 4th). Those are always
+		# offered at this weight, banned ones only with Settings.town_spell_bans off.
+		if chance <= 0.0 and (int(spell["spell_level"]) > guild_top or not Settings.town_spell_bans):
+			chance = rules["banned_spell_weight"]
 		if id in known:
 			var level: int = hero.spellbook.get_spell(id).level
 			# A spell known only by its name (Town Portal) does the same at every

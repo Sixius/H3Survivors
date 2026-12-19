@@ -3,7 +3,7 @@
   "title": "progression.json",
   "type": "object",
   "required": ["experience", "max_pickups", "magnet_acceleration", "collect_distance", "edge_margin", "edge_merge_distance", "skill_choices", "extra_choices", "spell_cap",
-    "skill_cap", "owned_weight", "luck_flatten"],
+    "skill_cap", "owned_weight", "banned_spell_weight", "luck_flatten"],
   "additionalProperties": false,
   "properties": {
     "_meta": { "type": "object" },
@@ -30,6 +30,7 @@
     "spell_cap": { "description": "Most Spells a Hero can know; past it, level-ups only offer better levels of known ones.", "type": "integer", "minimum": 1 },
     "skill_cap": { "description": "Most Secondary skills a Hero can learn; the Town's Mage Guild research can add more.", "type": "integer", "minimum": 1 },
     "owned_weight": { "description": "How much more likely a level-up offers a better level of a Spell or skill the Hero already has, than a new one.", "type": "number", "minimum": 0 },
+    "banned_spell_weight": { "description": "The weight a spell with a chance of 0 for the Hero's Town (spells.json) is offered at: one above its Mage Guild's top level always, one the Town bans only while the Town spell bans option is off.", "type": "number", "minimum": 0 },
     "luck_flatten": { "description": "How much Luck evens out the level-up weights, so rarer cards turn up more often; 0 turns this off.", "type": "number", "minimum": 0 }
   }
 }

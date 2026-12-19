@@ -312,9 +312,8 @@
       "title": "Town spell bans",
       "state": "shown",
       "info": [
-        "On: as in Heroes III, a spell the Hero's Town's Mage Guild can never hold is never offered to its Heroes, at shrines or level-ups (Necropolis has no Bless, Castle no Animate Dead).",
-        "Off: those spells can turn up too, as seldom as the rarest.",
-        "Which spells each Town bans is in towns.json."
+        "On: as in Heroes III, a spell the Hero's Town's Mage Guild can never hold is never offered to its Heroes, at shrines or level-ups (Necropolis has no Bless, Castle no Animate Dead). Stronghold and Fortress, whose Mage Guilds stop at the 3rd level, can still be offered higher spells.",
+        "Off: those spells can turn up too, more seldom than any other."
       ]
     },
     "one_stack_target": {
