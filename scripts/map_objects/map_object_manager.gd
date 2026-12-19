@@ -558,12 +558,14 @@ func ambient_levels() -> Dictionary:
 		return levels
 	var steps: Array = rules["distances"]
 	var tile := float(hero.map.tile) if hero.map != null else 32.0
+	var at := hero.position
+	var step_count := steps.size()
 	for site in sites:
 		var id: String = site.entry.get("ambient", "")
 		if id == "":
 			continue
-		var tiles := tiles_off(site, hero.position, tile)
-		if tiles < steps.size():
+		var tiles := tiles_off(site, at, tile)
+		if tiles < step_count:
 			levels[id] = maxf(float(levels.get(id, 0.0)), float(rules["volume"]) * float(steps[tiles]))
 	return levels
 
@@ -845,7 +847,11 @@ static func clear_spot(map: WorldMap, at: Vector2, entry: Dictionary, others: Ar
 	if map != null and not _fits(map, map.cell_at(at), entry.get("size", [1, 1])):
 		return false
 	var apart := float(rules["spacing"]) * tile
-	return others.all(func(site: MapSite) -> bool: return site.position.distance_to(at) >= apart)
+	# A plain loop: run for every side tried while a place waits for one, each frame.
+	for site: MapSite in others:
+		if not (site.position.distance_to(at) >= apart):
+			return false
+	return true
 
 
 # Takes a place off the map for good.

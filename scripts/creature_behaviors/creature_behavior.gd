@@ -8,6 +8,13 @@ const BALANCE_PATH := "res://data/balance.json"
 
 ## The shared settings, read once.
 static var _rules: Dictionary = {}
+## Settings every creature reads every frame, kept beside _rules so no lookup
+## is needed: rules() fills them as it reads _rules, forget_rules() has them
+## read again with it.
+static var _have_rules := false
+static var _clearance := 0.0
+static var _fly_height := 0.0
+static var _body_contact := false
 
 ## Pixels per second this creature is being pushed out of others.
 var _push := Vector2.ZERO
@@ -97,7 +104,18 @@ static func rules() -> Dictionary:
 		var loaded: Variant = JsonFile.load_field(BALANCE_PATH, "enemy_behavior")
 		if loaded is Dictionary:
 			_rules = loaded
+			_have_rules = not _rules.is_empty()
+			_clearance = float(_rules.get("hero_clearance", 0.0))
+			_fly_height = float(_rules.get("fly_height", 0.0))
+			_body_contact = true if _rules.get("contact_from_body", false) else false
 	return _rules
+
+
+## enemy_behavior.contact_from_body (Creature.contact_spot).
+static func body_contact() -> bool:
+	if not _have_rules:
+		rules()
+	return _body_contact
 
 
 ## A setting listed per creature level, 1 to 7.
@@ -109,11 +127,20 @@ static func by_level(key: String, level: int) -> float:
 ## Read balance.json again on next use.
 static func forget_rules() -> void:
 	_rules = {}
+	_have_rules = false
+	_clearance = 0.0
+	_fly_height = 0.0
+	_body_contact = false
 
 
 ## One step: walk toward the Hero, or strike when at the edge of the space round them.
 func update(creature: Creature, delta: float) -> void:
-	var to_hero := creature.contact_spot(creature.target) - creature.position
+	_chase(creature, delta, creature.contact_spot(creature.target))
+
+
+# update() with the creature's contact spot already worked out.
+func _chase(creature: Creature, delta: float, spot: Vector2) -> void:
+	var to_hero := spot - creature.position
 	var velocity := Vector2.ZERO
 	if GameClock.now() < _retreat_until:
 		# Strike and return: away again, as far as its seconds take it.
@@ -127,10 +154,12 @@ func update(creature: Creature, delta: float) -> void:
 
 # As close as the creature's middle can come to the Hero.
 func _reach(creature: Creature) -> float:
+	if not _have_rules:
+		rules()
 	# Breath reaches a hex past the creature struck.
-	var reach: float = creature.radius + rules()["hero_clearance"] + creature.ability_reach
+	var reach := creature.radius + _clearance + creature.ability_reach
 	# In the air they are drawn higher up, so they hold further off.
-	return reach + rules()["fly_height"] if creature.airborne else reach
+	return reach + _fly_height if creature.airborne else reach
 
 
 # Its speed now, slowing included.
@@ -361,6 +390,13 @@ func _past_walls(creature: Creature, next: Vector2, delta: float) -> Vector2:
 		_hop_wait = 0.0
 		_stop_climbing()
 		return next
+	# Well off the castle's ground, what the checks below come to there: nothing
+	# blocks and the way is open (can_reach lays no field for a point off it).
+	if ground.far_from(creature.position) and (not may_climb or not _climbing):
+		_hop_wait = 0.0
+		if may_climb:
+			_watch_jam(creature, ground, delta)
+		return next if ground.far_from(next) else ground.slide(creature.position, next)
 	if ground.is_blocked(creature.position) or not may_climb:
 		_hop_wait = 0.0
 		return ground.slide(creature.position, next)

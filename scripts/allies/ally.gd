@@ -407,22 +407,38 @@ func _defend() -> void:
 	var held := 0.0
 	pressing = 0.0
 	var touching := SpatialGrid.overlap_circle(position, touch + (float(holds["zone"]) if full > 0.0 else 0.0))
+	# Each enemy's weight, read once: nothing below changes an enemy's Hit
+	# Points. Only a stack that can hold asks for it.
+	var weights: Array[float] = []
+	if full > 0.0:
+		for enemy in touching:
+			weights.append(enemy.weight())
 	if full > 0.0 and touching.size() > 1:
 		# The lightest first; serial settles a tie, so every run holds the same ones.
-		touching.sort_custom(func(a: Creature, b: Creature) -> bool:
-			return a.weight() < b.weight() or (a.weight() == b.weight() and a.serial < b.serial))
-	for enemy in touching:
+		var order := range(touching.size())
+		order.sort_custom(func(a: int, b: int) -> bool:
+			return weights[a] < weights[b] or (weights[a] == weights[b] and touching[a].serial < touching[b].serial))
+		var sorted: Array[Creature] = []
+		var sorted_weights: Array[float] = []
+		for i: int in order:
+			sorted.append(touching[i])
+			sorted_weights.append(weights[i])
+		touching = sorted
+		weights = sorted_weights
+	for i in touching.size():
+		var enemy := touching[i]
+		var weight := weights[i] if full > 0.0 else 0.0
 		if full > 0.0 and may_hold(enemy, holds):
-			pressing += enemy.weight()
+			pressing += weight
 		# In the zone but not touching: stopped if it fits, else left alone.
 		if position.distance_to(enemy.position) > touch + enemy.radius:
-			if not (enemy.flies and enemy.airborne and not is_flying()) and _hold(enemy, full, held, holds, rules):
-				held += enemy.weight()
+			if not (enemy.flies and enemy.airborne and not is_flying()) and _hold(enemy, weight, full, held, holds, rules):
+				held += weight
 			continue
 		if "flying" in enemy.flags:
 			if not is_flying():
-				if not enemy.airborne and _hold(enemy, full, held, holds, rules):
-					held += enemy.weight()
+				if not enemy.airborne and _hold(enemy, weight, full, held, holds, rules):
+					held += weight
 					continue
 				# Air Shield on the stack lets it hold up part of a flyer's speed.
 				var share := buff("flyer_slow")
@@ -431,8 +447,8 @@ func _defend() -> void:
 				continue
 			enemy.force_down(rules["ground_seconds"])
 			movement.ground(rules["ground_seconds"])
-		if _hold(enemy, full, held, holds, rules):
-			held += enemy.weight()
+		if _hold(enemy, weight, full, held, holds, rules):
+			held += weight
 			continue
 		enemy.apply_speed_effect("ally_" + creature_id, -strength, rules["slow_linger"])
 
@@ -446,10 +462,9 @@ func may_hold(enemy: Creature, holds: Dictionary) -> bool:
 	return enemy.may_be_held() and enemy.level <= int(raw["level"]) + int(holds["levels_above"])
 
 
-# Stops enemy when it may be stopped and its weight still fits within full
-# beside the weight already held. True when it is stopped.
-func _hold(enemy: Creature, full: float, held: float, holds: Dictionary, rules: Dictionary) -> bool:
-	var weight := enemy.weight()
+# Stops enemy when it may be stopped and its weight (Creature.weight()) still
+# fits within full beside the weight already held. True when it is stopped.
+func _hold(enemy: Creature, weight: float, full: float, held: float, holds: Dictionary, rules: Dictionary) -> bool:
 	if full <= 0.0 or held + weight > full or not may_hold(enemy, holds):
 		return false
 	var breaking: Dictionary = holds["break"]

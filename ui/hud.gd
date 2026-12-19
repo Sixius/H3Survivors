@@ -144,6 +144,18 @@ var _mana_label := Label.new()
 var mana_area: Control
 ## The morale, luck and mana rate shown, to redraw only on a change.
 var _shown_morale_luck := ""
+## What the bars, date, primary skills, morale, luck and mana rate were last
+## shown from; NAN and null until the first refresh, so it always shows.
+var _shown_morale := 0
+var _shown_luck := 0
+var _shown_rate := NAN
+var _shown_xp := NAN
+var _shown_xp_needed := NAN
+var _shown_level := 0
+var _shown_hp := NAN
+var _shown_max_hp := NAN
+var _shown_date: Variant = null
+var _shown_primary: Variant = null
 
 ## The creature in each filled army slot.
 var _army_ids: Array = []
@@ -215,30 +227,52 @@ func _process(_delta: float) -> void:
 func _refresh() -> void:
 	if _hero == null:
 		return
+	# The bars, date and primary skills are set only when what their texts are
+	# made from changed; the bars and labels are set from nowhere else.
 	var level := _experience.level
 	var from := _experience.threshold(level)
 	var to := _experience.threshold(level + 1)
-	experience_bar.set_value(_experience.experience - from, to - from,
-			"Level %d" % level)
-	health_bar.set_value(_hero.hp, _hero.max_hp(), "%d / %d" % [ceili(_hero.hp), roundi(_hero.max_hp())])
-	date_label.text = ResourceDateBar.run_date()
+	var xp := _experience.experience - from
+	var xp_needed := to - from
+	if xp != _shown_xp or xp_needed != _shown_xp_needed or level != _shown_level:
+		_shown_xp = xp
+		_shown_xp_needed = xp_needed
+		_shown_level = level
+		experience_bar.set_value(xp, xp_needed, "Level %d" % level)
+	var hp := _hero.hp
+	var max_hp := _hero.max_hp()
+	if hp != _shown_hp or max_hp != _shown_max_hp:
+		_shown_hp = hp
+		_shown_max_hp = max_hp
+		health_bar.set_value(hp, max_hp, "%d / %d" % [ceili(hp), roundi(max_hp)])
+	var date := Vector3i(Calendar.month, Calendar.week_of_month(), Calendar.day_of_week())
+	if date != _shown_date:
+		_shown_date = date
+		date_label.text = ResourceDateBar.run_date()
 	var primary := _hero.stats.primary_skills()
-	for id: String in _values:
-		_values[id].text = str(int(primary.get(id, 0)))
+	if primary != _shown_primary:
+		_shown_primary = primary
+		for id: String in _values:
+			_values[id].text = str(int(primary.get(id, 0)))
 
 	var morale := MoraleLuck.army_morale(_hero.stats, _allies.army_creatures())
 	var luck := MoraleLuck.luck_of(_hero.stats)
 	var rate := _hero.spellbook.mana_per_second()
-	var morale_luck := "%d %d %.1f" % [morale, luck, rate]
-	if morale_luck != _shown_morale_luck:
-		_shown_morale_luck = morale_luck
-		_show_morale_luck(_morale_icon, _morale_more, "morale_small", morale)
-		_show_morale_luck(_luck_icon, _luck_more, "luck_small", luck)
-		_mana_label.text = "%.1f" % rate
+	if morale != _shown_morale or luck != _shown_luck or rate != _shown_rate:
+		_shown_morale = morale
+		_shown_luck = luck
+		_shown_rate = rate
+		var morale_luck := "%d %d %.1f" % [morale, luck, rate]
+		if morale_luck != _shown_morale_luck:
+			_shown_morale_luck = morale_luck
+			_show_morale_luck(_morale_icon, _morale_more, "morale_small", morale)
+			_show_morale_luck(_luck_icon, _luck_more, "luck_small", luck)
+			_mana_label.text = "%.1f" % rate
 
 	var effects := effect_lines()
-	if str(effects) != _shown_effects:
-		_shown_effects = str(effects)
+	var effects_text := str(effects)
+	if effects_text != _shown_effects:
+		_shown_effects = effects_text
 		for line in effects_box.get_children():
 			effects_box.remove_child(line)
 			line.queue_free()
@@ -249,15 +283,20 @@ func _refresh() -> void:
 			line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			effects_box.add_child(line)
 
-	var army: Array = _allies.all().map(func(a: Ally) -> String: return a.creature_id)
-	if str(army) != _shown_allies:
-		_shown_allies = str(army)
+	var army: Array = []
+	var counts: Array = []
+	for ally: Ally in _allies.all():
+		army.append(ally.creature_id)
+		counts.append(ally.count())
+	var army_text := str(army)
+	if army_text != _shown_allies:
+		_shown_allies = army_text
 		_army_ids = army
 		for i in _army.size():
 			_army[i].texture = AssetDB.get_texture("ui/creature_small/" + army[i]) if i < army.size() else null
-	var counts: Array = _allies.all().map(func(a: Ally) -> int: return a.count())
-	if str(counts) != _shown_counts:
-		_shown_counts = str(counts)
+	var counts_text := str(counts)
+	if counts_text != _shown_counts:
+		_shown_counts = counts_text
 		for i in _army_counts.size():
 			_army_counts[i].text = stack_count_text(counts[i]) if i < counts.size() else ""
 

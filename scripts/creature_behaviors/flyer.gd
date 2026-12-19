@@ -11,8 +11,12 @@ var _waiting := false
 # Lands near the Hero where there is room (else circles), takes off when the
 # Hero gets away, rises or sinks to its height, then moves as any creature.
 func update(creature: Creature, delta: float) -> void:
-	var distance := creature.position.distance_to(creature.contact_spot(creature.target))
-	var near: float = _reach(creature) + rules()["landing_distance"]
+	# Nothing below moves the Hero or changes this creature's body, so the spot
+	# holds for the chase too.
+	var spot := creature.contact_spot(creature.target)
+	var distance := creature.position.distance_to(spot)
+	var tuning := rules()
+	var near: float = _reach(creature) + tuning["landing_distance"]
 	if GameClock.now() < creature.grounded_until:
 		_waiting = false
 	elif creature.airborne:
@@ -22,14 +26,14 @@ func update(creature: Creature, delta: float) -> void:
 				creature.set_airborne(false)
 			else:
 				_waiting = true
-	elif distance > _reach(creature) + rules()["takeoff_distance"]:
+	elif distance > _reach(creature) + tuning["takeoff_distance"]:
 		creature.set_airborne(true)
 
-	var height: float = rules()["fly_height"] if creature.airborne else 0.0
+	var height: float = tuning["fly_height"] if creature.airborne else 0.0
 	# Only while it climbs or comes down: moving the sprite costs, and most fly level.
 	if creature.sprite.position.y != -height:
-		creature.sprite.position.y = move_toward(creature.sprite.position.y, -height, rules()["fly_climb_speed"] * delta)
-	super(creature, delta)
+		creature.sprite.position.y = move_toward(creature.sprite.position.y, -height, tuning["fly_climb_speed"] * delta)
+	_chase(creature, delta, spot)
 
 
 # Hovers instead of flying on over the ones already attacking.

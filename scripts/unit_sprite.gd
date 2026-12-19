@@ -14,6 +14,8 @@ const SECTOR_DIRECTIONS: Array[String] = [
 	"", "down_right", "down", "down_right", "", "up_right", "up", "up_right",
 ]
 const MIRRORED_SECTORS: Array[int] = [3, 4, 5]
+## Groups whose art may have forms aimed up or down.
+const AIM_GROUPS: Array[String] = ["shoot", "attack", "cast"]
 ## Radians from level within which a shot counts as straight, as in VCMI.
 const STRAIGHT_SHOT := 0.2
 ## Radians from level within which a blow counts as straight: halfway between
@@ -69,6 +71,15 @@ var _braced := false
 var _pace := 1.0
 ## The art id it was set up with.
 var _id := ""
+## Whether _directions_frames has directional groups ("move_down"); looked up
+## again only when the sprite's frames change.
+var _directions := false
+var _directions_frames: SpriteFrames
+## _animation_for()'s last answer for a facing, and what it was worked out from.
+var _directed := ""
+var _directed_group := ""
+var _directed_way := ""
+var _directed_frames: SpriteFrames
 
 
 func _init() -> void:
@@ -280,7 +291,13 @@ func _play(group: String, aim: String, within := 0.0, faster := 1.0) -> void:
 
 ## Call each frame with the unit's velocity to pick idle or move and the facing.
 func update_motion(velocity: Vector2) -> void:
-	var directional := Settings.hero_directions and _sprite.sprite_frames.has_animation("move_down")
+	var directional := Settings.hero_directions
+	if directional:
+		var frames := _sprite.sprite_frames
+		if frames != _directions_frames:
+			_directions_frames = frames
+			_directions = frames.has_animation("move_down")
+		directional = _directions
 	if not directional:
 		_direction = ""
 		if absf(velocity.x) > maxf(velocity.length() * _min_sideways, 0.0001):
@@ -313,11 +330,11 @@ func face(x: float, now := false) -> void:
 
 # Changes direction and side, unless the last turn is still holding.
 func _turn(direction: String, left: bool, at_once := false) -> void:
-	var now := GameClock.now()
 	if direction == _direction and left == _left:
 		_want_direction = direction
 		_want_left = left
 		return
+	var now := GameClock.now()
 	if direction != _want_direction or left != _want_left:
 		_want_direction = direction
 		_want_left = left
@@ -438,13 +455,19 @@ func is_facing_left() -> bool:
 # The animation to show for a group: an aimed shot or blow where the art has
 # one, else the form for the way the unit faces, else the plain group.
 func _animation_for(group: String) -> String:
-	if group in ["shoot", "attack", "cast"] and _aim != "middle" \
-			and _sprite.sprite_frames.has_animation(group + "_" + _aim):
+	var frames := _sprite.sprite_frames
+	if _aim != "middle" and group in AIM_GROUPS and frames.has_animation(group + "_" + _aim):
 		return group + "_" + _aim
-	var directed := group + "_" + _direction
-	if not _direction.is_empty() and _sprite.sprite_frames.has_animation(directed):
-		return directed
-	return group
+	if _direction.is_empty():
+		return group
+	# A loop asks again each frame, mostly with nothing changed.
+	if group != _directed_group or _direction != _directed_way or frames != _directed_frames:
+		_directed_group = group
+		_directed_way = _direction
+		_directed_frames = frames
+		var directed := group + "_" + _direction
+		_directed = directed if frames.has_animation(directed) else group
+	return _directed
 
 
 # Turning keeps the place in the animation, so the stride isn't restarted.

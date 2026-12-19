@@ -167,6 +167,8 @@ func drag_along(view: Rect2) -> void:
 	var edge := view.grow(_rules["edge_margin"])
 	var cell := float(_rules["edge_merge_distance"])
 	var reach := cell * cell
+	var map := _hero.map
+	var tile := float(map.tile) if map != null else 0.0
 	# Dragged pickups by the cell of the edge they sit in.
 	var grid := {}
 	for i in range(_pickups.size() - 1, -1, -1):
@@ -180,26 +182,34 @@ func drag_along(view: Rect2) -> void:
 		var base := pickup.position.clamp(edge.position, edge.end)
 		var own := edge.grow(pickup.drag_depth)
 		pickup.position = pickup.position.clamp(own.position, own.end)
-		if _hero.map != null:
-			var tile := float(_hero.map.tile)
-			base = _hero.map.clamp_inside(base, tile)
+		if map != null:
+			base = map.clamp_inside(base, tile)
 			# Against the map's border too each piece stops at its own depth, not on one line.
-			pickup.position = _hero.map.clamp_inside(pickup.position, tile + pickup.drag_depth)
+			pickup.position = map.clamp_inside(pickup.position, tile + pickup.drag_depth)
 		var key := Vector2i((base / cell).floor())
-		var joined := false
-		for dx in range(-1, 2):
-			for dy in range(-1, 2):
-				for other: Array in grid.get(key + Vector2i(dx, dy), []):
-					if not joined and (other[1] as Vector2).distance_squared_to(base) <= reach:
-						(other[0] as ExperiencePickup).add(pickup.value)
-						joined = true
-		if joined:
+		var near := _near_dragged(grid, key, base, reach)
+		if near != null:
+			near.add(pickup.value)
 			_pool.release(pickup)
 			_pickups.remove_at(i)
 		else:
 			if not grid.has(key):
 				grid[key] = []
 			grid[key].append([pickup, base])
+
+
+# The first dragged pickup within reach (squared) of base, looking through the
+# cells around key column by column; null when none is.
+func _near_dragged(grid: Dictionary, key: Vector2i, base: Vector2, reach: float) -> ExperiencePickup:
+	for dx in range(-1, 2):
+		for dy in range(-1, 2):
+			var cell: Variant = grid.get(key + Vector2i(dx, dy))
+			if cell == null:
+				continue
+			for other: Array in cell:
+				if (other[1] as Vector2).distance_squared_to(base) <= reach:
+					return other[0]
+	return null
 
 
 # Drags far Experience along the view's edge, starts pieces within the Hero's

@@ -263,7 +263,7 @@ func launch(stats: Dictionary, hero: Hero, enemy_shots: EnemyShots) -> void:
 ## body middle is than the Hero's (enemy_behavior.contact_from_body), so they
 ## go body to body, not feet to feet. On the ground: flyers land to strike.
 func contact_spot(hero: Hero) -> Vector2:
-	if not CreatureBehavior.rules().get("contact_from_body", false):
+	if not CreatureBehavior.body_contact():
 		return hero.position
 	return hero.position + Vector2(0.0, body_height / 2.0 - hero.body_middle())
 

@@ -41,6 +41,14 @@ var clock: Callable = func() -> float: return 0.0
 var _origin := Vector2.ZERO
 var _columns := 0
 var _rows := 0
+## The grid's box on the map, made with the grid.
+var _box := Rect2()
+## Points left of, above, right of or below these lie two cells or more off the
+## grid (far_from); infinite until the grid is made.
+var _far_left := -INF
+var _far_top := -INF
+var _far_right := INF
+var _far_bottom := INF
 ## Per cell: WALL, STATIC, and a bit for each section covering it.
 var _bits := PackedInt32Array()
 var _moat := PackedByteArray()
@@ -90,6 +98,11 @@ func build(map: WorldMap, siege_rules: Dictionary, pieces: Array[Dictionary]) ->
 	_origin = map.siege_point(Vector2(frame[0], frame[1])) - Vector2.ONE * margin
 	_columns = ceili((frame[2] * scale + margin * 2.0) / cell)
 	_rows = ceili((frame[3] * scale + margin * 2.0) / cell)
+	_box = Rect2(_origin, Vector2(_columns, _rows) * cell)
+	_far_left = _origin.x - 2.0 * cell
+	_far_top = _origin.y - 2.0 * cell
+	_far_right = _origin.x + (_columns + 2) * cell
+	_far_bottom = _origin.y + (_rows + 2) * cell
 	_middle = map.siege_point(Vector2(siege_rules["mirror_x"], frame[1] + frame[3] / 2.0))
 	var count := _columns * _rows
 	_bits.resize(count)
@@ -169,6 +182,12 @@ func is_open(section: String) -> bool:
 ## Whether a point is on the ground the castle covers.
 func covers(pos: Vector2) -> bool:
 	return _has(_cell_at(pos))
+
+
+## Surely off the grid: two cells or more outside it, a margin no rounding in
+## _cell_at can cross. False near the grid, on it, or before it is made.
+func far_from(pos: Vector2) -> bool:
+	return pos.x < _far_left or pos.y < _far_top or pos.x > _far_right or pos.y > _far_bottom
 
 
 ## Whether nobody on foot can stand at a point (a wall, tower or shut gate).
@@ -338,8 +357,7 @@ func steer(from: Vector2, goal: Vector2, toward: Vector2, home := false) -> Vect
 # whose straight way there plus the field from there is shortest. INF when the
 # straight line to the goal misses the grid, or no edge cell is reached yet.
 func _way_in(from: Vector2, goal: Vector2, home: bool) -> Vector2:
-	var box := Rect2(_origin, Vector2(_columns, _rows) * cell)
-	if not box.has_point(goal) and not _crosses_box(box, from, goal):
+	if not _box.has_point(goal) and not _crosses_box(_box, from, goal):
 		return Vector2.INF
 	var field := _lay(goal, home)
 	if field.distance.size() != _bits.size():
@@ -369,6 +387,15 @@ func _way_in(from: Vector2, goal: Vector2, home: bool) -> Vector2:
 
 # Whether the line from a to b crosses the box's edge.
 static func _crosses_box(box: Rect2, a: Vector2, b: Vector2) -> bool:
+	# A line whose bounding box stays clear of the box grown by its longer side
+	# never crosses it, even as segment_intersects_segment's tolerance has it:
+	# that may stretch an edge by up to its own length where the line runs
+	# almost along it. The last term covers the rounding.
+	var grow := maxf(box.size.x, box.size.y) + 1.0 + 0.0001 * (absf(a.x) + absf(a.y) + absf(b.x) + absf(b.y)
+			+ absf(box.position.x) + absf(box.position.y) + absf(box.end.x) + absf(box.end.y))
+	if maxf(a.x, b.x) < box.position.x - grow or minf(a.x, b.x) > box.end.x + grow \
+			or maxf(a.y, b.y) < box.position.y - grow or minf(a.y, b.y) > box.end.y + grow:
+		return false
 	var corners: Array[Vector2] = [box.position, Vector2(box.end.x, box.position.y), box.end, Vector2(box.position.x, box.end.y)]
 	for i in 4:
 		if Geometry2D.segment_intersects_segment(a, b, corners[i], corners[(i + 1) % 4]) != null:
