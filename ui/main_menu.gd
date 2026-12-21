@@ -19,7 +19,7 @@ const OPTIONS := preload("res://ui/options.tscn")
 ## The Ultimate Prestige's badge: the Badge of Courage, in the menu's top right corner.
 const PRESTIGE_ART := "artifact/badge_of_courage"
 const PRESTIGE_BADGE := Rect2(744, 12, 44, 44)
-const OLD_SAVE_NOTE := "Saves from version 0.3 and before can't be used by this version, so a new game begins. The old save is kept as it was."
+const OLD_SAVE_NOTE := "Saves from version 0.3 and before\ncan't be used by this version.\n\nA new game begins.\nThe old save is kept as it was."
 
 ## Whether the old save's message has been shown this session (once is enough).
 static var _old_save_told := false
@@ -55,9 +55,9 @@ func _ready() -> void:
 	_build_stage()
 
 	_add_button("new_game", UIText.t("New Game"), "", func() -> void: new_game_requested.emit())
-	_add_button("towns", "Towns", UIText.t("Build and upgrade your Towns"), _show_overlay.bind(TOWNS, "towns"))
+	_add_button("towns", "Towns", "", _show_overlay.bind(TOWNS, "towns"))
 	_add_button("high_score", UIText.t("High Scores"), "", _show_overlay.bind(HIGH_SCORES, "high_score"))
-	_add_button("options", "Options", UIText.t("Game, sound and video settings"), _show_overlay.bind(OPTIONS, "options"))
+	_add_button("options", "Options", "", _show_overlay.bind(OPTIONS, "options"))
 	_add_button("quit", "Quit", "", _ask_quit)
 	_check_towns()
 	_show_prestige()
@@ -103,7 +103,7 @@ func _offer_import() -> void:
 	for id: String in _buttons:
 		if id != "quit":
 			_buttons[id].set_enabled(false)
-	_add_button("import", "Import", UIText.t("Convert your HoMM3 art, sound and music to play"),
+	_add_button("import", "Import", "",
 			func() -> void: import_requested.emit())
 	var note := Label.new()
 	note.text = UIText.t("Import the art, sound and music\nfrom your HoMM3 install to play.")
@@ -130,7 +130,7 @@ func _offer_delete_download() -> void:
 	var file := GameUpdates.leftover_download()
 	if file.is_empty():
 		return
-	var dialog := HommDialog.new("", UIText.t("%s, which installed this version, is still in your Downloads. Move it to the Recycle Bin?") % file.get_file())
+	var dialog := HommDialog.new("", UIText.t("%s installed this version\nand is still in your Downloads.\n\nMove it to the Recycle Bin?") % file.get_file())
 	dialog.name = "leftover_download"
 	GameFolder.set_last_value(GameUpdates.ASKED_DELETE_KEY, file)
 	dialog.confirmed.connect(func() -> void: OS.move_to_trash(ProjectSettings.globalize_path(file)))
@@ -152,7 +152,7 @@ func _ask_or_check_updates() -> void:
 	if Settings.check_updates_asked:
 		_tell_playtest_over()
 		return
-	var dialog := HommDialog.new("", UIText.t("Check online for a newer version each time the game starts? Nothing is downloaded unless you say so; you can change this in Options."))
+	var dialog := HommDialog.new("", UIText.t("Check online for a newer version\neach time the game starts?\n\nNothing is downloaded unless you say so.\nYou can change this in Options."))
 	dialog.name = "ask_check_updates"
 	dialog.confirmed.connect(func() -> void:
 		Settings.check_updates_asked = true
@@ -187,10 +187,10 @@ func _tell_update(version: String, url: String, check: UpdateCheck) -> void:
 	var itself := GameUpdates.can_update_itself() and not check.download.is_empty()
 	var ask := ""
 	if itself:
-		ask = UIText.t("Update now? OK downloads it (%d MB), installs it and restarts the game; your save is kept. Cancel goes on with this version.") % \
+		ask = UIText.t("Update now?\nOK downloads it (%d MB), installs it and restarts the game.\nYour save is kept.\nCancel goes on with this version.") % \
 				ceili(check.download["size"] / 1048576.0)
 	elif not url.is_empty():
-		ask = UIText.t("Update now? OK opens its download page; Cancel goes on with this version.")
+		ask = UIText.t("Update now?\nOK opens its download page.\nCancel goes on with this version.")
 	var dialog := HommDialog.new("", text + ("\n\n" + ask if not ask.is_empty() else ""), not ask.is_empty())
 	dialog.name = "update_found"
 	if itself:
@@ -240,7 +240,7 @@ func _download_update(check: UpdateCheck, version: String, url: String, finish: 
 func _tell_update_failed(why: String, url: String) -> void:
 	var text := UIText.t("The update could not be downloaded: %s.") % why
 	if not url.is_empty():
-		text += "\n\n" + UIText.t("OK opens its download page; Cancel goes on with this version.")
+		text += "\n\n" + UIText.t("OK opens its download page.\nCancel goes on with this version.")
 	var dialog := HommDialog.new("", text, not url.is_empty())
 	dialog.name = "update_failed"
 	if not url.is_empty():

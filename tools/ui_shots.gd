@@ -5,14 +5,14 @@ extends "res://tools/window_shots.gd"
 ## on two versions (tools\ui-shots.ps1) and lay the pictures side by side
 ## (tools/compare_shots.py). Not run by the checks.
 ##     godot --path . --script tools/ui_shots.gd -- <out folder> [--seed=7] [set ...]
-## Sets: hud level_up hero end new_game town places spell_book skills spells artifacts options creatures browsers scores; none named is
+## Sets: hud level_up hero end new_game town places spell_book skills spells artifacts options creatures browsers scores menu; none named is
 ## all of them. A picture is named <set>_<what>.png. Needs a window (not
 ## --headless). With --seed the map under the windows is the same every time,
 ## so two versions differ only where the change is. Uses window_shots' own save
 ## and settings files, removed at the end. The mouse is never moved: a hover is
 ## an input event of the script's own.
 
-const SETS := ["hud", "level_up", "hero", "end", "new_game", "town", "places", "spell_book", "skills", "spells", "artifacts", "options", "creatures", "browsers", "scores"]
+const SETS := ["hud", "level_up", "hero", "end", "new_game", "town", "places", "spell_book", "skills", "spells", "artifacts", "options", "creatures", "browsers", "scores", "menu"]
 const VIEW := Rect2i(0, 0, 1280, 720)
 ## How wide the HUD's panel is, cut out and doubled as <name>_panel.png.
 const PANEL_WIDTH := 198
@@ -553,6 +553,48 @@ func _set_browsers() -> void:
 	await _free(skills)
 
 
+# The main menu as a new player first sees it, each button's hint, and its notes:
+# the update question, leaving the game, an old save. HommDialog is not named
+# here: a script named on the command line is read before the autoloads are.
+func _set_menu() -> void:
+	var menu: Control = load("res://ui/main_menu.tscn").instantiate()
+	root.add_child(menu)
+	await _shot("first")
+	for child in menu.get_children():
+		if child.has_method("use_words"):
+			child.queue_free()
+	await _shot("plain")
+	for id: String in menu._buttons:
+		var at: Vector2 = menu._buttons[id].get_global_rect().get_center()
+		for step in 3:
+			_move_mouse(at + Vector2(step, 0))
+			await _frames(2)
+		await create_timer(_hover_wait(), true, false, true).timeout
+		await _frames(2)
+		_save(root.get_texture().get_image(), "hover_" + id)
+	_move_mouse(Vector2(300, 300))
+	await _frames(2)
+	menu._ask_quit()
+	await _shot("quit")
+	for child in menu.get_children():
+		if child.has_method("use_words"):
+			child.queue_free()
+	menu._tell_old_save()
+	await _shot("old_save")
+	# A check that never goes online: only what its notes read.
+	var check: Node = load("res://scripts/update_check.gd").new()
+	for note: Callable in [menu._tell_update.bind("9.9.9", "https://example.invalid", check),
+			menu._tell_update_failed.bind("the file is not whole", "https://example.invalid")]:
+		for child in menu.get_children():
+			if child.has_method("use_words"):
+				child.queue_free()
+		await _frames(2)
+		note.call()
+		await _shot("update_" + str(note.get_method()).trim_prefix("_tell_update").trim_prefix("_").rstrip("_") + "note")
+	check.free()
+	await _free(menu)
+
+
 # The High Scores and Recent Runs, empty and with runs of every kind: Victory
 # with a Tavern goal, an Impossible+ tier, a Tactical retreat, a Secondary Hero,
 # a run of an older game, runs left from System Options.
@@ -599,7 +641,7 @@ func _set_scores() -> void:
 		for step in 3:
 			_move_mouse(spots[spot] + Vector2(step, 0))
 			await _frames(2)
-		await create_timer(1.5, true, false, true).timeout
+		await create_timer(_hover_wait(), true, false, true).timeout
 		await _frames(2)
 		_save(root.get_texture().get_image(), spot)
 	_move_mouse(Vector2(300, 300))
@@ -683,6 +725,11 @@ func _shot(name: String) -> void:
 	_save(root.get_texture().get_image(), name)
 
 
+# How long the pointer rests before a hover box is up: the game's own delay and a second.
+func _hover_wait() -> float:
+	return float(ProjectSettings.get_setting("gui/timers/tooltip_delay_sec", 0.5)) + 1.0
+
+
 # Saves a picture under this set's name.
 func _save(image: Image, name: String) -> void:
 	image.save_png(_out.path_join("%s_%s.png" % [_set, name]))
@@ -708,7 +755,7 @@ func _hover(control: Control, name: String, right := 100) -> void:
 	for step in 3:
 		_move_mouse(at + Vector2(step, 0))
 		await _frames(2)
-	await create_timer(1.5, true, false, true).timeout
+	await create_timer(_hover_wait(), true, false, true).timeout
 	await _frames(2)
 	var near := Rect2i(Rect2(at - Vector2(420, 60), Vector2(420 + right, 130))).intersection(VIEW)
 	_save(root.get_texture().get_image().get_region(near), name)
