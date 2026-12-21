@@ -283,3 +283,4 @@ Names only. Parameters, types and behaviour are in the code: grep the script bef
 - Options polish (2026-12-21): `tools/ui_shots.gd` set `options`; `right` of its `_hover`
 - Creature texts (2026-12-21): `UIKit.balanced_in`; `TermText.tip_lines`; `tools/ui_shots.gd` set `creatures`
 - Browsers polish (2026-12-21): `tools/ui_shots.gd` set `browsers`
+- Scores polish (2026-12-21): `tools/ui_shots.gd` set `scores`

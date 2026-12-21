@@ -10,6 +10,8 @@ const DEFEAT := preload("res://ui/defeat_screen.tscn")
 const VICTORY := preload("res://ui/victory_screen.tscn")
 ## The runs shown at once; more scroll, so the window fits the screen.
 const ROWS := 10
+## The room a run's line keeps free at each side of its button.
+const LINE_ROOM := 20.0
 
 ## For tests: one button per run, newest first.
 var run_buttons: Array[HommButton] = []
@@ -28,7 +30,7 @@ func _init() -> void:
 	center.add_child(window)
 	if _runs.is_empty():
 		var none := Label.new()
-		none.text = UIText.t("No runs yet. The last runs you play will appear here.")
+		none.text = UIText.t("No runs yet")
 		none.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		window.add_content(none)
 	var list := VBoxContainer.new()
@@ -64,6 +66,14 @@ func _ready() -> void:
 		button.focus_neighbor_top = button.get_path_to(buttons[maxi(i - 1, 0)])
 		button.focus_neighbor_bottom = button.get_path_to(buttons[mini(i + 1, buttons.size() - 1)])
 	buttons[0].grab_focus()
+	# The longest line sets every button's width, so none fills its button edge to edge.
+	var widest := float(UIKit.size("dialog_width"))
+	for button in run_buttons:
+		var wide := button.get_theme_font(&"font").get_string_size(button.text, HORIZONTAL_ALIGNMENT_LEFT, -1,
+				button.get_theme_font_size(&"font_size")).x
+		widest = maxf(widest, wide + 2.0 * LINE_ROOM)
+	for button in run_buttons:
+		button.custom_minimum_size.x = ceilf(widest)
 
 
 ## "Sandro: Defeat on Day 24, level 10, Normal", or with a Secondary Hero

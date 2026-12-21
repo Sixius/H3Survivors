@@ -16,6 +16,10 @@ const ROW_STEP := 50.0
 const ROW_HEIGHT := 26.0
 ## The art's rows.
 const ROWS := 11
+## The lettering of a column too long for the high scores' own, and the room
+## kept free at each side of a box.
+const SMALLER := &""
+const CELL_MARGIN := 0.0
 const PORTRAIT := Vector2(670, 46)
 const PORTRAIT_SIZE := Vector2(40, 40)
 ## The Hero's and the Secondary Hero's portraits, from PORTRAIT moved by PAIR_OFFSET.
@@ -32,6 +36,9 @@ const ROW_SPOT := [80.0, 640.0, -8.0, 36.0]
 const RECENT := Rect2(30, 112, 42, 203)
 ## The black panel under it.
 const EXPORT := Rect2(30, 345, 42, 200)
+## The art's panel above EXIT, where HoMM3's Reset stood: a button's face with no
+## text fills it, as no button of this game goes there.
+const SPARE := Rect2(726, 112, 42, 203)
 
 ## What each row says, for tests.
 var rows: Array = []
@@ -64,8 +71,9 @@ func _ready() -> void:
 
 	var scores := SaveData.high_scores()
 	if scores.is_empty():
-		window.label(Rect2(80, ROWS_TOP, 635, ROW_HEIGHT), UIText.t("No runs yet. Your best runs will appear here."),
+		window.label(Rect2(COLUMNS["Result"][0], ROWS_TOP, COLUMNS["Result"][1], ROW_HEIGHT), UIText.t("No runs yet"),
 				&"HommHighScore")
+	var columns := {}
 	for i in mini(scores.size(), ROWS):
 		var entry: Dictionary = scores[i]
 		# Entries from before Victory existed have no such field.
@@ -74,8 +82,11 @@ func _ready() -> void:
 				"Days": str(int(entry["days"])), "Slain": str(int(entry["creatures_defeated"]))}
 		var top := ROWS_TOP + i * ROW_STEP
 		for heading: String in COLUMNS:
-			window.label(Rect2(COLUMNS[heading][0], top, COLUMNS[heading][1], ROW_HEIGHT), cells[heading],
-					&"HommHighScore")
+			var cell := window.label(Rect2(COLUMNS[heading][0], top, COLUMNS[heading][1], ROW_HEIGHT),
+					cells[heading], &"HommHighScore")
+			if not columns.has(heading):
+				columns[heading] = []
+			columns[heading].append(cell)
 		# With a Secondary Hero, both portraits side by side, narrower.
 		var secondary := str(entry.get("secondary_hero", ""))
 		cells["Secondary"] = hero_name(secondary)
@@ -90,6 +101,9 @@ func _ready() -> void:
 		if kept is Dictionary and not (kept as Dictionary).is_empty():
 			row_spots[i] = window.hotspot(Rect2(ROW_SPOT[0], top + ROW_SPOT[2], ROW_SPOT[1], ROW_SPOT[3]),
 					UIText.t("See how this run went"), open_review.bind(kept, i))
+
+	for heading: String in columns:
+		_fit_column(columns[heading])
 
 	back_button = window.image_button(ART + "/exit", "Back", EXIT, UIText.t("Return to the main menu"))
 	back_button.pressed.connect(func() -> void: closed.emit())
@@ -108,6 +122,13 @@ func _ready() -> void:
 		if not file_path.is_empty() and DisplayServer.get_name() != "headless":
 			OS.shell_show_in_file_manager(ProjectSettings.globalize_path(file_path)))
 	window.add_child(export_button)
+	var spare := HommButton.new()
+	spare.size = Vector2(SPARE.size.y, SPARE.size.x)
+	spare.position = Vector2(SPARE.position.x, SPARE.end.y)
+	spare.rotation = -PI / 2.0
+	spare.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	spare.focus_mode = Control.FOCUS_NONE
+	window.add_child(spare)
 	back_button.grab_focus()
 
 
@@ -205,6 +226,18 @@ func _portrait(window: Control, hero_id: String, rect: Rect2) -> void:
 	picture.size = rect.size
 	picture.tooltip_text = hero_name(hero_id)
 	window.add_child(picture)
+
+
+# A column whose longest text is wider than its box is written smaller, all of it,
+# so no cell is cut and the column stays even.
+static func _fit_column(cells: Array) -> void:
+	for cell: Label in cells:
+		var font := cell.get_theme_font(&"font")
+		var wide := font.get_string_size(cell.text, HORIZONTAL_ALIGNMENT_LEFT, -1, cell.get_theme_font_size(&"font_size")).x
+		if wide > cell.size.x - 2.0 * CELL_MARGIN:
+			for other: Label in cells:
+				other.theme_type_variation = SMALLER
+			return
 
 
 # Its place for a record; an older game's run shows that game's version in its

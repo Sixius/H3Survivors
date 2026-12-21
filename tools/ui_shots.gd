@@ -5,14 +5,14 @@ extends "res://tools/window_shots.gd"
 ## on two versions (tools\ui-shots.ps1) and lay the pictures side by side
 ## (tools/compare_shots.py). Not run by the checks.
 ##     godot --path . --script tools/ui_shots.gd -- <out folder> [--seed=7] [set ...]
-## Sets: hud level_up hero end new_game town places spell_book skills spells artifacts options creatures browsers; none named is
+## Sets: hud level_up hero end new_game town places spell_book skills spells artifacts options creatures browsers scores; none named is
 ## all of them. A picture is named <set>_<what>.png. Needs a window (not
 ## --headless). With --seed the map under the windows is the same every time,
 ## so two versions differ only where the change is. Uses window_shots' own save
 ## and settings files, removed at the end. The mouse is never moved: a hover is
 ## an input event of the script's own.
 
-const SETS := ["hud", "level_up", "hero", "end", "new_game", "town", "places", "spell_book", "skills", "spells", "artifacts", "options", "creatures", "browsers"]
+const SETS := ["hud", "level_up", "hero", "end", "new_game", "town", "places", "spell_book", "skills", "spells", "artifacts", "options", "creatures", "browsers", "scores"]
 const VIEW := Rect2i(0, 0, 1280, 720)
 ## How wide the HUD's panel is, cut out and doubled as <name>_panel.png.
 const PANEL_WIDTH := 198
@@ -522,6 +522,8 @@ func _set_creatures() -> void:
 	backdrop.queue_free()
 	holder.queue_free()
 	await _frames(2)
+
+
 # The spell browser's pages and the card of each kind of spell, and the skill
 # browser with a few skills chosen (Options' Spells and Skills buttons).
 func _set_browsers() -> void:
@@ -549,6 +551,63 @@ func _set_browsers() -> void:
 		skills.select(id)
 		await _shot("skills_" + id)
 	await _free(skills)
+
+
+# The High Scores and Recent Runs, empty and with runs of every kind: Victory
+# with a Tavern goal, an Impossible+ tier, a Tactical retreat, a Secondary Hero,
+# a run of an older game, runs left from System Options.
+func _set_scores() -> void:
+	var save := root.get_node("SaveData")
+	var screen: Control = load("res://ui/high_scores.tscn").instantiate()
+	root.add_child(screen)
+	await _shot("empty")
+	var recent: Control = screen.open_recent_runs()
+	await _shot("recent_empty")
+	recent.close()
+	await _free(screen)
+
+	save.add_high_score("sandro", 84, 20314, 7, true, "Slayer", 91250, false, "", "Impossible+3",
+			{"hero": "sandro", "days": 84})
+	save.add_high_score("orrin", 84, 15120, 7, true, "", 60480, false, "rion", "Hard")
+	save.add_high_score("solmyr", 61, 9980, 7, false, "Acquire an Artifact", 30120, false, "", "Normal")
+	save.add_high_score("gunnar", 40, 4012, 7, false, "", 12003, true, "", "Easy")
+	save.add_high_score("crag_hack", 12, 311, 7, false, "", 950, false, "", "Normal")
+	save.add_high_score("sandro", 9, 120, 7, false, "", 400, false, "", "Normal")
+	save._high_scores[-1]["game_version"] = "0.5.17"
+	save.add_high_score("vidomina", 3, 14, 7, false, "", 40, false, "", "Normal")
+	save._high_scores[-1].erase("game_version")
+	for run: Dictionary in [
+			{"hero": "sandro", "victory": true, "days": 84, "level": 31, "difficulty": "Impossible+3"},
+			{"hero": "orrin", "secondary_hero": "rion", "victory": false, "days": 24, "level": 10, "difficulty": "Hard"},
+			{"hero": "gunnar", "retreat": true, "victory": false, "days": 40, "level": 17, "difficulty": "Easy"},
+			{"hero": "solmyr", "left": "restart", "victory": false, "days": 2, "level": 3, "difficulty": "Normal"},
+			{"hero": "crag_hack", "left": "quit", "victory": false, "days": 12, "level": 8, "difficulty": "Normal"}]:
+		var kept := run.duplicate()
+		kept["log"] = {"game_version": String(ProjectSettings.get_setting("application/config/version", ""))}
+		save.add_recent_run(kept)
+	save.add_recent_run({"hero": "vidomina", "victory": false, "days": 3, "level": 2, "difficulty": "Normal"})
+	save.add_recent_run({"hero": "orrin", "secondary_hero": "rion", "left": "restart", "victory": false, "days": 84,
+			"level": 31, "difficulty": "Impossible+3", "log": {"game_version": "0.5.17"}})
+	screen = load("res://ui/high_scores.tscn").instantiate()
+	root.add_child(screen)
+	await _shot("filled")
+	# The two side buttons are turned, so the pointer is put on them by hand.
+	var spots := {"hint_recent": Vector2(291, 273), "hint_export": Vector2(291, 505),
+			"hint_exit": screen.back_button.get_global_rect().get_center(),
+			"hint_row": screen.row_spots[0].get_global_rect().get_center()}
+	for spot: String in spots:
+		for step in 3:
+			_move_mouse(spots[spot] + Vector2(step, 0))
+			await _frames(2)
+		await create_timer(1.5, true, false, true).timeout
+		await _frames(2)
+		_save(root.get_texture().get_image(), spot)
+	_move_mouse(Vector2(300, 300))
+	await _frames(2)
+	recent = screen.open_recent_runs()
+	await _shot("recent_filled")
+	recent.close()
+	await _free(screen)
 
 
 # Every secondary skill's card, its levels side by side in one picture.
