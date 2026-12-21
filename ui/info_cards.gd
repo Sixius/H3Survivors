@@ -300,10 +300,10 @@ static func spell_reference(id: String) -> HommWindow:
 		levels = _marked_levels(levels).slice(0, maxi(SpellBase.top_level(data), Ultimate.BASE_LEVELS))
 		if levels.size() > Ultimate.BASE_LEVELS and ultimate_hidden("spells", id, Ultimate.BASE_LEVELS + 1):
 			levels[Ultimate.BASE_LEVELS] = UIText.t(ULTIMATE_UNSEEN)
-	# Each level its own paragraph, as most have more than one line.
+	# Each level its own paragraph under its name, as most have more than one line.
 	var paragraphs: Array = []
 	for i in levels.size():
-		paragraphs.append("%s: %s" % [LevelUpPool.LEVEL_NAMES[i], levels[i]])
+		paragraphs.append("%s\n%s" % [LevelUpPool.LEVEL_NAMES[i], levels[i]])
 	var width := UIKit.size("reference_width")
 	var window := card(data["name"], AssetDB.get_texture("spell/" + id), lines, "", width)
 	for text: String in paragraphs:

@@ -281,3 +281,5 @@ Names only. Parameters, types and behaviour are in the code: grep the script bef
 - Skill and spell cards (2026-12-21): `InfoCards.balanced_marked`; `width` of `InfoCards.skill`, `spell` and `offer`; `SIDE_CARD_WIDTH` in `ui/level_up_screen.gd`; `tools/ui_shots.gd` sets `skills` and `spells`
 - Artifacts screen polish (2026-12-21): `tools/ui_shots.gd` set `artifacts`
 - Options polish (2026-12-21): `tools/ui_shots.gd` set `options`; `right` of its `_hover`
+- Creature texts (2026-12-21): `UIKit.balanced_in`; `TermText.tip_lines`; `tools/ui_shots.gd` set `creatures`
+- Browsers polish (2026-12-21): `tools/ui_shots.gd` set `browsers`

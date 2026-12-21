@@ -28,7 +28,7 @@ GROUPS = {
     "ally_abilities": (ABILITIES, "abilities", "off"),
     "enemy_abilities": (ABILITIES, "enemy_abilities", "off"),
 }
-TARGETS = {"hero": "the Hero", "creatures": "the Hero's creatures nearby", "both": "the Hero and their creatures nearby"}
+TARGETS = {"hero": "you", "creatures": "your creatures nearby", "both": "you and your creatures nearby"}
 
 
 def _entries(data: dict, where: str) -> dict:

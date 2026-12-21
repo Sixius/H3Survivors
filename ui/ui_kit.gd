@@ -67,6 +67,11 @@ static func balanced(text: String, width: float, variation := &"") -> String:
 	var kind := variation if not variation.is_empty() else &"Label"
 	var font := theme().get_font("font", kind)
 	var font_size := theme().get_font_size("font_size", kind)
+	return balanced_in(text, width, font, font_size)
+
+
+## balanced() for text drawn in that font at that size.
+static func balanced_in(text: String, width: float, font: Font, font_size: int) -> String:
 	if font == null or width <= 0.0:
 		return text
 	var result := PackedStringArray()

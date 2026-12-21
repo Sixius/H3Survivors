@@ -90,6 +90,13 @@ func get_line_count() -> int:
 	return _paragraph.get_line_count()
 
 
+## A tooltip's text as it is shown: each sentence on a line of its own, and a
+## sentence too long for TIP_WIDTH in that font broken into even lines.
+static func tip_lines(tip: String, font: Font, font_size: int) -> String:
+	var ends := RegEx.create_from_string("([.!?]) (?=[A-Z0-9+-])")
+	return UIKit.balanced_in(ends.sub(tip, "$1\n", true), TIP_WIDTH, font, font_size)
+
+
 ## Shows the tooltip of the term at a point of this control, or takes it down
 ## off every term. _process calls it with the pointer.
 func point_at(point: Vector2) -> void:
@@ -102,13 +109,8 @@ func point_at(point: Vector2) -> void:
 	_tip = null
 	if term < 0:
 		return
-	var tip := String(_terms[term]["tip"])
-	_tip = HommTooltip.new(tip)
+	_tip = HommTooltip.new("")
 	var label := _tip.get_child(0) as Label
-	var font := label.get_theme_font(&"font")
-	var width := font.get_string_size(tip, HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size(&"font_size")).x
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.custom_minimum_size.x = minf(ceilf(width) + 1.0, TIP_WIDTH)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_tip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	# Over the window it is in, whatever is drawn after this text.
@@ -118,6 +120,8 @@ func point_at(point: Vector2) -> void:
 	_tip.modulate.a = 0.0
 	_tip_new = true
 	add_child(_tip)
+	# In the tree, so the font is the one it is drawn in.
+	label.text = tip_lines(String(_terms[term]["tip"]), label.get_theme_font(&"font"), label.get_theme_font_size(&"font_size"))
 
 
 func _process(_delta: float) -> void:

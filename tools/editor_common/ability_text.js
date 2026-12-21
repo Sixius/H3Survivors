@@ -2,9 +2,9 @@
 // with its own numbers put in.
 const AbilityText = (() => {
   const TARGETS = {
-    "hero": "the Hero",
-    "creatures": "the Hero's creatures nearby",
-    "both": "the Hero and their creatures nearby",
+    "hero": "you",
+    "creatures": "your creatures nearby",
+    "both": "you and your creatures nearby",
   };
   const number = value => { const text = value.toFixed(2).replace(/0+$/, '').replace(/\.$/, ''); return text === '-0' ? '0' : text; };
   const seconds = value => number(value) + (Math.abs(value - 1) < 1e-5 ? ' second' : ' seconds');

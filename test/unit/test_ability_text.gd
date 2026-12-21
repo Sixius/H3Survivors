@@ -12,9 +12,9 @@ func test_fill_puts_the_entrys_numbers_in() -> void:
 	assert_eq(AbilityText.fill("ignores {defense_left-%}, -{attack} Attack", data, 2.0), "ignores 40%, -2 Attack")
 	assert_eq(AbilityText.fill("for {seconds}, every {every}, each {round}", data, 2.0),
 			"for 6 seconds, every 10 seconds, each 2 seconds")
-	assert_eq(AbilityText.fill("{ram.share%} on {target}", data, 2.0), "75% on the Hero and their creatures nearby")
+	assert_eq(AbilityText.fill("{ram.share%} on {target}", data, 2.0), "75% on you and your creatures nearby")
 	assert_eq(AbilityText.fill("{seconds}", {"rounds": 1}, 1.0), "1 second")
-	assert_eq(AbilityText.fill("{target}", {}, 2.0), "the Hero", "the Hero when the entry names no one")
+	assert_eq(AbilityText.fill("{target}", {}, 2.0), "you", "the Hero when the entry names no one")
 
 
 func test_fill_leaves_what_it_cannot_fill() -> void:
@@ -40,7 +40,7 @@ func test_the_words_follow_the_numbers() -> void:
 	EnemyAbilities.override("curse", "chance", 0.5)
 	assert_string_starts_with(EnemyAbilities.text("curse"), "50% chance on a hit")
 	EnemyAbilities.clear_overrides()
-	assert_string_ends_with(EnemyAbilities.text("curse"), "Lands on the Hero's creatures nearby.")
+	assert_string_ends_with(EnemyAbilities.text("curse"), "Lands on your creatures nearby.")
 
 
 func test_terms_are_underlined_where_they_stand() -> void:

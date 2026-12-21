@@ -740,6 +740,9 @@ func _test_ultimate_spells() -> void:
 func _reference_words(id: String) -> String:
 	var card: Control = load("res://ui/info_cards.gd").spell_reference(id)
 	var words := "\n".join(card.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text))
+	# A level's text stands under its name in gold, in a label of the other kind.
+	for level: RichTextLabel in card.find_children("*", "RichTextLabel", true, false):
+		words += "\n" + level.get_parsed_text()
 	card.free()
 	return words
 

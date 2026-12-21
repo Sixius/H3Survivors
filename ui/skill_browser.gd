@@ -51,14 +51,16 @@ func select(id: String) -> void:
 		# A skill without that level (Wisdom has no Ultimate one) leaves its row empty.
 		var has := i < int(data["max_level"])
 		_icons[i].texture = AssetDB.get_texture("skill/" + id + LevelUpPool.SKILL_ICON_SUFFIXES[i]) if has else null
-		_texts[i].text = _level_line(data, i) if has else ""
+		# Even lines, so none ends in a word or two alone.
+		_texts[i].text = UIKit.balanced(_level_line(data, i), _text_width()) if has else ""
 
 
-# A skill with two rules has them on one line here, or the window gets too tall.
+# A skill with two rules has them on one line here, or the window gets too tall;
+# a line that ends in a colon runs on into the next.
 static func _level_line(data: Dictionary, index: int) -> String:
 	if InfoCards.ultimate_hidden("skills", data["id"], index + 1):
 		return "%s: %s" % [LevelUpPool.LEVEL_NAMES[index], UIText.t(InfoCards.ULTIMATE_UNSEEN)]
-	return "%s: %s" % [LevelUpPool.LEVEL_NAMES[index], SkillManager.level_text(data, index + 1).replace("\n", ". ")]
+	return "%s: %s" % [LevelUpPool.LEVEL_NAMES[index], SkillManager.level_text(data, index + 1).replace(":\n", ": ").replace("\n", ". ")]
 
 
 # A level's right-click card; an Ultimate level not yet had in a run says only that.
@@ -77,22 +79,27 @@ static func levels_shown() -> int:
 	return Ultimate.top_level(LevelUpPool.LEVEL_NAMES.size(), "skills")
 
 
-# Each row is as tall as the longest text any skill has at that level, so the
-# window keeps one size whichever skill is read.
+# How wide a level's text is, beside its picture.
+static func _text_width() -> float:
+	return float(UIKit.size("skill_browser_width") - UIKit.size("browser_row") - UIKit.size("separation"))
+
+
+# Every row is as tall as the longest text any skill has at any level, so the
+# rows stand evenly apart and the window keeps one size whichever skill is read.
 func _fix_row_heights() -> void:
+	var width := _text_width()
+	var tallest := float(UIKit.size("browser_row"))
 	for i in _texts.size():
 		var font := _texts[i].get_theme_font("font")
 		var font_size := _texts[i].get_theme_font_size("font_size")
-		var width := float(UIKit.size("skill_browser_width") - UIKit.size("browser_row") - UIKit.size("separation"))
-		var tallest := float(UIKit.size("browser_row"))
 		for data: Dictionary in SkillManager.all():
 			if i < int(data["max_level"]):
-				tallest = maxf(tallest, font.get_multiline_string_size(_level_line(data, i),
+				tallest = maxf(tallest, font.get_multiline_string_size(UIKit.balanced(_level_line(data, i), width),
 						HORIZONTAL_ALIGNMENT_LEFT, width, font_size).y)
-		_texts[i].custom_minimum_size.y = ceilf(tallest)
+	for text: Control in _texts:
+		text.custom_minimum_size.y = ceilf(tallest)
 
 
-# Escape (or the pause key) closes it.
 func _input(event: InputEvent) -> void:
 	if event is InputEventMouse:
 		return

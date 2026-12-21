@@ -5,14 +5,14 @@ extends "res://tools/window_shots.gd"
 ## on two versions (tools\ui-shots.ps1) and lay the pictures side by side
 ## (tools/compare_shots.py). Not run by the checks.
 ##     godot --path . --script tools/ui_shots.gd -- <out folder> [--seed=7] [set ...]
-## Sets: hud level_up hero end new_game town places spell_book skills spells artifacts options; none named is
+## Sets: hud level_up hero end new_game town places spell_book skills spells artifacts options creatures browsers; none named is
 ## all of them. A picture is named <set>_<what>.png. Needs a window (not
 ## --headless). With --seed the map under the windows is the same every time,
 ## so two versions differ only where the change is. Uses window_shots' own save
 ## and settings files, removed at the end. The mouse is never moved: a hover is
 ## an input event of the script's own.
 
-const SETS := ["hud", "level_up", "hero", "end", "new_game", "town", "places", "spell_book", "skills", "spells", "artifacts", "options"]
+const SETS := ["hud", "level_up", "hero", "end", "new_game", "town", "places", "spell_book", "skills", "spells", "artifacts", "options", "creatures", "browsers"]
 const VIEW := Rect2i(0, 0, 1280, 720)
 ## How wide the HUD's panel is, cut out and doubled as <name>_panel.png.
 const PANEL_WIDTH := 198
@@ -475,6 +475,80 @@ func _set_options() -> void:
 	run._options.options.restart_requested.emit()
 	await _shot("system_restart_ask")
 	await _free(run)
+
+
+# Every Town's creatures: each one's card as a Town shows it, and each ability's
+# tooltip once (the first card that has it).
+func _set_creatures() -> void:
+	var backdrop := ColorRect.new()
+	backdrop.color = Color(0.09, 0.09, 0.09)
+	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.add_child(backdrop)
+	var holder := CenterContainer.new()
+	holder.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.add_child(holder)
+	var seen := {}
+	var tips := 0
+	for town: String in load("res://scripts/town_rules.gd").town_ids():
+		for creature: Dictionary in root.get_node("ContentFilter").creatures(town):
+			var card: Control = load("res://ui/components/creature_card.gd").new(town, creature["id"])
+			holder.add_child(card)
+			await _frames(4)
+			var around := Rect2i(card.get_global_rect()).grow(4)
+			_save(root.get_texture().get_image().get_region(around.intersection(VIEW)), "%s_%s" % [town, creature["id"]])
+			var text: Control = card._text
+			for rect: Rect2 in text.term_rects():
+				var tip: String = text.tip_at(rect.get_center())
+				if tip.is_empty() or seen.has(tip):
+					continue
+				seen[tip] = true
+				# The text reads the real pointer each frame: it is told where to look instead.
+				text.set_process(false)
+				text.point_at(rect.get_center())
+				await _frames(2)
+				text._place_tip()
+				await _frames(2)
+				var shown: Control = text.shown_tip()
+				if shown == null:
+					print("ui_shots: no tooltip on ", creature["id"])
+					continue
+				var both := Rect2i(Rect2(card.get_global_rect()).merge(shown.get_global_rect())).grow(4)
+				_save(root.get_texture().get_image().get_region(both.intersection(VIEW)), "tip_%03d_%s" % [tips, creature["id"]])
+				tips += 1
+				text.point_at(Vector2.INF)
+				await _frames(1)
+			holder.remove_child(card)
+			card.queue_free()
+	backdrop.queue_free()
+	holder.queue_free()
+	await _frames(2)
+# The spell browser's pages and the card of each kind of spell, and the skill
+# browser with a few skills chosen (Options' Spells and Skills buttons).
+func _set_browsers() -> void:
+	var spells: Control = load("res://ui/spell_browser.gd").new()
+	root.add_child(spells)
+	await _shot("spells_0")
+	for page in range(1, spells.spread_count()):
+		spells.spread = page
+		spells._show_pages()
+		await _shot("spells_%d" % page)
+	for id: String in ["magic_arrow", "haste", "slow", "fireball", "blind", "chain_lightning", "cure", "teleport",
+			"dispel", "earthquake", "summon_boat"]:
+		var card: Control = spells._card(id)
+		spells.add_child(card)
+		card.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+		await _frames(4)
+		_save(root.get_texture().get_image().get_region(Rect2i(card.get_global_rect()).grow(4).intersection(VIEW)), "spell_card_" + id)
+		spells.remove_child(card)
+		card.queue_free()
+	await _free(spells)
+
+	var skills: Control = load("res://ui/skill_browser.gd").new()
+	root.add_child(skills)
+	for id: String in ["pathfinding", "necromancy", "air_magic", "luck", "intelligence", "artillery", "navigation", "diplomacy"]:
+		skills.select(id)
+		await _shot("skills_" + id)
+	await _free(skills)
 
 
 # Every secondary skill's card, its levels side by side in one picture.

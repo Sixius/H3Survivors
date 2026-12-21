@@ -67,7 +67,7 @@ python tools/compare_shots.py before after               # one sheet per changed
 tools\text-check.ps1                                     # texts that are cut, overflow or wrap badly, in every window and card
 ```
 
-`-Sets` takes some of `hud level_up hero end new_game town places spell_book skills spells artifacts options`. The pictures go to `%TEMP%\h3-ui-shots`, outside the project. `tools/window_shots.gd` with `tools/compare_window_shots.py` lists the labels that moved between two versions.
+`-Sets` takes some of `hud level_up hero end new_game town places spell_book skills spells artifacts options creatures browsers`. The pictures go to `%TEMP%\h3-ui-shots`, outside the project. `tools/window_shots.gd` with `tools/compare_window_shots.py` lists the labels that moved between two versions.
 
 ## Debug commands
 

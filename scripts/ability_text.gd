@@ -11,9 +11,9 @@ extends RefCounted
 
 ## lands_on -> who that is.
 const TARGETS := {
-	"hero": "the Hero",
-	"creatures": "the Hero's creatures nearby",
-	"both": "the Hero and their creatures nearby",
+	"hero": "you",
+	"creatures": "your creatures nearby",
+	"both": "you and your creatures nearby",
 }
 
 
