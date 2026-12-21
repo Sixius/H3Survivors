@@ -79,7 +79,7 @@ const SAVED_SETTINGS: Array[String] = [
 	"check_updates", "check_updates_asked", "debug_options",
 	"damage_numbers", "blocked_hits_shown", "ultimate_procs_recoloured", "ultimate_procs_stacked",
 	"spell_charge_percent", "excess_damage_shown", "last_hero", "last_hero_random", "hero_directions", "hero_hp_bar", "camera_shake",
-	"spread_animations", "attacks_hold_still", "cast_when_full", "castle_courtyard", "rivers", "mountain_hop",
+	"spread_animations", "attacks_hold_still", "cast_when_full", "castle_courtyard", "rivers", "less_white_snow", "mountain_hop",
 	"grail_hunt", "class_odds_all_levels", "level_up_spells", "town_spell_bans", "enemy_morale_luck", "town_portal_cancel", "forge_combinations_shown",
 	"one_stack_target", "protection_on_creatures", "mass_spells_at", "spell_circles",
 	"rapid_sounds_quieter", "new_week_sound", "run_music", "skill_place_windows", "minimap_look", "minimap_look_pauses", "minimap_seer_area",

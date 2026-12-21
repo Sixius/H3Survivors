@@ -77,7 +77,7 @@
       "removal_sounds": ["sfx/pickup_1", "sfx/pickup_2", "sfx/pickup_3", "sfx/pickup_4", "sfx/pickup_5", "sfx/pickup_6", "sfx/pickup_7"],
       "effect": {
         "type": "raise_spell",
-        "nothing_text": "The Scholar has nothing to teach you: none of your spells can rise."
+        "nothing_text": "None of your spells can level up"
       }
     },
     {"id": "witch_hut", "name": "Witch Hut", "art": "ui/map_object/witch_hut", "placement": "map", "count": 1, "distance": [0.2, 0.6], "size": [3, 2], "sound": "sfx/witch_hut", "effect": {"type": "learn_skill", "choices": 1, "ask": true, "text": "The witch offers to teach you {skill}.", "nothing_text": "The witch has nothing to teach you.", "full_text": "No room for skills."}},

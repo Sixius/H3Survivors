@@ -236,6 +236,15 @@ var rivers: bool = true:
 			changed.emit()
 
 
+## Snow is drawn greyer, its whitest parts darkest (feel.json
+## ground.less_white_snow). Only the look changes.
+var less_white_snow: bool = false:
+	set(value):
+		if value != less_white_snow:
+			less_white_snow = value
+			changed.emit()
+
+
 ## The minimap outlines the land a Seer's map shows while its treasure is
 ## buried. Off by default: the Seer's map, the trail and the glint lead there.
 var minimap_seer_area: bool = false:

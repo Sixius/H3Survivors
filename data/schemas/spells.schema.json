@@ -256,6 +256,7 @@
           "summons_upgraded": {"type": "string", "description": "guest spells (summon): the id of the creature summoned instead once the spell's upgraded value is above 0."},
           "only_stack_flags": {"type": "array", "items": {"type": "string"}, "description": "effect spells on stacks: only stacks whose creature has one of these flags can take it (Animate Dead: undead)."},
           "not_stack_flags": {"type": "array", "items": {"type": "string"}, "description": "effect spells on stacks: stacks whose creature has one of these flags can't take it (Resurrection: undead, non_living)."},
+          "not_on_difficulties": {"type": "array", "items": {"enum": ["easy", "normal", "hard", "expert", "impossible"]}, "description": "On these difficulties the spell is held back as not_offered holds it back (Town Portal on Easy and Normal); one already known still works."},
           "not_offered": {"type": "boolean", "description": "The spell is built but held back: no level-up or place teaches it, and no scroll, Tome or Faerie Dragon casts it (Armageddon). The console's give_spell still does."},
           "artifact_only": {"type": "boolean", "description": "Only a worn artifact naming it in casts_spells casts the spell (Titan's Lightning Bolt): never offered at level-up or at a place, never read from a scroll, and it takes no room in the Spellbook. It has no Ultimate level."},
           "only_flags": {"type": "array", "items": {"type": "string"}, "description": "When given, the spell hurts only creatures with one of these flags (Destroy Undead)."},

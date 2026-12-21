@@ -73,9 +73,11 @@ static func is_artifact_only(spell: Dictionary) -> bool:
 
 ## Whether a run may bring the spell by itself: at a level-up, a place or from a
 ## scroll. Not one only an artifact casts, nor one held back (not_offered:
-## Armageddon); the console's give_spell still teaches those.
+## Armageddon), nor one held back on this difficulty (not_on_difficulties: Town
+## Portal on Easy and Normal); the console's give_spell still teaches those.
 static func is_offered(spell: Dictionary) -> bool:
-	return not is_artifact_only(spell) and not spell.get("not_offered", false)
+	return not is_artifact_only(spell) and not spell.get("not_offered", false) \
+			and not Settings.difficulty in spell.get("not_on_difficulties", [])
 
 
 ## Whether the game says nothing of the spell but its name (Town Portal).

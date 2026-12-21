@@ -2,8 +2,8 @@ extends SpellBase
 ## Marks a spot, waits delay, then damages everything within area of it. The spot
 ## is a random creature within range (the most crowded of aim_picks random ones,
 ## where the spell has it), or a random point if there is none. With a
-## hole the middle is spared, and the spot is set beside the creature so that it
-## stands in the ring. With no_mark, or Settings.spell_circles off, the spot isn't
+## hole the middle is spared, and the spot is set beside the creature's way to
+## the Hero, so that it stands in the ring when the blast lands. With no_mark, or Settings.spell_circles off, the spot isn't
 ## shown before it lands. Ultimate: with burn, the ground burns for that many
 ## seconds after, hurting those on it every burn_interval for burn_mult of the
 ## damage (Fireball); a Fire Field (the spell's "burn" art) lies there meanwhile,
@@ -48,9 +48,8 @@ func fire() -> bool:
 		if targets.is_empty():
 			spot = hero.position + Vector2.from_angle(Rng.randf() * TAU) * Rng.randf() * stat("range")
 		else:
-			spot = _aim(targets)
-			if stat("hole") > 0.0:
-				spot += Vector2.from_angle(Rng.randf() * TAU) * (stat("hole") + stat("area")) / 2.0
+			var aimed := _aim(targets)
+			spot = _ring_spot(aimed) if stat("hole") > 0.0 else aimed.position
 		var mark: Variant = null
 		if stat("no_mark") <= 0.0 and Settings.spell_circles:
 			mark = manager.take_effect(art("area"), spot, Vector2.ONE * stat("area") * 2.0, true)
@@ -59,20 +58,33 @@ func fire() -> bool:
 	return true
 
 
-# Where to drop it: on a random creature, or with aim_picks on the one of that
+# Whom to drop it on: a random creature, or with aim_picks the one of that
 # many random ones with the most enemies within area of it.
-func _aim(targets: Array[Creature]) -> Vector2:
-	var best := targets[Rng.randi_range(0, targets.size() - 1)].position
+func _aim(targets: Array[Creature]) -> Creature:
+	var best := targets[Rng.randi_range(0, targets.size() - 1)]
 	var most := -1
 	for i in int(stat("aim_picks")) - 1:
 		if most < 0:
-			most = SpatialGrid.overlap_circle(best, stat("area")).size()
-		var other := targets[Rng.randi_range(0, targets.size() - 1)].position
-		var caught := SpatialGrid.overlap_circle(other, stat("area")).size()
+			most = SpatialGrid.overlap_circle(best.position, stat("area")).size()
+		var other := targets[Rng.randi_range(0, targets.size() - 1)]
+		var caught := SpatialGrid.overlap_circle(other.position, stat("area")).size()
 		if caught > most:
 			most = caught
 			best = other
 	return best
+
+
+# A ring's middle, beside the creature: halfway along the way it may walk to the
+# Hero before the blast lands, set off to one side by the ring's middle width.
+# Standing or walking, it is then within the ring when it lands (a ring set off
+# toward the Hero let a fast creature walk into the spared middle).
+func _ring_spot(creature: Creature) -> Vector2:
+	var toward := creature.position.direction_to(hero.position)
+	var walk := minf(creature.speed * stat("delay"), creature.position.distance_to(hero.position))
+	var side := Vector2(-toward.y, toward.x) * (1.0 if Rng.randf() < 0.5 else -1.0)
+	if toward.is_zero_approx():
+		side = Vector2.RIGHT
+	return creature.position + toward * walk / 2.0 + side * (stat("hole") + stat("area")) / 2.0
 
 
 # A blast begins at the Hero, its art small at first.

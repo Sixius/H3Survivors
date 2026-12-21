@@ -1117,10 +1117,25 @@ func test_meteor_shower_leans_to_the_thickest_crowd() -> void:
 	assert_eq(targets.size(), 8)
 	var crowd := 0
 	for i in 1000:
-		if meteor._aim(targets).x > hero.position.x + 100.0:
+		if meteor._aim(targets).position.x > hero.position.x + 100.0:
 			crowd += 1
 	# Half the creatures stand in the crowd: a random pick lands there half the time.
 	assert_between(crowd, 820, 930, "1 - 0.5^3 of the time with three picks")
+
+
+func test_frost_ring_lands_on_its_creature_standing_or_walking() -> void:
+	hero.spellbook.acquire("frost_ring")
+	var ring := hero.spellbook.get_spell("frost_ring")
+	var creature: Creature = add_child_autofree(CREATURE.instantiate())
+	creature.launch(EnemyFactory.create(_raw("pikeman")), hero, null)
+	creature.set_process(false)
+	creature.position = hero.position + Vector2(150, 0)
+	creature.speed = 140.0
+	var walked := creature.position + creature.position.direction_to(hero.position) * creature.speed * ring.stat("delay")
+	for i in 200:
+		var spot: Vector2 = ring._ring_spot(creature)
+		for at: Vector2 in [creature.position, walked]:
+			assert_between(at.distance_to(spot), ring.stat("hole"), ring.stat("area"), "in the ring")
 
 
 func test_archery_does_not_help_war_machines() -> void:

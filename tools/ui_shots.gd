@@ -12,7 +12,7 @@ extends "res://tools/window_shots.gd"
 ## and settings files, removed at the end. The mouse is never moved: a hover is
 ## an input event of the script's own.
 
-const SETS := ["hud", "level_up", "hero", "end", "new_game", "town", "places", "spell_book", "skills", "spells", "artifacts", "options", "creatures", "browsers", "scores", "menu"]
+const SETS := ["hud", "level_up", "hero", "end", "new_game", "town", "places", "spell_book", "skills", "spells", "artifacts", "options", "creatures", "browsers", "scores", "menu", "ground"]
 const VIEW := Rect2i(0, 0, 1280, 720)
 ## How wide the HUD's panel is, cut out and doubled as <name>_panel.png.
 const PANEL_WIDTH := 198
@@ -51,6 +51,21 @@ func _initialize() -> void:
 	var pictures := Array(DirAccess.get_files_at(_out)).filter(func(file: String) -> bool: return file.ends_with(".png"))
 	print("ui_shots: %d pictures in %s" % [pictures.size(), _out])
 	quit()
+
+
+# Snowy ground as drawn, and with Less white snow.
+func _set_ground() -> void:
+	var settings := root.get_node("Settings")
+	settings.less_white_snow = false
+	var run := await _run()
+	_do("snow go")
+	await _frames(SETTLE_FRAMES)
+	await _shot("snow")
+	settings.less_white_snow = true
+	await _frames(12)
+	await _shot("snow_less_white")
+	settings.less_white_snow = false
+	await _free(run)
 
 
 # The HUD at the start, half filled, full, with a third row and with a secondary Hero;
@@ -348,6 +363,12 @@ func _set_town() -> void:
 	var screen: Control = load("res://ui/towns.tscn").instantiate()
 	root.add_child(screen)
 	await _shot("screen")
+	# A Town with no Hero freed yet shows none.
+	var shown: String = screen._town_id
+	save.unlock_town("castle")
+	screen.select_town("castle")
+	await _shot("screen_no_hero")
+	screen.select_town(shown)
 	screen.open_hall()
 	await _shot("town_hall")
 	screen.close_hall()

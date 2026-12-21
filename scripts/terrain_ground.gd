@@ -9,10 +9,13 @@ extends Node2D
 ## swapped in place; animated scenery such as lava pools plays as sprites. Each
 ## tile shows a frame of its own, now and then a decorated one, as in HoMM3.
 ## Rivers lie between the ground and the roads, rippling through the steps of
-## their art (ui/river/<kind>_<frame>), unless Settings.rivers is off.
+## their art (ui/river/<kind>_<frame>), unless Settings.rivers is off. With
+## Settings.less_white_snow, snow, its edge tiles and the scenery standing on
+## it are drawn greyer.
 
 const FEEL_PATH := "res://data/feel.json"
 const GRASS := "grass"
+const SNOW := "snow"
 ## Each of these fades over those before it.
 const OVERLAP: Array[String] = ["sand", "dirt", "lava", "subterranean", "rough", "grass", "swamp", "snow"]
 ## Tiles along a chunk's side.
@@ -59,6 +62,12 @@ var _rippling: Dictionary[AnimatedTexture, float] = {}
 var _chunks: Array[Node2D] = []
 ## Settings.rivers as last drawn.
 var _rivers_shown := true
+## The cells last drawn.
+var _drawn := Rect2i()
+## Settings.less_white_snow as last drawn.
+var _snow_greyed := false
+## The material that greys snowy sprites, made once.
+static var _snow_material: ShaderMaterial
 
 
 func _init() -> void:
@@ -69,9 +78,16 @@ func _ready() -> void:
 	Settings.changed.connect(_on_settings_changed)
 
 
-# Rivers switched on or off in Options: the chunks are drawn again.
+# Rivers switched on or off in Options: the chunks are drawn again. Less white
+# snow switched: everything is laid again, its scenery too.
 func _on_settings_changed() -> void:
-	if Settings.rivers == _rivers_shown or _map == null:
+	if _map == null:
+		return
+	if Settings.less_white_snow != _snow_greyed:
+		_rivers_shown = Settings.rivers
+		_show(_map, _seed, _drawn, _roads)
+		return
+	if Settings.rivers == _rivers_shown:
 		return
 	_rivers_shown = Settings.rivers
 	for chunk in _chunks:
@@ -105,9 +121,11 @@ func show_area(map: WorldMap, run_seed: int, cells: Rect2i, roads: bool) -> void
 # by the tile of each piece's bottom right corner, and gets every river
 # picture ready.
 func _show(map: WorldMap, run_seed: int, drawn: Rect2i, roads: bool) -> void:
+	_drawn = drawn
 	_map = map
 	_seed = run_seed
 	_roads = roads
+	_snow_greyed = Settings.less_white_snow
 	for child in get_children():
 		remove_child(child)
 		child.queue_free()
@@ -472,28 +490,46 @@ func _draw_plain_road(on: CanvasItem, middle: Vector2, sides: Array[Vector2i], j
 
 
 # Nearer pieces, those lower on screen, are drawn over farther ones. Still
-# pieces are painted together; an animated one is a sprite in its turn.
+# pieces are painted together; an animated one is a sprite in its turn. With
+# Settings.less_white_snow, pieces on snow are painted in layers of their own,
+# greyed.
 func _add_scenery(pieces: Array) -> void:
 	pieces.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["rect"].end.y < b["rect"].end.y)
 	var still: Array = []
+	var still_snowy := false
 	for piece: Dictionary in pieces:
+		var snowy := _snow_greyed and _on_snow(piece)
 		var frames := _scenery_frames(piece["id"])
-		if frames == null:
+		if frames == null and (still.is_empty() or snowy == still_snowy):
 			still.append(piece)
+			still_snowy = snowy
 			continue
 		if not still.is_empty():
-			_add_layer(_draw_scenery.bind(still))
+			_add_still(still, still_snowy)
 			still = []
+		if frames == null:
+			still.append(piece)
+			still_snowy = snowy
+			continue
 		var sprite := AnimatedSprite2D.new()
 		sprite.sprite_frames = frames
 		sprite.centered = false
 		# Its bottom right corner is that of its tiles, as for a still piece.
 		var area := _scenery_area(piece)
 		sprite.position = area.end - frames.get_frame_texture("idle", 0).get_size()
+		if snowy:
+			sprite.material = snow_material(_rules)
 		add_child(sprite)
 		sprite.play("idle")
 	if not still.is_empty():
-		_add_layer(_draw_scenery.bind(still))
+		_add_still(still, still_snowy)
+
+
+# A layer of still scenery pieces, greyed when they stand on snow.
+func _add_still(pieces: Array, snowy: bool) -> void:
+	var layer := _add_layer(_draw_scenery.bind(pieces))
+	if snowy:
+		layer.material = snow_material(_rules)
 
 
 # The piece's frames when it has more than one, else null. Looked up once per
@@ -538,6 +574,8 @@ func _art(terrain: String) -> Texture2D:
 	# "edges/<terrain>" is that terrain's edge tiles.
 	var id := "ui/ground" if terrain == GRASS else "ui/ground/" + terrain
 	var art := AssetDB.get_texture(id)
+	if _snow_greyed and terrain in [SNOW, "edges/" + SNOW]:
+		art = _greyed(art)
 	var steps := 1
 	while steps < AnimatedTexture.MAX_FRAMES and AssetDB.has_texture("%s_%d" % [id, steps]):
 		steps += 1
@@ -553,3 +591,39 @@ func _art(terrain: String) -> Texture2D:
 		art = cycle
 	_ground_art[terrain] = art
 	return art
+
+
+# Snow's art greyed for Settings.less_white_snow: each pixel multiplied by
+# feel.json's ground.less_white_snow as far as its brightness squared, so white
+# greys most and the dirt in edge tiles hardly changes.
+func _greyed(art: Texture2D) -> Texture2D:
+	var image := art.get_image()
+	if image == null or not _rules.has("less_white_snow"):
+		return art
+	if image.is_compressed():
+		image.decompress()
+	var tint := Color(_rules["less_white_snow"] as String)
+	for y in image.get_height():
+		for x in image.get_width():
+			var pixel := image.get_pixel(x, y)
+			var bright := (pixel.r + pixel.g + pixel.b) / 3.0
+			var by := Color.WHITE.lerp(tint, bright * bright)
+			image.set_pixel(x, y, Color(pixel.r * by.r, pixel.g * by.g, pixel.b * by.b, pixel.a))
+	return ImageTexture.create_from_image(image)
+
+
+
+# Whether a scenery piece stands on snow: the ground under its middle.
+func _on_snow(piece: Dictionary) -> bool:
+	var rect: Rect2i = piece["rect"]
+	return _map.terrain_of(rect.position + rect.size / 2) == SNOW
+
+
+## The material that greys snowy art for Settings.less_white_snow, as the
+## ground's snow is greyed (rules: feel.json's ground).
+static func snow_material(rules: Dictionary) -> ShaderMaterial:
+	if _snow_material == null:
+		_snow_material = ShaderMaterial.new()
+		_snow_material.shader = preload("res://scripts/effects/less_white_snow.gdshader")
+		_snow_material.set_shader_parameter("tint", Color(rules.get("less_white_snow", "ffffff") as String))
+	return _snow_material

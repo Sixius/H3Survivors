@@ -121,6 +121,7 @@
         },
         "road_color": { "type": "string" },
         "river_color": { "type": "string", "description": "A river's colour where its art is missing." },
+        "less_white_snow": { "type": "string", "description": "With Settings.less_white_snow, the colour snow's whitest pixels are multiplied by; darker pixels change less (by their brightness squared), so the dirt in snow's edge tiles stays nearly as it is." },
         "scenery_colors": { "type": "object", "additionalProperties": { "type": "string" } }
       }
     },

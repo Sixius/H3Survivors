@@ -16,6 +16,7 @@
     "dirt_edge_frames": {"outer": [0, 4], "left": [4, 4], "top": [8, 4], "inner": [12, 4], "opposite": [20, 1]},
     "road_color": "8a765a",
     "river_color": "3a6ab0",
+    "less_white_snow": "b4bcc4",
     "scenery_colors": {"forest": "1f4a24c0", "mountain": "5d5249e0", "lake": "2a4a7ac0", "crater": "4a3a2ac0", "rock": "6a6258c0", "plant": "4a6a30a0"}
   },
   "minimap": {

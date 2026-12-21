@@ -41,6 +41,7 @@ func register() -> void:
 	DebugConsole.register_command("ground_animation", func() -> String: return run._ground.animation_text())
 	DebugConsole.register_command("ground_frames", func() -> String: return run._ground.frames_text())
 	DebugConsole.register_command("rivers", _command_rivers)
+	DebugConsole.register_command("snow", _command_snow)
 	DebugConsole.register_command("chest", _command_chest)
 	DebugConsole.register_command("check_invariants", func() -> String:
 		var problems: PackedStringArray = Invariants.check(run)
@@ -852,6 +853,31 @@ func _command_zoom(factor: String) -> String:
 
 # The map's rivers; "on" or "off" switches Settings.rivers, "go" takes the Hero
 # to the first river's middle.
+# Less white snow on or off, or the Hero to the nearest snow.
+func _command_snow(what := "") -> String:
+	if run.hero == null:
+		return "no run"
+	match what:
+		"on", "off":
+			Settings.less_white_snow = what == "on"
+		"go":
+			var nearest := Vector2.INF
+			for x in run.map.size:
+				for y in run.map.size:
+					var at := run.map.middle_of(Vector2i(x, y))
+					if run.map.terrain_of(Vector2i(x, y)) == "snow" \
+							and at.distance_to(run.hero.position) < nearest.distance_to(run.hero.position):
+						nearest = at
+			if nearest == Vector2.INF:
+				return "no snow on this map"
+			run.hero.position = nearest
+		"":
+			pass
+		_:
+			return "usage: snow [on|off|go]"
+	return "Less white snow: %s" % ("on" if Settings.less_white_snow else "off")
+
+
 func _command_rivers(what := "") -> String:
 	if run.hero == null:
 		return "no run"

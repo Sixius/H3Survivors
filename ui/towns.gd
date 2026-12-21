@@ -747,19 +747,17 @@ func _build_panel() -> void:
 	_fort_button = panel.hotspot(FORT_ICON, UIText.t("%s: your creatures") % _name_or(keep, "Fort"), open_fort,
 			_level_icon("fort_icon", keep, "fort"))
 
-	# The Hero and the creatures that ride out with them. For the mouse only: the
-	# Fort tells the same to keyboard and gamepad.
+	# The Hero and the creatures that ride out with them; no Hero while the Town
+	# has none freed. For the mouse only: the Fort tells the same to keyboard and
+	# gamepad.
 	var rider := run_hero()
 	hero_spot = null
 	small_spots = {}
-	for data: Dictionary in HeroData.all():
-		if data["town"] == _town_id and (rider.is_empty() or data["id"] == rider):
-			var hero_id: String = data["id"]
-			hero_spot = panel.hotspot(HERO_SLOT, data["name"], show_hero.bind(hero_id),
-					"hero/%s/portrait" % hero_id)
-			hero_spot.focus_mode = Control.FOCUS_NONE
-			InfoPopup.attach(hero_spot, func() -> Control: return HERO_PICK.hero_card(hero_id))
-			break
+	if not rider.is_empty():
+		hero_spot = panel.hotspot(HERO_SLOT, HeroData.find(rider)["name"], show_hero.bind(rider),
+				"hero/%s/portrait" % rider)
+		hero_spot.focus_mode = Control.FOCUS_NONE
+		InfoPopup.attach(hero_spot, func() -> Control: return HERO_PICK.hero_card(rider))
 	var army := TownRules.creatures(_town_id)
 	army_spots = {}
 	for i in army.size():

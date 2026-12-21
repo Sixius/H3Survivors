@@ -81,6 +81,7 @@
         {"setting": "ultimate_procs_stacked"},
         {"setting": "castle_courtyard"},
         {"setting": "rivers"},
+        {"setting": "less_white_snow"},
         {"setting": "excess_damage_shown"}
       ]
     }
@@ -475,6 +476,16 @@
         "On: the map shows rivers of its land's own kind: clear, muddy, icy or lava.",
         "Off: no rivers, on the map or the minimap.",
         "Only the look changes: rivers slow no one."
+      ]
+    },
+    "less_white_snow": {
+      "kind": "switch",
+      "title": "Less white snow",
+      "state": "shown",
+      "info": [
+        "On: snowy ground is drawn greyer, easier on the eyes.",
+        "Off: snow is as white as in the game's art.",
+        "Only the look changes."
       ]
     },
     "spell_charge_percent": {

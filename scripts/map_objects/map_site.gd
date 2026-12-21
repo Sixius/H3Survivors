@@ -27,6 +27,8 @@ var state: Dictionary = {}
 var reach := 0.0
 
 var _sprite := AnimatedSprite2D.new()
+## Its art is the snowy look (an id ending in _snow), greyed with Settings.less_white_snow.
+var _snowy := false
 ## The owner's flag over the picture (mines), white art tinted in the owner's
 ## colour: a neutral grey until the place is owned. Null for art without one.
 var _flag_sprite: AnimatedSprite2D = null
@@ -58,6 +60,10 @@ func setup(data: Dictionary, art: String, rules: Dictionary, place_number: int, 
 	_visited_tint = Color(dark[0], dark[1], dark[2])
 	var frames := AssetDB.get_frames(art)
 	_sprite.sprite_frames = frames
+	_snowy = art.ends_with("_snow")
+	_grey_snow()
+	if _snowy and not Settings.changed.is_connected(_grey_snow):
+		Settings.changed.connect(_grey_snow)
 	_sprite.centered = false
 	var first := frames.get_frame_texture("idle", 0)
 	var size := first.get_size() if first != null else Vector2.ZERO
@@ -207,3 +213,10 @@ func _draw() -> void:
 func _color(key: String) -> Color:
 	var parts: Array = _flag[key]
 	return Color(parts[0], parts[1], parts[2])
+
+
+
+# The snowy look greyed, or not, as Settings.less_white_snow says.
+func _grey_snow() -> void:
+	_sprite.material = TerrainGround.snow_material(JsonFile.cached_field(TerrainGround.FEEL_PATH, "ground")) \
+			if _snowy and Settings.less_white_snow else null

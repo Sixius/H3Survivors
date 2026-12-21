@@ -2,7 +2,8 @@ extends MapObjectBehavior
 ## A choice of spells of one level, or Decline: the shrines. The offers follow
 ## the level-up's rules (LevelUpPool.spell_offers). Declining, or finding nothing
 ## to learn, leaves the shrine for later; taking a spell uses it up. A full
-## spell book is said in the note over the Hero's head, with no window.
+## spell book is said in the note over the Hero's head, with no window, as is
+## too little Wisdom from the second visit on.
 
 
 static func problems(effect: Dictionary) -> PackedStringArray:
@@ -27,6 +28,12 @@ func visit(site: MapSite) -> Dictionary:
 		if effect.has("full_text") and why == effect["full_text"]:
 			manager.note.call(why)
 			return {}
+		# Too little Wisdom: a window the first time, a note after.
+		if effect.has("wisdom_text") and why == effect["wisdom_text"]:
+			if site.state.get("wisdom_told", false):
+				manager.note.call(why)
+				return {}
+			site.state["wisdom_told"] = true
 		var nothing := message(site, why)
 		nothing["decline"] = "Leave"
 		return nothing
