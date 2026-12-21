@@ -317,7 +317,11 @@ func in_tier(tier: int) -> Ally:
 ## Creatures a tier gains each Week.
 func weekly_growth(tier: int) -> float:
 	var weekly: float = _weekly.get(tier, 0.0)
-	return _hero.artifacts.growth(tier, weekly) if _hero != null and weekly > 0.0 else weekly
+	if _hero == null or weekly <= 0.0:
+		return weekly
+	# A creature specialty in this tier (Straker's Walking Dead) brings more of them.
+	weekly *= 1.0 + _hero.skills.creature_growth_share({"town": _hero.town, "level": tier})
+	return _hero.artifacts.growth(tier, weekly)
 
 
 ## A tier's stack, parts of a creature included.

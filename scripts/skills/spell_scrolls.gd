@@ -3,12 +3,15 @@ extends Node2D
 ## Eagle Eye: a defeated shooting creature may drop a Spell Scroll. Riding over
 ## it uses it up: it casts one random spell of a spell level up to
 ## scroll_spell_level once, for no mana (SpellManager.cast_from_scroll; in place of raising a known spell). With nothing to cast at, it
-## turns into Experience, so it is never wasted. Scrolls stay where they fall
-## until taken.
+## turns into Experience, so it is never wasted. A scroll within pull_radius of
+## the Hero flies to them, faster the longer it flies; the others stay where
+## they fell until the Hero comes that near.
 
 const BALANCE_PATH := "res://data/balance.json"
 const ART := "artifact/spell_scroll"
 const SOUND := "sfx/scroll"
+## A flying scroll's speed, kept on its sprite.
+const FLYING := &"flying_speed"
 
 ## Scrolls read this run, for the end screen.
 var read_count := 0
@@ -62,12 +65,18 @@ func lying() -> int:
 	return _scrolls.size()
 
 
-# Reads every scroll the Hero rides over.
-func _process(_delta: float) -> void:
+# Sets the scrolls near enough flying to the Hero and reads every one that arrives.
+func _process(delta: float) -> void:
 	if _hero == null or not _hero.is_alive():
 		return
 	var reach := float(_rules.get("radius", 10.0)) + _hero.stats.get_stat("pickup_radius")
+	var pull := float(_rules.get("pull_radius", 0.0))
 	for i in range(_scrolls.size() - 1, -1, -1):
+		var scroll := _scrolls[i]
+		if scroll.has_meta(FLYING) or scroll.position.distance_to(_hero.position) <= pull:
+			var speed: float = scroll.get_meta(FLYING, 0.0) + float(_rules.get("pull_acceleration", 0.0)) * delta
+			scroll.set_meta(FLYING, speed)
+			scroll.position = scroll.position.move_toward(_hero.position, speed * delta)
 		if _scrolls[i].position.distance_to(_hero.position) <= reach:
 			_scrolls[i].queue_free()
 			_scrolls.remove_at(i)

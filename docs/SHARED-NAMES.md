@@ -90,7 +90,7 @@ Names only. Parameters, types and behaviour are in the code: grep the script bef
 **Spells, skills and level-ups**
 
 - `SpellManager`: `acquire`, `level_up`, `impact`, `animate`, `leave_run`, `cast_from_scroll`, `scroll_spells`, `filling_count`, `filling_share`
-- `SkillManager`: `acquire`, `level_up`, `level_text`, `specialty_creature`, `specialty_creature_entry`, `is_specialty_creature`, `creature_stat_bonus`, `creature_speed_bonus`
+- `SkillManager`: `acquire`, `level_up`, `level_text`, `specialty_creature`, `specialty_creature_entry`, `is_specialty_creature`, `creature_stat_bonus`, `creature_speed_bonus`, `creature_growth_share`, `counted`, `counted_level`, `level_note`, `mine_mult`, `mine_skill`; `balance.json` `specialties` (`full_levels`, `past_share`, `mines`), `skills.scrolls.pull_radius`, `pull_acceleration`, `allies.specialty.growth_by_level`
 - `SpellBase`: `effective_power`, `damage_rules`, `holds_back`, `hit` (with `art_scale`)
 - Spell behaviors (`scripts/spells/behaviors/`): `chain`, `ground`, `teleport`, `guest`, `town_portal`; `SpellEffect.show_bolt`; chain behavior `leap_share`
 - `LevelUpPool`: `school_mark`, `SCHOOLS`, `extra_choices`, `spell_offers`, `redraw`, `skill_cap`, `offers` (takes the banished ids)

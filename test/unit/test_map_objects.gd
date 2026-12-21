@@ -428,9 +428,9 @@ func test_the_new_heroes_start_as_the_game_files_and_the_owner_say() -> void:
 	rion.spellbook.get_spell("stone_skin").clear()
 	assert_almost_eq(rion.stats.get_stat("damage_reduction"), before, 0.0001, "and it wears off")
 	var clavius := _hero("clavius")
-	assert_almost_eq(clavius.stats.get_stat("gold_per_day"), 5.0, 0.0001, "level 1: +5 gold each Day")
+	assert_almost_eq(clavius.stats.get_stat("gold_per_day"), 15.0, 0.0001, "level 1: +15 gold each Day")
 	clavius.skills.set_hero_level(10)
-	assert_almost_eq(clavius.stats.get_stat("gold_per_day"), 5.0, 0.0001, "level 10: still +5")
+	assert_almost_eq(clavius.stats.get_stat("gold_per_day"), 15.0, 0.0001, "level 10: still +15")
 	for id: String in ["orrin", "rion", "septienna", "clavius"]:
 		assert_true(HeroData.find(id).get("locked", false), "%s starts locked" % id)
 
@@ -447,7 +447,7 @@ func test_the_tower_heroes_start_as_the_game_files_say() -> void:
 	assert_eq(_hero("halon").skills.specialty_skill(), "mysticism")
 	var aine := _hero("aine")
 	assert_eq(aine.spellbook.ids(), ["curse"])
-	assert_almost_eq(aine.stats.get_stat("gold_per_day"), 5.0, 0.0001, "Aine: +5 gold each Day, as Clavius")
+	assert_almost_eq(aine.stats.get_stat("gold_per_day"), 15.0, 0.0001, "Aine: +15 gold each Day, as Clavius")
 
 
 func test_cyras_haste_is_stronger_on_low_level_creatures() -> void:
@@ -479,7 +479,7 @@ func test_the_easy_castle_and_necropolis_heroes_start_as_the_game_files_say() ->
 		assert_true(data.get("locked", false), "%s starts locked" % id)
 	assert_eq(_hero("adela").spellbook.ids(), ["bless"])
 	assert_eq(_hero("lord_haart").skills.specialty_skill(), "estates")
-	assert_almost_eq(_hero("caitlin").stats.get_stat("gold_per_day"), 5.0, 0.0001, "Caitlin: +5 gold each Day, as Clavius")
+	assert_almost_eq(_hero("caitlin").stats.get_stat("gold_per_day"), 15.0, 0.0001, "Caitlin: +15 gold each Day, as Clavius")
 	var isra := _hero("isra")
 	var raise := isra.stats.get_stat("raise_percent")
 	isra.skills.set_hero_level(10)
@@ -509,7 +509,9 @@ func test_xsi_stone_skin_and_cuthbert_weakness_grow_with_level() -> void:
 	creature.level = 1
 	creature.damage = 1.0
 	weakness._affect(creature)
-	assert_almost_eq(1.0 - creature.damage_dealt(), weakness.stat("effect") * 1.3, 0.0001, "level 10 on level 1: +30%")
+	var per := float(HeroData.find("cuthbert")["specialty"]["per_level"])
+	assert_almost_eq(1.0 - creature.damage_dealt(), weakness.stat("effect") * (1.0 + 10.0 * per), 0.0001,
+			"level 10 on level 1: ten times the specialty's share for a level")
 
 
 func test_a_war_machine_specialty_starts_with_the_machine_and_its_skill() -> void:
@@ -550,7 +552,63 @@ func test_the_heroes_of_every_town_can_start_a_game() -> void:
 	# Every Town with buildings, Heroes and a castle is unlockable since 2026-12-01.
 	for town: String in ["rampart", "inferno", "dungeon", "stronghold", "fortress", "conflux"]:
 		assert_true(town in HeroData.starting_towns(), town + " is offered")
-	assert_almost_eq(_hero("jenova").stats.get_stat("gold_per_day"), 5.0, 0.0001, "Jenova: +5 gold each Day, as Clavius")
+	assert_almost_eq(_hero("jenova").stats.get_stat("gold_per_day"), 15.0, 0.0001, "Jenova: +15 gold each Day, as Clavius")
+
+
+func test_specialties_count_late_levels_for_less() -> void:
+	var rules: Dictionary = JsonFile.cached_field("res://data/balance.json", "specialties")
+	var full := int(rules["full_levels"])
+	var share := float(rules["past_share"])
+	assert_gt(full, 0, "the data sets a level")
+	assert_eq(SkillManager.counted(full), float(full), "every level in full up to it")
+	assert_almost_eq(SkillManager.counted(full + 10), full + 10.0 * share, 0.0001, "each one past it for a share")
+	var sandro := _hero("sandro")
+	sandro.skills.set_hero_level(full + 10)
+	assert_almost_eq(sandro.skills.specialty_mult(), 1.0 + 0.05 * (full + 10.0 * share), 0.0001, "a skill specialty")
+	assert_almost_eq(_hero("xsi").skills.spell_mult("stone_skin", 1), 1.0 + 0.03, 0.0001, "level 1 as ever")
+	var xsi := _hero("xsi")
+	xsi.skills.set_hero_level(full + 10)
+	assert_almost_eq(xsi.skills.spell_mult("stone_skin", 1), 1.0 + 0.03 * (full + 10.0 * share), 0.0001, "a spell specialty")
+
+
+func test_a_creature_specialty_of_some_levels_brings_more_growth() -> void:
+	var listed: Array = AllyManager.rules()["specialty"]["growth_by_level"]
+	var straker := _hero("straker")
+	assert_gt(float(listed[1]), 0.0, "level 2 has a share in the data")
+	assert_almost_eq(straker.skills.creature_growth_share({"town": "necropolis", "level": 2}), float(listed[1]), 0.0001,
+			"Straker's Walking Dead and Zombies")
+	assert_eq(straker.skills.creature_growth_share({"town": "necropolis", "level": 3}), 0.0, "no other tier")
+	assert_eq(straker.skills.creature_growth_share({"town": "castle", "level": 2}), 0.0, "no other Town's")
+	assert_eq(_hero("galthran").skills.creature_growth_share({"town": "necropolis", "level": 1}), float(listed[0]),
+			"Galthran's Skeletons by their level's share")
+
+
+func test_a_mine_specialty_gets_more_from_captured_mines() -> void:
+	var rules: Dictionary = JsonFile.cached_field("res://data/balance.json", "specialties")["mines"]
+	assert_eq(HeroData.find("elleshar")["specialty"]["skill"], rules["skill"], "Elleshar has the mines' skill as specialty")
+	var elleshar := _hero("elleshar")
+	elleshar.skills.set_hero_level(10)
+	assert_almost_eq(elleshar.skills.mine_mult(), 1.0 + (elleshar.skills.specialty_mult() - 1.0) * float(rules["share"]), 0.0001,
+			"a share of what the specialty adds to the skill")
+	assert_gt(elleshar.skills.mine_mult(), 1.0)
+	assert_eq(_hero("kyrre").skills.mine_mult(), 1.0, "another specialty: mines as they are")
+
+
+func test_a_spell_scroll_near_the_hero_flies_to_them() -> void:
+	var nimbus := _hero("nimbus")
+	var scrolls: SpellScrolls = add_child_autofree(SpellScrolls.new())
+	scrolls.setup(nimbus, null)
+	var pull := float(scrolls._rules["pull_radius"])
+	assert_gt(pull, 0.0, "the data sets a radius")
+	scrolls.drop(nimbus.position + Vector2(pull * 0.9, 0.0))
+	scrolls.drop(nimbus.position + Vector2(pull * 3.0, 0.0))
+	var near: Sprite2D = scrolls._scrolls[0]
+	var far: Sprite2D = scrolls._scrolls[1]
+	var near_at := near.position
+	var far_at := far.position
+	scrolls._process(0.1)
+	assert_lt(near.position.distance_to(nimbus.position), near_at.distance_to(nimbus.position), "the near one comes closer")
+	assert_eq(far.position, far_at, "the far one lies where it fell")
 
 
 func test_ulands_cure_and_coronius_slayer_grow_with_level() -> void:
@@ -565,7 +623,9 @@ func test_ulands_cure_and_coronius_slayer_grow_with_level() -> void:
 	low.raw = {"level": 1}
 	var slayer: SpellBase = coronius.spellbook.get_spell("slayer")
 	var scaled: Dictionary = slayer._for_stack({"attack_vs": {"ids": ["behemoth"], "attack": 8.0}}, low)
-	assert_almost_eq(float(scaled["attack_vs"]["attack"]), 10.4, 0.0001, "level 10 on tier 1: +30%")
+	var per := float(HeroData.find("coronius")["specialty"]["per_level"])
+	assert_almost_eq(float(scaled["attack_vs"]["attack"]), 8.0 * (1.0 + 10.0 * per), 0.0001,
+			"level 10 on tier 1: ten times the specialty's share for a level")
 	low.free()
 
 

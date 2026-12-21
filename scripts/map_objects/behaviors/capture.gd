@@ -41,7 +41,7 @@ func update(site: MapSite, near: bool, delta: float) -> void:
 		if ambush is Dictionary and spring_ambush(site, ambush) > 0:
 			manager.announce.call(ambush.get("text", effect["text"]))
 		else:
-			manager.announce.call(effect["text"])
+			manager.announce.call(effect["text"] + _specialty_note(effect))
 
 
 ## Clicked from afar: its flag starts to rise.
@@ -95,14 +95,30 @@ func _clear_of_hero(landing: Vector2, gap: float, toward: Vector2) -> Vector2:
 	return manager.hero.position + way * gap
 
 
-# Each mine held adds its run_bonus share of the run's total of its resource.
+# What a mine specialty (Elleshar's Intelligence) makes of this mine's share, said
+# after the mine's own text; "" without one.
+func _specialty_note(effect: Dictionary) -> String:
+	var mult := _mine_mult()
+	if mult <= 1.0:
+		return ""
+	return " " + UIText.t("Your specialty makes it %d%%.") % roundi(float(effect["run_bonus"]) * mult * 100.0)
+
+
+# What the Hero's specialty multiplies a mine's share by.
+func _mine_mult() -> float:
+	return manager.hero.skills.mine_mult() if manager != null and manager.hero != null else 1.0
+
+
+# Each mine held adds its run_bonus share of the run's total of its resource,
+# more with a mine specialty (as the Hero's level is when the run ends).
 func run_bonus(sites: Array[MapSite], collected: Dictionary) -> Dictionary:
 	var bonus := {}
+	var mult := _mine_mult()
 	for site in sites:
 		if site.owned:
 			var effect: Dictionary = site.entry["effect"]
 			var resource: String = effect["resource"]
-			bonus[resource] = float(bonus.get(resource, 0.0)) + effect["run_bonus"]
+			bonus[resource] = float(bonus.get(resource, 0.0)) + effect["run_bonus"] * mult
 	for resource: String in bonus:
 		bonus[resource] = roundi(int(collected.get(resource, 0)) * bonus[resource])
 	return bonus

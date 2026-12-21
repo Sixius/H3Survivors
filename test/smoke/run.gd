@@ -273,8 +273,9 @@ func _test_adelaide() -> void:
 	_check(allies == ["pikeman"] and run.hero.spellbook.ids() == ["frost_ring"]
 			and run.hero.skills.level("wisdom") == 2, "Adelaide starts with a Pikeman, Frost Ring and Wisdom")
 	var skills: RefCounted = run.hero.skills
-	_check(is_equal_approx(skills.spell_mult("frost_ring", 1), 1.03)
-			and is_equal_approx(skills.spell_mult("frost_ring", 3), 1.01)
+	var per := float(HeroData.find("adelaide")["specialty"]["per_level"])
+	_check(is_equal_approx(skills.spell_mult("frost_ring", 1), 1.0 + per)
+			and is_equal_approx(skills.spell_mult("frost_ring", 3), 1.0 + per / 3.0)
 			and skills.spell_mult("magic_arrow", 1) == 1.0, "Frost Ring specialty, stronger against the weak")
 	run.allies.remove("pikeman")
 	var spell: RefCounted = run.hero.spellbook.get_spell("frost_ring")

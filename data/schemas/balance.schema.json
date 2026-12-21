@@ -35,6 +35,7 @@
     "spatial_grid",
     "autoplay",
     "dummy",
+    "specialties",
     "unit_scale",
     "spell_effect_height",
     "audio",
@@ -232,13 +233,15 @@
         },
         "scrolls": {
           "type": "object",
-          "required": ["experience", "radius", "size", "linger"],
+          "required": ["experience", "radius", "size", "linger", "pull_radius", "pull_acceleration"],
           "additionalProperties": false,
           "properties": {
             "experience": { "type": "number", "minimum": 0 },
             "radius": { "type": "number", "minimum": 0 },
             "size": { "type": "number", "minimum": 0 },
-            "linger": { "type": "number", "minimum": 0 }
+            "linger": { "type": "number", "minimum": 0 },
+            "pull_radius": { "type": "number", "minimum": 0, "description": "A Spell Scroll this near the Hero, in pixels, flies to them; 0 leaves scrolls lying until ridden over." },
+            "pull_acceleration": { "type": "number", "minimum": 0, "description": "How fast a flying Spell Scroll gains speed, in pixels a second each second." }
           }
         },
         "ballista": {
@@ -1010,6 +1013,26 @@
         "cell_size": {
           "type": "number",
           "minimum": 1
+        }
+      }
+    },
+    "specialties": {
+      "type": "object",
+      "description": "How every Hero specialty that grows with the Hero's level counts that level.",
+      "required": ["full_levels", "past_share"],
+      "additionalProperties": false,
+      "properties": {
+        "full_levels": {"type": "integer", "minimum": 0, "description": "Hero levels up to this one count in full; 0 counts every level in full."},
+        "past_share": {"type": "number", "minimum": 0, "maximum": 1, "description": "How much of a level each Hero level past full_levels counts as."},
+        "mines": {
+          "type": "object",
+          "description": "A Hero with this skill as specialty gets more from the mines they capture.",
+          "required": ["skill", "share"],
+          "additionalProperties": false,
+          "properties": {
+            "skill": {"type": "string", "description": "The specialty's skill id."},
+            "share": {"type": "number", "minimum": 0, "description": "How much of what the specialty adds to its skill's bonus is also added to each captured mine's share of the run's resources (1.0: all of it)."}
+          }
         }
       }
     },
@@ -2330,13 +2353,14 @@
         "specialty": {
           "type": "object",
           "description": "A Hero's creature specialty: what it adds to the creature and its upgrade.",
-          "required": ["percent_per_step", "stat_mult", "speed"],
+          "required": ["percent_per_step", "stat_mult", "speed", "growth_by_level"],
           "additionalProperties": false,
           "properties": {
             "note": {"type": "string"},
             "percent_per_step": {"type": "number", "minimum": 0, "description": "Percent of the creature's own Attack and Defense for each whole time its level goes into the Hero's (HoMM3: 5), rounded up."},
             "stat_mult": {"type": "number", "minimum": 0, "description": "Scales percent_per_step; 1 is HoMM3's."},
-            "speed": {"type": "number", "minimum": 0, "description": "Speed added (HoMM3: 1)."}
+            "speed": {"type": "number", "minimum": 0, "description": "Speed added (HoMM3: 1)."},
+            "growth_by_level": {"type": "array", "minItems": 7, "maxItems": 7, "items": {"type": "number", "minimum": 0}, "description": "The share of its weekly growth a specialty creature's tier gains, by creature level 1 to 7 (1.0 doubles it); the Secondary Hero's specialty counts too."}
           }
         }
       }

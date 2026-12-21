@@ -1,10 +1,10 @@
 {
   "_meta": {
     "source": "Class primary skills: the game's HCTRAITS.TXT. Starting spell and secondary skills: the hero table in Heroes3.exe",
-    "note": "specialty is from HEROSPEC.TXT: For a skill, per_level is how much of the skill's own bonus is added for each Hero level. For a spell, its damage gains per_level for each Hero level, divided by the target's creature level (the 3% is HoMM3's figure from memory, not in the text files). Ids are the HoMM3 names and double as AssetDB ids (hero/<id>). level is 1 Basic, 2 Advanced, 3 Expert.",
+    "note": "specialty is from HEROSPEC.TXT: For a skill, per_level is how much of the skill's own bonus is added for each Hero level. For a spell, its damage gains per_level for each Hero level, divided by the target's creature level (the 3% is HoMM3's figure from memory, not in the text files; made up: 0.06 for the spells that deal damage, Weakness and Disrupting Ray, 0.1 for Bloodlust, Precision, Slayer and Bless). Hero levels count as balance.json specialties says. Ids are the HoMM3 names and double as AssetDB ids (hero/<id>). level is 1 Basic, 2 Advanced, 3 Expert.",
     "locked": "Since the first New Game's choice of starting Town and Hero (2026-11-30), every Hero is locked until chosen as the starting Hero or freed from a Prison on the map. locked now only marks the Heroes a save from before that choice could not pick.",
     "author_choices": "Orrin starts with no spell, as in HoMM3 (Knights have no spellbook), by design.",
-    "approximation": "Clavius's specialty is HoMM3's +350 Gold each day. Here it is a stat specialty instead: +5 gold each Day of a run, at every Hero level (before that gold found +5% per Hero level, from 2026-11-29). Like Estates and the gold artifacts, the 5 is a game value, not scaled. Aine (Tower, same HoMM3 specialty) got the same on 2026-11-30, and Caitlin (Castle) on 2026-12-01. Jenova (Rampart, same HoMM3 specialty) got the same on 2026-12-01.",
+    "approximation": "Clavius's specialty is HoMM3's +350 Gold each day. Here it is a stat specialty instead: +15 gold each Day of a run, at every Hero level (a flat amount each Day is the 15 is made up, HoMM3's 350 beside Basic Estates' 125, which is 5 here). Like Estates and the gold artifacts, the 15 is a game value, not scaled. Aine (Tower, same HoMM3 specialty) got the same on 2026-11-30, and Caitlin (Castle) on 2026-12-01. Jenova (Rampart, same HoMM3 specialty) got the same on 2026-12-01.",
     "tower_heroes": "Neela, Halon, Cyra and Aine were enabled on 2026-11-30: the four Tower Heroes whose starting spell is built and whose specialty is a skill, a spell or (Aine) Clavius's gold. A spell specialty on a spell that buffs the Hero's stacks (Cyra's Haste) raises its values by the same per_level x Hero level / creature level as damage.",
     "more_heroes": "Lord Haart, Adela, Cuthbert, Loynis and Caitlin (Castle) and Isra, Nimbus, Xsi and Vidomina (Necropolis) were enabled on 2026-12-01: those whose starting spell and skills are built and whose specialty is a skill, a spell or (Caitlin) Clavius's gold. A specialty in a spell that weakens enemies (Cuthbert's Weakness) or helps only the Hero (Xsi's Stone Skin) scales its effect the same way; the Hero counts as level 1. Nimbus's Eagle Eye raises the scroll chance only, not the spell level a scroll reaches. No more Tower Hero qualifies: the rest have creature, war machine or resource specialties, or unbuilt spells.",
     "war_machine_and_resource": "Christian (Castle), Torosar and Rissa (Tower) were enabled on 2026-12-01 with the design rules: a war_machine specialty starts every run with that war machine and its skill (buildings.json war_machines skill; Ballista: Artillery); a resource specialty gives its amount once every resources.specialty_weeks Weeks of a run (balance.json). The other such Heroes wait for their Town, or (Nagash, Sephinroth, Gelare) for their starting spell. A gold resource specialty stays Clavius's gold stand-in.",
@@ -36,7 +36,7 @@
       "town": "castle",
       "status": "enabled",
       "primary_skills": { "attack": 1, "defense": 0, "spell_power": 2, "knowledge": 2 },
-      "specialty": { "spell": "frost_ring", "per_level": 0.03 },
+      "specialty": { "spell": "frost_ring", "per_level": 0.06 },
       "starting_spell": "frost_ring",
       "starting_skills": [
         { "id": "wisdom", "level": 2 }
@@ -80,7 +80,7 @@
       "status": "enabled",
       "locked": true,
       "primary_skills": { "attack": 1, "defense": 0, "spell_power": 2, "knowledge": 2 },
-      "specialty": { "spell": "death_ripple", "per_level": 0.03 },
+      "specialty": { "spell": "death_ripple", "per_level": 0.06 },
       "starting_spell": "death_ripple",
       "starting_skills": [
         { "id": "necromancy", "level": 1 },
@@ -95,7 +95,7 @@
       "status": "enabled",
       "locked": true,
       "primary_skills": { "attack": 1, "defense": 2, "spell_power": 2, "knowledge": 1 },
-      "specialty": { "stat": "gold_per_day", "value": 5, "name": "Gold", "icon": "ui/resource/gold" },
+      "specialty": { "stat": "gold_per_day", "value": 15, "name": "Gold", "icon": "ui/resource/gold" },
       "starting_spell": "magic_arrow",
       "starting_skills": [
         { "id": "necromancy", "level": 1 },
@@ -214,7 +214,7 @@
       "status": "enabled",
       "locked": true,
       "primary_skills": { "attack": 1, "defense": 0, "spell_power": 2, "knowledge": 2 },
-      "specialty": { "spell": "bless", "per_level": 0.03 },
+      "specialty": { "spell": "bless", "per_level": 0.1 },
       "starting_spell": "bless",
       "starting_skills": [
         { "id": "wisdom", "level": 1 },
@@ -229,7 +229,7 @@
       "status": "enabled",
       "locked": true,
       "primary_skills": { "attack": 1, "defense": 0, "spell_power": 2, "knowledge": 2 },
-      "specialty": { "spell": "weakness", "per_level": 0.03 },
+      "specialty": { "spell": "weakness", "per_level": 0.06 },
       "starting_spell": "weakness",
       "starting_skills": [
         { "id": "wisdom", "level": 1 },
@@ -288,7 +288,7 @@
       "status": "enabled",
       "locked": true,
       "primary_skills": { "attack": 1, "defense": 0, "spell_power": 2, "knowledge": 2 },
-      "specialty": { "stat": "gold_per_day", "value": 5, "name": "Gold", "icon": "ui/resource/gold" },
+      "specialty": { "stat": "gold_per_day", "value": 15, "name": "Gold", "icon": "ui/resource/gold" },
       "starting_spell": "cure",
       "starting_skills": [
         { "id": "wisdom", "level": 1 },
@@ -333,7 +333,7 @@
       "status": "enabled",
       "locked": true,
       "primary_skills": { "attack": 1, "defense": 3, "spell_power": 1, "knowledge": 1 },
-      "specialty": { "stat": "gold_per_day", "value": 5, "name": "Gold", "icon": "ui/resource/gold" },
+      "specialty": { "stat": "gold_per_day", "value": 15, "name": "Gold", "icon": "ui/resource/gold" },
       "starting_spell": null,
       "starting_skills": [
         { "id": "archery", "level": 2 }
@@ -421,7 +421,7 @@
       "status": "enabled",
       "locked": true,
       "primary_skills": { "attack": 0, "defense": 2, "spell_power": 1, "knowledge": 2 },
-      "specialty": { "spell": "slayer", "per_level": 0.03 },
+      "specialty": { "spell": "slayer", "per_level": 0.1 },
       "starting_spell": "slayer",
       "starting_skills": [
         { "id": "wisdom", "level": 1 },
@@ -508,7 +508,7 @@
       "town": "rampart",
       "status": "unused",
       "primary_skills": { "attack": 0, "defense": 2, "spell_power": 1, "knowledge": 2 },
-      "specialty": { "spell": "ice_bolt", "per_level": 0.03 },
+      "specialty": { "spell": "ice_bolt", "per_level": 0.06 },
       "starting_spell": "ice_bolt",
       "starting_skills": [
         { "id": "wisdom", "level": 1 },
@@ -727,7 +727,7 @@
       "status": "enabled",
       "locked": true,
       "primary_skills": { "attack": 0, "defense": 0, "spell_power": 2, "knowledge": 3 },
-      "specialty": { "spell": "chain_lightning", "per_level": 0.03 },
+      "specialty": { "spell": "chain_lightning", "per_level": 0.06 },
       "starting_spell": "chain_lightning",
       "starting_skills": [
         { "id": "wisdom", "level": 1 },
@@ -757,7 +757,7 @@
       "status": "enabled",
       "locked": true,
       "primary_skills": { "attack": 0, "defense": 0, "spell_power": 2, "knowledge": 3 },
-      "specialty": { "stat": "gold_per_day", "value": 5, "name": "Gold", "icon": "ui/resource/gold" },
+      "specialty": { "stat": "gold_per_day", "value": 15, "name": "Gold", "icon": "ui/resource/gold" },
       "starting_spell": "curse",
       "starting_skills": [
         { "id": "wisdom", "level": 1 },
@@ -830,7 +830,7 @@
       "status": "enabled",
       "locked": true,
       "primary_skills": { "attack": 2, "defense": 2, "spell_power": 1, "knowledge": 1 },
-      "specialty": { "stat": "gold_per_day", "value": 5, "name": "Gold", "icon": "ui/resource/gold" },
+      "specialty": { "stat": "gold_per_day", "value": 15, "name": "Gold", "icon": "ui/resource/gold" },
       "starting_spell": null,
       "starting_skills": [
         { "id": "scholar", "level": 1 },
@@ -902,7 +902,7 @@
       "town": "inferno",
       "status": "unused",
       "primary_skills": { "attack": 1, "defense": 1, "spell_power": 2, "knowledge": 1 },
-      "specialty": { "spell": "inferno", "per_level": 0.03 },
+      "specialty": { "spell": "inferno", "per_level": 0.06 },
       "starting_spell": "inferno",
       "starting_skills": [
         { "id": "wisdom", "level": 1 },
@@ -931,7 +931,7 @@
       "status": "enabled",
       "locked": true,
       "primary_skills": { "attack": 1, "defense": 1, "spell_power": 2, "knowledge": 1 },
-      "specialty": { "spell": "weakness", "per_level": 0.03 },
+      "specialty": { "spell": "weakness", "per_level": 0.06 },
       "starting_spell": "weakness",
       "starting_skills": [
         { "id": "wisdom", "level": 1 },
@@ -961,7 +961,7 @@
       "status": "enabled",
       "locked": true,
       "primary_skills": { "attack": 1, "defense": 1, "spell_power": 2, "knowledge": 1 },
-      "specialty": { "spell": "bloodlust", "per_level": 0.03 },
+      "specialty": { "spell": "bloodlust", "per_level": 0.1 },
       "starting_spell": "bloodlust",
       "starting_skills": [
         { "id": "wisdom", "level": 1 },
@@ -991,7 +991,7 @@
       "status": "enabled",
       "locked": true,
       "primary_skills": { "attack": 1, "defense": 1, "spell_power": 2, "knowledge": 1 },
-      "specialty": { "spell": "fireball", "per_level": 0.03 },
+      "specialty": { "spell": "fireball", "per_level": 0.06 },
       "starting_spell": "fireball",
       "starting_skills": [
         { "id": "wisdom", "level": 1 },
@@ -1109,7 +1109,7 @@
       "town": "necropolis",
       "status": "unused",
       "primary_skills": { "attack": 1, "defense": 0, "spell_power": 2, "knowledge": 2 },
-      "specialty": { "spell": "meteor_shower", "per_level": 0.03 },
+      "specialty": { "spell": "meteor_shower", "per_level": 0.06 },
       "starting_spell": "meteor_shower",
       "starting_skills": [
         { "id": "necromancy", "level": 1 },
@@ -1256,7 +1256,7 @@
       "status": "enabled",
       "locked": true,
       "primary_skills": { "attack": 2, "defense": 2, "spell_power": 1, "knowledge": 1 },
-      "specialty": { "stat": "gold_per_day", "value": 5, "name": "Gold", "icon": "ui/resource/gold" },
+      "specialty": { "stat": "gold_per_day", "value": 15, "name": "Gold", "icon": "ui/resource/gold" },
       "starting_spell": null,
       "starting_skills": [
         { "id": "offense", "level": 2 }
@@ -1386,7 +1386,7 @@
       "town": "dungeon",
       "status": "unused",
       "primary_skills": { "attack": 0, "defense": 0, "spell_power": 3, "knowledge": 2 },
-      "specialty": { "spell": "meteor_shower", "per_level": 0.03 },
+      "specialty": { "spell": "meteor_shower", "per_level": 0.06 },
       "starting_spell": "meteor_shower",
       "starting_skills": [
         { "id": "wisdom", "level": 1 },
@@ -1609,7 +1609,7 @@
       "status": "enabled",
       "locked": true,
       "primary_skills": { "attack": 2, "defense": 1, "spell_power": 1, "knowledge": 1 },
-      "specialty": { "spell": "precision", "per_level": 0.03 },
+      "specialty": { "spell": "precision", "per_level": 0.1 },
       "starting_spell": "precision",
       "starting_skills": [
         { "id": "wisdom", "level": 1 },
@@ -1787,7 +1787,7 @@
       "status": "enabled",
       "locked": true,
       "primary_skills": { "attack": 0, "defense": 1, "spell_power": 2, "knowledge": 2 },
-      "specialty": { "spell": "weakness", "per_level": 0.03 },
+      "specialty": { "spell": "weakness", "per_level": 0.06 },
       "starting_spell": "weakness",
       "starting_skills": [
         { "id": "wisdom", "level": 2 }
@@ -2020,7 +2020,7 @@
       "town": "conflux",
       "status": "unused",
       "primary_skills": { "attack": 0, "defense": 0, "spell_power": 3, "knowledge": 3 },
-      "specialty": { "spell": "fire_wall", "per_level": 0.03 },
+      "specialty": { "spell": "fire_wall", "per_level": 0.06 },
       "starting_spell": "fire_wall",
       "starting_skills": [
         { "id": "wisdom", "level": 1 },
@@ -2050,7 +2050,7 @@
       "status": "enabled",
       "locked": true,
       "primary_skills": { "attack": 0, "defense": 0, "spell_power": 3, "knowledge": 3 },
-      "specialty": { "spell": "magic_arrow", "per_level": 0.03 },
+      "specialty": { "spell": "magic_arrow", "per_level": 0.06 },
       "starting_spell": "magic_arrow",
       "starting_skills": [
         { "id": "wisdom", "level": 1 },
@@ -2080,7 +2080,7 @@
       "status": "enabled",
       "locked": true,
       "primary_skills": { "attack": 0, "defense": 0, "spell_power": 3, "knowledge": 3 },
-      "specialty": { "spell": "bloodlust", "per_level": 0.03 },
+      "specialty": { "spell": "bloodlust", "per_level": 0.1 },
       "starting_spell": "bloodlust",
       "starting_skills": [
         { "id": "wisdom", "level": 1 },
@@ -2095,7 +2095,7 @@
       "status": "enabled",
       "locked": true,
       "primary_skills": { "attack": 0, "defense": 0, "spell_power": 3, "knowledge": 3 },
-      "specialty": { "spell": "disrupting_ray", "per_level": 0.03 },
+      "specialty": { "spell": "disrupting_ray", "per_level": 0.06 },
       "starting_spell": "disrupting_ray",
       "starting_skills": [
         { "id": "wisdom", "level": 1 },
@@ -2124,7 +2124,7 @@
       "status": "enabled",
       "locked": true,
       "primary_skills": { "attack": 0, "defense": 0, "spell_power": 3, "knowledge": 3 },
-      "specialty": { "stat": "gold_per_day", "value": 5, "name": "Gold", "icon": "ui/resource/gold" },
+      "specialty": { "stat": "gold_per_day", "value": 15, "name": "Gold", "icon": "ui/resource/gold" },
       "starting_spell": "slow",
       "starting_skills": [
         { "id": "wisdom", "level": 1 },

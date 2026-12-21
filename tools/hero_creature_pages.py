@@ -58,6 +58,7 @@ def _hero_extra() -> dict:
                          for w in read(DATA / "buildings.json")["war_machines"]],
         "stats": sorted(balance["stats"]["base"]),
         "creature_specialty": balance["allies"]["specialty"],
+        "specialties": balance.get("specialties", {}),
         "specialty_weeks": balance["resources"].get("specialty_weeks", 0),
     }
 

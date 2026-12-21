@@ -200,8 +200,11 @@ static func specialty_line(specialty: Dictionary) -> String:
 			return UIText.t("%s hinders enemies more with each Hero level, most weak creatures.") % title
 		return UIText.t("%s does more damage with each Hero level, most against weak creatures.") % title
 	if specialty.has("skill"):
-		return UIText.t("The %s skill's bonus grows by %d%% of itself with each Hero level.") % [title,
+		var told := UIText.t("The %s skill's bonus grows by %d%% of itself with each Hero level.") % [title,
 				roundi(float(specialty.get("per_level", 0.0)) * 100.0)]
+		if specialty["skill"] == SkillManager.mine_skill():
+			told += " " + UIText.t("Captured mines give more as well.")
+		return told
 	if specialty.has("stat"):
 		if specialty.has("value"):
 			return UIText.t("+%d %s each Day of a run.") % [roundi(float(specialty["value"])), title]
@@ -211,9 +214,18 @@ static func specialty_line(specialty: Dictionary) -> String:
 		return UIText.t("Every run starts with a %s%s.") % [title, UIText.t(" and the %s skill") % with_skill if with_skill else ""]
 	if specialty.has("creature"):
 		var rules: Dictionary = AllyManager.rules()["specialty"]
-		return UIText.t("%s and its upgrade: more Attack and Defense as the Hero levels, and +%d Speed.") % [title, int(rules["speed"])]
+		var line := UIText.t("%s and its upgrade: more Attack and Defense as the Hero levels, and +%d Speed.") % [title, int(rules["speed"])]
+		# Some levels' specialists also get more of the creature each Week.
+		var listed: Array = rules.get("growth_by_level", [])
+		for creature: Dictionary in ContentFilter.all_creatures():
+			var level := int(creature["level"])
+			if creature["id"] == specialty["creature"] and level <= listed.size() and float(listed[level - 1]) > 0.0:
+				line += " " + UIText.t("Weekly growth: +%d%%.") % roundi(float(listed[level - 1]) * 100.0)
+		return line
 	if specialty.has("resource"):
 		var weeks := int(JsonFile.load_field(ResourceManager.BALANCE_PATH, "resources").get("specialty_weeks", 0))
+		if weeks == 1:
+			return UIText.t("+%d %s each Week of a run.") % [int(specialty.get("amount", 1)), title]
 		return UIText.t("+%d %s every %d Weeks of a run.") % [int(specialty.get("amount", 1)), title, weeks]
 	return ""
 

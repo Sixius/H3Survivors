@@ -69,7 +69,7 @@ function fresh(kind, hero) {
     case 'skill': return {skill: enabled('skills').id, per_level: 0.05};
     case 'spell': return {spell: enabled('spells').id, per_level: 0.03};
     case 'creature': return {creature: (D().creatures.find(c => c.town === hero.town && !c.upgraded) || D().creatures[0]).id};
-    case 'stat': return {stat: 'gold_per_day', value: 5, name: 'Gold', icon: 'ui/resource/gold'};
+    case 'stat': return {stat: 'gold_per_day', value: 15, name: 'Gold', icon: 'ui/resource/gold'};
     case 'war_machine': return {war_machine: 'ballista'};
     case 'resource': return {resource: 'gold', amount: 350};
   }
@@ -101,13 +101,18 @@ function number(value, step, set) {
   return box;
 }
 // ---------------------------------------------------------------- what a specialty gives
-const HERO_LEVELS = [1, 5, 10, 15, 20, 30];
+const HERO_LEVELS = [1, 5, 10, 15, 20, 30, 45, 65];
+// As SkillManager.counted: levels past full_levels count as past_share of a level.
+function counted(level) {
+  const rules = D().specialties || {};
+  return rules.full_levels > 0 && level > rules.full_levels ? rules.full_levels + (level - rules.full_levels) * rules.past_share : level;
+}
 const plus = (n, places = 2) => (n < 0 ? '' : '+') + +n.toFixed(places);
 const percent = n => plus(n * 100, 1) + '%';
 // As SkillManager.creature_stat_bonus.
 function creatureBonus(c, stat, level) {
   const rules = D().creature_specialty;
-  const part = rules.percent_per_step * rules.stat_mult * Math.floor(level / Math.max(c.level, 1));
+  const part = rules.percent_per_step * rules.stat_mult * Math.floor(counted(level) / Math.max(c.level, 1));
   return Math.max(Math.ceil((c[stat] || 0) * part / 100 - 0.0001), 0);
 }
 // The specialty's creature and its upgrades (SkillManager.is_specialty_creature).
@@ -115,7 +120,7 @@ const covered = s => { const c = byId('creatures', s.creature); return c.id ? D(
 // Rows of [what, level => text]: what the specialty gives a Hero of that level, as
 // SkillManager counts it (specialty_mult, spell_mult, creature_stat_bonus).
 function gives(s) {
-  const per = level => (s.per_level || 0) * level;
+  const per = level => (s.per_level || 0) * counted(level);
   switch (kindOf(s)) {
     case 'skill': {
       const rows = [['The skill\'s bonus grows by', level => percent(per(level))]];
@@ -137,12 +142,12 @@ function gives(s) {
 // The same in a few words, for the table.
 function inShort(s, level) {
   switch (kindOf(s)) {
-    case 'skill': return percent((s.per_level || 0) * level);
-    case 'spell': return byId('spells', s.spell).target === 'hero' ? percent((s.per_level || 0) * level)
-      : `${percent((s.per_level || 0) * level)} (level 1), ${percent((s.per_level || 0) * level / 7)} (level 7)`;
+    case 'skill': return percent((s.per_level || 0) * counted(level));
+    case 'spell': return byId('spells', s.spell).target === 'hero' ? percent((s.per_level || 0) * counted(level))
+      : `${percent((s.per_level || 0) * counted(level))} (level 1), ${percent((s.per_level || 0) * counted(level) / 7)} (level 7)`;
     case 'creature': return covered(s).map(c => `${c.name}: ${plus(creatureBonus(c, 'att', level))} Attack, ${plus(creatureBonus(c, 'def', level))} Defense`).join('; ');
-    case 'stat': return 'value' in s ? `+${s.value} each Day` : percent((s.per_level || 0) * level);
-    case 'resource': return `+${s.amount || 1} every ${D().specialty_weeks} Weeks`;
+    case 'stat': return 'value' in s ? `+${s.value} each Day` : percent((s.per_level || 0) * counted(level));
+    case 'resource': return D().specialty_weeks === 1 ? `+${s.amount || 1} each Week` : `+${s.amount || 1} every ${D().specialty_weeks} Weeks`;
     case 'war_machine': return 'the machine and its skill';
   }
   return '';
@@ -243,7 +248,8 @@ function specialtyLine(s) {
     return fmt(T('Every run starts with a %s%s.'), title, skill ? fmt(T(' and the %s skill'), skill) : '');
   }
   if ('creature' in s) return fmt(T('%s and its upgrade: more Attack and Defense as the Hero levels, and +%d Speed.'), title, D().creature_specialty.speed);
-  if ('resource' in s) return fmt(T('+%d %s every %d Weeks of a run.'), s.amount || 1, title, D().specialty_weeks);
+  if ('resource' in s) return D().specialty_weeks === 1 ? fmt(T('+%d %s each Week of a run.'), s.amount || 1, title)
+    : fmt(T('+%d %s every %d Weeks of a run.'), s.amount || 1, title, D().specialty_weeks);
   return '';
 }
 const PRIMARY = [['attack', 'Attack'], ['defense', 'Defense'], ['spell_power', 'Spell Power'], ['knowledge', 'Knowledge']];

@@ -387,18 +387,23 @@ func _test_creature_specialty() -> void:
 	run.experience.set_process(false)
 	var skills: RefCounted = run.hero.skills
 	var skeleton: Dictionary = skills.specialty_creature_entry()
-	_check(skills.creature_stat_bonus(skeleton, "att") == 1.0 and skills.creature_stat_bonus(skeleton, "def") == 1.0,
-			"Galthran's Skeletons: 5% of Attack 5 and Defense 4 at level 1, rounded up to +1 each")
+	# Percent of the creature's own stat a step: HoMM3's 5, times the knob (balance.json allies.specialty).
+	var rules: Dictionary = AllyManager.rules()["specialty"]
+	var share: float = float(rules["percent_per_step"]) * float(rules["stat_mult"]) / 100.0
+	_check(skills.creature_stat_bonus(skeleton, "att") == ceilf(5.0 * share - 0.0001)
+			and skills.creature_stat_bonus(skeleton, "def") == ceilf(4.0 * share - 0.0001),
+			"Galthran's Skeletons: a share of Attack 5 and Defense 4 at level 1, rounded up")
 	var ally: Node2D = run.allies.all()[0]
 	var damage: float = ally.damage_against(5.0, 2)
 	var speed: float = ally.speed
 	skills.set_hero_level(20)
-	_check(skills.creature_stat_bonus(skeleton, "att") == 5.0 and skills.creature_stat_bonus(skeleton, "def") == 4.0,
-			"at level 20 the bonus is their whole Attack and Defense again")
+	_check(skills.creature_stat_bonus(skeleton, "att") == ceilf(5.0 * share * 20.0 - 0.0001)
+			and skills.creature_stat_bonus(skeleton, "def") == ceilf(4.0 * share * 20.0 - 0.0001),
+			"at level 20 the bonus is 20 times that share")
 	_check(ally.damage_against(5.0, 2) > damage, "the stack strikes harder as Galthran levels")
 	var warrior: Dictionary = {"id": "skeleton_warrior", "town": "necropolis", "level": 1, "att": 6, "def": 6}
 	var zombie: Dictionary = {"id": "walking_dead", "town": "necropolis", "level": 2, "att": 5, "def": 5}
-	_check(skills.creature_stat_bonus(warrior, "att") == 6.0 and skills.creature_speed_bonus(warrior) == 1.0,
+	_check(skills.creature_stat_bonus(warrior, "att") == ceilf(6.0 * share * 20.0 - 0.0001) and skills.creature_speed_bonus(warrior) == 1.0,
 			"the upgrade gains too")
 	_check(skills.creature_stat_bonus(zombie, "att") == 0.0 and skills.creature_speed_bonus(zombie) == 0.0,
 			"other creatures gain nothing")

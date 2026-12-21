@@ -675,12 +675,13 @@ func run_bonus(collected: Dictionary) -> Dictionary:
 ## being the part of the run's total they add together (0.2 for two at 10%).
 func held_mines() -> Dictionary:
 	var held := {}
+	var mult := hero.skills.mine_mult() if hero != null else 1.0
 	for site in sites:
 		var effect: Dictionary = site.entry["effect"]
 		if site.owned and effect.has("resource") and effect.has("run_bonus"):
 			var row: Dictionary = held.get_or_add(effect["resource"], {"mines": 0, "share": 0.0})
 			row["mines"] += 1
-			row["share"] += float(effect["run_bonus"])
+			row["share"] += float(effect["run_bonus"]) * mult
 	return held
 
 

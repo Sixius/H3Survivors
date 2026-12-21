@@ -7,6 +7,7 @@ const PATH := "res://data/skills.json"
 const SPECIALTY_SOURCE := "specialty"
 ## The Secondary Hero's specialty's modifiers (Ultimate Heroes).
 const SECONDARY_SOURCE := "secondary_specialty"
+const BALANCE_PATH := "res://data/balance.json"
 
 var _stats: StatBlock
 var _levels: Dictionary[String, int] = {}
@@ -17,6 +18,8 @@ var _secondary: Dictionary = {}
 ## Creature id -> its entry, for creature specialties, once looked up.
 var _creature_entries: Dictionary = {}
 var _hero_level := 1
+## The Hero level as specialties count it (counted_level()).
+var _counted_level := 1.0
 
 
 ## The skill's entry, or {} when there is no such id.
@@ -68,6 +71,7 @@ func setup(stats: StatBlock) -> void:
 	_specialty = {}
 	_secondary = {}
 	_hero_level = 1
+	_counted_level = 1.0
 
 
 ## A HoMM3 specialty. For a skill, its bonus grows by per_level of itself for
@@ -93,7 +97,32 @@ func secondary_specialty() -> Dictionary:
 ## The Hero's level, which specialties grow with.
 func set_hero_level(level: int) -> void:
 	_hero_level = level
+	_counted_level = counted(level)
 	_refresh_specialty()
+
+
+## The Hero level as specialties count it now.
+func counted_level() -> float:
+	return _counted_level
+
+
+## How late Hero levels count for a specialty, in a line; "" when all count in full.
+static func level_note() -> String:
+	var rules: Dictionary = JsonFile.cached_field(BALANCE_PATH, "specialties")
+	if int(rules.get("full_levels", 0)) <= 0 or float(rules.get("past_share", 1.0)) >= 1.0:
+		return ""
+	return UIText.t("Past Hero level %d, a level counts %d%%.") % [int(rules["full_levels"]),
+			roundi(float(rules["past_share"]) * 100.0)]
+
+
+## A Hero level as specialties count it: each level in full up to full_levels,
+## each one past it as past_share of a level (balance.json specialties).
+static func counted(level: int) -> float:
+	var rules: Dictionary = JsonFile.cached_field(BALANCE_PATH, "specialties")
+	var full := float(rules.get("full_levels", 0))
+	if full <= 0.0 or level <= full:
+		return float(level)
+	return full + (level - full) * float(rules.get("past_share", 1.0))
 
 
 ## The specialty's skill id, or "".
@@ -161,9 +190,19 @@ func creature_stat_bonus(creature: Dictionary, stat: String) -> float:
 	if not is_specialty_creature(creature):
 		return 0.0
 	var rules: Dictionary = AllyManager.rules()["specialty"]
-	var steps := floori(float(_hero_level) / maxi(int(creature.get("level", 1)), 1))
+	var steps := floori(_counted_level / maxi(int(creature.get("level", 1)), 1))
 	var percent: float = float(rules["percent_per_step"]) * float(rules["stat_mult"]) * steps
 	return maxf(ceilf(float(creature.get(stat, 0)) * percent / 100.0 - 0.0001), 0.0)
+
+
+## The share a creature specialty adds to the weekly growth of a creature's
+## level (balance.json allies.specialty.growth_by_level), 0 for other creatures.
+func creature_growth_share(creature: Dictionary) -> float:
+	if not is_specialty_creature(creature):
+		return 0.0
+	var listed: Array = AllyManager.rules()["specialty"].get("growth_by_level", [])
+	var level := int(creature.get("level", 0))
+	return float(listed[level - 1]) if level >= 1 and level <= listed.size() else 0.0
 
 
 ## Speed a creature specialty adds to a creature (HoMM3: +1).
@@ -190,7 +229,24 @@ func spell_mult(spell_id: String, creature_level: int) -> float:
 	var mult := 1.0
 	for entry: Dictionary in _specialties():
 		if entry.get("spell", "") == spell_id:
-			mult += float(entry.get("per_level", 0.0)) * _hero_level / maxi(creature_level, 1)
+			mult += float(entry.get("per_level", 0.0)) * _counted_level / maxi(creature_level, 1)
+	return mult
+
+
+## The skill whose specialists get more from captured mines, or "".
+static func mine_skill() -> String:
+	return String(JsonFile.cached_field(BALANCE_PATH, "specialties").get("mines", {}).get("skill", ""))
+
+
+## What the specialties multiply a captured mine's share of the run's resources
+## by (balance.json specialties.mines): 1.0 without that skill as specialty.
+func mine_mult() -> float:
+	var rules: Dictionary = JsonFile.cached_field(BALANCE_PATH, "specialties").get("mines", {})
+	var skill := String(rules.get("skill", ""))
+	var mult := 1.0
+	for entry: Dictionary in _specialties():
+		if not skill.is_empty() and entry.get("skill", "") == skill:
+			mult += (_mult_of(entry) - 1.0) * float(rules.get("share", 0.0))
 	return mult
 
 
@@ -206,7 +262,7 @@ func specialty_mult_of(entry: Dictionary) -> float:
 
 # What a specialty multiplies its skill's or stat's bonus by now.
 func _mult_of(entry: Dictionary) -> float:
-	return 1.0 + float(entry.get("per_level", 0.0)) * _hero_level
+	return 1.0 + float(entry.get("per_level", 0.0)) * _counted_level
 
 
 # What both specialties multiply this skill's bonus by: added, if both are in it.

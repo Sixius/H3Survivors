@@ -592,7 +592,8 @@ func _pass_curse() -> void:
 ## Blows do cut (a fraction) less for a while. light (Ultimate Weakness): it
 ## doesn't slow the Hero as it presses meanwhile.
 func weaken(cut: float, duration: float, light := false) -> void:
-	_effects[WEAK] = {"until": GameClock.now() + duration, "cut": cut, "light": light}
+	# Never more than all of its damage, however strong a specialty makes it.
+	_effects[WEAK] = {"until": GameClock.now() + duration, "cut": clampf(cut, 0.0, 1.0), "light": light}
 
 
 ## Whether it slows the Hero as it presses on them: not while Ultimate Weakness is on it.

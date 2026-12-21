@@ -276,7 +276,16 @@ func _build_specialty() -> void:
 
 
 # A specialty as [art id, name, lines on what it does now], or [] for one unknown.
+# One that grows with the Hero's level also tells how late levels count.
 func _specialty_parts(entry: Dictionary) -> Array:
+	var parts := _specialty_told(entry)
+	var note := SkillManager.level_note()
+	if not parts.is_empty() and not note.is_empty() and (entry.has("per_level") or entry.has("creature")):
+		parts[2] = (parts[2] as Array) + [note]
+	return parts
+
+
+func _specialty_told(entry: Dictionary) -> Array:
 	var mult := roundi((_hero.skills.specialty_mult_of(entry) - 1.0) * 100.0)
 	if entry.has("spell"):
 		var spell := SpellData.find(entry["spell"])
@@ -313,17 +322,27 @@ func _specialty_parts(entry: Dictionary) -> Array:
 				% [creature["name"], roundi(float(rules["percent_per_step"]) * float(rules["stat_mult"])),
 				every, int(rules["speed"])],
 				UIText.t("Now: +%d Attack, +%d Defense.") % [int(_hero.skills.creature_stat_bonus(creature, "att")),
-				int(_hero.skills.creature_stat_bonus(creature, "def"))]]]
+				int(_hero.skills.creature_stat_bonus(creature, "def"))]] + _growth_lines(creature)]
+
 	if entry.has("resource"):
 		var resource := String(entry["resource"])
 		var weeks := int(JsonFile.load_field(ResourceManager.BALANCE_PATH, "resources").get("specialty_weeks", 0))
-		return ["ui/resource/" + resource, resource.capitalize(), [UIText.t("+%d %s every %d Weeks of a run.")
-				% [int(entry.get("amount", 1)), resource.capitalize(), weeks]]]
+		var line: String = UIText.t("+%d %s each Week of a run.") % [int(entry.get("amount", 1)), resource.capitalize()] if weeks == 1 \
+				else UIText.t("+%d %s every %d Weeks of a run.") % [int(entry.get("amount", 1)), resource.capitalize(), weeks]
+		return ["ui/resource/" + resource, resource.capitalize(), [line]]
 	var skill := SkillManager.find(entry.get("skill", ""))
 	if skill.is_empty():
 		return []
-	return ["skill/" + String(skill["id"]), skill["name"], [UIText.t(
-			"Your %s bonus is %d%% greater than usual, and grows as you level.") % [skill["name"], mult]]]
+	var lines: Array = [UIText.t("Your %s bonus is %d%% greater than usual, and grows as you level.") % [skill["name"], mult]]
+	if skill["id"] == SkillManager.mine_skill():
+		lines.append(UIText.t("Mines you capture give %d%% more.") % roundi((_hero.skills.mine_mult() - 1.0) * 100.0))
+	return ["skill/" + String(skill["id"]), skill["name"], lines]
+
+
+# A creature specialty's line on weekly growth, if its level has any.
+func _growth_lines(creature: Dictionary) -> Array:
+	var share := _hero.skills.creature_growth_share(creature)
+	return [UIText.t("Weekly growth: +%d%%.") % roundi(share * 100.0)] if share > 0.0 else []
 
 
 # Hit Points, Experience and mana.
