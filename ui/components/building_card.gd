@@ -8,6 +8,7 @@ const BOX := Vector2(154, 92)
 const PICTURE := Rect2(2, 2, 150, 70)
 const STRIP := Rect2(1, 73, 152, 18)
 const MARK := Vector2(136, 56)
+const GLIMMER := preload("res://ui/components/glimmer.gdshader")
 ## Strip art and mark art by status; "" draws no mark.
 const LOOK := {
 	"built": ["built", "built"], "available": ["available", ""], "unaffordable": ["blocked", "unaffordable"],
@@ -53,6 +54,8 @@ func _init(town_id: String, id: String) -> void:
 	name_label.position = STRIP.position + Vector2.UP
 	name_label.size = STRIP.size
 	add_child(name_label)
+	if _glimmers(id, status):
+		name_label.material = glimmer_material()
 	var mark := String(LOOK[status][1])
 	if not mark.is_empty() and AssetDB.has_texture("ui/town/mark_" + mark):
 		_add_picture("ui/town/mark_" + mark, Rect2(MARK, Vector2(16, 16)))
@@ -68,6 +71,35 @@ func _init(town_id: String, id: String) -> void:
 	add_child(frame)
 	focus_entered.connect(frame.show)
 	focus_exited.connect(frame.hide)
+
+
+## The shine on a name strip, timed by buildings.json's hall_glimmer.
+static func glimmer_material() -> ShaderMaterial:
+	var look := _glimmer_look()
+	var material := ShaderMaterial.new()
+	material.shader = GLIMMER
+	material.set_shader_parameter("width", STRIP.size.x)
+	for key: String in ["sweep_seconds", "cycle_seconds", "band"]:
+		if look.has(key):
+			material.set_shader_parameter(key, float(look[key]))
+	return material
+
+
+# Whether this box's name shines: one of hall_glimmer's buildings, built in no
+# Town yet (once one Town has it, it shines nowhere).
+static func _glimmers(id: String, value: String) -> bool:
+	if value == "built" or value == "unused" or not id in _glimmer_look().get("buildings", []):
+		return false
+	for town_id in TownRules.town_ids():
+		if TownRules.is_built(town_id, id):
+			return false
+	return true
+
+
+# buildings.json's hall_glimmer, or {} (a test's own file may have none).
+static func _glimmer_look() -> Dictionary:
+	var value: Variant = JsonFile.cached(TownRules.path).get("hall_glimmer", {})
+	return value if value is Dictionary else {}
 
 
 ## A building status in words, for the status bar.

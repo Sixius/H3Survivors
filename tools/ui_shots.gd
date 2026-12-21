@@ -371,6 +371,7 @@ func _set_town() -> void:
 	screen.select_town(shown)
 	screen.open_hall()
 	await _shot("town_hall")
+	await _hall_frames()
 	screen.close_hall()
 	screen.show_building("dwelling_5")
 	await _shot("build_window")
@@ -815,6 +816,16 @@ func _shot(name: String) -> void:
 # How long the pointer rests before a hover box is up: the game's own delay and a second.
 func _hover_wait() -> float:
 	return float(ProjectSettings.get_setting("gui/timers/tooltip_delay_sec", 0.5)) + 1.0
+
+
+# The Town Hall's moving name shine (hall_glimmer), one picture every 0.05 s for
+# about 3 s, into <out>/frames/ (compare_shots leaves that folder alone).
+func _hall_frames() -> void:
+	var folder := _out.path_join("frames")
+	DirAccess.make_dir_recursive_absolute(folder)
+	for index in 60:
+		await create_timer(0.05).timeout
+		root.get_texture().get_image().save_png(folder.path_join("town_hall_%02d.png" % index))
 
 
 # Saves a picture under this set's name.

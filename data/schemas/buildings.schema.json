@@ -51,6 +51,18 @@
         }
       }
     },
+    "hall_glimmer": {
+      "type": "object",
+      "description": "Town Hall boxes whose name shines until the building stands in any Town: a band of light sweeps across the name, then waits.",
+      "required": ["buildings", "sweep_seconds", "cycle_seconds", "band"],
+      "additionalProperties": false,
+      "properties": {
+        "buildings": { "type": "array", "items": { "type": "string" }, "description": "Building ids, the same in every Town; an upgrade line shines only for its first building." },
+        "sweep_seconds": { "type": "number", "minimum": 0.01, "description": "Seconds the band takes to cross the name." },
+        "cycle_seconds": { "type": "number", "minimum": 0.01, "description": "Seconds from one sweep's start to the next (the sweep and the wait after it)." },
+        "band": { "type": "number", "minimum": 0.01, "description": "The band's width in pixels." }
+      }
+    },
     "market": {
       "type": "object",
       "required": ["values", "effectiveness"],

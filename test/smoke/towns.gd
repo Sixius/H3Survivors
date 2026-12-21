@@ -39,7 +39,20 @@ func _test_town_list() -> void:
 			and rules.missing_requirements("tower", "dwelling_4_upgraded") == ["dwelling_4"]
 			and rules.building("tower", "lookout_tower").is_empty(),
 			"Tower has its Town Hall, first creature and requirements")
+	var shine_of: Callable = func(id: String) -> bool:
+		var box: Control = screen._hall.cards.filter(func(c: Control) -> bool: return c.building_id == id)[0]
+		return box.get_children().any(func(n: Node) -> bool: return n is Label and n.material != null)
+	var shone: bool = not rules.is_built("tower", "tavern") and shine_of.call("tavern")
 	screen.close_hall()
+	var castle_had: bool = rules.is_built("castle", "tavern")
+	_node("SaveData").add_building("castle", "tavern", {})
+	screen.open_hall()
+	await _frames(1)
+	_check(shone and not shine_of.call("tavern") and not rules.is_built("tower", "tavern"),
+			"a Tavern's name shines in the Town Hall until any Town has built one")
+	screen.close_hall()
+	if not castle_had:
+		_node("SaveData").remove_building("castle", "tavern")
 	_check(rules.creatures("rampart") == ["centaur"]
 			and rules.missing_requirements("rampart", "dwelling_7") == ["dwelling_6", "mage_guild_2"]
 			and rules.missing_requirements("rampart", "dendroid_saplings") == ["dwelling_5"]

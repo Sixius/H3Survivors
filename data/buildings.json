@@ -11,6 +11,7 @@
     {"id": "ballista", "name": "Ballista", "skill": "artillery", "cost": {"gold": 2500}, "description": "Shoots at the thickest crowd of enemies near you,\n1 bolt every 9 seconds.\nArtillery makes it shoot more and harder.", "effects": []},
     {"id": "catapult", "name": "Catapult", "skill": "ballistics", "cost": {"gold": 1000}, "description": "1 catapult to set up outside the enemy castle.\nWithout Ballistics it is not great at aiming.\nBallistics gives more and better ones.", "effects": []}
   ],
+  "hall_glimmer": {"buildings": ["mage_guild", "tavern", "blacksmith"], "sweep_seconds": 0.9, "cycle_seconds": 2.6, "band": 40},
   "market": {"values": {"wood": 250, "mercury": 500, "ore": 250, "sulfur": 500, "crystal": 500, "gems": 500, "gold": 1}, "effectiveness": 0.1},
   "towns": [
     {
