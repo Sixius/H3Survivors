@@ -91,9 +91,9 @@
       "title": "Pause when away",
       "state": "shown",
       "info": [
-        "On: when you switch to another program during a run, the game pauses and System Options opens.",
-        "Off: the battle goes on while the game's window is in the background.",
-        "A window already open, such as a level-up, keeps the game paused either way."
+        "On: switching to another program pauses the run and opens System Options.",
+        "Off: the battle goes on in the background.",
+        "An open window, such as a level-up, keeps the game paused either way."
       ]
     },
     "mute_on_focus_loss": {
@@ -101,8 +101,8 @@
       "title": "Mute when away",
       "state": "shown",
       "info": [
-        "On: when you switch to another program, the game goes silent until you come back.",
-        "Off: music and sounds go on while the game's window is in the background."
+        "On: the game is silent while you are in another program.",
+        "Off: music and sounds play on in the background."
       ]
     },
     "check_updates": {
@@ -110,7 +110,7 @@
       "title": "Check for updates",
       "state": "shown",
       "info": [
-        "On: when the game starts, it looks online once whether a newer version is out, and tells you. It is downloaded only if you say so: then the game installs it and restarts, keeping your save.",
+        "On: when the game starts, it looks online once for a newer version and tells you. It downloads only if you say so, and keeps your save.",
         "Off: the game never goes online."
       ]
     },
@@ -119,8 +119,8 @@
       "title": "Debug",
       "state": "shown",
       "info": [
-        "On: the options meant for testing the game are listed too.",
-        "Off: they are left out. What they were set to still holds."
+        "On: the options for testing the game are listed too.",
+        "Off: they are left out, and stay as they were set."
       ]
     },
     "rapid_sounds_quieter": {
@@ -128,8 +128,8 @@
       "title": "Quieter in a crowd",
       "state": "shown",
       "info": [
-        "On: battle sounds (spells, attacks, shots and hits) that come thick and fast turn down a little each, to no less than 60% of their volume, and slowly come back up once the fighting thins out.",
-        "Off: every battle sound plays at full volume, however many come at once.",
+        "On: battle sounds that come thick and fast each play quieter, down to 60% of their volume.",
+        "Off: every battle sound plays at full volume.",
         "Music and other sounds are not affected."
       ]
     },
@@ -138,7 +138,7 @@
       "title": "New Week sound",
       "state": "shown",
       "info": [
-        "On: each Monday of a run, as a new Week starts, the new day sound plays.",
+        "On: the new day sound plays each Monday of a run.",
         "Off: Weeks start without it."
       ]
     },
@@ -156,8 +156,8 @@
       "title": "Click to look",
       "state": "shown",
       "info": [
-        "On: holding the left button on the minimap shows that spot of the land the Hero has seen; letting go goes back to the Hero.",
-        "Off: clicking the minimap does nothing; it only shows the map."
+        "On: hold the left button on the minimap to look at that spot. Let go to return to the Hero.",
+        "Off: clicking the minimap does nothing."
       ]
     },
     "minimap_look_pauses": {
@@ -166,7 +166,7 @@
       "state": "shown",
       "info": [
         "On: the game pauses while you look around on the minimap.",
-        "Off: the battle goes on while you look, so keep an eye on the Hero.",
+        "Off: the battle goes on while you look.",
         "Only matters while Click to look is on."
       ]
     },
@@ -175,8 +175,8 @@
       "title": "Show Seer's treasure area",
       "state": "shown",
       "info": [
-        "On: after a Seer's Hut gives its map, the minimap outlines in red the land that map shows, until the treasure is dug up.",
-        "Off: the minimap shows nothing of it. The Seer's map, the gold lying along the way and the glint on the spot lead there."
+        "On: the minimap outlines in red the land a Seer's map shows, until the treasure is dug up.",
+        "Off: no outline. The Seer's map, the gold along the way and the glint on the spot still lead there."
       ]
     },
     "hero_directions": {
@@ -184,9 +184,9 @@
       "title": "Ride in all directions",
       "state": "shown",
       "info": [
-        "On: the Hero faces the way they ride, drawn from above, from below and at slants as well as from the side.",
-        "Off: the Hero is only drawn from the side, facing left or right.",
-        "F2 switches it at any time, also during a run."
+        "On: the Hero is drawn facing the way they ride, in all directions.",
+        "Off: the Hero is drawn from the side only, facing left or right.",
+        "F2 switches it at any time."
       ]
     },
     "hero_hp_bar": {
@@ -194,8 +194,8 @@
       "title": "Hit Points bar",
       "state": "shown",
       "info": [
-        "On: a small green bar under the Hero shows the Hit Points left, with no numbers.",
-        "Off: no bar; the Hit Points show only on the screen's panel."
+        "On: a small green bar under the Hero shows the Hit Points left.",
+        "Off: the Hit Points show only on the screen's panel."
       ]
     },
     "skill_place_windows": {
@@ -203,8 +203,8 @@
       "title": "Skill place windows",
       "state": "shown",
       "info": [
-        "On: a place that only gives primary skill points, such as the Mercenary Camp or the Star Axis, stops the run with a window saying what you gained.",
-        "Off: it says so in a line at the top of the screen and the run goes on. Ticking \"Don't show again\" in such a window switches this off.",
+        "On: a place that only gives primary skill points, such as the Mercenary Camp, stops the run with a window. Its \"Don't show again\" switches this off.",
+        "Off: it says so in a line at the top of the screen and the run goes on.",
         "Places that ask you to choose or to pay always show their window."
       ]
     },
@@ -213,9 +213,9 @@
       "title": "Uneven strides",
       "state": "shown",
       "info": [
-        "On: each creature starts its walk and idle animations at a different point, so a crowd moves unevenly, like separate creatures.",
-        "Off: creatures that appear together stay in step, walking and standing as one block.",
-        "Only the look changes: speed and attacks are the same either way."
+        "On: each creature walks and stands out of step with the others.",
+        "Off: creatures that appear together move in step, as one block.",
+        "Only the look changes."
       ]
     },
     "attacks_hold_still": {
@@ -223,9 +223,9 @@
       "title": "Stand still to attack",
       "state": "shown",
       "info": [
-        "On: your creatures and the enemy's stop moving while they strike or shoot, and move on once the attack has played.",
-        "Off: they keep sliding along while they attack, so they never pause in a chase.",
-        "This changes play a little: with it on, an enemy that strikes loses a moment, which lets the Hero get away after a blow."
+        "On: creatures, yours and the enemy's, stand still while they strike or shoot.",
+        "Off: they keep moving while they attack.",
+        "With it on, an enemy that strikes loses a moment, so the Hero can get away after a blow."
       ]
     },
     "mountain_hop": {
@@ -233,9 +233,9 @@
       "title": "Far enemies hop mountains",
       "state": "shown",
       "info": [
-        "On: enemies far off screen hop over a mountain in their way, so they don't lose time walking round it.",
-        "Off: every enemy on foot turns aside and walks round mountains and lakes.",
-        "Enemies near the Hero always walk round, so the change is only seen in how soon they arrive."
+        "On: enemies far off screen hop over mountains in their way.",
+        "Off: every enemy on foot walks round mountains and lakes.",
+        "Enemies near the Hero always walk round. Only how soon they arrive changes."
       ]
     },
     "enemy_morale_luck": {
@@ -243,9 +243,9 @@
       "title": "Enemy luck and morale",
       "state": "shown",
       "info": [
-        "On: an enemy's luck and morale may rise above 0 when something raises them. A lucky blow or shot then lands at double damage, and high morale now and then wins a quick extra blow or shot.",
-        "Off: an enemy's luck and morale never rise above 0.",
-        "Either way enemies start at 0, and Misfortune and Sorrow lower them, so unlucky enemies' blows may land weak and disheartened ones may let one go by."
+        "On: enemies' luck and morale can rise above 0. A lucky hit deals double damage, and high morale now and then wins an extra blow or shot.",
+        "Off: enemies' luck and morale never rise above 0.",
+        "Misfortune and Sorrow lower them either way."
       ]
     },
     "held_no_contact": {
@@ -253,9 +253,9 @@
       "title": "Held enemies don't strike",
       "state": "shown",
       "info": [
-        "On: an enemy your creatures stop with their Hold strikes no blows at the Hero while it is held.",
+        "On: an enemy your creatures Hold strikes no blows at the Hero.",
         "Off: a held enemy still strikes the Hero when it touches them.",
-        "Shots are not changed: a held shooter still shoots."
+        "A held shooter still shoots either way."
       ]
     },
     "grail_hunt": {
@@ -263,9 +263,9 @@
       "title": "Grail hunt",
       "state": "shown",
       "info": [
-        "On: runs have Obelisks. Each one visited uncovers more of a puzzle map of where the Grail is buried; dig there (Space) and win the run to take the Grail home. A Town that has already built its Grail building hunts for a buried hoard of artifacts instead.",
-        "Off: runs have no Obelisks and nothing to dig for.",
-        "The Hero selection screen says which hunt the chosen Town has."
+        "On: runs have Obelisks. Each one visited uncovers more of the puzzle map of where the Grail is buried. Dig there (Space) and win the run to take the Grail home.",
+        "Off: no Obelisks and nothing to dig for.",
+        "A Town that has built its Grail building hunts for a hoard of artifacts instead."
       ]
     },
     "cast_when_full": {
@@ -273,9 +273,9 @@
       "title": "Cast when full",
       "state": "shown",
       "info": [
-        "On: each spell is cast the moment there are Spell Points enough for it, even with no enemy in reach (a bolt then flies the way the Hero faces) and even while its last cast is still working. Spells that strengthen you or your creatures, such as Haste or Bless, always wait for their last cast to wear off.",
-        "Off: a spell waits until an enemy is in reach and its last cast has ended, such as objects still circling the Hero or an effect still lasting. Other spells take their turn meanwhile, and no Spell Points are spent on casts that hit nothing.",
-        "On keeps spells going all the time; off casts less often but wastes nothing."
+        "On: a spell is cast the moment it has Spell Points enough, even with no enemy in reach or while its last cast still works.",
+        "Off: a spell waits for an enemy in reach and for its last cast to end, so no Spell Points are wasted.",
+        "Spells that strengthen you or your creatures, such as Haste or Bless, always wait for their last cast to wear off."
       ]
     },
     "spell_circles": {
@@ -283,9 +283,9 @@
       "title": "Show spell circles",
       "state": "shown",
       "info": [
-        "On: spells draw the circles they cover: where a blast is about to land, how far an aura reaches, and the area an effect spell lands on.",
-        "Off: no circles are drawn; the spells' own animations still play.",
-        "Only the look changes: the spells hit the same either way."
+        "On: spells draw the circles they cover: where a blast will land, how far an aura reaches.",
+        "Off: no circles. The spells' own animations still play.",
+        "Only the look changes."
       ]
     },
     "town_portal_cancel": {
@@ -295,7 +295,7 @@
       "info": [
         "On: the Town Portal's choice of Town has a Cancel button, which stays in the run.",
         "Off: once the choice opens, your Hero must Town Portal to one of the Towns.",
-        "This only matters once Town Portal lets you choose a Town."
+        "Only matters once Town Portal lets you choose a Town."
       ]
     },
     "class_odds_all_levels": {
@@ -303,8 +303,8 @@
       "title": "Class odds at every level",
       "state": "shown",
       "info": [
-        "On: the primary skill each level-up raises follows the Hero class's odds for levels 2 to 9 at every level, so a Knight keeps leaning to Attack and Defense and a Wizard to Spell Power and Knowledge.",
-        "Off: as in HoMM3, from level 10 on the class's later odds take over, which are nearly even, so Heroes end up with closer primary skills."
+        "On: at every level, the primary skill raised follows the Hero class's odds for levels 2 to 9. A Knight keeps leaning to Attack and Defense, a Wizard to Spell Power and Knowledge.",
+        "Off: as in HoMM3, from level 10 the class's later odds take over, which are nearly even."
       ]
     },
     "level_up_spells": {
@@ -312,9 +312,9 @@
       "title": "Raise a spell on level-up",
       "state": "shown",
       "info": [
-        "On: besides the secondary skills, a level-up may offer to raise a spell the Hero already knows to its next level. The card is left out when no spell can rise.",
+        "On: a level-up may also offer to raise a spell the Hero knows to its next level.",
         "Off: a level-up offers secondary skills only.",
-        "Level-ups never teach new spells either way; those come from elsewhere, such as shrines."
+        "Level-ups never teach new spells. Those come from elsewhere, such as shrines."
       ]
     },
     "town_spell_bans": {
@@ -322,8 +322,9 @@
       "title": "Town spell bans",
       "state": "shown",
       "info": [
-        "On: as in Heroes III, a spell the Hero's Town's Mage Guild can never hold is never offered to its Heroes, at shrines or level-ups (Necropolis has no Bless, Castle no Animate Dead). Stronghold and Fortress, whose Mage Guilds stop at the 3rd level, can still be offered higher spells.",
-        "Off: those spells can turn up too, more seldom than any other."
+        "On: as in Heroes III, a spell the Town's Mage Guild can never hold is never offered to its Heroes (Necropolis has no Bless, Castle no Animate Dead).",
+        "Off: those spells can turn up too, more seldom than any other.",
+        "Stronghold and Fortress, whose Mage Guilds stop at the 3rd level, can be offered higher spells either way."
       ]
     },
     "one_stack_target": {
@@ -380,9 +381,9 @@
       "title": "Vertical sync",
       "state": "shown",
       "info": [
-        "On: each picture waits for the screen to be ready for it, so the picture never tears in two.",
-        "Off: pictures are shown the moment they are drawn, a little sooner, but a fast turn may show a tear.",
-        "The frame limit above still holds either way."
+        "On: each picture waits for the screen, so it never tears in two.",
+        "Off: pictures show the moment they are drawn, a little sooner, but may tear.",
+        "The frame limit above holds either way."
       ]
     },
     "scaling": {
@@ -411,9 +412,9 @@
       "title": "Camera shake",
       "state": "shown",
       "info": [
-        "On: the view jolts for a moment each time the Hero is hit, so every blow is felt.",
-        "Off: the view stays steady when the Hero takes damage. The red flash still shows.",
-        "Only the look changes: the damage taken is the same either way."
+        "On: the view jolts each time the Hero is hit.",
+        "Off: the view stays steady. The red flash still shows.",
+        "Only the look changes."
       ]
     },
     "damage_numbers": {
@@ -421,9 +422,9 @@
       "title": "Damage numbers",
       "state": "shown",
       "info": [
-        "On: the damage of each blow, shot and spell rises in numbers over the one hit, yellow on enemies and red on your Hero.",
-        "Off: no numbers; the hit's flash still shows.",
-        "Only the look changes: the damage is the same either way."
+        "On: the damage of each hit rises in numbers over the one hit: yellow on enemies, red on your Hero.",
+        "Off: no numbers. The hit's flash still shows.",
+        "Only the look changes."
       ]
     },
     "blocked_hits_shown": {
@@ -433,7 +434,7 @@
       "info": [
         "On: when Defense, Armorer, artifacts or spells stop half of a blow or more, a shield clangs and the damage blocked rises beside your Hero.",
         "Off: no clang and no words.",
-        "Only the look and sound change: the damage taken is the same either way."
+        "Only the look and sound change."
       ]
     },
     "ultimate_procs_recoloured": {
@@ -461,9 +462,9 @@
       "title": "Courtyard texture",
       "state": "shown",
       "info": [
-        "On: in a siege, the ground inside the enemy castle's walls is drawn with the siege battle's own ground.",
-        "Off: the map's grass carries on inside the walls, the same as outside.",
-        "Only the look changes: walls, gates and towers work the same either way."
+        "On: in a siege, the ground inside the enemy castle's walls is the siege battle's own.",
+        "Off: the map's grass carries on inside the walls.",
+        "Only the look changes."
       ]
     },
     "rivers": {
@@ -471,9 +472,9 @@
       "title": "Rivers",
       "state": "shown",
       "info": [
-        "On: the map shows its rivers, each of its land's own kind: clear, muddy, icy or lava, as in Heroes III.",
-        "Off: no rivers are drawn, on the map or the minimap.",
-        "Only the look changes: rivers slow no one, and the map is the same either way."
+        "On: the map shows rivers of its land's own kind: clear, muddy, icy or lava.",
+        "Off: no rivers, on the map or the minimap.",
+        "Only the look changes: rivers slow no one."
       ]
     },
     "spell_charge_percent": {
@@ -481,8 +482,8 @@
       "title": "Spell charge in numbers",
       "state": "shown",
       "info": [
-        "On: each spell box shows how charged its spell is, from 0 to 100.",
-        "Off: no numbers; the spell's picture fills with light from the bottom as it charges."
+        "On: each spell box shows its charge in numbers, from 0 to 100.",
+        "Off: no numbers. The spell's picture fills with light as it charges."
       ]
     },
     "excess_damage_shown": {
@@ -490,7 +491,7 @@
       "title": "Excess damage at the end",
       "state": "shown",
       "info": [
-        "On: the damage table on the Victory and Defeat screens shows, beside each creature's and spell's damage, the excess: what its killing blows dealt past the enemy's last Hit Point.",
+        "On: the damage table on the Victory and Defeat screens also shows the excess: what killing blows dealt past the enemy's last Hit Point.",
         "Off: only the damage that took Hit Points.",
         "The shares are of the damage that took Hit Points either way."
       ]
@@ -500,9 +501,9 @@
       "title": "Mute",
       "state": "shown",
       "info": [
-        "On: every sound is silent, music and effects alike.",
+        "On: every sound is silent.",
         "Off: sound plays at the volumes above.",
-        "The volumes are kept while muted, so switching it off brings them back as they were."
+        "The volumes are kept while muted."
       ]
     }
   }

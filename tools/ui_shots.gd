@@ -5,14 +5,14 @@ extends "res://tools/window_shots.gd"
 ## on two versions (tools\ui-shots.ps1) and lay the pictures side by side
 ## (tools/compare_shots.py). Not run by the checks.
 ##     godot --path . --script tools/ui_shots.gd -- <out folder> [--seed=7] [set ...]
-## Sets: hud level_up hero end new_game town places spell_book skills spells artifacts; none named is
+## Sets: hud level_up hero end new_game town places spell_book skills spells artifacts options; none named is
 ## all of them. A picture is named <set>_<what>.png. Needs a window (not
 ## --headless). With --seed the map under the windows is the same every time,
 ## so two versions differ only where the change is. Uses window_shots' own save
 ## and settings files, removed at the end. The mouse is never moved: a hover is
 ## an input event of the script's own.
 
-const SETS := ["hud", "level_up", "hero", "end", "new_game", "town", "places", "spell_book", "skills", "spells", "artifacts"]
+const SETS := ["hud", "level_up", "hero", "end", "new_game", "town", "places", "spell_book", "skills", "spells", "artifacts", "options"]
 const VIEW := Rect2i(0, 0, 1280, 720)
 ## How wide the HUD's panel is, cut out and doubled as <name>_panel.png.
 const PANEL_WIDTH := 198
@@ -435,6 +435,48 @@ func _artifacts_screen(town: String) -> Control:
 	return screen
 
 
+# Options from the main menu: every tab, each setting's right-click card and hover
+# box, Reset Progress' question; then System Options in a run with a Tavern quest,
+# and its Restart question.
+func _set_options() -> void:
+	var settings := root.get_node("Settings")
+	settings.debug_options = false
+	var options: Control = load("res://ui/options.tscn").instantiate()
+	root.add_child(options)
+	for entry: Dictionary in load("res://scripts/options_data.gd").tabs():
+		var tab: String = entry["id"]
+		options.show_tab(tab)
+		await _shot("tab_" + tab)
+		for id: String in options.switch_spots:
+			if (options.switch_spots[id] as Control).is_visible_in_tree() and id != "sound":
+				await _card(options, options.switch_spots[id], "card_" + id)
+		for id: String in options.cycle_spots:
+			if (options.cycle_spots[id] as Control).is_visible_in_tree():
+				await _hover(options.cycle_spots[id], "hover_" + id, 420)
+		for id: String in options.choice_spots:
+			if (options.choice_spots[id][0] as Control).is_visible_in_tree():
+				for j in options.choice_spots[id].size():
+					await _hover(options.choice_spots[id][j], "hover_%s_%d" % [id, j], 420)
+		await _hover(options.tab_buttons[tab], "hover_tab_" + tab, 420)
+	await _card(options, options.switch_spots["sound"], "card_sound")
+	for id: String in options.buttons:
+		await _hover(options.buttons[id], "hover_button_" + id, 420)
+	options.ask_reset()
+	await _shot("reset_ask")
+	await _free(options)
+
+	root.get_node("SaveData").set_tavern_goal("defeat_creatures", "also")
+	var run := await _run()
+	run.victory_goal.progress = 640
+	run.open_system_options()
+	await _shot("system")
+	for id: String in run._options.options.buttons:
+		await _hover(run._options.options.buttons[id], "hover_system_" + id, 420)
+	run._options.options.restart_requested.emit()
+	await _shot("system_restart_ask")
+	await _free(run)
+
+
 # Every secondary skill's card, its levels side by side in one picture.
 func _set_skills() -> void:
 	await _level_cards("skills", func(id: String, level: int) -> Control:
@@ -527,15 +569,15 @@ func _card(under: Node, control: Control, name: String) -> void:
 
 
 # The mouse over a control long enough for its hover box, by an input event of
-# the script's own; the picture is the part of the view round it.
-func _hover(control: Control, name: String) -> void:
+# the script's own; the picture is the part of the view round it, that far to the right.
+func _hover(control: Control, name: String, right := 100) -> void:
 	var at := control.get_global_rect().get_center()
 	for step in 3:
 		_move_mouse(at + Vector2(step, 0))
 		await _frames(2)
 	await create_timer(1.5, true, false, true).timeout
 	await _frames(2)
-	var near := Rect2i(Rect2(at - Vector2(420, 60), Vector2(520, 130))).intersection(VIEW)
+	var near := Rect2i(Rect2(at - Vector2(420, 60), Vector2(420 + right, 130))).intersection(VIEW)
 	_save(root.get_texture().get_image().get_region(near), name)
 	_move_mouse(Vector2(300, 300))
 	await _frames(2)

@@ -2,7 +2,7 @@ extends CenterContainer
 ## The Options window, laid out as VCMI's settings window: 600 by 480 inside the
 ## game's dialog frame, tabs along the top, the settings of the chosen tab on the
 ## left, and on the right the volumes and Mute over HoMM3's six System Options
-## buttons. On the main menu the buttons offer Reset Progress, the Credits and a way back; in a run they
+## buttons (gold as the art's; words the art lacks are put together from its letters). On the main menu the buttons offer Reset Progress, the Credits and a way back; in a run they
 ## leave it, restart or quit. Both open the spell and skill browsers. An installed
 ## game's main menu adds Uninstall on the version line (Uninstall). Changes
 ## apply and are saved at once.
@@ -90,6 +90,29 @@ const FIRST_WORD := Rect2i(7, 8, 89, 16)
 const WORD_DROP := 8
 const BARE_LEFT := 4
 const BARE_WIDTH := 3
+## The art's other painted buttons, for their letters.
+const ART_LOAD := Vector2(246, 299)
+## The art's painted letters, for the gold buttons whose words it doesn't have:
+## letter -> [its button on the art, its first and last column and its top row
+## within that button]. A letter is LETTER_HEIGHT high; its light edge reaches one
+## pixel further right and down.
+const LETTERS := {
+	"R": [ART_RESTART, 13, 22, 10], "E": [ART_RESTART, 25, 34, 10], "S": [ART_RESTART, 37, 44, 10],
+	"T": [ART_QUIT, 47, 56, 9], "A": [ART_RETURN, 51, 61, 27], "C": [ART_RESTART, 18, 27, 28],
+	"P": [ART_QUIT, 79, 89, 27], "O": [ART_QUIT, 67, 77, 27], "D": [ART_QUIT, 10, 20, 27],
+	"G": [ART_RETURN, 39, 49, 27], "N": [ART_RETURN, 74, 84, 9], "I": [ART_MAIN_MENU, 55, 59, 10],
+	"U": [ART_MAIN_MENU, 64, 75, 28], "M": [ART_MAIN_MENU, 26, 38, 28], "L": [ART_LOAD, 28, 36, 9],
+}
+const LETTER_HEIGHT := 11
+const LETTER_GAP := 1
+## Where the art's words start, down from a button's top: two lines, and one alone.
+const LINE_TOPS := [10, 28]
+const LINE_ALONE := 19
+## A painted letter's dark is darker than this, its light edge lighter than that (0 to 1).
+const LETTER_DARK := 0.36
+const LETTER_LIGHT := 0.8
+## The arrow in a cycle setting's box.
+const CYCLE_ARROW := "ui/market/right_normal"
 
 ## Reset Progress asks these in turn, then says the last.
 const RESET_QUESTIONS: Array[String] = [
@@ -338,9 +361,10 @@ func _build_page(page: Control, rows: Array) -> void:
 			"cycle":
 				# The art's own empty box, since a tick or a cross would say on or off.
 				var box := _box(page, Vector2(LEFT, y), "")
+				var arrow := _cycle_arrow(page, Vector2(LEFT, y))
 				_cycle_labels[id] = _label(page, Rect2(Vector2(LABEL_LEFT, y), LABEL_SIZE), "")
 				cycle_spots[id] = _row_spot(page, Vector2(LEFT, y), ROW_WIDTH, _title(id), cycle.bind(id))
-				_grey(id, [box, _cycle_labels[id], cycle_spots[id]])
+				_grey(id, [box, arrow, _cycle_labels[id], cycle_spots[id]])
 				y += ROW_STEP
 			"choice":
 				_choice(page, y, id)
@@ -430,6 +454,18 @@ func _box(page: Control, at: Vector2, id: String) -> Control:
 	return _label(page, Rect2(at, BOX.size), "", &"HommHeading")
 
 
+# HoMM3's small arrow in the middle of a cycle's box: a click steps on. Null without the art.
+func _cycle_arrow(page: Control, at: Vector2) -> TextureRect:
+	if not AssetDB.has_texture(CYCLE_ARROW):
+		return null
+	var arrow := TextureRect.new()
+	arrow.texture = AssetDB.get_texture(CYCLE_ARROW)
+	arrow.position = at + ((BOX.size - arrow.texture.get_size()) / 2.0).floor()
+	arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	page.add_child(arrow)
+	return arrow
+
+
 # A row to press, framed while it has the keyboard.
 func _row_spot(page: Control, at: Vector2, width: float, hint: String, action: Callable) -> ChoiceIcon:
 	var spot := ChoiceIcon.new(null, Vector2(width, BOX.size.y), hint)
@@ -505,8 +541,8 @@ func _build_run_buttons() -> void:
 	_shorten_restart()
 	_painted("main_menu", UIText.t("Main Menu"), UIText.t("Leave this run"), ART_MAIN_MENU, SLOTS[3],
 			func() -> void: main_menu_requested.emit())
-	_painted("quit", UIText.t("Quit Game"), UIText.t("Leave the game"), ART_QUIT, SLOTS[4], func() -> void: quit_requested.emit())
-	_painted("return", UIText.t("Return to Game"), UIText.t("Return to the game"), ART_RETURN, SLOTS[5], func() -> void: closed.emit())
+	_painted("quit", UIText.t("Quit Game"), "", ART_QUIT, SLOTS[4], func() -> void: quit_requested.emit())
+	_painted("return", UIText.t("Return to Game"), "", ART_RETURN, SLOTS[5], func() -> void: closed.emit())
 
 
 # On the main menu: Spells, Skills, Reset Progress, Ultimate Prestige once
@@ -515,20 +551,20 @@ func _build_run_buttons() -> void:
 func _build_menu_buttons() -> void:
 	_button("spells", "Spells", UIText.t("Every spell"), SLOTS[0], _show_browser.bind(SPELL_BROWSER))
 	_button("skills", "Skills", UIText.t("Every secondary skill"), SLOTS[1], _show_browser.bind(SKILL_BROWSER))
-	_button("reset", "Reset\nProgress", UIText.t("Forget all progress and start over"), SLOTS[2], ask_reset)
+	_gold("reset", "Reset\nProgress", UIText.t("Forget all progress and start over"), SLOTS[2], ask_reset)
 	# Not a word of it before it is unlocked, nor once taken: the reset locks it again.
 	if Ultimate.is_unlocked(PRESTIGE):
-		_button(PRESTIGE, "Ultimate\nPrestige", UIText.t("Give up every unlock for a badge on the main menu, and no other reward"), SLOTS[3],
+		_gold(PRESTIGE, "Ultimate\nPrestige", UIText.t("Give up every unlock for a badge on the main menu, and no other reward"), SLOTS[3],
 				ask_prestige)
 	var playtest := PlaytestHandover.progress_to_take()
 	if not playtest.is_empty():
-		_button(PLAYTEST_PROGRESS, "Playtest\nProgress", UIText.t("Go on with your progress and settings from the playtest, which is over"),
+		_gold(PLAYTEST_PROGRESS, "Playtest\nProgress", UIText.t("Go on with your progress and settings from the playtest, which is over"),
 				SLOTS[4] if buttons.has(PRESTIGE) else SLOTS[3], func() -> void:
 					closed.emit()
 					playtest_progress_requested.emit(playtest))
 	if not buttons.has(PLAYTEST_PROGRESS) or not buttons.has(PRESTIGE):
-		_button("credits", "Credits", UIText.t("Who made this"), SLOTS[4], _show_credits)
-	_button("return", "Back", UIText.t("Return to the main menu"), SLOTS[5], func() -> void: closed.emit())
+		_gold("credits", "Credits", UIText.t("Who made this"), SLOTS[4], _show_credits)
+	_gold("return", "Return", "", SLOTS[5], func() -> void: closed.emit())
 	if GameFolder.is_installed():
 		_button(UNINSTALL, "Uninstall", UIText.t("Take the game off this computer"), UNINSTALL_SPOT.position, ask_uninstall)
 		buttons[UNINSTALL].custom_minimum_size = UNINSTALL_SPOT.size
@@ -561,16 +597,94 @@ func _painted(id: String, text: String, hint: String, from: Vector2, at: Vector2
 	buttons[id] = spot
 
 
+# A gold button as the art's painted ones, for words the art doesn't have: the
+# art's button with its words painted out and these put together from the art's
+# own letters. Without the art, or with a letter the art lacks, a plain one.
+func _gold(id: String, text: String, hint: String, at: Vector2, action: Callable) -> void:
+	var face := gold_face(text) if AssetDB.has_texture(ART) else null
+	if face == null:
+		_button(id, text, hint, at, action)
+		return
+	var picture := TextureRect.new()
+	picture.texture = ImageTexture.create_from_image(face)
+	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var spot := ChoiceIcon.new(null, BUTTON, hint)
+	spot.position = at
+	# Under the frame that shows it has the keyboard.
+	spot.add_child(picture)
+	spot.move_child(picture, 0)
+	spot.focus_entered.connect(spot.set_chosen.bind(true))
+	spot.focus_exited.connect(spot.set_chosen.bind(false))
+	spot.pressed.connect(action)
+	_inside.add_child(spot)
+	buttons[id] = spot
+
+
+## A gold button's face with these words (one or two lines) in the art's painted
+## letters; null when a letter isn't among LETTERS.
+func gold_face(text: String) -> Image:
+	var lines := text.to_upper().split("\n")
+	for line: String in lines:
+		for letter: String in line:
+			if not LETTERS.has(letter):
+				return null
+	var art := AssetDB.get_texture(ART).get_image()
+	var face := _bare_gold()
+	for i in lines.size():
+		var width := -LETTER_GAP
+		for letter: String in lines[i]:
+			width += int(LETTERS[letter][2]) - int(LETTERS[letter][1]) + 1 + LETTER_GAP
+		var x := int((BUTTON.x - width) / 2.0)
+		var y: int = LINE_ALONE if lines.size() == 1 else LINE_TOPS[i]
+		for letter: String in lines[i]:
+			var from: Array = LETTERS[letter]
+			var corner := Vector2i(from[0]) + Vector2i(from[1], from[3])
+			var wide: int = int(from[2]) - int(from[1]) + 1
+			for dy in LETTER_HEIGHT + 1:
+				for dx in wide + 1:
+					var spot := corner + Vector2i(dx, dy)
+					if _is_letter(art, spot, Rect2i(corner, Vector2i(wide, LETTER_HEIGHT))):
+						face.set_pixel(x + dx, y + dy, art.get_pixelv(spot))
+			x += wide + LETTER_GAP
+	return face
+
+
+# Whether that pixel of the art is part of the painted letter in that box: its
+# dark, or the light edge right of or under its dark. The next letter's is not.
+func _is_letter(art: Image, at: Vector2i, box: Rect2i) -> bool:
+	if _shade(art, at) < LETTER_DARK:
+		return box.has_point(at)
+	if _shade(art, at) < LETTER_LIGHT:
+		return false
+	for back: Vector2i in [Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)]:
+		if box.has_point(at - back) and _shade(art, at - back) < LETTER_DARK:
+			return true
+	return false
+
+
+# How light a pixel of the art is, 0 to 1.
+func _shade(art: Image, at: Vector2i) -> float:
+	var colour := art.get_pixelv(at)
+	return (colour.r + colour.g + colour.b) / 3.0
+
+
+# The art's Restart button with its words painted out in the bare gold beside them.
+func _bare_gold() -> Image:
+	var art := AssetDB.get_texture(ART).get_image().get_region(Rect2i(Vector2i(ART_RESTART), Vector2i(BUTTON)))
+	var face := art.duplicate() as Image
+	for y in range(WORDS.position.y, WORDS.end.y):
+		for x in range(WORDS.position.x, WORDS.end.x):
+			face.set_pixel(x, y, art.get_pixel(BARE_LEFT + x % BARE_WIDTH, y))
+	return face
+
+
 # The art says "Restart Scenario": the second word is painted out and the first
 # moved to the middle.
 func _shorten_restart() -> void:
 	if not AssetDB.has_texture(ART):
 		return
 	var art := AssetDB.get_texture(ART).get_image().get_region(Rect2i(Vector2i(ART_RESTART), Vector2i(BUTTON)))
-	var face := art.duplicate() as Image
-	for y in range(WORDS.position.y, WORDS.end.y):
-		for x in range(WORDS.position.x, WORDS.end.x):
-			face.set_pixel(x, y, art.get_pixel(BARE_LEFT + x % BARE_WIDTH, y))
+	var face := _bare_gold()
 	face.blit_rect(art, FIRST_WORD, FIRST_WORD.position + Vector2i(0, WORD_DROP))
 	var cover := TextureRect.new()
 	cover.texture = ImageTexture.create_from_image(face)

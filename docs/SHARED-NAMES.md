@@ -280,3 +280,4 @@ Names only. Parameters, types and behaviour are in the code: grep the script bef
 - Town screens polish (2026-12-20): `StatusBar.nearest` (a hint shows in the bar nearest its button); `UIKit.keep_balanced`
 - Skill and spell cards (2026-12-21): `InfoCards.balanced_marked`; `width` of `InfoCards.skill`, `spell` and `offer`; `SIDE_CARD_WIDTH` in `ui/level_up_screen.gd`; `tools/ui_shots.gd` sets `skills` and `spells`
 - Artifacts screen polish (2026-12-21): `tools/ui_shots.gd` set `artifacts`
+- Options polish (2026-12-21): `tools/ui_shots.gd` set `options`; `right` of its `_hover`
