@@ -131,5 +131,97 @@ class Format9AndTargets(unittest.TestCase):
         self.assertIn("suggested targets.by_difficulty.hard.bot", text)
 
 
+class NewTallies(unittest.TestCase):
+    """Gains line, spells that deal damage, Month bosses and the creature specialist's mark."""
+
+    def setUp(self):
+        runs = json.loads(OLD_RUNS.read_text(encoding="utf-8"))["runs"]
+        self.seven = next(run for run in runs if run.get("log", {}).get("format") == 7)
+        self.folder = tempfile.TemporaryDirectory()
+
+    def tearDown(self):
+        self.folder.cleanup()
+
+    def report(self, runs, *flags):
+        path = Path(self.folder.name) / "runs.json"
+        path.write_text(json.dumps({"player": "x", "runs": runs}), encoding="utf-8")
+        out = io.StringIO()
+        argv = sys.argv
+        sys.argv = ["run_report.py", str(path), *flags]
+        try:
+            with contextlib.redirect_stdout(out):
+                run_report.main()
+        finally:
+            sys.argv = argv
+        return out.getvalue()
+
+    def specialists(self):
+        heroes = json.loads((REPO / "data" / "heroes.json").read_text(encoding="utf-8"))["heroes"]
+        spell = next(h for h in heroes if "spell" in (h.get("specialty") or {}))
+        creature = next(h for h in heroes if "creature" in (h.get("specialty") or {}))
+        return spell, creature
+
+    def runs(self):
+        spell_hero, creature_hero = self.specialists()
+        spell = spell_hero["specialty"]["spell"]
+        upgraded = run_report.upgrades()
+        upgrade = next(k for k, v in upgraded.items() if v == creature_hero["specialty"]["creature"] and k != v)
+        one = json.loads(json.dumps(self.seven))
+        one["hero"] = spell_hero["id"]
+        one["difficulty"] = "Impossible"
+        one["damage"] = {"spell/" + spell: 1000.0, "creature/x": 1000.0, "spell/other": 0.0}
+        one["excess_damage"] = {"spell/" + spell: 500.0}
+        one["log"]["casts"] = {spell: {"casts": 10, "mana": 200, "full_seconds": 0}}
+        one["log"]["end"]["spells"] = {spell: 3}
+        one["log"]["settings"]["impossible_plus"] = 0
+        one["log"]["bosses"] = [{"day": 22, "id": "a", "hit_points": 1, "lived": 12.0, "hero_hurt": 0, "slain": True},
+                                {"day": 50, "id": "b", "hit_points": 1, "lived": 90.0, "hero_hurt": 0, "slain": False}]
+        one["mines_captured"] = 3
+        one["mine_bonus"] = {"gold": 0, "ore": 7}
+        one["scrolls_read"] = 2
+        one["log"]["end"]["skills"] = {"eagle_eye": 2}
+        two = json.loads(json.dumps(self.seven))
+        two["hero"] = creature_hero["id"]
+        two["difficulty"] = "Impossible+5"
+        two["log"]["settings"]["impossible_plus"] = 5
+        two["log"]["end"]["army"] = [{"id": upgrade, "tier": 3, "count": 10}]
+        two["damage"] = {"creature/" + upgrade: 100.0}
+        two["log"]["bosses"] = [{"day": 10, "id": "c", "hit_points": 1, "lived": 30.0, "hero_hurt": 0, "slain": True}]
+        two["raised"] = 4
+        return [one, two], spell, upgrade
+
+    def test_new_tallies(self):
+        runs, spell, upgrade = self.runs()
+        for flags in ((), ("--brief",)):
+            text = self.report(runs, *flags)
+            self.assertIn("mines captured 3, mines added at the end ore 7; scrolls read 2, Eagle Eye 2", text)
+            self.assertIn(" raised 4", text)
+            table = text[text.index("=== Spells that deal damage"):text.index("=== Month bosses")]
+            line = next(row for row in table.splitlines() if row.strip().startswith(spell + " "))
+            self.assertEqual(line.split()[1:], ["0", runs[0]["hero"], "impossible", "L3", "10", "200", "100", "5.0",
+                                                "150", "7.5", "50%", "*"])
+            self.assertNotIn("other", table, "a spell with no damage is left out")
+            bosses = text[text.index("=== Month bosses"):]
+            self.assertIn("impossible   Month 1: 12; median 12 s, not slain 0; data", bosses)
+            self.assertIn("impossible   Month 2: none; median -, not slain 1; data", bosses)
+            self.assertIn("impossible+  Month 1: 30; median 30 s, not slain 0", bosses)
+            self.assertRegex(text, r"%s +100/100\*" % upgrade)
+
+    def test_old_runs_and_help(self):
+        out = io.StringIO()
+        argv = sys.argv
+        sys.argv = ["run_report.py", "--help"]
+        try:
+            with contextlib.redirect_stdout(out):
+                run_report.main()
+        finally:
+            sys.argv = argv
+        self.assertIn("--help", out.getvalue())
+        runs = json.loads(OLD_RUNS.read_text(encoding="utf-8"))["runs"]
+        text = self.report(runs, "--brief")
+        self.assertIn("=== Spells that deal damage", text)
+        self.assertIn("=== Month bosses", text)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -2,6 +2,7 @@
 
     python -I tools/run_report.py .runs/runs-2026-12-03_00-59-20.json [more files] [--min-came 20]
     python -I tools/run_report.py exports/merged/runs-all.json .runs/calibration --targets [--calibrate]
+    python -I tools/run_report.py --help
 
 Prints one block per run that has a log, then tallies over all of them: which
 skills were taken when offered (offers passed by a reroll or banish count as
@@ -13,11 +14,27 @@ so the same run in two files counts once. Runs on different game versions or
 difficulties are listed together but named, never averaged. A folder stands for
 its *.json files.
 
+Each run's block (and its brief lines) also gives the mines captured (with the
+resources the mines held added at the end, which a mine specialty raises, when
+any), the scrolls read (with
+the Hero's Eagle Eye level when taken) and the creatures raised. In the creatures'
+tally, * marks the pair from a run whose Hero is that creature's specialist (the
+creature named in data/heroes.json or its upgrade, as data/towns.json pairs them).
+Two more tallies follow: "Spells that deal damage", a line per spell per run
+(the spell's level at the end, casts, Spell Points spent, damage per cast and per
+Spell Point, the same with overkill added, and its share of the run's damage; *
+when the Hero is that spell's specialist), and "Month bosses", by difficulty
+(Impossible+N runs pooled) and Month: the seconds the slain bosses lived, their
+median and how many lived on, beside data/balance.json's
+enemies.life.boss_seconds.
+
 --brief prints a few lines per run in place of its block (how it ended, the
 build, what hurt the Hero and what dealt the damage, siege and banks, the worst
 Week, the last hits), and only the BRIEF_KINDS enemy kinds that harmed most per
 100 come: enough to judge many runs at once; read a run's whole block when its
 brief lines call for it.
+
+--help (or -h) prints this text.
 
 --targets prints, instead of the blocks and tallies, each difficulty's runs set
 against data/balance.json's targets: the good players
@@ -66,6 +83,71 @@ def files(paths):
     return result
 
 
+def specialties():
+    """Hero id -> its specialty dict, from data/heroes.json ({} when it cannot be read)."""
+    try:
+        with open(REPO / "data" / "heroes.json", encoding="utf-8") as file:
+            heroes = json.load(file)["heroes"]
+    except (OSError, ValueError, KeyError):
+        return {}
+    return {hero["id"]: hero.get("specialty") or {} for hero in heroes if "id" in hero}
+
+
+def upgrades():
+    """Creature id -> its base creature's id, from data/towns.json's base/upgraded pairs
+    (a base creature maps to itself)."""
+    try:
+        with open(REPO / "data" / "towns.json", encoding="utf-8") as file:
+            towns = json.load(file)
+    except (OSError, ValueError):
+        return {}
+    towns = towns.get("towns", towns) if isinstance(towns, dict) else towns
+    result = {}
+    for town in towns.values() if isinstance(towns, dict) else towns:
+        if not isinstance(town, dict):
+            continue
+        for pair in town.get("creatures", []):
+            base = pair.get("base")
+            if base:
+                result[base] = base
+                if pair.get("upgraded"):
+                    result[pair["upgraded"]] = base
+    return result
+
+
+def plus_of(run):
+    """The run's Impossible+ tier, 0 when plain."""
+    plus = ((run.get("log") or {}).get("settings") or {}).get("impossible_plus")
+    if plus is None:
+        tail = str(run.get("difficulty", "")).partition("+")[2].strip()
+        plus = int(tail) if tail.isdigit() else 0
+    return int(plus or 0)
+
+
+def difficulty_label(run):
+    """The run's difficulty id, with +N when Impossible+."""
+    plus = plus_of(run)
+    return difficulty_id(run) + ("+%d" % plus if plus else "")
+
+
+def gains_line(run):
+    """A line of the mines captured (and what the mines held added at the end), the
+    scrolls read (and Eagle Eye's level) and the creatures raised, or "" when all are 0."""
+    parts = []
+    mines = run.get("mines_captured") or 0
+    bonus = {k: v for k, v in (run.get("mine_bonus") or {}).items() if v and v > 0}
+    if mines or bonus:
+        parts.append("mines captured %d%s" % (mines, ", mines added at the end " + ", ".join(
+            "%s %d" % item for item in sorted(bonus.items())) if bonus else ""))
+    scrolls = run.get("scrolls_read") or 0
+    eagle = (((run.get("log") or {}).get("end") or {}).get("skills") or {}).get("eagle_eye")
+    if scrolls:
+        parts.append("scrolls read %d%s" % (scrolls, ", Eagle Eye %d" % eagle if eagle else ""))
+    if (run.get("raised") or 0) > 0:
+        parts.append("raised %d" % run["raised"])
+    return " " + "; ".join(parts) if parts else ""
+
+
 def load(paths, quiet=False):
     """The runs of every export, each run once though it is in more than one. Each run
     carries _player (its export's player, or its own in a merged file) and, from the
@@ -108,6 +190,8 @@ def one_run(index, run):
     print(" dealt %d: %s" % (total, ", ".join("%s %d%%" % (k, percent(v, total)) for k, v in kinds.most_common())))
     print(" dealt most: " + ", ".join(
         "%s %d%%" % (short(k), percent(v, total)) for k, v in sorted(damage.items(), key=lambda kv: -kv[1])[:8]))
+    if gains_line(run):
+        print(gains_line(run))
     if not log:
         print(" (no log)")
         return
@@ -226,6 +310,8 @@ def one_run_brief(index, run):
         run.get("level"), run["creatures_defeated"], goal.get("name") if isinstance(goal, dict) else goal,
         log.get("game_version", run.get("game_version", "?")), log.get("format", "none"), run.get("_player")))
     print(" dealt %d: %s" % (sum(run.get("damage", {}).values()), shares(run.get("damage", {}))))
+    if gains_line(run):
+        print(gains_line(run))
     if not log:
         return
     start, end = log["start"], log["end"]
@@ -450,6 +536,7 @@ def tallies(runs):
     of the army's damage each creature dealt."""
     offered, taken = collections.Counter(), collections.Counter()
     shares = collections.defaultdict(list)
+    specialty, base_of = specialties(), upgrades()
     for run in runs:
         log = run.get("log")
         if not log:
@@ -466,10 +553,12 @@ def tallies(runs):
         damage = run.get("damage", {})
         by_creatures = sum(v for k, v in damage.items() if k.startswith("creature/"))
         heads = sum(stack["count"] for stack in log["end"]["army"])
+        special = specialty.get(run.get("hero"), {}).get("creature")
         for stack in log["end"]["army"]:
             dealt = damage.get("creature/" + stack["id"], 0)
+            mark = "*" if special and base_of.get(stack["id"], stack["id"]) == base_of.get(special, special) else ""
             shares[(stack["tier"], stack["id"])].append(
-                "%d/%d" % (percent(dealt, by_creatures), percent(stack["count"], heads)))
+                "%d/%d%s" % (percent(dealt, by_creatures), percent(stack["count"], heads), mark))
     hated = collections.defaultdict(lambda: [0, 0.0, 0.0])
     for run in runs:
         log = run.get("log") or {}
@@ -496,9 +585,86 @@ def tallies(runs):
     print("\n=== Taken when offered against something else (taken/offered)")
     for name, count in sorted(offered.items(), key=lambda kv: (-taken[kv[0]] / kv[1], -kv[1])):
         print("  %-24s %2d/%2d" % (short(name), taken[name], count))
-    print("\n=== The Hero's creatures: % of the army's damage / % of its heads at the end, a pair per run")
+    print("\n=== The Hero's creatures: % of the army's damage / % of its heads at the end, a pair per run"
+          " (* the Hero is its specialist)")
     for (tier, name), pairs in sorted(shares.items()):
         print("  %d %-20s %s" % (tier, name, "  ".join(pairs)))
+
+
+def spell_damage(runs):
+    """Prints a line per spell per run whose Hero cast it and dealt damage with it: the spell's level at
+    the end, casts, Spell Points, damage per cast and per Spell Point, the same with
+    overkill added, and its share of the run's damage; * when the Hero is the spell's
+    specialist. Never averaged over runs."""
+    specialty = specialties()
+    rows = []
+    for index, run in enumerate(runs):
+        damage = run.get("damage") or {}
+        excess = run.get("excess_damage") or {}
+        total = sum(damage.values())
+        log = run.get("log") or {}
+        casts = log.get("casts") or {}
+        levels = (log.get("end") or {}).get("spells") or {}
+        for source, amount in damage.items():
+            if not source.startswith("spell/") or not amount:
+                continue
+            spell = short(source)
+            cast = casts.get(spell) or {}
+            count, mana = cast.get("casts", 0), cast.get("mana", 0)
+            if not count:  # a scroll's or a creature's spell: nothing to set its damage against
+                continue
+            whole = amount + excess.get(source, 0)
+            rows.append((spell, index, "%-18s %3d %-14s %-15s %3s %5d %6d %8s %6s %8s %6s %4d%%%s" % (
+                spell, index, run.get("hero"), difficulty_label(run),
+                "L%d" % levels[spell] if spell in levels else "-", count, mana,
+                "%d" % (amount / count) if count else "-", "%.1f" % (amount / mana) if mana else "-",
+                "%d" % (whole / count) if count else "-", "%.1f" % (whole / mana) if mana else "-",
+                percent(amount, total), " *" if specialty.get(run.get("hero"), {}).get("spell") == spell else "")))
+    print("\n=== Spells that deal damage, a line per run (* the Hero is its specialist; casts and Spell Points are"
+          " the Hero's own casts, damage is from every source of the spell)")
+    print("  %-18s %3s %-14s %-15s %3s %5s %6s %8s %6s %8s %6s %5s" % (
+        "spell", "run", "hero", "difficulty", "lvl", "casts", "SP", "dmg/cast", "dmg/SP", "+over/c", "+o/SP", "share"))
+    for _, _, line in sorted(rows):
+        print("  " + line)
+
+
+def boss_seconds(difficulty, month):
+    """The seconds data/balance.json's enemies.life.boss_seconds gives a Month boss on a
+    difficulty: a list's entry for the Month (its last for later Months) or a number."""
+    try:
+        with open(REPO / "data" / "balance.json", encoding="utf-8") as file:
+            seconds = json.load(file)["enemies"]["life"]["boss_seconds"].get(difficulty)
+    except (OSError, ValueError, KeyError, AttributeError):
+        return None
+    if isinstance(seconds, list):
+        return seconds[min(month, len(seconds)) - 1] if seconds else None
+    return seconds
+
+
+def month_bosses(runs):
+    """Prints, by difficulty (Impossible+N pooled apart from plain) and Month, the
+    seconds the slain Month bosses lived, their median and how many were not slain,
+    beside the seconds the data gives."""
+    groups = collections.defaultdict(lambda: ([], [0]))
+    for run in runs:
+        log = run.get("log") or {}
+        group = difficulty_id(run) + ("+" if plus_of(run) else "")
+        for boss in log.get("bosses") or []:
+            month = (int(boss.get("day", 1)) + DAYS_PER_MONTH - 1) // DAYS_PER_MONTH
+            lived, alive = groups[(group, month)]
+            if boss.get("slain"):
+                lived.append(boss.get("lived", 0))
+            else:
+                alive[0] += 1
+    print("\n=== Month bosses: seconds the slain ones lived, their median, not slain; data's boss_seconds")
+    order = {name: at for at, name in enumerate(DIFFICULTIES)}
+    for (group, month), (lived, alive) in sorted(groups.items(), key=lambda kv: (
+            order.get(kv[0][0].rstrip("+"), 99), kv[0][0], kv[0][1])):
+        wanted = boss_seconds(group.rstrip("+"), month)
+        print("  %-12s Month %d: %s; median %s, not slain %d; data %s" % (
+            group, month, " ".join("%.0f" % s for s in sorted(lived)) or "none",
+            "%.0f s" % statistics.median(lived) if lived else "-", alive[0],
+            "-" if wanted is None else "%s s" % wanted))
 
 
 def threats(runs, min_came=MIN_CAME, ranked_shown=None):
@@ -550,6 +716,9 @@ def threats(runs, min_came=MIN_CAME, ranked_shown=None):
 def main():
     """Reads the exports named on the command line and prints the report."""
     paths, min_came = list(sys.argv[1:]), MIN_CAME
+    if "--help" in paths or "-h" in paths:
+        print(__doc__)
+        return
     if "--min-came" in paths:
         at = paths.index("--min-came")
         min_came = int(paths[at + 1])
@@ -569,6 +738,8 @@ def main():
         (one_run_brief if brief else one_run)(index, run)
     tallies(runs)
     threats(runs, min_came, BRIEF_KINDS if brief else None)
+    spell_damage(runs)
+    month_bosses(runs)
 
 
 if __name__ == "__main__":
