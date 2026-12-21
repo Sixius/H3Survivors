@@ -1,0 +1,550 @@
+extends "res://tools/window_shots.gd"
+## Pictures of the game's screens in set states, for a before and after of a UI
+## change: the HUD, the level-up window, the Hero screen, the end screen, New
+## Game, the Town's windows, every map place's window and the Spell Book. Run it
+## on two versions (tools\ui-shots.ps1) and lay the pictures side by side
+## (tools/compare_shots.py). Not run by the checks.
+##     godot --path . --script tools/ui_shots.gd -- <out folder> [--seed=7] [set ...]
+## Sets: hud level_up hero end new_game town places spell_book skills spells artifacts; none named is
+## all of them. A picture is named <set>_<what>.png. Needs a window (not
+## --headless). With --seed the map under the windows is the same every time,
+## so two versions differ only where the change is. Uses window_shots' own save
+## and settings files, removed at the end. The mouse is never moved: a hover is
+## an input event of the script's own.
+
+const SETS := ["hud", "level_up", "hero", "end", "new_game", "town", "places", "spell_book", "skills", "spells", "artifacts"]
+const VIEW := Rect2i(0, 0, 1280, 720)
+## How wide the HUD's panel is, cut out and doubled as <name>_panel.png.
+const PANEL_WIDTH := 198
+const HUD_SPELLS := ["magic_arrow", "lightning_bolt", "slow", "haste", "bless", "fireball", "ice_bolt", "stone_skin"]
+const HUD_SKILLS := ["offense", "archery", "wisdom", "logistics", "leadership", "luck", "armorer", "tactics", "estates"]
+const HUD_ALLIES := ["pikeman", "archer", "griffin", "swordsman", "monk", "cavalier", "angel"]
+## Places whose window shows only once their guards are beaten or they give at once.
+const PLACES_GIVEN := ["naga_bank", "dragon_utopia", "crypt", "star_axis", "arena", "mercenary_camp"]
+
+var _console: Node
+var _set := ""
+
+
+# Takes the named sets' pictures (all without a name), each from a new save.
+func _initialize() -> void:
+	var args := Array(OS.get_cmdline_user_args()).filter(func(arg: String) -> bool: return not arg.begins_with("--"))
+	_out = args[0] if not args.is_empty() else OS.get_user_data_dir().path_join("ui_shots")
+	DirAccess.make_dir_recursive_absolute(_out)
+	var wanted: Array = args.slice(1)
+	for name: String in wanted:
+		if not name in SETS:
+			print("ui_shots: no set '%s'; the sets are %s" % [name, " ".join(SETS)])
+			quit(1)
+			return
+	for name: String in SETS:
+		if wanted.is_empty() or name in wanted:
+			_set = name
+			await _prepare()
+			_console = root.get_node("DebugConsole")
+			# Seeded anew, so a set shows the same whether or not others ran before it.
+			root.get_node("Rng").start_run()
+			# The window is often not the one in front: no System Options over the pictures.
+			root.get_node("Settings").pause_on_focus_loss = false
+			await call("_set_" + name)
+	_remove_files()
+	var pictures := Array(DirAccess.get_files_at(_out)).filter(func(file: String) -> bool: return file.ends_with(".png"))
+	print("ui_shots: %d pictures in %s" % [pictures.size(), _out])
+	quit()
+
+
+# The HUD at the start, half filled, full, with a third row and with a secondary Hero;
+# its right-click cards and hover boxes.
+func _set_hud() -> void:
+	var save := root.get_node("SaveData")
+	save.unlock_town("castle")
+	for id: String in ["orrin", "rion"]:
+		save.free_hero(id)
+	var run := await _run("orrin")
+	await _hud_shot("start")
+	_hud_fill(3, 4, 3)
+	run.experience.gain(run.experience.threshold(2) * 0.6)
+	_do("hurt 37")
+	await _hud_shot("mid")
+	_hud_fill(6, 6, 7)
+	await _hud_shot("full")
+	await _hud_cards(run)
+	await _hud_hovers(run)
+	await _free(run)
+
+	_do("research castle all")
+	run = await _run("orrin")
+	_hud_fill(6, 8, 7)
+	_do("hurt 60")
+	await _hud_shot("third_row")
+	await _free(run)
+
+	_do("grail_buildings 6")
+	_do("secondary_hero orrin rion")
+	run = await _run("orrin")
+	_hud_fill(5, 5, 5)
+	await _hud_shot("secondary")
+	await _hover(run._hud.secondary_box, "hover_secondary")
+	await _free(run)
+
+
+# That many spells, secondary skills (at mixed levels) and creatures for the Hero.
+func _hud_fill(spells: int, skills: int, allies: int) -> void:
+	for id: String in HUD_SPELLS.slice(0, spells):
+		_do("give_spell " + id)
+	for i in skills:
+		for times in 1 + i % 4:
+			_do("give_skill " + HUD_SKILLS[i])
+	for id: String in HUD_ALLIES.slice(0, allies):
+		_do("give_ally " + id)
+
+
+# The whole view, and the HUD's panel alone at twice its size.
+func _hud_shot(name: String) -> void:
+	await _frames(12)
+	var image := root.get_texture().get_image()
+	_save(image, name)
+	var panel := image.get_region(Rect2i(image.get_width() - PANEL_WIDTH, 0, PANEL_WIDTH, image.get_height()))
+	panel.resize(panel.get_width() * 2, panel.get_height() * 2, Image.INTERPOLATE_NEAREST)
+	_save(panel, name + "_panel")
+
+
+# Each kind of right-click card on the HUD, cut to the card.
+func _hud_cards(run: Node) -> void:
+	var hud: Control = run._hud
+	var wanted := {
+		"spell_0": hud.spell_row.get_child(0), "spell_2": hud.spell_row.get_child(2),
+		"skill_0": hud.skill_row.get_child(0), "skill_1": hud.skill_row.get_child(1),
+		"minimap": hud.minimap, "bar_xp": hud.experience_bar, "bar_hp": hud.health_bar, "mana": hud.mana_area,
+		"morale": hud._morale_icon, "luck": hud._luck_icon, "army_0": hud._army[0], "army_6": hud._army[6],
+		"resource_0": hud.resource_bar.spots[0], "resource_6": hud.resource_bar.spots[6]}
+	var others := 0
+	for control: Control in hud.find_children("*", "Control", true, false):
+		if control.has_meta(&"info_content") and not control in wanted.values() \
+				and not control.get_parent() in [hud.spell_row, hud.skill_row] \
+				and not control in hud._army and not control in hud.resource_bar.spots:
+			wanted["other_%d" % others] = control
+			others += 1
+	for name: String in wanted:
+		await _card(hud, wanted[name], "card_" + name)
+
+
+# The mouse over the HUD's buttons that say something.
+func _hud_hovers(run: Node) -> void:
+	var hud: Control = run._hud
+	await _hover(hud.puzzle_button, "hover_puzzle")
+	await _hover(hud.dig_button, "hover_dig")
+	hud.show_grail(true, false, true)
+	await _frames(3)
+	await _hover(hud.grail_icon, "hover_grail")
+
+
+# The level-up window of a new Hero and of one far on, with each offer's card.
+func _set_level_up() -> void:
+	var save := root.get_node("SaveData")
+	save.unlock_town("castle")
+	save.unlock_town("tower")
+	for id: String in ["orrin", "solmyr"]:
+		save.free_hero(id)
+	await _level_ups("orrin", "orrin", 1, [])
+	_do("research castle all")
+	_do("research tower all")
+	_do("grail_buildings 6")
+	await _level_ups("solmyr", "solmyr", 2, ["wisdom", "wisdom", "wisdom", "sorcery", "sorcery", "sorcery"])
+
+
+# Levels that Hero up that many times: the window, the second offer picked, the cards.
+func _level_ups(name: String, hero: String, times: int, skills: Array) -> void:
+	var run := await _run(hero)
+	for skill: String in skills:
+		_do("give_skill " + skill)
+	for time in times:
+		_do("level_up")
+		await _frames(40)
+		var screens: Array = root.find_children("*", "Control", true, false).filter(func(node: Node) -> bool:
+			return node.get_script() != null and String(node.get_script().resource_path).ends_with("level_up_screen.gd"))
+		if screens.is_empty():
+			print("ui_shots: no level-up window for ", name)
+			continue
+		var screen: Control = screens[0]
+		var window: Control = screen._window_art
+		var wide := Rect2i(0, int(window.get_global_rect().position.y) - 26, VIEW.size.x,
+				int(window.get_global_rect().size.y) + 52).intersection(VIEW)
+		_save(root.get_texture().get_image().get_region(wide), "%s_%d" % [name, time])
+		if screen._cards.size() > 1:
+			screen._cards[1].pressed.emit()
+			await _frames(6)
+			_save(root.get_texture().get_image().get_region(wide), "%s_%d_second" % [name, time])
+			screen._cards[0].pressed.emit()
+			await _frames(4)
+		for i in screen._cards.size():
+			await _card(screen, screen._cards[i], "%s_%d_card_%d" % [name, time, i])
+		screen.chosen.emit(screen._offers[0])
+		await _frames(20)
+	await _free(run)
+
+
+# The Hero screen of a new Hero and of one with skills, creatures, artifacts and war machines.
+func _set_hero() -> void:
+	var run := await _run()
+	run.open_hero_screen()
+	await _shot("start")
+	await _free(run)
+
+	run = await _run()
+	for skill: String in ["offense", "offense", "archery", "armorer", "armorer", "armorer", "logistics", "luck", "luck",
+			"first_aid"]:
+		_do("give_skill " + skill)
+	for id: String in ["lich", "vampire", "black_knight", "bone_dragon"]:
+		_do("give_ally " + id)
+	for id: String in ["centaurs_axe", "shield_of_the_dwarven_lords", "helm_of_the_alabaster_unicorn", "ring_of_vitality",
+			"cape_of_conjuring", "boots_of_speed", "clover_of_fortune", "badge_of_courage", "crest_of_valor",
+			"glyph_of_gallantry", "speculum", "spyglass"]:
+		_do("give_artifact " + id)
+	for id: String in ["ballista", "ammo_cart", "first_aid_tent"]:
+		run.debug._command_war_machine(id)
+	_do("hurt 37")
+	run.experience.experience = 12345
+	await _frames(4)
+	run.open_hero_screen()
+	await _shot("full")
+	await _free(run)
+
+
+# The end screen's pages and its statistics, for a long run and a short one. A run
+# is ended for the shape of its numbers, which are then set by hand, so two
+# versions show the same run.
+func _set_end() -> void:
+	var run := await _run()
+	run._end_run("defeat")
+	await _frames(SETTLE_FRAMES)
+	var ended: Dictionary = run._end_screen.stats.duplicate(true)
+	await _free(run)
+	for length: String in ["long", "short"]:
+		var screen: Node = load("res://ui/defeat_screen.tscn").instantiate()
+		screen.stats = _end_stats(ended.duplicate(true), length == "short")
+		root.add_child(screen)
+		await _shot(length + "_dealt")
+		for i in range(1, 4):
+			var tab: Node = screen.find_child("Tab%d" % i, true, false)
+			if tab != null:
+				tab.button_pressed = true
+				tab.pressed.emit()
+				await _frames(4)
+				_save(root.get_texture().get_image(), "%s_tab_%d" % [length, i])
+		screen.show_statistics()
+		await _shot(length + "_statistics")
+		await _free(screen)
+
+
+# A run's numbers set by hand: big and tiny amounts, many sources; few of each when short.
+func _end_stats(stats: Dictionary, short: bool) -> Dictionary:
+	stats["creatures_defeated"] = 1840
+	stats["days"] = 24
+	stats["damage"] = {"creature/lich": 41200.0, "spell/fireball": 28800.0, "creature/vampire": 17350.0, "ballista": 9400.0,
+			"spell/magic_arrow": 5210.0, "creature/skeleton": 3900.0, "creature/black_knight": 310.0, "spell/slow": 0.3}
+	stats["excess_damage"] = {"creature/lich": 5900.0, "spell/fireball": 12600.0, "creature/vampire": 800.0,
+			"ballista": 1700.0, "creature/skeleton": 180.0}
+	stats["damage_taken"] = {
+		"creature/black_dragon": {"taken": 212.0, "hits": 6, "blocked": 3.0, "prevented": 40.0, "blocked_by": {},
+				"prevented_by": {}},
+		"creature/archer": {"taken": 96.0, "hits": 31, "blocked": 12.0, "prevented": 22.0, "blocked_by": {},
+				"prevented_by": {}},
+		"creature/imp": {"taken": 0.3, "hits": 1, "blocked": 0.0, "prevented": 0.0, "blocked_by": {}, "prevented_by": {}}}
+	stats["healed"] = {"creature/vampire": 140.0, "first_aid": 61.0, "necromancy": 0.4}
+	var history: Array[Dictionary] = []
+	for day in range(1, 25):
+		history.append({"day": day, "creatures": int(pow(day, 2.3)), "level": 1 + day / 2,
+				"hit_points": 100.0 - 3.0 * (day % 7), "gold": day * 130})
+	stats["history"] = history
+	var build: Dictionary = stats["end"] if stats.has("end") else stats["log"]["end"]
+	build["skills"] = {"necromancy": 3, "sorcery": 2, "offense": 2, "archery": 1, "armorer": 3, "logistics": 1, "luck": 2,
+			"first_aid": 1}
+	build["spells"] = {"slow": 2, "magic_arrow": 3, "fireball": 2, "bless": 1, "lightning_bolt": 2, "stone_skin": 1,
+			"haste": 2, "curse": 1, "shield": 3, "ice_bolt": 1}
+	build["artifacts"] = ["centaurs_axe", "shield_of_the_dwarven_lords", "helm_of_the_alabaster_unicorn",
+			"ring_of_vitality", "cape_of_conjuring", "boots_of_speed", "clover_of_fortune", "badge_of_courage",
+			"crest_of_valor", "glyph_of_gallantry", "speculum"]
+	build["primary_skills"] = {"attack": 7, "defense": 4, "spell_power": 12, "knowledge": 9}
+	if short:
+		stats["damage"] = {"creature/lich": 412.0, "spell/fireball": 288.0, "creature/vampire": 173.0}
+		stats["excess_damage"] = {}
+		stats["damage_taken"].erase("creature/imp")
+		build["spells"] = {"slow": 2, "magic_arrow": 3, "fireball": 2}
+		build["artifacts"] = ["centaurs_axe", "ring_of_vitality"]
+		build["skills"] = {"necromancy": 1, "sorcery": 1, "offense": 1}
+	return stats
+
+
+# New Game with two Towns' Heroes free, and each of its longer hints in the status bar.
+func _set_new_game() -> void:
+	var save := root.get_node("SaveData")
+	_do("unlock_all")
+	var heroes: Script = load("res://scripts/hero_data.gd")
+	for hero: Dictionary in heroes.all():
+		if hero["town"] in ["necropolis", "castle"]:
+			save.free_hero(hero["id"])
+	root.get_node("Settings").last_hero = "sandro"
+	var screen: Node = load("res://ui/hero_select.tscn").instantiate()
+	root.add_child(screen)
+	await _shot("screen")
+	var count := 0
+	for control: Node in screen.find_children("*", "HommButton", true, false):
+		var hint: String = control.get("hint")
+		if (control as Control).is_visible_in_tree() and hint.length() > 38:
+			control._show_hint()
+			await _frames(2)
+			_save(root.get_texture().get_image(), "hint_%02d" % count)
+			count += 1
+	await _free(screen)
+
+
+# The Town screen and each of its windows, the Marketplace also with a trade picked.
+func _set_town() -> void:
+	var save := root.get_node("SaveData")
+	var rules: Script = load("res://scripts/town_rules.gd")
+	var town: String = rules.town_ids()[0]
+	save.free_hero("sandro")
+	for building: String in ["tavern", "town_hall", "dwelling_4", "resource_silo"]:
+		rules.build(town, building)
+	var screen: Control = load("res://ui/towns.tscn").instantiate()
+	root.add_child(screen)
+	await _shot("screen")
+	screen.open_hall()
+	await _shot("town_hall")
+	screen.close_hall()
+	screen.show_building("dwelling_5")
+	await _shot("build_window")
+	for child: Node in screen._stage.get_children():
+		if child.get("ok_button") != null:
+			child.queue_free()
+	for window: String in ["fort", "market", "blacksmith", "tavern", "mage_guild"]:
+		screen.call("open_" + window)
+		await _shot(window)
+		if window == "market":
+			for spot: Node in screen._market.find_children("*", "ChoiceIcon", true, false):
+				if spot.get("hint") in ["Give Wood", "Get Gold"]:
+					spot.pressed.emit()
+			await _frames(4)
+			_save(root.get_texture().get_image(), "market_picked")
+		screen.call("close_" + window)
+		await _frames(3)
+	await _free(screen)
+
+
+# Every map place's window (or the line it says instead), each in a run of its own.
+func _set_places() -> void:
+	root.get_node("Settings").skill_place_windows = true
+	var places: Array = JSON.parse_string(FileAccess.get_file_as_string("res://data/map_objects.json"))["objects"]
+	for entry: Dictionary in places:
+		await _place(entry["id"], false)
+	for id: String in PLACES_GIVEN:
+		await _place(id, true)
+
+
+# Stands the Hero on that place; given: its guards count as beaten.
+func _place(id: String, given: bool) -> void:
+	var run := await _run()
+	_do("give_spell magic_arrow")
+	var site: Variant = run.map_objects.place(run.map_objects.find(id), run.hero.position)
+	if given:
+		site.state["beaten"] = true
+	await _frames(6)
+	await _shot(("given_" if given else "") + id)
+	await _free(run)
+
+
+# The Spell Book with ten spells in it.
+func _set_spell_book() -> void:
+	var run := await _run()
+	for spell: String in ["magic_arrow", "haste", "bless", "lightning_bolt", "fireball", "slow", "stone_skin", "ice_bolt",
+			"cure", "shield"]:
+		_do("give_spell " + spell)
+	run.open_spell_book()
+	await _frames(20)
+	await _shot("book")
+	await _free(run)
+
+
+# The Artifacts screen with a few artifacts and with many, its slot filter, a
+# card, and the Artifact Forge before and after Ultimate's Forge is unlocked.
+func _set_artifacts() -> void:
+	var save := root.get_node("SaveData")
+	var rules: Script = load("res://scripts/town_rules.gd")
+	var town: String = rules.town_ids()[0]
+	var working: Array = (JSON.parse_string(FileAccess.get_file_as_string("res://data/artifacts.json"))["artifacts"] as Array) \
+			.filter(func(entry: Dictionary) -> bool:
+				return entry.get("status", "working") == "working" and not entry.has("parts"))
+	for entry: Dictionary in working.slice(0, 6):
+		save.add_artifact(town, entry["id"])
+	var screen := await _artifacts_screen(town)
+	for entry: Dictionary in working.slice(0, 3):
+		screen.put_on(entry["id"])
+	await _shot("few")
+	await _free(screen)
+
+	for i in working.size():
+		save.add_artifact(town, working[i]["id"])
+		if i % 5 == 0:
+			save.add_artifact(town, working[i]["id"])
+	screen = await _artifacts_screen(town)
+	for entry: Dictionary in working:
+		screen.put_on(entry["id"])
+	await _shot("many")
+	screen.turn_page(1)
+	await _shot("many_page_2")
+	screen.turn_page(-1)
+	screen.next_filter()
+	await _shot("filter")
+	screen.next_filter()
+	for spot: Control in screen.find_children("*", "ChoiceIcon", true, false):
+		if spot.is_visible_in_tree() and spot.has_meta(&"info_content"):
+			await _card(screen, spot, "card")
+			break
+	var forge: Control = screen.open_forge()
+	if forge != null:
+		await _shot("forge_early")
+		screen.close_forge()
+	await _free(screen)
+
+	for id: String in rules.town_ids():
+		save.add_building(id, rules.GRAIL, {})
+	forge = load("res://ui/forge_window.gd").new()
+	forge.town_id = town
+	root.add_child(forge)
+	await _shot("forge")
+	var same_slot: Array = working.filter(func(entry: Dictionary) -> bool: return entry["slot"] == "misc")
+	forge.add_part(same_slot[0]["id"])
+	forge.add_part(same_slot[1]["id"])
+	await _shot("forge_twin")
+	forge.set_kind("quarter")
+	for entry: Dictionary in same_slot.slice(0, 4):
+		forge.add_part(entry["id"])
+	await _shot("forge_quarter")
+	forge.show_recipes(false)
+	await _shot("forge_folded")
+	await _free(forge)
+
+
+# The Artifacts screen of that Town, as New Game opens it.
+func _artifacts_screen(town: String) -> Control:
+	var screen: Control = load("res://ui/artifacts_screen.gd").new()
+	screen.town_id = town
+	root.add_child(screen)
+	await _frames(4)
+	return screen
+
+
+# Every secondary skill's card, its levels side by side in one picture.
+func _set_skills() -> void:
+	await _level_cards("skills", func(id: String, level: int) -> Control:
+		return load("res://ui/info_cards.gd").skill(id, level))
+
+
+# Every working spell's card, its levels side by side in one picture.
+func _set_spells() -> void:
+	await _level_cards("spells", func(id: String, level: int) -> Control:
+		return load("res://ui/info_cards.gd").spell(id, level))
+
+
+# One picture for each entry of that data file that is in the game: its card at each level, in a row.
+func _level_cards(file: String, card: Callable) -> void:
+	var backdrop := ColorRect.new()
+	backdrop.color = Color(0.09, 0.09, 0.09)
+	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.add_child(backdrop)
+	var holder := CenterContainer.new()
+	holder.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.add_child(holder)
+	var entries: Array = JSON.parse_string(FileAccess.get_file_as_string("res://data/%s.json" % file))[file]
+	for entry: Dictionary in entries:
+		if entry.get("status", "enabled") != "enabled":
+			continue
+		var levels: Array[Image] = []
+		for level in int(entry.get("max_level", 3)):
+			var window: Control = card.call(entry["id"], level + 1)
+			if window == null:
+				continue
+			holder.add_child(window)
+			await _frames(4)
+			levels.append(root.get_texture().get_image().get_region(Rect2i(window.get_global_rect()).intersection(VIEW)))
+			holder.remove_child(window)
+			window.queue_free()
+		var row := Image.create_empty(levels.reduce(func(sum: int, image: Image) -> int: return sum + image.get_width() + 6, 6),
+				levels.reduce(func(most: int, image: Image) -> int: return maxi(most, image.get_height()), 0) + 12,
+				false, Image.FORMAT_RGBA8)
+		row.fill(backdrop.color)
+		var x := 6
+		for image: Image in levels:
+			image.convert(Image.FORMAT_RGBA8)
+			row.blit_rect(image, Rect2i(Vector2i.ZERO, image.get_size()), Vector2i(x, 6))
+			x += image.get_width() + 6
+		_save(row, entry["id"])
+	backdrop.queue_free()
+	holder.queue_free()
+	await _frames(2)
+
+
+# A run of that Hero with nothing spawning, seeded as the command line asks.
+func _run(hero := "sandro") -> Node:
+	root.get_node("Rng").start_run()
+	var run: Node = load("res://scenes/run.tscn").instantiate()
+	root.add_child(run)
+	run.start(hero)
+	run.set_spawning(false)
+	run.hero.invulnerable = _set != "hud" and _set != "hero"
+	await _frames(SETTLE_FRAMES)
+	return run
+
+
+# Runs a debug command.
+func _do(command: String) -> void:
+	_console.execute(command)
+
+
+# The whole view once it has settled.
+func _shot(name: String) -> void:
+	await _frames(SETTLE_FRAMES)
+	_save(root.get_texture().get_image(), name)
+
+
+# Saves a picture under this set's name.
+func _save(image: Image, name: String) -> void:
+	image.save_png(_out.path_join("%s_%s.png" % [_set, name]))
+
+
+# A control's right-click card, cut to the card.
+func _card(under: Node, control: Control, name: String) -> void:
+	var popup: Node = load("res://ui/components/info_popup.gd").open_under(under, control.get_global_rect().get_center())
+	if popup == null:
+		print("ui_shots: no card for ", name)
+		return
+	await _frames(6)
+	var content: Control = popup.get_child(0).get_child(0)
+	_save(root.get_texture().get_image().get_region(Rect2i(content.get_global_rect().grow(6)).intersection(VIEW)), name)
+	popup.close()
+	await _frames(3)
+
+
+# The mouse over a control long enough for its hover box, by an input event of
+# the script's own; the picture is the part of the view round it.
+func _hover(control: Control, name: String) -> void:
+	var at := control.get_global_rect().get_center()
+	for step in 3:
+		_move_mouse(at + Vector2(step, 0))
+		await _frames(2)
+	await create_timer(1.5, true, false, true).timeout
+	await _frames(2)
+	var near := Rect2i(Rect2(at - Vector2(420, 60), Vector2(520, 130))).intersection(VIEW)
+	_save(root.get_texture().get_image().get_region(near), name)
+	_move_mouse(Vector2(300, 300))
+	await _frames(2)
+
+
+# Tells the game the mouse is there, without moving the real one.
+func _move_mouse(at: Vector2) -> void:
+	var motion := InputEventMouseMotion.new()
+	motion.position = at
+	motion.global_position = at
+	motion.relative = Vector2(1, 0)
+	root.push_input(motion, true)

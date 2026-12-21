@@ -278,3 +278,5 @@ Names only. Parameters, types and behaviour are in the code: grep the script bef
 - Hero screen polish (2026-12-20): window_layouts.json `hero_screen` place `hit_points_spare`
 - End screen polish (2026-12-20): the end screen's `amount_text`, `share_text`
 - Town screens polish (2026-12-20): `StatusBar.nearest` (a hint shows in the bar nearest its button); `UIKit.keep_balanced`
+- Skill and spell cards (2026-12-21): `InfoCards.balanced_marked`; `width` of `InfoCards.skill`, `spell` and `offer`; `SIDE_CARD_WIDTH` in `ui/level_up_screen.gd`; `tools/ui_shots.gd` sets `skills` and `spells`
+- Artifacts screen polish (2026-12-21): `tools/ui_shots.gd` set `artifacts`

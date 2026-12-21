@@ -419,7 +419,10 @@ func _build_collection() -> void:
 	if all.is_empty():
 		_label(PAGE_LINE, UIText.t("Artifacts found in runs are kept here"))
 		return
-	_label(PAGE_LINE, UIText.t("Page %d of %d   %d found, %d worn") % [_page + 1, pages, found, ids.size()])
+	# With a slot shown, both counts are that slot's.
+	var worn_shown: int = ids.size() if slot_filter == FILTER_ALL else ids.filter(func(id: String) -> bool:
+		return ArtifactManager.find(id).get("slot", "") == slot_filter).size()
+	_label(PAGE_LINE, UIText.t("Page %d of %d   %d found, %d worn") % [_page + 1, pages, found, worn_shown])
 	var back := _text_button("<", PAGE_BACK, UIText.t("Previous page"), _dynamic)
 	back.set_enabled(_page > 0)
 	back.pressed.connect(turn_page.bind(-1))

@@ -64,6 +64,9 @@ const ULTIMATE_FRAME := 3.0
 ## between a card and the view's edge (feel.json level_up.side_cards).
 const SIDE_GAP := 8.0
 const SIDE_MARGIN := 4.0
+## How wide the text of a card beside the window is: narrower than a right-click
+## card's (UIKit info_width), so a card fits between the window and the view's edge.
+const SIDE_CARD_WIDTH := 280
 ## The tint of the card of the choice not selected.
 const SIDE_UNSELECTED := Color(0.72, 0.72, 0.72)
 
@@ -372,7 +375,8 @@ func _build_side_cards() -> void:
 		child.queue_free()
 	side_cards.clear()
 	for i in _offers.size():
-		var card: Control = InfoCards.offer(_offers[i], _hero) if _offers.size() == 2 or i == _selected else null
+		var card: Control = InfoCards.offer(_offers[i], _hero, SIDE_CARD_WIDTH) \
+				if _offers.size() == 2 or i == _selected else null
 		side_cards.append(card)
 		if card == null:
 			continue

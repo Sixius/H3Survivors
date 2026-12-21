@@ -31,7 +31,7 @@ const EFFECT_NAMES := {
 	"join_chance": "With Diplomacy: chance to join", "ally_speed": "Your creatures' Speed",
 	"max_hp": "Hit Points", "hp_regen": "Healing each second", "spell_duration_mult": "Spell duration",
 	"dragon_bonus": "Your Dragons' Attack and Defense", "ally_range_mult": "Shooting creatures: range",
-	"scenery_cut": "Forests, mountains and other scenery: slow you less by",
+	"scenery_cut": "Forests, mountains and other scenery",
 }
 ## Shown as percentages.
 const PERCENT_STATS: Array[String] = ["raise_percent", "resist_chance", "scroll_chance", "join_chance", "scenery_cut"]
@@ -60,18 +60,15 @@ static func card(title: String, icon: Texture2D, lines: Array, flavor := "", wid
 		if line is String:
 			line = UIText.t(line)
 		if line is not String and not words.is_empty():
-			window.add_content(_text("\n".join(words), width))
+			# One label for the lines of a card, so they stand as close whether or not one has keywords.
+			var joined := "\n".join(words)
+			window.add_content(keyword_label(joined, width) if KEYWORD_OPEN in joined else _text(joined, width))
 			words.clear()
 		if line is not Array and not rows.is_empty():
 			window.add_content(table(rows))
 			rows.clear()
 		if line is Array:
 			rows.append(line)
-		elif line is String and KEYWORD_OPEN in line:
-			if not words.is_empty():
-				window.add_content(_text("\n".join(words), width))
-				words.clear()
-			window.add_content(keyword_label(line, width))
 		elif line is String and not line.is_empty():
 			words.append(line)
 	if not flavor.is_empty():
@@ -113,7 +110,7 @@ static func keyword_label(text: String, width := 0, variation := &"") -> RichTex
 	label.add_theme_font_size_override("normal_font_size", font_size)
 	label.add_theme_color_override("default_color", theme.get_color("font_color", "Label"))
 	label.add_theme_constant_override("line_separation", 0)
-	text = UIText.t(text)
+	text = balanced_marked(UIText.t(text), label.custom_minimum_size.x, variation)
 	label.text = "[center]%s[/center]" % text.replace("[", "[lb]").replace(
 			KEYWORD_OPEN, "[color=#%s]" % gold_color().to_html(false)).replace(KEYWORD_CLOSE, "[/color]")
 	return label
@@ -203,6 +200,25 @@ static func table(rows: Array) -> GridContainer:
 	return grid
 
 
+## A text with {keywords} broken into even lines for that width, as
+## UIKit.balanced() breaks a plain one: the braces take no room.
+static func balanced_marked(text: String, width: float, variation := &"") -> String:
+	var even := UIKit.balanced(plain(text), width, variation)
+	var result := ""
+	var at := 0
+	for i in text.length():
+		var letter := text[i]
+		if letter == KEYWORD_OPEN or letter == KEYWORD_CLOSE:
+			result += letter
+			continue
+		# The even text differs only in the spaces that became line breaks.
+		if at >= even.length() or (even[at] != letter and not (even[at] == "\n" and letter == " ")):
+			return text
+		result += even[at]
+		at += 1
+	return result
+
+
 # A centred label that wraps at the card's width.
 static func _text(content: String, width := 0) -> Label:
 	var text := Label.new()
@@ -216,8 +232,8 @@ static func _text(content: String, width := 0) -> Label:
 
 
 ## A spell at a level: what it does at that level, no flavor. With a Hero who
-## knows it at that level, the cost and damage are the Hero's own.
-static func spell(id: String, level: int, hero: Hero = null) -> HommWindow:
+## knows it at that level, the cost and damage are the Hero's own. width as card()'s.
+static func spell(id: String, level: int, hero: Hero = null, width := 0) -> HommWindow:
 	var data := SpellData.find(id)
 	if data.is_empty():
 		return null
@@ -237,7 +253,7 @@ static func spell(id: String, level: int, hero: Hero = null) -> HommWindow:
 			lines.append("Damage: %d" % roundi(known.stat("damage")))
 	else:
 		lines.append(UIText.t("Spell Points: %d") % roundi(data["mana_cost"] * SpellManager.cost_mult()))
-	return card(data["name"], AssetDB.get_texture("spell/" + id), lines, "", 0, LevelUpPool.school_mark(id, hero))
+	return card(data["name"], AssetDB.get_texture("spell/" + id), lines, "", width, LevelUpPool.school_mark(id, hero))
 
 
 ## Sets a small picture in the bottom right corner of a larger one that shows
@@ -403,8 +419,8 @@ static func spell_status(data: Dictionary) -> String:
 	return ""
 
 
-## A secondary skill at a level: what it does there.
-static func skill(id: String, level: int) -> HommWindow:
+## A secondary skill at a level: what it does there. width as card()'s.
+static func skill(id: String, level: int, width := 0) -> HommWindow:
 	var data := SkillManager.find(id)
 	if data.is_empty():
 		return null
@@ -416,17 +432,17 @@ static func skill(id: String, level: int) -> HommWindow:
 	return card("%s %s" % [LevelUpPool.LEVEL_NAMES[level - 1], data["name"]],
 			AssetDB.get_texture("skill/" + id + LevelUpPool.SKILL_ICON_SUFFIXES[level - 1]),
 			[text,
-			"" if data["status"] == "enabled" else UIText.t("Not in the game yet: it does nothing for now.")])
+			"" if data["status"] == "enabled" else UIText.t("Not in the game yet: it does nothing for now.")], "", width)
 
 
-## A level-up choice.
-static func offer(entry: Dictionary, hero: Hero) -> HommWindow:
+## A level-up choice. width as card()'s.
+static func offer(entry: Dictionary, hero: Hero, width := 0) -> HommWindow:
 	match entry["kind"]:
 		"spell":
-			return spell(entry["id"], entry["to"], hero)
+			return spell(entry["id"], entry["to"], hero, width)
 		"skill":
-			return skill(entry["id"], entry["to"])
-	return card(entry["name"], AssetDB.get_texture(entry["icon"]), [entry["description"]])
+			return skill(entry["id"], entry["to"], width)
+	return card(entry["name"], AssetDB.get_texture(entry["icon"]), [entry["description"]], "", width)
 
 
 ## An artifact's card: what it does, a line each.
@@ -651,6 +667,10 @@ static func _effect_line(effect: Dictionary) -> String:
 	if not school.is_empty():
 		label = label.replace("Spells", "%s spells" % school.capitalize())
 	var value := float(effect["value"])
+	# As Pathfinding says it; with nothing left of the slowing, said plainly.
+	if effect["stat"] == "scenery_cut":
+		var cut := roundi(value * 100.0)
+		return UIText.t("%s: don't slow you") % label if cut >= 100 else UIText.t("%s: slow you %d%% less") % [label, cut]
 	if effect["kind"] == "percent" or effect["stat"] in PERCENT_STATS:
 		return "%s: %+d%%" % [label, roundi(value * 100.0)]
 	if is_equal_approx(value, roundf(value)):

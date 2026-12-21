@@ -56,6 +56,19 @@ godot --path . -- --stress=500                             # 500 creatures at on
 
 Options after `--`: `--difficulty=<id>`, `--seed=<n>`, `--hero=<id>` (the first Hero in `heroes.json` unless given), `--god` (the Hero can't die), `--seconds=<n>` (stress test length) and `--slot=<name>` (a save folder of its own, for several bots at once; `autoplay-seeds.ps1` uses it). Stretches below 60 FPS are flagged. The bot's settings are under `autoplay` in `data/balance.json`. `--tune=<key:n,...>` changes those numbers for one run (e.g. `--tune=goal_weight:1.2,sight:400`), to try a setting on several seeds before writing it down. `--hitches=<ms>` prints, in a window, each frame slower than that, with the Day, the script time and the render pipelines prepared (to tell a slow frame of the game's from one Windows or another program caused).
 
+## UI tools
+
+For a before and after of a change to a screen, window or text:
+
+```sh
+tools\ui-shots.ps1 before -Checkout <another checkout>   # pictures of the screens in set states, of the unchanged game
+tools\ui-shots.ps1 after                                 # the same of this checkout
+python tools/compare_shots.py before after               # one sheet per changed picture, before left and after right (needs Pillow)
+tools\text-check.ps1                                     # texts that are cut, overflow or wrap badly, in every window and card
+```
+
+`-Sets` takes some of `hud level_up hero end new_game town places spell_book skills spells artifacts`. The pictures go to `%TEMP%\h3-ui-shots`, outside the project. `tools/window_shots.gd` with `tools/compare_window_shots.py` lists the labels that moved between two versions.
+
 ## Debug commands
 
 Open the console during a run (the `debug_console` key) and type `help` for every command; features register their own (`DebugConsole.register_command()`).
