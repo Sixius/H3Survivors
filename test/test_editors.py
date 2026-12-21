@@ -165,6 +165,57 @@ class WindowTexts(unittest.TestCase):
                 ask({"entry": {"id": "fireball"}})
             self.assertEqual(len(drawn), 3, "so is one whose data or code changed")
 
+    def test_a_film_is_kept_through_changes_it_cannot_show(self):
+        entry = {"id": "fireball", "behavior": "burst"}
+        real_stamp, real_plain = kept_pictures._code_stamp, kept_pictures.plain
+
+        def source(what="effect", code="", data=None, entry=entry):
+            """The fingerprint with a changed file of code, or a changed part of a data file."""
+            def changed(path):
+                return "changed" if code and path.as_posix().endswith(code) else real_stamp(path)
+
+            def plain(path):
+                return {**real_plain(path), data[1]: "changed"} if data and path.name == data[0] else real_plain(path)
+            with unittest.mock.patch.object(kept_pictures, "_code_stamp", changed), \
+                    unittest.mock.patch.object(kept_pictures, "plain", plain):
+                return previews._source(what, "spell", {"entry": entry})
+
+        film, card = source(), source("cards")
+        for code in ("ui/market_window.gd", "scripts/siege/siege_castle.gd", "scripts/update_check.gd", "behaviors/chain.gd"):
+            self.assertEqual(source(code=code), film, code)
+        for code in ("scripts/creature.gd", "scripts/hero.gd", "ui/ui_kit.gd", "behaviors/burst.gd", "spell_effect.tscn", previews.SCRIPT):
+            self.assertNotEqual(source(code=code), film, code)
+        self.assertEqual(source(data=("balance.json", "targets")), film)
+        ours = {"id": "bless", "behavior": "effect", "effect": {"base": {"target": "allies"}}}
+        for change in ({"code": "allies/ally.gd"}, {"data": ("balance.json", "allies")}):
+            self.assertEqual(source(**change), film, "Fireball's film has none of the Hero's creatures")
+            self.assertNotEqual(source(**change, entry=ours), source(entry=ours), "Bless's has")
+        self.assertNotEqual(source(data=("balance.json", "spell_damage")), film)
+        self.assertNotEqual(source("cards", code="ui/info_cards.gd"), card, "a card shows the windows' code")
+
+    def test_what_a_film_leaves_out_is_there(self):
+        names = [path.relative_to(page_server.REPO).as_posix() for folder in kept_pictures.CODE
+                 for path in (page_server.REPO / folder).rglob("*") if path.suffix in kept_pictures.CODE_TYPES]
+        for part in previews.NOT_FILMED + previews.FILMED + previews.ALLIES:
+            self.assertTrue(any(name.startswith(part) for name in names), part)
+        for file, parts in previews.NOT_FILMED_DATA.items():
+            self.assertEqual(set(parts) - set(page_server.read(page_server.REPO / "data" / file)), set(), file)
+        art = {"jobs": [{"type": "image", "id": "ui/x"}, {"type": "frames", "items": [{"id": "spell/a"}, {"id": "ui/b"}]},
+                        {"type": "frames", "items": [{"id": "ui/c"}]}, {"type": "animations", "id_prefix": "creature/"}]}
+        self.assertEqual(previews.filmed_art(art), [{"type": "frames", "items": [{"id": "spell/a"}]}, art["jobs"][3]])
+
+    def test_comments_and_dates_change_no_picture(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "a.gd"
+            path.write_text("# One.\nvar a := 1\n", encoding="utf-8")
+            first = kept_pictures._code_stamp(path)
+            path.write_text("# Another comment.\n\nvar a := 1\n", encoding="utf-8")
+            os.utime(path, (1, 1))
+            self.assertEqual(kept_pictures._code_stamp(path), first)
+            path.write_text("# One.\nvar a := 2\n", encoding="utf-8")
+            os.utime(path, (2, 2))
+            self.assertNotEqual(kept_pictures._code_stamp(path), first)
+
     def test_a_creatures_range_is_drawn_once_and_only_by_its_address(self):
         drawn = []
 
@@ -381,7 +432,8 @@ class Server(unittest.TestCase):
             return servers[-1]
 
         page_server.ThreadingHTTPServer = made
-        tool = page_server.Tool("odd", "Odd", lambda: "", broken, lambda body: [], lambda path: (b"picture", "image/png"))
+        tool = page_server.Tool("odd", "Odd", lambda: "", broken, lambda body: [], lambda path: (b"picture", "image/png"),
+                                posts={"flags": lambda body: ["no"]})
         try:
             with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
                 thread = threading.Thread(target=page_server.serve, args=([tool], 0, False), daemon=True)
@@ -403,6 +455,8 @@ class Server(unittest.TestCase):
                 self.assertIn(b"the file is gone", body)
                 self.assertEqual(ask("POST", "/odd/save", {})[0], 403)
                 self.assertEqual(ask("POST", "/odd/save", {"X-Tool": "odd"})[:2], (200, b'{"errors": []}'))
+                self.assertEqual(ask("POST", "/odd/flags", {"X-Tool": "odd"})[:2], (200, b'{"errors": ["no"]}'))
+                self.assertEqual(ask("POST", "/odd/flags", {})[0], 403)
                 line.close()
                 servers[0].shutdown()
                 thread.join(10)
@@ -532,6 +586,54 @@ class AssetBrowser(unittest.TestCase):
                 stamp = {path.name: page_server.file_stamp(path) for path in copies.values()}
                 self.assertTrue(switches.save({"on": {"spells/earthquake": True}, "stamp": stamp}), "not built: no switch")
 
+    def test_rework_tags_round_trip(self):
+        import rework_tags as tags
+        with tempfile.TemporaryDirectory() as folder, \
+                unittest.mock.patch.object(tags, "TAGS_FILE", Path(folder) / "REWORK-TAGS.md"):
+            self.assertEqual(tags.read_tags(), {})
+            changes = {"spells/fireball": [[], ["rebalance", "rework"]], "specialties/sandro": [[], ["rework"]]}
+            self.assertEqual(tags.problems(changes), [])
+            tags.write(changes, {"spells/fireball": "Fireball", "specialties/sandro": "Sandro: Sorcery, +5% a level"})
+            self.assertEqual(tags.read_tags(), {"spells/fireball": ["rework", "rebalance"], "specialties/sandro": ["rework"]})
+            self.assertIn("- Fireball [fireball]: rework, rebalance", tags.TAGS_FILE.read_text(encoding="utf-8"))
+            self.assertTrue(tags.problems({"spells/fireball": [[], ["rework"]]}), "changed since the page loaded")
+            self.assertTrue(tags.problems({"spells/fireball": [["rework", "rebalance"], ["other"]]}), "no such tag")
+            tags.write({"spells/fireball": [["rework", "rebalance"], []]}, {})
+            self.assertEqual(tags.read_tags(), {"specialties/sandro": ["rework"]})
+
+    def test_rework_tags_of_the_ultimate_only(self):
+        import rework_tags as tags
+        with tempfile.TemporaryDirectory() as folder, \
+                unittest.mock.patch.object(tags, "TAGS_FILE", Path(folder) / "REWORK-TAGS.md"):
+            new = ["rework_ultimate", "rebalance"]
+            self.assertEqual(tags.problems({"spells/fireball": [[], new]}), [])
+            tags.write({"spells/fireball": [[], new]}, {"spells/fireball": "Fireball"})
+            self.assertIn("- Fireball [fireball]: rework (Ultimate only), rebalance\n", tags.TAGS_FILE.read_text(encoding="utf-8"))
+            self.assertEqual(tags.read_tags(), {"spells/fireball": new})
+            self.assertTrue(tags.problems({"spells/fireball": [new, ["rework", "rework_ultimate"]]}), "both at once")
+            self.assertTrue(tags.problems({"specialties/sandro": [[], ["rework_ultimate"]]}), "no Ultimate level")
+
+    def test_rework_tags_set_at_once_are_all_kept(self):
+        from concurrent.futures import ThreadPoolExecutor
+        import assets_page
+        import rework_tags as tags
+        keys = ["spells/fireball", "spells/slow", "skills/offense", "specialties/sandro", "ally_abilities/breath", "enemy_abilities/breath"]
+        with tempfile.TemporaryDirectory() as folder, \
+                unittest.mock.patch.object(tags, "TAGS_FILE", Path(folder) / "REWORK-TAGS.md"), ThreadPoolExecutor(6) as pool:
+            answers = list(pool.map(lambda key: assets_page.save({"on": {}, "stamp": {}, "tags": {key: [[], ["rework"]]}}), keys))
+            self.assertEqual(answers, [[]] * len(keys))
+            self.assertEqual(sorted(tags.read_tags()), sorted(keys))
+
+    def test_rework_tags_list_every_entry_once(self):
+        import content_switches
+        import rework_tags as tags
+        groups = tags.state(content_switches.state())["groups"]
+        self.assertEqual([g["id"] for g in groups], list(tags.GROUPS))
+        keys = [item["key"] for group in groups for item in group["items"]]
+        self.assertEqual(len(keys), len(set(keys)))
+        for key in ("spells/fireball", "skills/offense", "specialties/sandro", "ally_abilities/breath", "enemy_abilities/breath"):
+            self.assertIn(key, keys)
+
     def test_music_length_from_its_bit_rate(self):
         import assets_page
         frame = bytes([255, 0xFB, 0x90, 0x00])  # MPEG-1 Layer III, 128 kbit/s
@@ -551,6 +653,170 @@ class AssetBrowser(unittest.TestCase):
         self.assertTrue(assets_page._left_out("Mp3/WASTELAND.mp3"))
         self.assertFalse(assets_page._left_out("Data/Heroes3.snd"))
         self.assertFalse(assets_page._left_out("Mp3/CstleTown.mp3"))
+
+
+class AssetNames(unittest.TestCase):
+    """What the Assets tab finds an install file by."""
+
+    def test_map_pictures_are_called_as_homm3_calls_them(self):
+        import assets_page
+        tables = {"objects.txt": "3\r\nAVA.def 1 0 1 0 5 1 4 0\r\nAVW.def 1 0 1 0 2 0 4 0\r\nAVN.def 1 0 1 0 1 0 4 0",
+                  "objnames.txt": "Nothing\t\r\n\t\r\nAltar of Sacrifice\t\r\n\r\n\r\nArtifact\t", "artraits.txt": "\tHero Slots\r\nName\tCost\r\nSpell Book\t0\r\nSpell Scroll\t2500"}
+
+        def read(_archives: str, name: str) -> bytes:
+            if name not in tables:
+                raise KeyError(name)
+            return tables[name].encode("cp1252")
+
+        self.assertEqual(assets_page._object_names(unittest.mock.Mock(read=read)),
+                         {"ava.def": "Spell Scroll (Artifact)", "avw.def": "Altar of Sacrifice"}, "class 1 has no name")
+
+    @unittest.skipUnless(shutil.which("node"), "needs node")
+    def test_search_words(self):
+        import subprocess
+        items = [{"id": "ui/boat", "text": "ui/boat avxboat.def", "kind": "picture", "status": "unused", "folder": "ui", "from": ["avxboat.def"], "w": 64, "h": 32},
+                 {"id": "ab01_.def", "text": "ab01_.def boat", "kind": "animation", "status": "not imported", "folder": "Data/H3sprite.lod", "from": [], "w": 96, "h": 64, "frames": 45},
+                 {"id": "sfx/guide", "text": "sfx/guide", "kind": "sound", "status": "played", "folder": "sfx", "from": [], "seconds": 3.5}]
+        asked = {"": [0, 1, 2], "boat": [0, 1], "boat -ui": [1], "-boat": [2], "kind:sound": [2], "-kind:sound": [0, 1], "kind:": [0, 1, 2], "w>": [0, 1, 2],
+                 "status:unused": [0], "status:not": [1], "status:seen": [2], "in:ui": [0], "in:h3sprite": [1], "from:avxboat": [0], "from:ab01": [1],
+                 "w>64": [1], "w>=64 h<=32": [0], "frames>1": [1], "-frames>1": [0, 2], "seconds=3.5": [2], "BOAT W<90": [0], "foo:bar": [], "-": [0, 1, 2]}
+        script = "const {searchTests} = require(process.argv[1]); const [items, asked] = JSON.parse(require('fs').readFileSync(0, 'utf8'));" \
+            "console.log(JSON.stringify(asked.map(a => items.flatMap((item, n) => searchTests(a).every(t => t(item)) ? [n] : []))))"
+        answer = subprocess.run(["node", "-e", script, str(REPO / "tools" / "editor_common" / "asset_search.js")], input=json.dumps([items, list(asked)]),
+                                capture_output=True, text=True, timeout=30)
+        self.assertEqual(dict(zip(asked, json.loads(answer.stdout or answer.stderr))), asked)
+
+
+class AssetFlags(unittest.TestCase):
+    """The stars of the Assets and Sounds tabs (tools/asset_flags.py)."""
+
+    ITEMS = [{"id": "ab01_.def", "top": "Data/H3sprite.lod", "folder": "Data/H3sprite.lod", "status": "not imported", "kind": "animation",
+              "from": [], "def_type": "map object", "w": 96, "h": 64, "frames": 45, "bytes": 9, "same_as": [{"id": "hero/boat", "status": "used"}]},
+             {"id": "sfx/chest", "top": "sfx", "folder": "sfx", "status": "unused", "kind": "sound", "from": ["chest.wav"]}]
+
+    def setUp(self):
+        import asset_flags
+        self.flags = asset_flags
+        folder = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, folder, True)
+        fake = unittest.mock.patch.object(asset_flags, "FLAGS_FILE", folder / "user_data" / "asset_flags.json")
+        fake.start()
+        self.addCleanup(fake.stop)
+
+    def test_flags_round_trip_with_what_an_import_needs(self):
+        key = "Data/H3sprite.lod/ab01_.def"
+        self.assertIsNone(self.flags.read_flags(), "no file yet: the page brings the browser's old stars")
+        self.assertIsNone(self.flags.refresh(self.ITEMS))
+        self.assertEqual(self.flags.change({"set": {key: {"list": "import", "note": "a boat – blue"}}}, self.ITEMS), [])
+        self.assertEqual(self.flags.read_flags(), {key: {
+            "list": "import", "note": "a boat – blue", "id": "ab01_.def", "kind": "animation", "status": "not imported",
+            "def_type": "map object", "w": 96, "h": 64, "frames": 45, "source": "Data/H3sprite.lod", "same_as": ["hero/boat"]}})
+        self.assertEqual(self.flags.change({"set": {key: None}}, self.ITEMS), [])
+        self.assertEqual(self.flags.read_flags(), {}, "a file with no flags is not an old browser's")
+
+    def test_a_star_set_before_the_list_is_ready_gets_its_facts_later(self):
+        for key in ("sfx/chest", "Data/Heroes3.snd/chest.wav"):
+            self.assertEqual(self.flags.change({"set": {key: {"list": "look", "note": ""}}}, []), [])
+        self.assertEqual(self.flags.read_flags()["sfx/chest"], {"list": "look", "note": "", "id": "sfx/chest"})
+        now = self.flags.refresh(self.ITEMS)
+        self.assertEqual(now["sfx/chest"]["from"], ["chest.wav"])
+        self.assertEqual(now["Data/Heroes3.snd/chest.wav"]["same_as"], ["sfx/chest"], "imported already")
+        self.assertEqual(self.flags.read_flags(), now)
+
+    def test_mistakes_are_refused(self):
+        for wrong in ({}, {"set": {"a": {"list": "eat", "note": ""}}}, {"set": {"a": {"list": "look"}}},
+                      {"set": {"a": {"list": "look", "note": "x" * 2001}}}):
+            self.assertTrue(self.flags.change(wrong, self.ITEMS), wrong)
+        self.assertIsNone(self.flags.read_flags())
+        self.flags.FLAGS_FILE.parent.mkdir()
+        self.flags.FLAGS_FILE.write_text("{mistyped", encoding="utf-8")
+        self.assertTrue(self.flags.change({"set": {"sfx/chest": None}}, self.ITEMS))
+        self.assertEqual(self.flags.FLAGS_FILE.read_text(encoding="utf-8"), "{mistyped", "never written over")
+
+
+class AssetCatalogKept(unittest.TestCase):
+    """The Assets tab's list kept on disk: the same as a fresh one, made again when what it
+    was read from changes. A made-up install and import, no game files."""
+
+    def setUp(self):
+        import assets_page
+        self.page = assets_page
+        folder = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, folder, True)
+        self.install, self.art = folder / "install", folder / "art"
+        wav = b"RIFF" + bytes(24) + (44100).to_bytes(4, "little") + bytes(12) + bytes(44100)
+        for name in ("Mp3/a.wav", "Mp3/b.wav", "Mp3/CoveTown.mp3", "ONLINE/c.wav", "Data/HotA.lod"):
+            (self.install / name).parent.mkdir(parents=True, exist_ok=True)
+            (self.install / name).write_bytes(wav)
+        (self.art / "sfx").mkdir(parents=True)
+        (self.art / "sfx" / "bell.wav").write_bytes(wav)
+        (self.art / "import_report.json").write_text("{}", encoding="utf-8")
+        game = unittest.mock.Mock(folder=self.install, music_dir="Mp3", archives={})
+        game.read.side_effect = KeyError("no archive")
+        asset_map = {"version": 1, "music_dir": "Mp3", "archives": {}, "jobs": []}
+        self.fakes = [unittest.mock.patch.object(assets_page, name, value) for name, value in {
+            "ART": self.art, "CACHE": self.art / ".s.json", "IMPORTED": self.art / ".i.json",
+            "INSTALL": self.art / ".n.json", "CATALOG": folder / "c.json", "LOG": folder / "log.json",
+            "_game": lambda: game, "data_ids": lambda: ["sfx/bell"], "_catalog": None, "_catalog_keys": {}}.items()]
+        self.fakes.append(unittest.mock.patch.object(assets_page.importer, "load_map", lambda: asset_map))
+        for fake in self.fakes:
+            fake.start()
+            self.addCleanup(fake.stop)
+
+    def again(self):
+        """The catalog as a hub started now would make it."""
+        self.page._catalog, self.page._catalog_keys = None, {}
+        self.page._sources.clear()
+        return self.page.catalog()
+
+    def names(self, catalog):
+        return [item["id"] for item in catalog["items"]]
+
+    def test_a_kept_list_is_the_fresh_one(self):
+        fresh = json.loads(json.dumps(self.page.catalog()))
+        self.assertEqual(self.names(fresh), ["sfx/bell", "a.wav", "b.wav", "c.wav"])
+        places = [str(source.path) for source in self.page._sources]
+        sound = next(item for item in fresh["items"] if item["id"] == "c.wav")
+        with unittest.mock.patch.object(self.page, "usage", side_effect=AssertionError("read again")):
+            self.assertEqual(self.again(), fresh)
+        self.assertEqual([place["path"] for place in self.page._places], places, "raw/<n>/ counts them in this order")
+        self.assertEqual(self.page._source(sound["src"]).path.name, "ONLINE", "opened when asked for")
+        self.assertEqual(self.page.changed(), [])
+        # Only the parts under it kept: the same list still.
+        self.page.CATALOG.unlink()
+        with unittest.mock.patch.object(self.page, "_find_sources", side_effect=AssertionError("read again")):
+            self.assertEqual(json.loads(json.dumps(self.again())), fresh)
+
+    def test_what_changed_is_read_again(self):
+        self.page.catalog()
+        (self.install / "ONLINE" / "d.wav").write_bytes(b"RIFF")
+        self.assertEqual(self.page.changed(), ["install"])
+        self.assertIn("d.wav", self.names(self.page.catalog(rescan=True)))
+        shutil.copy(self.art / "sfx" / "bell.wav", self.art / "sfx" / "horn.wav")
+        (self.art / "import_report.json").write_text('{"files": []}', encoding="utf-8")
+        self.assertEqual(self.page.changed(), ["imported"])
+        self.assertIn("sfx/horn", self.names(self.page.catalog(rescan=True)))
+        self.assertEqual(self.page.changed(), [])
+
+    def test_horn_of_the_abyss_stays_out_of_a_kept_list(self):
+        self.page.catalog()
+        kept = self.again()
+        self.assertFalse([name for name in self.names(kept) if "cove" in name.lower()])
+        self.assertFalse([place for place in self.page._places if "hota" in place["path"].lower()])
+        (self.install / "Data" / "HotA.lod").write_bytes(b"another")
+        self.assertEqual(self.page.changed(), [], "not looked at, so not a change")
+
+    def test_a_full_rescan_reads_all_of_it(self):
+        self.page.catalog()
+        with unittest.mock.patch.object(self.page, "_find_sources", wraps=self.page._find_sources) as found:
+            self.page.catalog(rescan=True)
+            self.assertFalse(found.called, "nothing changed")
+            self.page.catalog(full=True)
+            self.assertTrue(found.called)
+
+    def test_an_imported_file_is_answered_from_disk(self):
+        self.assertEqual(self.page.file("file/sfx/bell.wav"), ((self.art / "sfx" / "bell.wav").resolve(), "audio/wav"))
+        self.assertIsNone(self.page.file("file/../install/Mp3/a.wav"), "nothing outside the art")
 
 
 class UltimateNotes(unittest.TestCase):

@@ -16,6 +16,8 @@ signal seer_requested
 const ART := "ui/adventure/"
 const PRIMARY: Array[String] = ["attack", "defense", "spell_power", "knowledge"]
 const SLOTS_PER_ROW := 3
+## Between the boxes of a row.
+const SLOT_GAP := 2
 ## With a Secondary Hero the skill grid has all its rows, the picture in the last box.
 const SECONDARY_ROWS := 3
 ## Loaded when needed: the Secondary Hero's card (pair_card).
@@ -80,6 +82,8 @@ const ARTIFACT_PUZZLE_HINT := "Puzzle Map (G): the Artifact hunt. The land aroun
 const SEER_ART := "ui/map_object/seers_hut"
 const SEER_HINT := "Seer's map: where the Seer's treasure is buried"
 const SEER_DIG_HINT := "Dig for the Seer's treasure (" + DIG_KEYS + "): stand on the X and stand still a moment"
+## The portrait's hint, with the "hero_screen" action's key.
+const HERO_HINT := "Hero screen (H)"
 const MINIMAP_FRAME := Vector2(194, 194)
 ## Where the list of what enemy creatures' abilities have left on the Hero and
 ## their creatures starts, in the map's top left corner.
@@ -310,7 +314,10 @@ func _refresh() -> void:
 		_shown = current
 		_spells = spells
 		_skills = skills
-		_fill(spell_row, spells, func(id: String, _level: int) -> String: return "spell/" + id)
+		# HoMM3's own small spell pictures are the boxes' size; without them, the large.
+		_fill(spell_row, spells, func(id: String, _level: int) -> String:
+			var small := "spell/%s/small" % id
+			return small if AssetDB.has_texture(small) else "spell/" + id)
 		# The box's own letter says Ultimate, so the picture is the Expert one
 		# without the U drawn on it.
 		_fill(skill_row, skills, func(id: String, skill_level: int) -> String:
@@ -492,6 +499,8 @@ func _build_panel() -> void:
 		grid.columns = SLOTS_PER_ROW
 		# Close rows leave the Hit Points clear of the Hero's box below.
 		grid.add_theme_constant_override("v_separation", 1)
+		# The three boxes, and the bars under them, are as wide as the leather.
+		grid.add_theme_constant_override("h_separation", SLOT_GAP)
 		grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		# Room for as many as a Hero can have, empty boxes and all.
 		for i in slots:
@@ -504,7 +513,7 @@ func _build_panel() -> void:
 	# Experience and Hit Points share a row.
 	var third_row := skill_row.get_child_count() > SLOTS_PER_ROW * 2
 	var bars: Container = column
-	var bar_width := float(UIKit.size("hud_bar_width"))
+	var bar_width := float(SLOTS_PER_ROW * UIKit.size("hud_slot_width") + (SLOTS_PER_ROW - 1) * SLOT_GAP)
 	if third_row:
 		column.add_theme_constant_override("separation", 0)
 		bars = HBoxContainer.new()
@@ -516,6 +525,8 @@ func _build_panel() -> void:
 		bar.custom_minimum_size = Vector2(bar_width, UIKit.size("hud_stat_bar_height"))
 		bar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		bars.add_child(bar)
+	InfoPopup.attach(experience_bar, func() -> Control: return InfoCards.experience(_experience), true)
+	InfoPopup.attach(health_bar, func() -> Control: return InfoCards.hit_points(_hero), true)
 
 	var box := _hero_box()
 	panel.add_child(box)
@@ -540,9 +551,7 @@ func _minimap_frame() -> Control:
 	minimap.position = Vector2(area[0], area[1])
 	minimap.size = Vector2(area[2], area[3])
 	frame.add_child(minimap)
-	InfoPopup.attach(minimap, func() -> Control:
-		return InfoCards.card("Minimap", null, [UIText.t("The land you have seen. Hold the left button ")
-				+ UIText.t("over it to look at that spot while the game waits.")], "", 300), true)
+	InfoPopup.attach(minimap, InfoCards.minimap, true)
 	return frame
 
 
@@ -584,6 +593,7 @@ func _build_puzzle_button() -> void:
 func _row_button(hint: String, request: Signal, parts: Array[Control]) -> ChoiceIcon:
 	var button := ChoiceIcon.new(null, PUZZLE_BUTTON, hint)
 	button.raise_around(parts)
+	button.tooltip_text = hint
 	button.focus_mode = Control.FOCUS_NONE
 	button.pressed.connect(func() -> void: request.emit())
 	_puzzle_row.add_child(button)
@@ -646,6 +656,7 @@ func show_grail(hunt: bool, can_dig: bool, carried: bool, seer := false) -> void
 		dig_button.hint = _dig_hint
 	else:
 		dig_button.hint = SEER_DIG_HINT if seer else UIText.t(DUG_HINT)
+	dig_button.tooltip_text = dig_button.hint
 	grail_icon.visible = carried
 
 
@@ -655,8 +666,10 @@ func name_artifact_hunt() -> void:
 		return
 	_dig_hint = ARTIFACT_DIG_HINT
 	puzzle_button.hint = UIText.t(ARTIFACT_PUZZLE_HINT)
+	puzzle_button.tooltip_text = puzzle_button.hint
 	if dig_button.hint == DIG_HINT:
 		dig_button.hint = _dig_hint
+		dig_button.tooltip_text = _dig_hint
 
 
 # The Hero's box: portrait, name, primary skills, morale, luck, mana and the army.
@@ -681,6 +694,7 @@ func _hero_box() -> Control:
 	var open_hero := ChoiceIcon.new(null, PORTRAIT.size)
 	open_hero.position = PORTRAIT.position
 	open_hero.focus_mode = Control.FOCUS_NONE
+	open_hero.tooltip_text = UIText.t(HERO_HINT)
 	open_hero.pressed.connect(func() -> void: hero_requested.emit())
 	box.add_child(open_hero)
 	_placed_label(box, NAME, Label.new()).text = data.get("name", "")
@@ -719,10 +733,7 @@ func _hero_box() -> Control:
 	mana_area.position = MANA_AREA.position
 	mana_area.size = MANA_AREA.size
 	box.add_child(mana_area)
-	InfoPopup.attach(mana_area, func() -> Control:
-		var rate := "%.1f a second" % _hero.spellbook.mana_per_second()
-		return InfoCards.card("Spell Points", AssetDB.get_texture("ui/primary/spell_points"),
-				[UIText.t("Comes in at %s.") % rate, UIText.t("A spell is cast once its cost has come in.")]), true)
+	InfoPopup.attach(mana_area, func() -> Control: return InfoCards.spell_points(_hero), true)
 	for at in ARMY:
 		var slot := TextureRect.new()
 		slot.position = at
@@ -754,7 +765,7 @@ func _army_info(index: int) -> Control:
 		return null
 	var card := CreatureCard.new(_hero.town, _army_ids[index], _hero.stats,
 			_allies.army_ally(_army_ids[index]) if _allies != null else null)
-	card.add_note(InfoCards.morale_luck_line(CreatureCard.find(_hero.town, _army_ids[index]), _hero, _allies))
+	card.show_morale_luck(InfoCards.morale_luck_of(CreatureCard.find(_hero.town, _army_ids[index]), _hero, _allies))
 	if necromancy != null and _army_ids[index] == necromancy.raised_creature().get("id", ""):
 		card.add_note(necromancy.tally_text())
 	return card

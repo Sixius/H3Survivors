@@ -46,6 +46,7 @@
 </div>
 <script src="../common/form.js"></script>
 <script src="../common/page.js"></script>
+<script src="../common/rework.js"></script>
 <script src="../common/notes.js"></script>
 <script src="../common/overview.js"></script>
 <script src="../common/ability_text.js"></script>
@@ -55,11 +56,11 @@ const el = (tag, props = {}, ...kids) => { const n = document.createElement(tag)
 const IMMUNE = {'': 'none', 1: 'level 1 spells', 2: 'levels 1-2', 3: 'levels 1-3', 4: 'levels 1-4', 5: 'every spell'};
 // Each version of an ability: its parts of data/abilities.json, and its notes' kind.
 const SIDES = {
-  hero: {abilities: 'abilities', creatures: 'creatures', note: 'ability', of: "The Hero's creatures", as: "As the Hero's creature"},
-  enemy: {abilities: 'enemy_abilities', creatures: 'enemy_creatures', note: 'enemy_ability', of: 'Enemies', as: 'As an enemy'},
+  hero: {abilities: 'abilities', creatures: 'creatures', note: 'ability', rework: 'ally_abilities', of: "The Hero's creatures", as: "As the Hero's creature"},
+  enemy: {abilities: 'enemy_abilities', creatures: 'enemy_creatures', note: 'enemy_ability', rework: 'enemy_abilities', of: 'Enemies', as: 'As an enemy'},
 };
 const FILTERS = {
-  ability: {'': 'All abilities', changed: 'Changed, not saved', noted: 'With notes', off: 'Switched off', nobody: 'No creature has it', text: 'No text, or a gap in it', alone: 'Only on this side'},
+  ability: {'': 'All abilities', changed: 'Changed, not saved', noted: 'With notes', tagged: 'Tagged: rework or rebalance', off: 'Switched off', nobody: 'No creature has it', text: 'No text, or a gap in it', alone: 'Only on this side'},
   creature: {'': 'All creatures', has: 'With abilities', none: 'Without abilities', changed: 'Changed, not saved', noted: 'With notes', differs: 'Different as ally and enemy'},
 };
 let D = null, saved = '', was = null, notesLoaded = {}, added = new Set();
@@ -80,6 +81,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const abilityChanged = aid => !same(A()[aid], was[SIDES[side].abilities][aid]) || noteChanged(SIDES[side].note, aid);
 const creatureChanged = cid => ['hero', 'enemy'].some(s => !same(C(s)[cid], was[SIDES[s].creatures][cid]))
   || D.data.spell_immunity[cid] !== was.spell_immunity[cid] || noteChanged('creature', cid);
+const reworkKey = (aid, s = side) => SIDES[s].rework + '/' + aid;
 const town = id => D.towns[id] || id;
 
 async function load() {
@@ -113,6 +115,7 @@ function abilitiesShown() {
     switch (only) {
       case 'changed': return abilityChanged(id);
       case 'noted': return !!note(SIDES[side].note, id);
+      case 'tagged': return Rework.tags(reworkKey(id)).length > 0;
       case 'off': return !!a.off;
       case 'nobody': return !who.length;
       case 'text': return !a.text || AbilityText.missing(a.text, a, D.data.round_seconds).length > 0;
@@ -137,10 +140,10 @@ function creaturesShown() {
     return true;
   }).sort(order);
 }
-function row(id, {changed, noted, name, under, tag, pic, off}) {
+function row(id, {changed, noted, name, under, tag, pic, off, rework}) {
   const r = el('div', {className: 'row' + (sel.id === id && sel.kind === mode ? ' sel' : '') + (changed ? ' changed' : '') + (off ? ' off' : '')},
     pic, el('span', {className: 'two'}, el('span', {className: 'name', textContent: name}), el('span', {className: 'chips', textContent: under, title: under})),
-    ...(noted ? [el('span', {className: 'tag noted', textContent: '✎', title: noted})] : []), el('span', {className: 'tag', textContent: tag}));
+    ...(rework ? [Rework.marks(rework)] : []), ...(noted ? [el('span', {className: 'tag noted', textContent: '✎', title: noted})] : []), el('span', {className: 'tag', textContent: tag}));
   r.onclick = () => pick(mode, id);
   return r;
 }
@@ -153,7 +156,7 @@ function list() {
     for (const id of shown) {
       const a = A()[id], who = holders(id);
       rows.push(row(id, {changed: abilityChanged(id), noted: note(SIDES[side].note, id), name: a.name, under: who.map(c => c.name).join(', ') || 'no creature has it',
-        tag: a.off ? 'off' : String(who.length), pic: who.length ? picture(who[0].id) : el('img', {style: 'visibility:hidden'}), off: a.off || !who.length}));
+        tag: a.off ? 'off' : String(who.length), pic: who.length ? picture(who[0].id) : el('img', {style: 'visibility:hidden'}), off: a.off || !who.length, rework: reworkKey(id)}));
     }
   } else {
     shown = creaturesShown(); all = D.creatures.length;
@@ -236,7 +239,7 @@ function showAbility(body) {
     for (const c of holders(id)) { C()[c.id] = ids(c.id).filter(x => x !== id); if (!C()[c.id].length) delete C()[c.id]; }
     delete A()[id]; sel = {kind: 'ability', id: Object.keys(A())[0]}; touched(); show();
   });
-  body.append(el('h1', {textContent: a.name}), el('p', {}, `${id} · ${SIDES[side].of} `, del));
+  body.append(el('h1', {textContent: a.name}), el('p', {}, `${id} · ${SIDES[side].of} `, del), Rework.box(reworkKey(id)));
   if (added.has(side + ':' + id)) body.append(el('p', {className: 'warn', textContent: 'New here: the game\'s code doesn\'t know this ability yet, so it only shows its name and text on the cards.'}));
   body.append(el('div', {className: 'says', id: 'says'}), el('div', {className: 'warn', id: 'gaps'}));
   body.append(el('h2', {textContent: 'Creatures with it'}));
@@ -265,7 +268,7 @@ function ownList(cid, s) {
     const name = el('b', {textContent: a.name, title: 'Show the ability', onclick: () => pick('ability', aid, s)});
     const move = (to, text, title) => button(text, title, () => { own.splice(to, 0, ...own.splice(i, 1)); touched(); show(); }, {disabled: to < 0 || to >= own.length});
     box.append(el('div', {className: 'own'}, name, el('span', {className: a.off ? 'off' : '', textContent: says(a) + (a.off ? ' (switched off)' : '')}),
-      move(i - 1, '▲', 'Earlier on the card'), move(i + 1, '▼', 'Later on the card'), button('✕', 'Take it away', () => take(cid, aid, s))));
+      ...(A(s)[aid] ? [Rework.box(reworkKey(aid, s))] : []), move(i - 1, '▲', 'Earlier on the card'), move(i + 1, '▼', 'Later on the card'), button('✕', 'Take it away', () => take(cid, aid, s))));
   });
   const add = el('select', {}, el('option', {value: '', textContent: '+ give it an ability'}),
     ...Object.keys(A(s)).filter(aid => !own.includes(aid)).sort((x, y) => A(s)[x].name.localeCompare(A(s)[y].name))
@@ -326,8 +329,10 @@ const TABLES = {
 };
 Overview.init({button: $('table'), pane: $('pane'), columns: () => TABLES[mode](), rows: () => (mode === 'ability' ? abilitiesShown() : creaturesShown()),
   open: r => pick(mode, r.id ?? r),
+  rework: r => (mode === 'ability' ? reworkKey(r) : ''),
   note: r => ({live: D.notes, loaded: notesLoaded, kind: mode === 'ability' ? SIDES[side].note : 'creature', id: r.id ?? r, changed: touched})});
 
+Rework.onchange = () => { if (D && mode === 'ability' && $('only').value === 'tagged') list(); };
 $('s-hero').onclick = () => look(() => { side = 'hero'; });
 $('s-enemy').onclick = () => look(() => { side = 'enemy'; });
 $('m-ab').onclick = () => look(() => { mode = 'ability'; });

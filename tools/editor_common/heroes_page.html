@@ -50,6 +50,7 @@
 </div>
 <script src="../common/form.js"></script>
 <script src="../common/page.js"></script>
+<script src="../common/rework.js"></script>
 <script src="../common/notes.js"></script>
 <script src="../common/overview.js"></script>
 <script src="../common/entries.js"></script>
@@ -306,6 +307,7 @@ for (const id of ['kind', 'intown', 'ofclass', 'only', 'by']) document.getElemen
 
 Entries.init({
   tool: 'heroes',
+  rework: 'specialties',
   notes: {kind: 'hero', label: 'Change notes on the specialty'},
   icon: h => 'art/hero/' + h.id + '/portrait_small.png',
   tag: h => `${D().towns[h.town] || h.town} · ${specialtyIcon(h.specialty || {})[1]}`,

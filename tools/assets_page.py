@@ -15,7 +15,7 @@ tools/main_editor.py (python tools/main_editor.py assets).
   install (also those it doesn't open, such as a mod's) and every loose art,
   sound or music file in it. Found by running the importer's converters without
   writing anything (half a minute), kept in assets/imported/.browser_sources.json
-  until the asset map or the importer changes. Archives that can't be read
+  until the asset map, the importer or its archives change. Archives that can't be read
   (scrambled ones) are named on the page. A map picture among them names what
   was imported for the same object (by OBJECTS.TXT's class and subtype), such as
   an artifact's icon or a creature's battle animation.
@@ -26,13 +26,25 @@ tools/main_editor.py (python tools/main_editor.py assets).
   docs/TERMINOLOGY.md (tools/terminology.py).
 - Enabled in H3S: a checkbox for every spell, artifact and creature ability,
   which switches it on or off in the game's data (tools/content_switches.py).
+- Rework or rebalance: spells, skills, Hero specialties and creature abilities
+  tagged as a reminder to change them, kept in docs/REWORK-TAGS.md
+  (tools/rework_tags.py). The other tabs with these entries have the same
+  buttons, saved through this tab (editor_common/rework.js).
+- Flags: stars on any entry, on the list import, remove or look, with a note,
+  kept in user_data/asset_flags.json for a session to act on (tools/asset_flags.py;
+  the Sounds tab's stars are the same ones, editor_common/flags.js).
 
 An animation is one entry: its still picture (beside its folder) and its DEF's
 mask are parts of it, not entries of their own.
 
+The list is kept on disk in parts, each made again only when what it was read from
+changes: the imported files (assets/imported/.browser_imported.json), the install's
+(.browser_install.json beside it) and the whole list (user_data/asset_catalog.json).
+
 Previews are made on request from the install or assets/imported/ and served on
 this computer only: nothing of the game's is written anywhere new.
 """
+import hashlib
 import json
 import os
 import re
@@ -40,15 +52,18 @@ import struct
 import subprocess
 import sys
 import threading
+import time
 import zlib
 from functools import lru_cache
 from pathlib import Path
 from urllib.parse import unquote
 
+import asset_flags
 import content_switches
+import rework_tags
 import terminology
 import unused_content
-from homm3_names import HOTA_PROGRAMS, Names
+from homm3_names import HOTA_PROGRAMS, PROGRAMS, Names
 from page_server import ART, COMMON, REPO, Tool, godot
 
 sys.path.insert(0, str(REPO / "tools" / "importer"))
@@ -57,6 +72,12 @@ from converters import snake_case  # noqa: E402
 from images import Image  # noqa: E402
 
 CACHE = ART / ".browser_sources.json"
+# The imported files' facts, and the install's files as HoMM3 names them: the same for
+# every checkout, so kept beside the art.
+IMPORTED = ART / ".browser_imported.json"
+INSTALL = ART / ".browser_install.json"
+# The whole list, which follows this checkout's code and data.
+CATALOG = REPO / "user_data" / "asset_catalog.json"
 
 
 def user_folder(project_text: str) -> Path:
@@ -103,10 +124,14 @@ DEF_TYPES = {0x40: "spell", 0x41: "sprite", 0x42: "creature", 0x43: "map object"
 RANK = {"unused": 0, "maybe": 1, "used": 2, "played": 3}
 # Kinds checked against what HoMM3 itself names (its texts and fonts are not art).
 JUDGED = {"picture", "animation", "sound", "music", "video", "font"}
+# Seconds after the hub starts until the catalog is made ready: the first tab answers first.
+WARM_UP_AFTER = 3.0
 _lock = threading.Lock()
 _catalog = None
+_catalog_keys: dict = {}  # what the catalog was made from (_keys)
 _install = None
-_sources: list = []  # what raw/<n>/ reads from: archives and Loose folders
+_sources: list = []  # what raw/<n>/ reads from: archives and Loose folders, None until _source() opens it
+_places: list = []  # where each of _sources is: {"path", "files": a Loose folder's file names, else None}
 _unreadable: list = []
 
 
@@ -128,12 +153,102 @@ def _game():
     return _install
 
 
-def sources(rescan: bool = False) -> dict:
-    """{"read": install names the importer reads, "made": {file: [names]}}."""
+def _stat(path: Path) -> str:
+    """A file's size and time, "-" when there is none."""
+    try:
+        found = path.stat()
+    except OSError:
+        return "-"
+    return f"{found.st_size}:{found.st_mtime_ns}"
+
+
+def _digest(parts) -> str:
+    return hashlib.sha1("\n".join(map(str, parts)).encode("utf-8")).hexdigest()
+
+
+def _write_json(path: Path, value) -> None:
+    """Writes a kept file whole or not at all: two hubs may share it."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    part = path.with_name(f"{path.name}.{os.getpid()}.part")
+    part.write_text(json.dumps(value), encoding="utf-8")
+    try:
+        part.replace(path)
+    except OSError:  # another hub is reading it: it is made again next time
+        part.unlink(missing_ok=True)
+
+
+def _kept(path: Path, key) -> dict:
+    """What was kept at path under this key, or {}."""
+    try:
+        found = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return found if isinstance(found, dict) and found.get("key") == key else {}
+
+
+def _code_files() -> list:
+    """The scripts and scenes searched for asset names."""
+    files = []
+    for folder in [REPO / name for name in CODE_DIRS] + [REPO]:
+        if folder.is_dir():
+            files += [file for file in (folder.rglob("*") if folder != REPO else folder.glob("*"))
+                      if file.suffix in (".gd", ".tscn", ".tres") and not {"test", "tools", "addons", ".godot"} & set(file.parts)]
+    return files
+
+
+def _install_files(game) -> list:
+    """The install's files this page reads or reads names from, without _left_out's and
+    this game's own install inside the HoMM3 folder."""
+    wanted = {"." + ext for ext in LOOSE} | {".lod", ".snd", ".vid", ".h3m"}
+    programs = {name.lower() for name in PROGRAMS + HOTA_PROGRAMS}
+    art = ART.resolve()
+    found = []
+    for folder, folders, files in os.walk(game.folder):
+        here = Path(folder)
+        if importer.INSTALL_MARKER in files or here.resolve() == art:
+            folders.clear()
+            continue
+        for name in files:
+            path = here / name
+            if here == game.folder and name.lower() in programs or path.suffix.lower() in wanted \
+                    and not _left_out(path.relative_to(game.folder).as_posix()):
+                found.append(path)
+    return sorted(found)
+
+
+def _keys() -> dict:
+    """What each part of the catalog is read from, as fingerprints: a part whose key is
+    the same needs no reading again."""
+    game = _game()
+    here = Path(__file__).resolve()
+    tool = _digest(hashlib.sha1(p.read_bytes()).hexdigest() for p in (here, here.with_name("homm3_names.py")))
+    asset_map = importer.load_map()
+    importing = _digest([json.dumps(asset_map, sort_keys=True), importer.code_stamp(),
+                         importer.install_stamp(game.folder, asset_map)])
+    code = _code_files() + sorted((REPO / "data").glob("*.json"))
+    logs = [LOG] + (sorted(BOT_LOGS.glob("*.json")) if BOT_LOGS.is_dir() else [])
+    return {"importing": importing, "imported": _digest([tool, _stat(ART / importer.REPORT)]),
+            "install": _digest([tool, importing, game.folder] + [f"{p}:{_stat(p)}" for p in _install_files(game)]),
+            "code and data": _digest(f"{p}:{_stat(p)}" for p in code),
+            "play record": _digest(f"{p}:{_stat(p)}" for p in logs)}
+
+
+def changed() -> list:
+    """What changed since the catalog was made, in the words of _keys; [] when nothing did."""
+    now = _keys()
+    return [name for name in now if _catalog_keys and now[name] != _catalog_keys.get(name)]
+
+
+def sources(key: str, full: bool = False) -> dict:
+    """{"read": install names the importer reads, "made": {file: [names]}}; full runs the
+    importer's converters again even when nothing they depend on changed."""
     stamp = _stamp()
-    if CACHE.is_file() and not rescan:
+    if CACHE.is_file() and not full:
         cached = json.loads(CACHE.read_text(encoding="utf-8"))
-        if cached.get("stamp") == stamp:
+        # A file from before it had a key goes by its stamp.
+        if cached.get("stamp") == stamp and cached.get("key", key) == key:
+            if "key" not in cached:
+                _write_json(CACHE, {**cached, "key": key})
             return cached
     asset_map = importer.load_map()
     base = _game()
@@ -168,8 +283,8 @@ def sources(rescan: bool = False) -> dict:
         for file in output.files[start:]:
             made.setdefault(file, sorted(set(reading)))
     every = sorted({name for names in made.values() for name in names})
-    result = {"stamp": stamp, "read": every, "made": made}
-    CACHE.write_text(json.dumps(result), encoding="utf-8")
+    result = {"stamp": stamp, "key": key, "read": every, "made": made}
+    _write_json(CACHE, result)
     return result
 
 
@@ -195,44 +310,37 @@ def usage() -> tuple:
         elif WORD.match(text):
             words.add(text)
 
-    for folder in [REPO / name for name in CODE_DIRS] + [REPO]:
-        if not folder.is_dir():
-            continue
-        files = folder.rglob("*") if folder != REPO else folder.glob("*")
-        for file in files:
-            if file.suffix not in (".gd", ".tscn", ".tres") or "test" in file.parts or "tools" in file.parts \
-                    or "addons" in file.parts or ".godot" in file.parts:
-                continue
-            lines = file.read_text(encoding="utf-8", errors="replace").splitlines()
-            consts = {m.group(1): m.group(2) for m in map(STRING_CONST.match, lines) if m}
-            if file.suffix == ".gd":
-                _read_functions(lines, functions)
-            script = file.relative_to(REPO).as_posix()
-            for number, line in enumerate(lines, 1):
-                where = f"{script}:{number}"
-                for literal in LITERAL.finditer(line):
-                    text = literal.group(1)
-                    add(text, where)
-                    after = line[literal.end():]
-                    if text.endswith(("/", "_")) and re.match(r"\s*\+", after) \
-                            and any("/" in each for each in LITERAL.findall(after)):
-                        deep.add(text)
-                    if "%" in text:
-                        args = _format_args(line[literal.end():])
-                        fills.setdefault(text, []).append(args)
-                        # A script's const among the fills is part of the name: "%s%s/%02d" % [ART, ...].
-                        built = _with_consts(text, args, consts)
-                        if built:
-                            add(built[0], where)
-                            fills.setdefault(built[0], []).append(built[1])
-                for name, value in consts.items():
-                    if value.endswith(("/", "_")) and re.search(rf"{name}\s*\+.*\"[^\"]*/", line):
-                        deep.add(value)
-                for name, text in CONST_JOIN.findall(line):
-                    if name in consts:
-                        add(consts[name] + text, where)
-                        if "%" in consts[name] + text:
-                            fills.setdefault(consts[name] + text, []).append(None)
+    for file in _code_files():
+        lines = file.read_text(encoding="utf-8", errors="replace").splitlines()
+        consts = {m.group(1): m.group(2) for m in map(STRING_CONST.match, lines) if m}
+        if file.suffix == ".gd":
+            _read_functions(lines, functions)
+        script = file.relative_to(REPO).as_posix()
+        for number, line in enumerate(lines, 1):
+            where = f"{script}:{number}"
+            for literal in LITERAL.finditer(line):
+                text = literal.group(1)
+                add(text, where)
+                after = line[literal.end():]
+                if text.endswith(("/", "_")) and re.match(r"\s*\+", after) \
+                        and any("/" in each for each in LITERAL.findall(after)):
+                    deep.add(text)
+                if "%" in text:
+                    args = _format_args(line[literal.end():])
+                    fills.setdefault(text, []).append(args)
+                    # A script's const among the fills is part of the name: "%s%s/%02d" % [ART, ...].
+                    built = _with_consts(text, args, consts)
+                    if built:
+                        add(built[0], where)
+                        fills.setdefault(built[0], []).append(built[1])
+            for name, value in consts.items():
+                if value.endswith(("/", "_")) and re.search(rf"{name}\s*\+.*\"[^\"]*/", line):
+                    deep.add(value)
+            for name, text in CONST_JOIN.findall(line):
+                if name in consts:
+                    add(consts[name] + text, where)
+                    if "%" in consts[name] + text:
+                        fills.setdefault(consts[name] + text, []).append(None)
 
     def walk(value, where: str) -> None:
         if isinstance(value, str):
@@ -610,53 +718,74 @@ def _mp3_seconds(head: bytes, size: int) -> float:
     return 0.0
 
 
-def catalog(rescan: bool = False) -> dict:
+def _imported_files(key: str, full: bool) -> list:
+    """Every file in assets/imported/ with its size and facts, an animation as one entry;
+    from disk while the last import is the same."""
+    kept = {} if full else _kept(IMPORTED, key)
+    if kept:
+        return kept["items"]
+    items = []
+    animations = {p.parent for p in ART.rglob("meta.json") if (p.parent / "sheet.png").is_file()}
+    for file in sorted(ART.rglob("*")):
+        relative = file.relative_to(ART).as_posix()
+        top = relative.split("/")[0]
+        if not file.is_file() or top in SKIP_TOP or file.name.startswith(".") or "/" not in relative \
+                or file.suffix == ".part":
+            continue
+        if file.parent in animations:
+            if file.name != "meta.json":
+                continue
+            folder = file.parent
+            asset_id = folder.relative_to(ART).as_posix()
+            meta = json.loads(file.read_text(encoding="utf-8"))
+            groups = {name: len(group.get("frames", [])) for name, group in meta.items() if isinstance(group, dict)}
+            w, h = next((tuple(g.get("size", (0, 0))) for g in meta.values() if isinstance(g, dict)), (0, 0))
+            still = folder.parent / (folder.name + ".png")
+            item = {"id": asset_id, "kind": "animation", "w": w, "h": h, "frames": sum(groups.values()),
+                    "groups": groups, "bytes": (folder / "sheet.png").stat().st_size + file.stat().st_size,
+                    "still": f"{asset_id}.png" if still.is_file() else f"{asset_id}/sheet.png",
+                    "files": [f"{asset_id}/meta.json", f"{asset_id}/sheet.png"]}
+        else:
+            kind = KINDS.get(file.suffix, "other")
+            item = {"id": relative.rsplit(".", 1)[0], "kind": kind, "bytes": file.stat().st_size,
+                    "ext": file.suffix[1:], "files": [relative]}
+            if kind == "picture":
+                item["w"], item["h"] = _png_size(file)
+            elif kind == "sound":
+                item["seconds"] = _wav_seconds(file)
+            elif kind == "music":
+                with open(file, "rb") as stream:
+                    item["seconds"] = _mp3_seconds(stream.read(65536), item["bytes"])
+        items.append(item)
+    _write_json(IMPORTED, {"key": key, "items": items})
+    return items
+
+
+def catalog(rescan: bool = False, full: bool = False) -> dict:
     """Every imported asset with its size, use, whether it was played and what it was made
-    from, and what the install has besides; made once, again with rescan."""
-    global _catalog
+    from, and what the install has besides. Made once; rescan makes again the parts whose
+    files changed, full every part."""
+    global _catalog, _catalog_keys
     with _lock:
-        if _catalog is not None and not rescan:
+        if _catalog is not None and not rescan and not full:
+            return _catalog
+        keys = _keys()
+        whole = {} if full else _kept(CATALOG, keys)
+        if whole:
+            _open_places(whole["places"], whole["catalog"]["unreadable"])
+            _catalog, _catalog_keys = whole["catalog"], keys
             return _catalog
         names = usage()
         # What the data leads to counts as written in the data.
-        for asset_id in data_ids():
+        data_leads_to = data_ids()
+        for asset_id in data_leads_to:
             names[0].setdefault(asset_id, []).append(DATA_CHECK)
-        made = sources(rescan)
+        made = sources(keys["importing"], full)
         played = play_log()
         bot = bot_log()
-        items = []
-        animations = {p.parent for p in ART.rglob("meta.json") if (p.parent / "sheet.png").is_file()}
-        for file in sorted(ART.rglob("*")):
-            relative = file.relative_to(ART).as_posix()
-            top = relative.split("/")[0]
-            if not file.is_file() or top in SKIP_TOP or file.name.startswith(".") or "/" not in relative \
-                    or file.suffix == ".part":
-                continue
-            if file.parent in animations:
-                if file.name != "meta.json":
-                    continue
-                folder = file.parent
-                asset_id = folder.relative_to(ART).as_posix()
-                meta = json.loads(file.read_text(encoding="utf-8"))
-                groups = {name: len(group.get("frames", [])) for name, group in meta.items() if isinstance(group, dict)}
-                w, h = next((tuple(g.get("size", (0, 0))) for g in meta.values() if isinstance(g, dict)), (0, 0))
-                files = [f"{asset_id}/meta.json", f"{asset_id}/sheet.png"]
-                still = folder.parent / (folder.name + ".png")
-                item = {"id": asset_id, "kind": "animation", "w": w, "h": h, "frames": sum(groups.values()),
-                        "groups": groups, "bytes": (folder / "sheet.png").stat().st_size + file.stat().st_size,
-                        "still": f"{asset_id}.png" if still.is_file() else f"{asset_id}/sheet.png"}
-            else:
-                kind = KINDS.get(file.suffix, "other")
-                asset_id = relative.rsplit(".", 1)[0]
-                files = [relative]
-                item = {"id": asset_id, "kind": kind, "bytes": file.stat().st_size, "ext": file.suffix[1:]}
-                if kind == "picture":
-                    item["w"], item["h"] = _png_size(file)
-                elif kind == "sound":
-                    item["seconds"] = _wav_seconds(file)
-                elif kind == "music":
-                    with open(file, "rb") as stream:
-                        item["seconds"] = _mp3_seconds(stream.read(65536), item["bytes"])
+        items = _imported_files(keys["imported"], full)
+        for item in items:
+            files = item["files"]
             item["status"], item["named_as"], item["id_from"] = _used(item["id"], names)
             seen = sorted(played["files"].get(f, "") for f in files if f in played["files"])
             by_bot = sorted(bot["files"].get(f, "") for f in files if f in bot["files"])
@@ -667,29 +796,36 @@ def catalog(rescan: bool = False) -> dict:
             where = names[0].get(item["named_as"], [])
             item["where"], item["named"] = where[:12], len(where)
             item["origin"] = "HoMM3"
-            item["files"] = files
             item["from"] = sorted({s for f in files for s in made["made"].get(f, [])})
-            item["top"] = asset_id.split("/")[0]
-            item["folder"] = asset_id.rsplit("/", 1)[0]
-            items.append(item)
+            item["top"] = item["id"].split("/")[0]
+            item["folder"] = item["id"].rsplit("/", 1)[0]
         items = _fold_stills(items)
-        items += _install_items(set(made["read"]))
-        _mark_homm3(items)
+        install = _install_half(keys["install"], set(made["read"]), full)
+        _mark_homm3(items, install)
+        items += install["items"]
         _link_same_things(items)
+        # What HoMM3 calls the map object it shows.
+        for item in items:
+            art = [item["id"]] if item["status"] == "not imported" else item["from"]
+            called = next((install["objects"][f] for f in art if f in install["objects"]), "")
+            if called and item["kind"] in ("picture", "animation"):
+                item["object"] = called
         # An imported animation's DEF type, from the DEF it was made from.
+        types = install["def_types"]
         for item in items:
             if "def_type" not in item and item.get("from"):
-                item["def_type"] = next((_DEF_TYPE_OF[f] for f in item["from"] if f in _DEF_TYPE_OF), "")
+                item["def_type"] = next((types[f] for f in item["from"] if f in types), "")
         _catalog = {"items": items, "log": {"since": played.get("since", ""), "files": len(played["files"]),
                                             "path": str(LOG), "bot_files": len(bot["files"]), "bot_runs": bot["runs"]},
-                    "unreadable": _unreadable}
+                    "unreadable": install["unreadable"]}
+        _catalog_keys = keys
+        # Without what the data leads to (Godot couldn't run) it is only good for now.
+        if data_leads_to:
+            _write_json(CATALOG, {"key": keys, "places": install["places"], "catalog": _catalog})
         return _catalog
 
 
 # ---------------------------------------------------------------- the install's own files
-
-_DEF_TYPE_OF: dict = {}  # DEF name in the importer's archives -> its type
-
 
 def _fold_stills(items: list) -> list:
     """An imported animation's still picture beside its folder is part of it."""
@@ -710,10 +846,29 @@ def _fold_stills(items: list) -> list:
     return kept
 
 
-def _mark_homm3(items: list) -> None:
-    """Sets "homm3" on HoMM3's own art and sound: where HoMM3 names it, or ""
+def _install_half(key: str, read: set, full: bool) -> dict:
+    """What depends only on the install and the asset map, from disk while they are the
+    same: {"items": the files never read, "def_types": {DEF name: type}, "named": {file the
+    importer reads: where HoMM3 names it}, "effects": {file: its battle effect}, "objects":
+    {map picture: its object's name in HoMM3}, "places",
+    "unreadable"}."""
+    kept = {} if full else _kept(INSTALL, key)
+    if kept:
+        _open_places(kept["places"], kept["unreadable"])
+        return kept
+    def_types: dict = {}
+    items = _install_items(read, def_types)
+    result = {"key": key, "items": items, "def_types": def_types, "objects": _object_names(_game()), **_homm3_names(items, read),
+              "places": list(_places), "unreadable": list(_unreadable)}
+    _write_json(INSTALL, result)
+    return result
+
+
+def _homm3_names(items: list, read: set) -> dict:
+    """Sets "homm3" on the install's own art and sound: where HoMM3 names it, or ""
     when nothing in HoMM3 does (likely cut content). Of those, "hota" says where
-    Horn of the Abyss names it: brought back by HotA, or HotA's own loose file."""
+    Horn of the Abyss names it: brought back by HotA, or HotA's own loose file.
+    Returns the same of the files the importer reads: {"named", "effects"}."""
     game = _game()
     archives = [s for s in _sources if not isinstance(s, Loose)
                 and _origin(s.path.relative_to(game.folder).as_posix()) == "HoMM3"]
@@ -723,23 +878,33 @@ def _mark_homm3(items: list) -> None:
         if item.get("origin") != "HoMM3" or item["kind"] not in JUDGED:
             continue
         # Which spell or ability's battle effect it is in HoMM3, by its program's name for it.
-        effect = next((e for e in map(names.effect_of, [item["id"]] if item["status"] == "not imported"
-                                      else item.get("from", [])) if e), "")
+        effect = names.effect_of(item["id"])
         if effect:
             item["homm3_effect"] = effect
-        if item["status"] == "not imported":
-            item["homm3"] = names.named(item["id"])
-            if not item["homm3"] and hota.named(item["id"]):
-                if item["src"] < len(_sources) and isinstance(_sources[item["src"]], Loose):
-                    item["origin"] = "HotA"  # HotA's own music beside HoMM3's
-                    del item["homm3"]
-                else:
-                    item["hota"] = hota.named(item["id"])
-        elif item.get("from"):
-            # Only the art or sound it was made from: a palette read beside it doesn't count.
-            art = [f.removeprefix("music:") for f in item["from"] if RAW_KINDS.get(f.rsplit(".", 1)[-1]) in JUDGED]
-            if art:
-                item["homm3"] = next((w for w in map(names.named, art) if w), "")
+        item["homm3"] = names.named(item["id"])
+        if not item["homm3"] and hota.named(item["id"]):
+            if isinstance(_sources[item["src"]], Loose):
+                item["origin"] = "HotA"  # HotA's own music beside HoMM3's
+                del item["homm3"]
+            else:
+                item["hota"] = hota.named(item["id"])
+    return {"named": {name: names.named(name.removeprefix("music:")) for name in sorted(read)},
+            "effects": {name: effect for name in sorted(read) if (effect := names.effect_of(name))}}
+
+
+def _mark_homm3(items: list, install: dict) -> None:
+    """Sets "homm3" and "homm3_effect" on the imported art and sound, from what they were
+    made from."""
+    for item in items:
+        if item["kind"] not in JUDGED or not item.get("from"):
+            continue
+        effect = next((install["effects"][f] for f in item["from"] if f in install["effects"]), "")
+        if effect:
+            item["homm3_effect"] = effect
+        # Only the art or sound it was made from: a palette read beside it doesn't count.
+        art = [f for f in item["from"] if RAW_KINDS.get(f.rsplit(".", 1)[-1]) in JUDGED]
+        if art:
+            item["homm3"] = next((w for w in (install["named"].get(f, "") for f in art) if w), "")
 
 
 class Loose:
@@ -844,14 +1009,8 @@ def _find_sources(game) -> None:
         for archive in archives:
             _sources.append(archive)
             opened.add(archive.path.resolve())
-    # This game's own install inside the HoMM3 folder is not HoMM3's.
-    own = {p.parent for p in game.folder.rglob(importer.INSTALL_MARKER)}
     loose: dict = {}
-    for path in sorted(game.folder.rglob("*")):
-        if not path.is_file() or any(o == path or o in path.parents for o in own) \
-                or ART.resolve() in path.resolve().parents \
-                or _left_out(path.relative_to(game.folder).as_posix()):
-            continue
+    for path in _install_files(game):
         ext = path.suffix.lower()
         if ext in (".lod", ".snd", ".vid") and path.resolve() not in opened:
             try:
@@ -865,13 +1024,34 @@ def _find_sources(game) -> None:
             loose.setdefault(path.parent, []).append(path)
     for folder, files in loose.items():
         _sources.append(Loose(folder, files))
+    _places[:] = [{"path": str(s.path), "files": [f.name for f in s.entries.values()] if isinstance(s, Loose) else None}
+                  for s in _sources]
 
 
-def _install_items(read: set) -> list:
-    """Every file of the install's archives and folders the importer never reads."""
+def _open_places(places: list, unreadable: list) -> None:
+    """_find_sources from what was kept: the same places in the same order, as raw/<n>/
+    counts them, each opened when first asked for."""
+    _read.cache_clear()
+    _places[:] = places
+    _sources[:] = [None] * len(places)
+    _unreadable[:] = unreadable
+
+
+def _source(index: int):
+    """The archive or folder raw/<index>/ reads from."""
+    if _sources[index] is None:
+        place = _places[index]
+        path = Path(place["path"])
+        _sources[index] = importer.open_archive(path) if place["files"] is None \
+            else Loose(path, [path / name for name in place["files"]])
+    return _sources[index]
+
+
+def _install_items(read: set, def_types: dict) -> list:
+    """Every file of the install's archives and folders the importer never reads;
+    def_types gets the type of every DEF in the importer's archives."""
     game = _game()
     _find_sources(game)
-    _DEF_TYPE_OF.clear()
     music = importer.child(game.folder, game.music_dir).resolve()
     primary = {a.path for archives in game.archives.values() for a in archives}
     items, taken = [], set()
@@ -886,7 +1066,7 @@ def _install_items(read: set) -> list:
                 ext = name.rsplit(".", 1)[-1] if "." in name else ""
                 if is_primary and ext == "def":
                     facts = _facts(source, stream, name, ext)
-                    _DEF_TYPE_OF.setdefault(name, facts.get("def_type", ""))
+                    def_types.setdefault(name, facts.get("def_type", ""))
                 was_read = ("music:" + name if is_music else name) in read
                 # The game reads the first archive holding a name; a later copy is a spare.
                 if was_read and (is_primary or is_music) or is_primary and name in taken:
@@ -920,6 +1100,9 @@ def _install_items(read: set) -> list:
 
 # HoMM3's object classes whose subtype says which artifact, creature or resource.
 ARTIFACT, MONSTER, RESOURCE, SPELL_SCROLL = 5, 54, 79, 93
+# The tables that name the subtypes of some classes: {class: (table, rows before the names)}.
+SUBTYPE_NAMES = {ARTIFACT: ("artraits.txt", 2), 17: ("crgen1.txt", 0), 20: ("crgen4.txt", 0), 53: ("minename.txt", 0),
+                 MONSTER: ("crtraits.txt", 2), RESOURCE: ("restypes.txt", 0), 98: ("towntype.txt", 0)}
 SPELL_SCROLL_ARTIFACT = 1  # the Spell Scroll's row in artraits.txt
 # Scenery classes: their subtype doesn't tell one thing from another (every tree
 # is class 118, subtype 0), so their pictures aren't tied to each other.
@@ -929,8 +1112,36 @@ SAME_SHOWN = 8  # the most ids named for one file
 
 def _table_names(game, table: str, skip: int) -> list:
     """The first column of a game text table, as the importer's ids spell it."""
+    return [snake_case(name) for name in _first_column(game, table, skip)]
+
+
+def _first_column(game, table: str, skip: int) -> list:
+    """The first column of a game text table, without its empty rows."""
     rows = game.read("bitmaps", table).decode("cp1252").split("\r\n")[skip:]
-    return [snake_case(r.split("\t")[0]) for r in rows if r.split("\t")[0].strip()]
+    return [r.split("\t")[0].strip() for r in rows if r.split("\t")[0].strip()]
+
+
+def _object_names(game) -> dict:
+    """{a map picture's DEF: what HoMM3 calls its object}: the class by OBJNAMES.TXT (a line a
+    class, by its number), after the subtype's own name where a table has it: "Basilisk Pit
+    (Creature Generator 1)". A class with no name is left out."""
+    try:
+        objects = _objects(game)
+        classes = [line.split("\t")[0].strip() for line in game.read("bitmaps", "objnames.txt").decode("cp1252").split("\r\n")]
+    except importer.ASSET_ERRORS:
+        return {}
+    subtypes = {}
+    for kind, (table, skip) in SUBTYPE_NAMES.items():
+        try:
+            subtypes[kind] = _first_column(game, table, skip)
+        except importer.ASSET_ERRORS:
+            pass
+    found = {}
+    for name, (kind, subtype) in objects.items():
+        if kind < len(classes) and classes[kind]:
+            own = subtypes.get(kind, [])
+            found[name] = f"{own[subtype]} ({classes[kind]})" if subtype < len(own) else classes[kind]
+    return found
 
 
 def _objects(game) -> dict:
@@ -1014,7 +1225,7 @@ STRIP_WIDTH = 16384
 
 @lru_cache(maxsize=64)
 def _read(index: int, name: str) -> bytes:
-    return _sources[index].read(name)
+    return _source(index).read(name)
 
 
 @lru_cache(maxsize=4000)
@@ -1032,7 +1243,7 @@ def raw(path: str):
     parts = path.split("/")
     if len(parts) < 2 or not parts[0].isdigit() or int(parts[0]) >= len(_sources):
         return None
-    source = _sources[int(parts[0])]
+    source = _source(int(parts[0]))
     name = parts[1].lower()
     if name not in source.entries:
         return None
@@ -1081,17 +1292,23 @@ TYPES = {".png": "image/png", ".wav": "audio/wav", ".mp3": "audio/mpeg", ".json"
 
 
 def file(path: str):
-    """The page's other requests: rescan, a raw install file, or an imported file; None for
+    """The page's other requests: rescan, whether something changed since (fresh), a raw install file, or an imported file; None for
     anything else."""
     path = unquote(path)
     if path == "content":
         return json.dumps(content(), ensure_ascii=False).encode("utf-8"), "application/json"
     if path.startswith("terms/"):
         return terminology.file(path)
-    if path == "rescan":
-        catalog(rescan=True)
+    if path == "tags":
+        return json.dumps(rework_tags.read_tags()).encode("utf-8"), "application/json"
+    if path == "flags":
+        return json.dumps({"flags": asset_flags.read_flags()}, ensure_ascii=False).encode("utf-8"), "application/json"
+    if path in ("rescan", "rescan/full"):
+        catalog(rescan=True, full=path == "rescan/full")
         _decoded.cache_clear()
         return b"{}", "application/json"
+    if path == "fresh":
+        return json.dumps({"changed": changed()}).encode("utf-8"), "application/json"
     if path.startswith("raw/"):
         picture = path.endswith(".png") or path.lower().endswith(".pcx")
         try:
@@ -1101,18 +1318,53 @@ def file(path: str):
     if path.startswith("file/"):
         target = (ART / path[5:]).resolve()
         if ART.resolve() in target.parents and target.is_file():
-            return target.read_bytes(), TYPES.get(target.suffix, "application/octet-stream")
+            return target, TYPES.get(target.suffix, "application/octet-stream")
     return None
 
 
 def content() -> dict:
-    """HoMM3's content the game doesn't use yet, what can be switched on or off, and the terms."""
-    return {"content": unused_content.content(), "switches": content_switches.state(), "terms": terminology.terms()}
+    """HoMM3's content the game doesn't use yet, what can be switched on or off, the
+    rework and rebalance tags, and the terms."""
+    switches = content_switches.state()
+    return {"content": unused_content.content(), "switches": switches, "tags": rework_tags.state(switches),
+            "terms": terminology.terms()}
+
+
+def save(body: dict) -> list:
+    """Writes the changed switches, then the changed tags (body["tags"], as
+    rework_tags.problems takes them). Returns the errors; nothing is written when there are some."""
+    tags = body.get("tags", {})
+    with rework_tags.LOCK:
+        errors = rework_tags.problems(tags) or content_switches.save(body)
+        if not errors and tags:
+            groups = rework_tags.state(content_switches.state())["groups"]
+            rework_tags.write(tags, {item["key"]: item["name"] for group in groups for item in group["items"]})
+    return errors
+
+
+def save_flags(body: dict) -> list:
+    """Writes flags at once (asset_flags.change), with the catalog's facts when it is ready: a star in
+    the Sounds tab doesn't wait for it, and state() fills them in."""
+    return asset_flags.change(body, (_catalog or {}).get("items", []))
+
+
+def warm_up() -> None:
+    """Makes the catalog ready a little after the hub starts (tools/main_editor.py runs it
+    beside the server), unless it needs the importer's half minute: that waits for the tab."""
+    time.sleep(WARM_UP_AFTER)
+    if not problem() and _kept(CACHE, _keys()["importing"]):
+        catalog()
 
 
 def state() -> dict:
-    """The page's data: the catalog, and the game's content."""
-    return {**catalog(), **content()}
+    """The page's data: the catalog, the game's content, the flags, and this checkout's folder
+    (for links that open the code)."""
+    found = catalog()
+    try:
+        flags, broken = asset_flags.refresh(found["items"]), ""
+    except (ValueError, KeyError, TypeError) as error:
+        flags, broken = {}, f"user_data/{asset_flags.FLAGS_FILE.name} can't be read ({error}): mend or delete it."
+    return {**found, **content(), "flags": flags, "flags_broken": broken, "repo": REPO.as_posix()}
 
 
 def problem() -> str:
@@ -1127,4 +1379,4 @@ def problem() -> str:
 
 
 TOOL = Tool("assets", "Assets", lambda: (COMMON / "assets_page.html").read_text(encoding="utf-8"), state,
-            content_switches.save, file=file, problem=problem)
+            save, file=file, posts={"flags": save_flags}, problem=problem)

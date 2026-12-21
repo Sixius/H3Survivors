@@ -31,6 +31,7 @@
 </div>
 <script src="../common/form.js"></script>
 <script src="../common/page.js"></script>
+<script src="../common/rework.js"></script>
 <script src="../common/notes.js"></script>
 <script src="../common/entries.js"></script>
 <script src="../common/previews.js"></script>
@@ -74,6 +75,7 @@ function preview(s, drawn) {
 }
 Entries.init({
   tool: 'skills',
+  rework: 'skills',
   preview,
   notes: {kind: 'skill', label: 'Change notes'},
   icon: s => 'art/skill/' + s.id + '.png',

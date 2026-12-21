@@ -31,7 +31,8 @@ Tabs, by group:
 - Everything: Texts (every text the game shows from data/), Window texts
   (every sentence the code writes, rewritten in data/ui_texts.json), Assets (imported
   and unimported art, sound and music, used or not; spells, artifacts and creature
-  abilities switched on or off), Sounds (every sound and
+  abilities switched on or off; spells, skills, specialties and abilities tagged
+  for a rework or rebalance), Sounds (every sound and
   music by the moment the game plays it, heard as it is and swapped for another
   of the install's in tools/importer/asset_map.json), New Game (the mini Tavern,
   the difficulty text, the Victory and Loss boxes' height), Windows (the game's
@@ -51,6 +52,7 @@ Serves on this computer only (127.0.0.1); see tools/page_server.py.
 """
 import argparse
 import sys
+import threading
 
 import abilities_page
 import assets_page
@@ -144,7 +146,7 @@ ABOUT = {
     "difficulty": "Waves by Week and difficulty, bosses, beside the targets",
     "texts": "Every text the game shows from data/",
     "ui_texts": "The code's sentences, rewritten in ui_texts.json",
-    "assets": "Enable or disable spells, artifacts, creature abilities; install art, sound and music, used or not; the terms",
+    "assets": "Enable or disable spells, artifacts, creature abilities; tag what needs a rework or rebalance; install art, sound and music, used or not; the terms",
     "sounds": "Every sound and music by the moment it plays; hear, swap",
     "new_game": "The mini Tavern, difficulty text, Victory and Loss boxes",
     "windows": "Windows drawn by the game: move their places, change their words",
@@ -161,11 +163,13 @@ for _group, _tools in GROUPS.items():
 def main() -> None:
     """Serves every tab, opening on the one named."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("tab", nargs="?", default="", help="the tab to open on: " + ", ".join(t.name for t in TOOLS))
+    parser.add_argument("tab", nargs="?", default="", help="the tab to open on, with what to show in it after a # (assets#id=creature/pikeman): "
+                        + ", ".join(t.name for t in TOOLS))
     parser.add_argument("--no-open", action="store_true", help="don't open the page in the browser")
     args = parser.parse_args()
-    if args.tab and args.tab not in [t.name for t in TOOLS]:
+    if args.tab and args.tab.split("#")[0] not in [t.name for t in TOOLS]:
         sys.exit(f"main_editor: no tab {args.tab}; there are " + ", ".join(t.name for t in TOOLS))
+    threading.Thread(target=assets_page.warm_up, daemon=True).start()
     serve(TOOLS, PORT, not args.no_open, args.tab)
 
 

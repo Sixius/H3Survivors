@@ -56,6 +56,7 @@
 <div id="main">
   <div class="bar"><button id="save">Save</button><button id="revert">Revert</button><span class="state" id="state"></span><span class="notes" id="notes"></span></div>
   <div id="viewbar">
+    <span id="tags" style="display:flex;gap:8px;align-items:center"></span>
     <span class="lv" id="levels"></span>
     <label><input type="checkbox" id="all-levels"> Every level's rings</label>
     <label title="Settings' All targets at: Expert is HoMM3's order (the default); Advanced swaps the Advanced and Expert blocks of spells whose Advanced block holds all.">All targets at
@@ -74,6 +75,7 @@
   </div>
 </div>
 <script src="../common/page.js"></script>
+<script src="../common/rework.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 let D = null, saved = '', savedById = {}, sel = null, level = 2, sortKey = 'school', sortDown = false;
@@ -209,7 +211,7 @@ function table() {
         td.appendChild(box);
       } else if (c.key === 'name') {
         td.className = 'name';
-        td.append(Object.assign(document.createElement('img'), {src: 'art/spell/' + s.id + '.png', onerror() { this.style.visibility = 'hidden'; }}), ' ', s.name);
+        td.append(Object.assign(document.createElement('img'), {src: 'art/spell/' + s.id + '.png', onerror() { this.style.visibility = 'hidden'; }}), ' ', s.name, Rework.marks('spells/' + s.id));
       } else if (c.key === 'school') {
         td.append(Object.assign(document.createElement('span'), {className: 'sw', style: 'background:' + (SCHOOL_COLOR[s.school] || '#888')}), ' ', s.school);
       } else {
@@ -517,6 +519,7 @@ function show() {
   $('about').replaceChildren();
   if (!s) return;
   const b = side(s);
+  $('tags').replaceChildren(s.name, Rework.box('spells/' + s.id));
   $('about').append(...[
     `<b>${s.name}</b>: ${s.school} magic, level ${s.spell_level}, ${s.status}. ${b.description || ''}`,
     ...(b.level_descriptions || []).map((t, i) => `<span style="color:${LEVEL_COLOR[i]}">${LEVELS[i]}</span>: ${t}`),

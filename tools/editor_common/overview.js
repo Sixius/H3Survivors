@@ -1,6 +1,6 @@
 // A table of many entries at once, in place of a page's #pane, with a note box
 // for each (Heroes, Creature abilities). Overview.init({button, pane, columns,
-// rows, open, note}):
+// rows, open, note, rework}):
 //   button   the button that shows and hides it; kept per tab in this browser
 //   pane     what it takes the place of
 //   columns  () => [{label, cell(row), sort(row)}]: cell gives text or a node;
@@ -8,6 +8,7 @@
 //   rows     () => the rows, as the page's list shows them now
 //   open     (row) a click on a row: the page picks it, and the table closes
 //   note     optional (row) => what Notes.box() takes, for the last column
+//   rework   optional (row) => its key in the Rework and Rebalance buttons (rework.js)
 // draw() draws it again, if shown: after the list's filters or the data changed.
 // Typing in a note doesn't call it, so the box keeps the cursor.
 const Overview = (() => {
@@ -50,6 +51,7 @@ const Overview = (() => {
       if (c.sort) th.onclick = () => { down = by === c.label && !down; by = c.label; draw(); };
       return th;
     }));
+    if (opts.rework) head.append(el('th', {className: 'still', textContent: 'Tags'}));
     if (opts.note) head.append(el('th', {className: 'still', textContent: 'Change notes'}));
     for (const th of head.children) th.style.top = top + 'px';
     const lines = rows.map(row => {
@@ -58,6 +60,8 @@ const Overview = (() => {
         td.onclick = () => { show(false); opts.open(row); };
         return td;
       }));
+      const key = opts.rework && opts.rework(row);
+      if (opts.rework) tr.append(el('td', {}, key ? Rework.box(key) : ''));
       if (opts.note) tr.append(el('td', {className: 'note'}, Notes.box(opts.note(row))));
       return tr;
     });

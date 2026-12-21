@@ -71,7 +71,6 @@ UIKit/colors/town_unbuilt = Color(0.45, 0.45, 0.5, 1)
 UIKit/constants/lobby_lock_size = 12
 UIKit/constants/hud_panel_width = 194
 UIKit/constants/hud_bar_height = 24
-UIKit/constants/hud_bar_width = 170
 UIKit/constants/hud_stat_bar_height = 22
 UIKit/constants/hud_slot_width = 58
 UIKit/constants/hud_slot_height = 44

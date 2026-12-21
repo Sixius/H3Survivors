@@ -7,10 +7,10 @@ extends RefCounted
 const KEYWORD_OPEN := "{"
 const KEYWORD_CLOSE := "}"
 const PRIMARY := {
-	"attack": ["Attack", "Each point adds 1 to the Attack of your creatures and your Ballista."],
-	"defense": ["Defense", "Foes whose Attack is below it strike you softly, those above it hard; crowds drag you less, and your creatures slow enemies more."],
-	"spell_power": ["Spell Power", "Your spells deal more damage and cover more ground, and bordered enemies shrug off less of your Blind and Berserk. Above 12, each point counts 0.6 for damage."],
-	"knowledge": ["Knowledge", "Spell Points come in faster, so you cast more often. The spells still filling share it; a full one waiting to be cast takes none."],
+	"attack": ["Attack", "Each point: +1 Attack for your creatures and your Ballista."],
+	"defense": ["Defense", "Foes with less Attack: softer blows\nFoes with more Attack: harder blows\nCrowds: drag you less\nYour creatures: slow enemies more"],
+	"spell_power": ["Spell Power", "Spells: more damage, more ground\nBordered enemies: shrug off less\nof your Blind and Berserk\nPast 12: a point counts 0.6 for damage"],
+	"knowledge": ["Knowledge", "Spell Points: come in faster\nShared by the spells still filling"],
 }
 ## Heads a worn artifact's card beside the one compared with it.
 const COMPARED := "Worn"
@@ -654,6 +654,35 @@ static func _effect_line(effect: Dictionary) -> String:
 
 ## A primary skill's card. With the Hero, Attack and Defense also list all they
 ## give, and Knowledge how the mana each second is worked out.
+## The Hero's Hit Points now and how much blows are cut.
+static func hit_points(hero: Hero) -> HommWindow:
+	var rows: Array = [[UIText.t("Now"), str(ceili(hero.hp))], [UIText.t("At most"), str(roundi(hero.max_hp()))]]
+	var cut := roundi(hero.stats.get_stat("damage_reduction") * 100.0)
+	if cut != 0:
+		rows.append([UIText.t("Blows cut by"), "%d%%" % cut])
+	return card(UIText.t("Hit Points"), AssetDB.get_texture("skill/first_aid"), rows)
+
+
+## The Hero's level, the Experience gathered and where the next level is.
+static func experience(levels: ExperienceManager) -> HommWindow:
+	return card("Experience", AssetDB.get_texture("ui/primary/experience"), [["Level", str(levels.level)],
+			["Experience", str(int(levels.experience))],
+			[UIText.t("Next level at"), str(ceili(levels.threshold(levels.level + 1)))]])
+
+
+## How fast the Hero's Spell Points come in.
+static func spell_points(hero: Hero) -> HommWindow:
+	return card("Spell Points", AssetDB.get_texture("ui/primary/spell_points"),
+			[[UIText.t("Each second"), "+%.1f" % hero.spellbook.mana_per_second()],
+			UIText.t("A spell is cast once its cost is in.")])
+
+
+## The minimap: what it shows and what holding the button over it does.
+static func minimap() -> HommWindow:
+	return card("Minimap", null, [UIText.t("The land you have seen."),
+			UIText.t("Hold the left button: look there."), UIText.t("The game waits meanwhile.")])
+
+
 static func primary(id: String, value: int, hero: Hero = null) -> HommWindow:
 	var lines: Array = [PRIMARY[id][1]]
 	if hero != null and id in ["attack", "defense"]:
@@ -771,15 +800,16 @@ static func building(town_id: String, building_id: String) -> HommWindow:
 	return card(title, icon, lines)
 
 
-## "Morale +1, Luck 0." for one of the Hero's creatures.
-static func morale_luck_line(creature: Dictionary, hero: Hero, allies: AllyManager) -> String:
+## The morale (x) and luck (y) of one of the Hero's creatures, for its card's
+## two boxes (CreatureCard.show_morale_luck).
+static func morale_luck_of(creature: Dictionary, hero: Hero, allies: AllyManager) -> Vector2i:
 	if creature.is_empty():
-		return ""
+		return Vector2i.ZERO
 	# The stack's own, with spells (Mirth, Fortune) and their caps, while it is in the army.
 	var ally := allies.army_ally(String(creature.get("id", "")))
 	if ally != null:
-		return UIText.t("Morale %+d, Luck %+d.") % [ally.morale(), ally.luck()]
-	return UIText.t("Morale %+d, Luck %+d.") % [allies.morale_of(creature), MoraleLuck.luck_of(hero.stats)]
+		return Vector2i(ally.morale(), ally.luck())
+	return Vector2i(allies.morale_of(creature), MoraleLuck.luck_of(hero.stats))
 
 
 ## What makes up the Hero's morale or luck ("morale" or "luck"), as HoMM3's
@@ -827,5 +857,5 @@ static func _win_lines(kind: String, odds: float, value: int) -> Array:
 ## A resource: how much is owned, and where it comes from.
 static func resource(resource_id: String) -> HommWindow:
 	return card(resource_id.capitalize(), AssetDB.get_texture("ui/resource/" + resource_id),
-			[UIText.t("You have %d.") % int(SaveData.resources().get(resource_id, 0)),
-			UIText.t("Found in piles on the map, and spent on buildings in your town.")])
+			[[UIText.t("In your Town"), str(int(SaveData.resources().get(resource_id, 0)))],
+			UIText.t("Found in piles on the map."), UIText.t("Spent on buildings in your Town.")])

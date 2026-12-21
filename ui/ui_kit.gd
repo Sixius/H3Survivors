@@ -129,8 +129,8 @@ static func _build() -> Theme:
 	for type: String in panels:
 		var margin := result.get_constant(panels[type][1], "UIKit")
 		result.set_stylebox("panel", type, _box(panels[type][0], margin))
-	# HommTooltip draws its own background.
-	result.set_stylebox("panel", "TooltipPanel", StyleBoxEmpty.new())
+	# A control's plain tooltip_text comes up in the same box as a HommTooltip.
+	result.set_stylebox("panel", "TooltipPanel", result.get_stylebox("panel", "HommTooltip"))
 	_add_fonts(result)
 	return result
 

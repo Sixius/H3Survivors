@@ -6,7 +6,12 @@ extends Control
 
 ## The level's letter in the corner: Basic, Advanced, Expert, Ultimate (in gold).
 const LEVEL_LETTERS: Array[String] = ["B", "A", "E", "U"]
+## A box that can't be used yet (the HUD's unresearched skill boxes).
 const DIMMED := Color(0.35, 0.35, 0.4)
+## The part of a spell's picture not yet charged.
+const UNCHARGED := Color(0.5, 0.5, 0.55)
+## What the frame takes of the box's width and of its height, both sides together.
+const FRAME := 4.0
 
 var _frame: StyleBox
 var _picture: Texture2D
@@ -77,16 +82,23 @@ func _draw() -> void:
 	draw_style_box(_frame, Rect2(Vector2.ZERO, size))
 	if _picture == null:
 		return
-	# Shrunk to fit if need be, never enlarged.
-	var source := _picture.get_size()
-	var fit := minf(minf((size.x - 4.0) / source.x, (size.y - 4.0) / source.y), 1.0)
-	var drawn := Rect2(((size - source * fit) / 2.0).floor(), source * fit)
+	# Never enlarged. A picture no larger than the box is drawn pixel for pixel,
+	# its edge under the frame cut off (a secondary skill's 44 in a box 44 high),
+	# so its pixels stay sharp; a larger one is shrunk to fit.
+	var whole := _picture.get_size()
+	var room := size - Vector2.ONE * FRAME
+	var fit := 1.0
+	if whole.x > size.x or whole.y > size.y:
+		fit = minf(room.x / whole.x, room.y / whole.y)
+	var shown := Vector2(minf(whole.x, room.x / fit), minf(whole.y, room.y / fit)).floor()
+	var source := Rect2(((whole - shown) / 2.0).floor(), shown)
+	var drawn := Rect2(((size - shown * fit) / 2.0).floor(), shown * fit)
 	if _charge >= 1.0:
-		draw_texture_rect(_picture, drawn, false)
+		draw_texture_rect_region(_picture, drawn, source)
 		return
-	draw_texture_rect(_picture, drawn, false, DIMMED)
-	var lit := roundf(source.y * _charge)
+	draw_texture_rect_region(_picture, drawn, source, UNCHARGED)
+	var lit := roundf(source.size.y * _charge)
 	if lit > 0.0:
 		draw_texture_rect_region(_picture,
 				Rect2(drawn.position.x, drawn.end.y - lit * fit, drawn.size.x, lit * fit),
-				Rect2(0.0, source.y - lit, source.x, lit))
+				Rect2(source.position.x, source.end.y - lit, source.size.x, lit))

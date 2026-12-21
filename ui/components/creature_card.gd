@@ -34,8 +34,17 @@ const ROLE_TEXTS := {
 }
 ## The role's share of its weight in Hold (allies.defend.role).
 const ROLE_DEFEND := "Holds with %d%% of its weight."
-## The tooltip of Hold on the creature card: what it stops and what raises it.
-const HOLD_TIP := "Hold: how many enemies a stack can stop.\n\nEnemies touching it are stopped while their Hit Points together are below its Hold. The rest are only slowed.\n\nHold grows with the number of creatures, their Hit Points and their Defense (the Hero's Defense included). Defenders hold the most, Attackers less, Support not at all.\n\nBosses, blue and red stacks, bank guards and castle defenders are never stopped, only slowed."
+## The tooltip of Hold on the creature card: what it is, what this one stops
+## (hold_examples()), what raises it and what is never stopped.
+const HOLD_TIP := "Hold: the Hit Points of enemies stopped at once. The rest are only slowed."
+const HOLD_GROWS := "Grows with the stack's count, Hit Points and Defense (the Hero's too). Defenders hold most, Attackers less, Support nothing."
+const HOLD_NEVER := "Never stopped: bosses, blue and red stacks, bank guards, castle defenders."
+## The lines of hold_examples(): the heading with the Hold, a level's line, and
+## the line for the levels it can't stop.
+const HOLD_STOPS := "Hold %s stops about:"
+const HOLD_LEVEL := "%d creatures of level %d"
+const HOLD_ONE := "1 creature of level %d"
+const HOLD_TOO_STRONG := "Level %d and up: only slowed"
 const ROLE_RULE := "Shooters are Support. Others are Attackers with more Attack than Defense and Defenders with more Defense."
 const GROWTH_RULE := "How many more join you each Week of a run. Forts, Citadels, Castles and the creature's horde building add to it."
 const DESCRIPTION := Rect2(22, 233, 254, 42)
@@ -48,10 +57,20 @@ const GROW_AT := 246.0
 const GROW_BAND := 10.0
 ## Where a window with a button puts it: over the last of the art's five boxes.
 const OK := Rect2(232, 185, 48, 40)
+## The art's last three boxes, HoMM3's for the spells on the stack, each the
+## size of a small spell picture; and the room for the seconds left, at a box's foot.
+const EFFECT_BOXES: Array[Vector2] = [Vector2(127, 186), Vector2(179, 186), Vector2(231, 186)]
+const EFFECT_SIZE := Vector2(48, 36)
+const EFFECT_TIME_HEIGHT := 12.0
+## The art's first two boxes, HoMM3's for the stack's morale and its luck.
+const MORALE_BOX := Rect2(20, 186, 48, 42)
+const LUCK_BOX := Rect2(73, 186, 48, 42)
 
 ## What the card says, for tests: row name -> value, and the lines below.
 var values: Dictionary[String, String] = {}
 var description := ""
+## The names of what its boxes show on the stack, in their order.
+var effects: Array[String] = []
 ## The Role and Growth rows: right-click one for what it means.
 var role_row: Control
 var growth_row: Control
@@ -108,6 +127,8 @@ func _init(town_id: String, creature_id: String, stats: StatBlock = null, ally: 
 	_text.size = DESCRIPTION.size
 	_describe(data, defense, ally)
 	description = _text.text
+	if ally != null:
+		show_effects(ally.effects_now())
 
 
 # A row's name, shortened while it would run into the value beside it.
@@ -168,6 +189,51 @@ func _row_spot(index: int, content: Callable) -> Control:
 	add_child(spot)
 	InfoPopup.attach(spot, content)
 	return spot
+
+
+## The stack's morale (x) and luck (y) in the art's two boxes, as HoMM3 shows
+## them: its picture of one to three symbols, and past that the number too.
+func show_morale_luck(values_now: Vector2i) -> void:
+	for pair: Array in [["morale", MORALE_BOX, values_now.x], ["luck", LUCK_BOX, values_now.y]]:
+		var kind: String = pair[0]
+		var box: Rect2 = pair[1]
+		var value: int = pair[2]
+		values[kind.capitalize()] = "%+d" % value
+		var icon := TextureRect.new()
+		# Past three, the picture of one symbol leaves room for the number.
+		var past := absi(value) > MoraleLuck.LIMIT
+		icon.texture = AssetDB.get_texture(MoraleLuck.icon(kind, signi(value) if past else value))
+		icon.modulate = MoraleLuck.icon_tint(kind, value)
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+		icon.position = box.position
+		icon.size = box.size
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(icon)
+		if past:
+			label(Rect2(box.position + Vector2(0.0, box.size.y - 17.0), Vector2(box.size.x - 3.0, 15.0)),
+					"%+d" % value, &"HommOutlinedLabel", HORIZONTAL_ALIGNMENT_RIGHT)
+
+
+## What is on the stack now (Ally.effects_now()) in the art's three boxes: each
+## one's picture with the seconds it has left, none for one that lasts the run.
+## With more than three, the last box counts the rest at its top ("+2").
+func show_effects(effects_now: Array[Dictionary]) -> void:
+	effects.clear()
+	for i in mini(effects_now.size(), EFFECT_BOXES.size()):
+		var effect := effects_now[i]
+		var at := EFFECT_BOXES[i]
+		effects.append(String(effect["name"]))
+		if AssetDB.has_texture(effect["picture"]):
+			picture(effect["picture"], at)
+		else:
+			label(Rect2(at, EFFECT_SIZE), effect["name"], &"HommStackCount")
+		var foot := Rect2(at + Vector2(0.0, EFFECT_SIZE.y - EFFECT_TIME_HEIGHT),
+				Vector2(EFFECT_SIZE.x - 2.0, EFFECT_TIME_HEIGHT))
+		var rest := effects_now.size() - EFFECT_BOXES.size()
+		if i == EFFECT_BOXES.size() - 1 and rest > 0:
+			label(Rect2(at + Vector2(0.0, 1.0), foot.size), "+%d" % rest, &"HommStackCount", HORIZONTAL_ALIGNMENT_RIGHT)
+		if effect["left"] != INF:
+			label(foot, str(ceili(effect["left"])), &"HommStackCount", HORIZONTAL_ALIGNMENT_RIGHT)
 
 
 ## Adds a line under the description, such as Necromancy's tally.
@@ -312,12 +378,13 @@ func _describe(data: Dictionary, hero_defense: float, ally: Ally = null) -> void
 	if not _text.text.is_empty():
 		_text.add("\n")
 	if weight > 0.0:
-		_text.add_term(UIText.t("Hold"), UIText.t(HOLD_TIP))
-		var line := UIText.t(": %s. Slows the enemies it touches by %d%%.") if ally != null \
-				else UIText.t(": %s a creature. Slows the enemies it touches by %d%%.")
+		_text.add_term(UIText.t("Hold"), "\n\n".join([UIText.t(HOLD_TIP),
+				hold_examples(weight, int(data["level"])), UIText.t(HOLD_GROWS), UIText.t(HOLD_NEVER)]))
+		var line := UIText.t(": %s. Slows enemies %d%%.") if ally != null \
+				else UIText.t(": %s a creature. Slows enemies %d%%.")
 		_text.add(line % [InfoCards.short_number(roundf(weight)), roundi(slow * 100.0)])
 	else:
-		_text.add(UIText.t("Slows enemies it touches by %d%%.") % roundi(slow * 100.0))
+		_text.add(UIText.t("Slows enemies %d%%.") % roundi(slow * 100.0))
 	# What it does when it comes against the Hero (EnemyAbilities).
 	var as_enemy := EnemyAbilities.terms(data["id"])
 	if not as_enemy.is_empty():
@@ -325,6 +392,31 @@ func _describe(data: Dictionary, hero_defense: float, ally: Ally = null) -> void
 		_text.add("\n" + around[0])
 		_add_terms(as_enemy)
 		_text.add(around[-1] if around.size() > 1 else "")
+
+
+## What a Hold stops, in creatures of each level: "Hold 53 stops about: 10 level
+## 1 creatures, 3 level 2 ...", by the middle Hit Points of HoMM3's creatures of
+## the level (an enemy weighs its Hit Points), up to the last level the stack
+## may stop (allies.defend.levels_above past its own) and can.
+static func hold_examples(hold: float, level: int) -> String:
+	var by_level: Dictionary[int, Array] = {}
+	for creature: Dictionary in ContentFilter.all_creatures():
+		if not by_level.has(int(creature["level"])):
+			by_level[int(creature["level"])] = []
+		by_level[int(creature["level"])].append(float(creature["hp"]))
+	var lines: Array[String] = [UIText.t(HOLD_STOPS) % InfoCards.short_number(roundf(hold))]
+	var levels := by_level.keys()
+	levels.sort()
+	var top := level + int(AllyManager.rules()["defend"]["levels_above"])
+	for enemy_level: int in levels:
+		var points: Array = by_level[enemy_level]
+		points.sort()
+		var stopped := floori(hold / float(points[points.size() / 2])) if enemy_level <= top else 0
+		if stopped < 1:
+			lines.append(UIText.t(HOLD_TOO_STRONG) % enemy_level)
+			break
+		lines.append(UIText.t(HOLD_ONE) % enemy_level if stopped == 1 else UIText.t(HOLD_LEVEL) % [stopped, enemy_level])
+	return "\n".join(lines)
 
 
 # Abilities as [name, what it does] pairs, each name with its tooltip, with

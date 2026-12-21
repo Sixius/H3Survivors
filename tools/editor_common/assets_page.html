@@ -5,16 +5,21 @@
 <link rel="stylesheet" href="../common/base.css">
 <script src="../common/panels.js"></script>
 <style>
-  body { display: flex; height: 100vh; }
+  body { display: flex; height: 100vh; --back: repeating-conic-gradient(#2a2a2a 0 25%, #222 0 50%) 0 0 / 16px 16px; }
+  /* What stands behind the pictures, in the tiles and the preview. */
+  .back-black { --back: #000; } .back-grass { --back: #4a7a2c; } .back-magenta { --back: #f0f; }
   #main { flex: 1; overflow: auto; display: flex; flex-direction: column; }
   #side { width: 440px; overflow: auto; background: #26221c; border-left: 2px solid #8a6a2a; padding: 10px 12px 40px; }
-  #filters { position: sticky; top: 0; z-index: 3; background: #1d1d1d; padding: 8px 12px; border-bottom: 1px solid #554a36; display: flex; flex-direction: column; gap: 6px; }
+  #head { position: sticky; top: 0; z-index: 3; background: #1d1d1d; }
+  #filters, #more-filters { display: flex; flex-direction: column; gap: 6px; }
+  #filters { padding: 8px 12px; border-bottom: 1px solid #554a36; }
   .line { display: flex; gap: 6px 10px; align-items: center; flex-wrap: wrap; font-size: calc(12px * var(--text, 1)); color: #b8b09a; }
   .chip { border: 1px solid #554a36; border-radius: 12px; padding: 1px 9px; cursor: pointer; background: #26221c; user-select: none; }
   .chip.on { background: #6a5226; border-color: #c09a4a; color: #fff; }
+  .chip.none { opacity: .45; }
   .chip i { font-style: normal; color: #8a8474; margin-left: 3px; } .chip.on i { color: #e0d0a0; }
   .tile .flag { position: absolute; top: 2px; right: 4px; font-size: calc(15px * var(--text, 1)); color: #6e6858; opacity: 0; z-index: 2; text-shadow: 0 0 3px #000; }
-  .tile:hover .flag, .tile .flag.on { opacity: 1; } .tile .flag.on { color: #ffd040; }
+  .tile:hover .flag, .tile .flag.on { opacity: 1; } .tile .flag.on { color: var(--f); }
   .tile .pic { position: relative; }
   .tile .play { position: absolute; left: 4px; top: 4px; z-index: 2; font-size: calc(12px * var(--text, 1)); padding: 1px 7px; }
   .list .tile .play { top: 10px; }
@@ -31,16 +36,23 @@
   #side .answer { margin: 4px 0; font-size: calc(12px * var(--text, 1)); color: #b8b09a; }
   #side .answer .tag { font-size: calc(12px * var(--text, 1)); margin-right: 4px; }
   button.quick { font-size: calc(12px * var(--text, 1)); padding: 1px 8px; }
-  #unreadable { color: #ff9a6a; }
+  #unreadable { color: #ff9a6a; } #stale { color: #ffd040; }
   .s-played { --c: #3fe0c0; } .s-used { --c: #6cc36c; } .s-maybe { --c: #e0c050; } .s-unused { --c: #ff7a6a; } .s-not { --c: #6aa8ff; }
   .chip.st::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--c); margin-right: 5px; }
-  #find { width: 260px; }
+  #find { flex: 1 1 170px; min-width: 120px; } #quick { width: 105px; } #sort { width: 150px; }
   #count { margin-left: auto; color: #8a8474; }
   #grid { padding: 10px 12px 40px; display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(var(--tile), 1fr)); }
-  #grid.list { grid-template-columns: 1fr; gap: 0; }
+  #grid.list { grid-template-columns: 1fr; gap: 0; padding-top: 0; }
+  #grid h4, #cgrid h4 { grid-column: 1 / -1; margin: 10px 0 0; color: #c09a4a; font-size: calc(14px * var(--text, 1)); font-weight: normal; }
+  #grid h4:first-child { margin-top: 0; }
+  #grid h4 span, #cgrid h4 span { color: #8a8474; font-size: calc(12px * var(--text, 1)); margin-left: 8px; }
+  /* The list's columns, named by a header that sorts by them. */
+  .list .tile, #columns { display: grid; grid-template-columns: 48px 1fr 120px 130px 150px 90px 70px 80px; align-items: center; }
+  #columns { padding: 0 13px; border-bottom: 1px solid #554a36; background: #26221c; font-size: calc(12px * var(--text, 1)); }
+  #columns span { padding: 3px 6px; color: #c09a4a; cursor: pointer; white-space: nowrap; } #columns span:hover { color: #fff; }
   .tile { background: #24201a; border: 1px solid #3a3328; border-radius: 4px; cursor: pointer; overflow: hidden; position: relative; }
   .tile:hover { border-color: #8a7a5a; } .tile.sel { border-color: #ffd040; box-shadow: 0 0 0 1px #ffd040; }
-  .tile .pic { height: var(--tile); display: flex; align-items: center; justify-content: center; background: repeating-conic-gradient(#2a2a2a 0 25%, #222 0 50%) 0 0 / 16px 16px; }
+  .tile .pic { height: var(--tile); display: flex; align-items: center; justify-content: center; background: var(--back); }
   .tile .pic { overflow: hidden; }
   .tile .pic img { max-width: 100%; max-height: 100%; image-rendering: pixelated; }
   /* At a zoom the picture keeps its own size times the zoom, cut by the tile. */
@@ -49,16 +61,34 @@
   .tile .cap { font-size: calc(11px * var(--text, 1)); padding: 2px 5px; border-left: 3px solid var(--c); overflow-wrap: anywhere; line-height: 1.3; }
   .tile .cap b { font-weight: normal; color: #e8e0c8; display: block; user-select: all; cursor: text; }
   .tile .cap span { color: #8a8474; display: block; }
-  .short .tile .cap b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .list .tile { display: grid; grid-template-columns: 48px 1fr 120px 130px 150px 90px 70px 80px; align-items: center; border-radius: 0; border-width: 0 0 1px; }
+  .tile .cap .called { color: #c8b890; }
+  .short .tile .cap b, .short .tile .cap .called { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .list .tile { border-radius: 0; border-width: 0 0 1px; }
   .list .tile .pic { height: 40px; }
   .list .tile .cap { border-left-width: 3px; }
   .list .tile .col { font-size: calc(11px * var(--text, 1)); color: #8a8474; padding: 0 6px; }
   #more { margin: 0 12px 30px; }
   #side h2 { margin: 4px 0 6px; overflow-wrap: anywhere; font-size: calc(15px * var(--text, 1)); }
-  #view { background: repeating-conic-gradient(#2a2a2a 0 25%, #222 0 50%) 0 0 / 16px 16px; min-height: 120px; display: flex; align-items: center; justify-content: center; padding: 8px; overflow: auto; max-height: 460px; }
+  #view { background: var(--back); min-height: 120px; display: flex; align-items: safe center; justify-content: safe center; padding: 8px; overflow: auto; max-height: 60vh; }
+  #view.many { flex-wrap: wrap; gap: 10px; align-items: flex-end; align-content: safe center; }
+  #view figure, #compare figure { margin: 0; text-align: center; font-size: calc(11px * var(--text, 1)); color: #d8d0b8; }
+  #view figcaption { background: #1d1d1dcc; }
+  /* The large view: the preview over the whole main area, its controls still in the panel. */
+  #shut { display: none; }
+  body.large #view { position: fixed; left: var(--mx); top: var(--my); width: var(--mw); height: var(--mh); max-height: none; z-index: 10; }
+  body.large #shut { display: block; position: fixed; left: calc(var(--mx) + 10px); top: calc(var(--my) + 10px); z-index: 11; }
+  .swatch { width: 18px; height: 18px; padding: 0; background: var(--back); } .swatch.on { border-color: #ffd040; box-shadow: 0 0 0 1px #ffd040; }
+  .ctl input[type=range] { flex: 1; min-width: 90px; }
+  #compare { margin-bottom: 10px; border-bottom: 2px solid #554a36; padding-bottom: 8px; }
+  #compare .cells { display: flex; flex-wrap: wrap; gap: 6px; }
+  #compare figure { flex: 1 1 45%; min-width: 0; background: #1d1d1d; border: 1px solid #3a3328; cursor: pointer; }
+  #compare figure div { background: var(--back); display: flex; justify-content: safe center; overflow: auto; }
+  #compare canvas { image-rendering: pixelated; } #compare figcaption { overflow-wrap: anywhere; padding: 2px; }
+  .tile.compared { outline: 2px dashed #6ac8ff; outline-offset: -3px; }
   #view img, #view canvas { image-rendering: pixelated; }
-  #view pre { white-space: pre-wrap; font-size: calc(12px * var(--text, 1)); max-height: 420px; overflow: auto; margin: 0; width: 100%; background: #141414; padding: 6px; }
+  #view pre { white-space: pre-wrap; font-size: calc(12px * var(--text, 1)); max-height: 56vh; overflow: auto; margin: 0; width: 100%; background: #141414; padding: 6px; }
+  #flagging button { color: #8a8474; } #flagging button.on { color: var(--f); border-color: var(--f); }
+  #note { font-size: calc(13px * var(--text, 1)); height: 52px; margin: 4px 0 8px; }
   .ctl { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: calc(12px * var(--text, 1)); color: #b8b09a; margin: 6px 0; }
   dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; font-size: calc(12px * var(--text, 1)); margin: 8px 0; }
   dt { color: #8a8474; } dd { margin: 0; overflow-wrap: anywhere; } dd code { font-size: calc(11px * var(--text, 1)); }
@@ -66,8 +96,15 @@
   #wait { padding: 30px; color: #b8b09a; }
   /* What it is: a category list, each with what the game uses and doesn't. */
   #left { width: 300px; overflow: auto; background: #26221c; border-right: 2px solid #8a6a2a; padding: 10px 8px 40px; }
-  #left h3 { margin: 4px 6px 6px; font-size: calc(13px * var(--text, 1)); color: #c09a4a; text-transform: uppercase; letter-spacing: .05em; }
+  #left summary { display: flex; gap: 6px; align-items: baseline; padding: 6px; cursor: pointer; font-size: calc(13px * var(--text, 1)); color: #c09a4a; border-top: 1px solid #3e372b; }
+  #left details:first-child > summary { border-top: 0; }
+  #left summary:hover { background: #332d24; }
+  #left summary::before { content: "\25b8"; width: 10px; } #left details[open] > summary::before { content: "\25be"; }
+  #left summary b { flex: 1; text-transform: uppercase; letter-spacing: .05em; }
+  #left summary span { color: #8a8474; font-size: calc(12px * var(--text, 1)); }
+  #left details[open] { padding-bottom: 10px; }
   #left .hint { font-size: calc(12px * var(--text, 1)); color: #8a8474; margin: 0 6px 8px; }
+  #left .keys { gap: 1px 8px; } #left .keys dt { color: #e0c070; }
   .cat { display: grid; grid-template-columns: 1fr auto; gap: 2px 6px; padding: 5px 8px; border-radius: 4px; cursor: pointer; border: 1px solid transparent; }
   .cat:hover { background: #332d24; }
   .cat.on { background: #4a3d24; border-color: #c09a4a; }
@@ -81,6 +118,8 @@
   .s-inuse { --c: #6cc36c; }
   #showing { padding: 6px 12px; background: #241f18; border-bottom: 1px solid #3e372b; font-size: calc(13px * var(--text, 1)); display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
   #showing b { color: #f0d878; font-weight: normal; }
+  #showing .part { border: 1px solid #8a6a2a; border-radius: 12px; padding: 0 4px 0 9px; color: #f0d878; background: #332a1a; }
+  #showing .part button { border: 0; background: none; color: #b8b09a; padding: 0 4px; } #showing .part button:hover { color: #fff; }
   #showing .x { margin-left: auto; }
   /* Not in H3 Survivors yet: HoMM3's content the game doesn't use (tools/unused_content.py). */
   #content { padding: 0 0 40px; }
@@ -88,8 +127,6 @@
   #cbar b { color: #f0d878; font-weight: normal; }
   #cfind { width: 260px; }
   #cgrid { padding: 10px 12px; display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(var(--ctile, 150px), 1fr)); }
-  #cgrid h4 { grid-column: 1 / -1; margin: 10px 0 0; color: #c09a4a; font-size: calc(14px * var(--text, 1)); font-weight: normal; }
-  #cgrid h4 span { color: #8a8474; font-size: calc(12px * var(--text, 1)); margin-left: 8px; }
   #cgrid .tile .pic { height: calc(var(--ctile, 150px) * .62); }
   #cgrid .tile .cap { --c: #ff7a6a; }
   #cgrid .tile .cap span { white-space: normal; }
@@ -107,68 +144,90 @@
   .h3s-on.off { color: #ff9a6a; } .h3s-on.locked { color: #8a8474; cursor: default; }
   #cgrid .tile.off .pic { opacity: .4; }
   #cgrid .tile.enabled .cap { --c: #6cc36c; }
+  /* Rework or rebalance: the author's reminders (tools/rework_tags.py). */
+  #cgrid .tile.tagged { border-color: #ff9a4a; }
   .cat .of { grid-column: 1 / -1; font-size: calc(11px * var(--text, 1)); color: #8a8474; }
-  details#more-filters > summary { cursor: pointer; color: #b8b09a; font-size: calc(12px * var(--text, 1)); }
 </style>
 <div id="left">
-  <h3>Enabled in H3S</h3>
-  <p class="hint">Tick or untick to switch a spell, an artifact or a creature ability on or off in the game, then Save.
-    A new run picks it up.</p>
-  <div id="scats"></div>
-  <h3>Terminology</h3>
-  <p class="hint">The terms made for this game, with their pictures, from docs/TERMINOLOGY.md.</p>
-  <div id="tcats"></div>
-  <h3>Not in H3 Survivors yet</h3>
-  <p class="hint">HoMM3's own spells, skills, artifacts, Heroes, specialties, creatures and Town buildings that the game
-    doesn't use, and why, read from the data files.</p>
-  <div id="ccats"></div>
-  <h3 style="margin-top:16px">What it is</h3>
-  <p class="hint">Every tile answers two questions. <b>H3S</b> (solid label, and the tile's left edge): does H3 Survivors use it?
-    <b>HoMM3</b> (dashed label): does HoMM3 itself use it? A violet <span class="h-cut" style="color:var(--c)">HoMM3 cut</span> is likely cut content.</p>
-  <p class="hint">Click a kind to see all of it, or one of its counts (in H3 Survivors):
-    <span class="s-inuse" style="color:var(--c)">&#9679;</span> in use,
-    <span class="s-unused" style="color:var(--c)">&#9679;</span> imported but unused,
-    <span class="s-not" style="color:var(--c)">&#9679;</span> never imported.</p>
-  <div id="cats"></div>
+  <details data-sec="assets" open><summary><b>Assets</b><span id="n-assets"></span><button class="small help" title="What this is">?</button></summary>
+    <div class="about" hidden><p class="hint">Every tile answers two questions. <b>H3S</b> (solid label, and the tile's left edge): does H3 Survivors use it?
+      <b>HoMM3</b> (dashed label): does HoMM3 itself use it? A violet <span class="h-cut" style="color:var(--c)">HoMM3 cut</span> is likely cut content.</p>
+    <p class="hint">Click a kind to see all of it, or one of its counts (in H3 Survivors):
+      <span class="s-inuse" style="color:var(--c)">&#9679;</span> in use,
+      <span class="s-unused" style="color:var(--c)">&#9679;</span> imported but unused,
+      <span class="s-not" style="color:var(--c)">&#9679;</span> never imported.</p>
+    <p class="hint">Search by every word at once: an id, folder, install file, DEF type or HoMM3's name for it.</p>
+    <dl class="hint keys"><dt>-word</dt><dd>without it</dd>
+      <dt>kind:sound</dt><dd>also <b>status:</b>unused, <b>in:</b>town/castle, <b>from:</b>avxboat (an install file)</dd>
+      <dt>w&gt;200</dt><dd>also <b>h</b>, <b>frames</b>, <b>bytes</b>, <b>seconds</b>, with &lt; &gt; = &lt;= &gt;=</dd></dl>
+    <dl class="hint keys"><dt>/</dt><dd>search; <b>Esc</b> clears it</dd>
+      <dt>Arrows</dt><dd>move through the tiles</dd>
+      <dt>Space</dt><dd>play or stop the sound or animation</dd>
+      <dt>, .</dt><dd>one frame back or on</dd>
+      <dt>Enter</dt><dd>the large view (or double-click); <b>Esc</b> closes it</dd>
+      <dt>Ctrl+click</dt><dd>put up to four side by side</dd>
+      <dt>F</dt><dd>flag it, or take the flag off</dd>
+      <dt>1 2 3</dt><dd>flag it to import, remove, look at</dd>
+      <dt>C</dt><dd>copy its id</dd></dl></div>
+    <div id="cats"></div></details>
+  <details data-sec="enabled"><summary><b>Enabled in H3S</b><span id="n-enabled"></span><button class="small help" title="What this is">?</button></summary>
+    <div class="about" hidden><p class="hint">Tick or untick to switch a spell, an artifact or a creature ability on or off in the game, then Save.
+      A new run picks it up.</p></div>
+    <div id="scats"></div></details>
+  <details data-sec="rework"><summary><b>Rework or rebalance</b><span id="n-rework"></span><button class="small help" title="What this is">?</button></summary>
+    <div class="about" hidden><p class="hint">Your reminders: tag a spell, skill, Hero specialty or creature ability here or in its own tab;
+      a spell or skill in full, or its Ultimate level only. Kept at once
+      in docs/REWORK-TAGS.md; the game doesn't change.</p></div>
+    <div id="rcats"></div></details>
+  <details data-sec="content"><summary><b>Not in H3 Survivors yet</b><span id="n-content"></span><button class="small help" title="What this is">?</button></summary>
+    <div class="about" hidden><p class="hint">HoMM3's own spells, skills, artifacts, Heroes, specialties, creatures and Town buildings that the game
+      doesn't use, and why, read from the data files.</p></div>
+    <div id="ccats"></div></details>
+  <details data-sec="terms"><summary><b>Terminology</b><span id="n-terms"></span><button class="small help" title="What this is">?</button></summary>
+    <div class="about" hidden><p class="hint">The terms made for this game, with their pictures, from docs/TERMINOLOGY.md.</p></div>
+    <div id="tcats"></div></details>
 </div>
 <div id="main">
+  <div id="head">
   <div id="filters">
-    <div class="line"><input id="find" placeholder="Search ids, folders, install names, DEF types (space = and)">
-      <label>Folder <select id="top"></select></label> <select id="folder"></select>
+    <div class="line"><input id="find" placeholder="Search: boat -hero kind:sound w&gt;200 (see ?)" title="Ids, folders, install files, DEF types, HoMM3's names. Every word must fit; -word must not.&#10;kind:sound  status:unused  in:town/castle  from:avxboat&#10;w&gt;200  h&lt;=64  frames&gt;1  bytes&gt;1000000  seconds&gt;30">
+      <select id="quick" title="Lists worth going through"></select>
       <label>Sort <select id="sort"></select></label>
       <button class="small" id="dir" title="Ascending / descending">&#x2191;</button>
-      <label>then <select id="sort2"></select></label>
-      <button class="small" id="dir2" title="Ascending / descending">&#x2191;</button>
-      <button class="small" id="starfirst" title="Flagged (&#x2605;) first, then the sort you had; again: back">&#x2605; first</button>
-      <span id="count"></span></div>
-    <div class="line" id="quick"><span>Quick</span></div>
-    <div class="line" id="statuses"></div>
-    <div class="line" id="homms"></div>
-    <div class="line" id="kinds"></div>
-    <div class="line" id="origins"></div>
-    <details id="more-filters"><summary>More filters: DEF type, size, frames, flagged</summary>
-    <div class="line">
-      <label>DEF type <select id="deftype"></select></label>
-      <label>Size from <input type="number" id="minw" style="width:60px" placeholder="w"> &times; <input type="number" id="minh" style="width:60px" placeholder="h"> px</label>
-      <label>Frames from <input type="number" id="minf" style="width:50px" placeholder="1"></label>
-      <label><input type="checkbox" id="flagged"> Only flagged &#x2605;</label>
-      <button class="small" id="copyflags" title="Copy the flagged entries' names, one a line">Copy flagged</button>
-      <button class="small" id="clearflags">Clear flags</button>
-    </div>
-    </details>
-    <div class="line">
       <label>View <select id="mode"><option value="grid">Tiles</option><option value="list">List</option></select></label>
-      <label>Tile size <input type="range" id="tile" min="48" max="400" value="112"></label>
-      <label>Picture <select id="zoom"><option value="0">fits the tile</option><option value="1">own size</option>
-        <option value="2">2&times;</option><option value="3">3&times;</option><option value="4">4&times;</option></select></label>
-      <label>Names <select id="names"><option value="id">full id</option><option value="name">last part</option><option value="short">last part, one line</option></select></label>
-      <label>Animate tiles <select id="animate"><option value="hover">on hover</option><option value="always">always</option><option value="off">off</option></select></label>
-      <label><input type="checkbox" id="play"> Play sounds when picked</label>
-      <span id="log" style="color:#8a8474"></span> <span id="unreadable"></span>
-      <button class="small" id="rescan" title="Read the code, data, install and import again (some seconds)">Rescan</button>
+      <input type="range" id="tile" title="Tile size" min="48" max="400" value="112" style="width:100px">
+      <button class="small" id="fold" title="Show or hide the filters and how the tiles look"></button>
+      <span id="count"></span>
+      <span id="stale" hidden>Changed since read:</span>
+      <button class="small" id="rescan" title="Read again what changed: code, data, play record, import, install. Shift+click: read everything again, with the importer's dry run (about a minute)">Rescan</button></div>
+    <div id="more-filters" hidden>
+      <div class="line" id="statuses"></div>
+      <div class="line" id="homms"></div>
+      <div class="line" id="kinds"></div>
+      <div class="line" id="origins"></div>
+      <div class="line">
+        <label>Folder <select id="top"></select></label> <select id="folder"></select>
+        <label>DEF type <select id="deftype"></select></label>
+        <label>Size from <input type="number" id="minw" style="width:60px" placeholder="w"> &times; <input type="number" id="minh" style="width:60px" placeholder="h"> px</label>
+        <label>Frames from <input type="number" id="minf" style="width:50px" placeholder="1"></label>
+        <label>Flagged &#x2605; <select id="flagged"></select></label>
+        <button class="small" id="copyflags" title="Copy the flagged entries' names, one a line">Copy flagged</button>
+        <button class="small" id="clearflags" title="Take the flags off: all, or the list chosen beside">Clear flags</button></div>
+      <div class="line">
+        <label>Then sort by <select id="sort2"></select></label>
+        <button class="small" id="dir2" title="Ascending / descending">&#x2191;</button>
+        <button class="small" id="starfirst" title="Flagged (&#x2605;) first, then the sort you had; again: back">&#x2605; first</button>
+        <label>Picture <select id="zoom"><option value="0">fits the tile</option><option value="1">own size</option>
+          <option value="2">2&times;</option><option value="3">3&times;</option><option value="4">4&times;</option></select></label>
+        <label>Names <select id="names"><option value="id">full id</option><option value="name">last part</option><option value="short">last part, one line</option></select></label>
+        <label>Animate tiles <select id="animate"><option value="hover">on hover</option><option value="always">always</option><option value="off">off</option></select></label>
+        <label><input type="checkbox" id="play"> Play sounds when picked</label></div>
+      <div class="line"><span id="log" style="color:#8a8474"></span> <span id="unreadable"></span></div>
     </div>
   </div>
   <div id="showing"></div>
+  <div id="columns" hidden></div>
+  </div>
   <div id="wait">Reading the assets, the code, the install and what the importer takes from it. The first time takes some seconds.</div>
   <div id="grid"></div>
   <button id="more" style="display:none">Show more</button>
@@ -181,14 +240,20 @@
       <span id="switchbar"><label>Show <select id="conly"><option value="">all</option><option value="on">enabled</option>
         <option value="off">disabled</option><option value="locked">not built</option></select></label>
         <button class="small" id="allon">Enable all shown</button> <button class="small" id="alloff">Disable all shown</button></span>
+      <span id="tagbar"><label>Show <select id="tonly"><option value="">all</option><option value="any">tagged</option>
+        <option value="rework">rework, full</option><option value="rework_ultimate">rework, Ultimate only</option>
+        <option value="rebalance">rebalance, full</option><option value="rebalance_ultimate">rebalance, Ultimate only</option></select></label></span>
       <span id="spellbar"></span>
       <span id="termbar"><button class="small" id="termsagain">Take the pictures again</button> <span id="termstate"></span></span>
       <span id="ccount" style="margin-left:auto;color:#8a8474"></span></div>
     <div id="cgrid"></div>
   </div>
 </div>
-<div id="side"><p class="why">Pick an asset to see it, where the game names it and where it came from. Arrow keys move through the list.</p><div id="info"></div></div>
+<div id="side"><p class="why">Pick an asset to see it, where the game names it and where it came from. Arrow keys move through the list.</p><div id="compare" hidden></div><div id="info"></div></div>
 <script src="../common/page.js"></script>
+<script src="../common/rework.js"></script>
+<script src="../common/flags.js"></script>
+<script src="../common/asset_search.js"></script>
 <script src="../common/spell_list.js"></script>
 <script>
 const $ = id => document.getElementById(id);
@@ -205,19 +270,37 @@ const ORIGIN = {HoMM3: 'The game\'s own archives and music.',
 const SYM = {sound: '♪', music: '♫', font: 'Aa', text: '≣', video: '▶', other: '?', animation: '↻', picture: '▣'};
 const SPRITES = ['picture', 'animation'], SOUNDS = ['sound', 'music'];
 const SORTS = {id: 'Name', last: 'Last part of the name', folder: 'Folder', kind: 'Kind', status: 'Status (unused first)',
-  origin: 'Source', from: 'Install file', def_type: 'DEF type', bytes: 'File size', w: 'Width', h: 'Height', area: 'Area',
+  homm: 'Use in HoMM3', origin: 'Source', from: 'Install file', def_type: 'DEF type', bytes: 'File size', w: 'Width', h: 'Height', area: 'Area',
   aspect: 'Width / height', frames: 'Frames', groups: 'Groups', seconds: 'Length', named: 'Times named in code and data',
   seen: 'First seen in play', flag: 'Flagged first'};
-let ITEMS = [], shown = [], limit = 300, sel = null, desc = false, desc2 = false;
+// BY_ID: an imported id -> its entry; COUNTS: a category -> how many of each status, and all.
+let REPO = '';  // the checkout's folder, for links that open the code
+let ITEMS = [], BY_ID = new Map(), COUNTS = {}, shown = [], limit = 300, sel = null, desc = false, desc2 = false;
 // Does HoMM3 itself use it (tools/homm3_names.py): named somewhere in HoMM3, named nowhere, or not HoMM3's art.
 const HOMM = {used: ['Used', 'h-used', "Named in HoMM3's programs, text tables, campaigns or maps.", 'HoMM3 used'],
   cut: ['Not used (cut?)', 'h-cut', "HoMM3's own art or sound that nothing in HoMM3 names: likely cut content. A guess: some names HoMM3 builds in ways the browser cannot follow.", 'HoMM3 cut'],
   none: ['Not checked', 'h-none', "Not HoMM3's own art or sound (a mod's files, texts, data), so not checked.", '']};
 // Short words for the tile's H3 Survivors label.
 const H3S = {played: 'H3S seen', used: 'H3S used', maybe: 'H3S maybe', unused: 'H3S unused', 'not imported': 'H3S not imported'};
-const on = {status: new Set(Object.keys(STATUS)), homm: new Set(Object.keys(HOMM)), kind: new Set(), origin: new Set()};
-const flags = new Set(JSON.parse(localStorage.getItem('assets.flags') || '[]'));
-const saveFlags = () => localStorage.setItem('assets.flags', JSON.stringify([...flags]));
+// The chip rows: each one's values, and which are on.
+const GROUPS = ['status', 'homm', 'kind', 'origin'];
+let EVERY = {};
+const on = {};
+const isAll = group => on[group].size >= EVERY[group].length;
+// The flags (flags.js), by an entry's key. #flagged's choices tell how many each list has.
+const flagOf = item => Flags.get(item.key);
+const flagRank = item => flagOf(item) ? Object.keys(Flags.LISTS).indexOf(flagOf(item).list) : 9;
+function flagLists() {
+  const all = Object.values(Flags.all()), box = $('flagged'), was = box.value;
+  box.replaceChildren(el('option', {value: '', textContent: 'or not'}), el('option', {value: '*', textContent: `any list (${all.length})`}),
+    ...Object.entries(Flags.LISTS).map(([list, [name]]) => el('option', {value: list, textContent: `${name} (${all.filter(f => f.list === list).length})`})));
+  box.value = was;
+}
+Flags.onchange = () => {
+  flagLists();
+  for (const tile of TILES) Flags.mark(tile.querySelector('.flag'), tile._item.key);
+  if ($('flagging')) showFlag();
+};
 // A name that stays the same after a rescan: the imported id, or where in the install.
 const keyOf = item => item.status === 'not imported' ? item.top + '/' + item.id : item.id;
 const rawUrl = item => 'raw/' + item.src + '/' + encodeURIComponent(item.id);
@@ -229,7 +312,9 @@ $('sort2').value = '';
 async function readAssets() {
   $('wait').style.display = '';
   const data = await (await fetch('data')).json();
+  const first = !ITEMS.length;
   ITEMS = data.items;
+  REPO = data.repo;
   $('log').textContent = data.log.files ? `Play record: ${data.log.files} files seen since ${data.log.since}.`
     : 'No play record yet: each session played in a window adds what it loads (the asset_use console command saves it at once).';
   $('log').textContent += data.log.bot_runs ? ` Bot: ${data.log.bot_files} files in ${data.log.bot_runs} runs.` : ' No bot sweep yet (tools/asset-sweep.ps1).';
@@ -246,15 +331,18 @@ async function readAssets() {
     item.src_name = item.status === 'not imported' ? item.id : (item.from[0] || '');
     item.key = keyOf(item);
     item.cat = category(item);
+    item.text = [item.id, item.folder, item.from.join(' '), item.named_as || '', item.def_type || '', item.origin, (item.parts || []).join(' '), (item.same_as || []).map(s => s.id).join(' '), item.homm3_effect || '', item.object || ''].join(' ').toLowerCase();
   }
-  const kinds = [...new Set(ITEMS.map(i => i.kind))].sort();
-  if (!on.kind.size) kinds.forEach(k => on.kind.add(k));
-  const origins = Object.keys(ORIGIN).filter(o => ITEMS.some(i => i.origin === o));
-  if (!on.origin.size) origins.forEach(o => on.origin.add(o));
-  chips('statuses', Object.keys(STATUS), 'status', s => STATUS[s][0], s => 'st ' + STATUS[s][1]);
-  chips('homms', Object.keys(HOMM), 'homm', h => HOMM[h][0], h => 'st ' + HOMM[h][1]);
-  chips('kinds', kinds, 'kind', k => k, () => '');
-  chips('origins', origins, 'origin', o => o, () => '');
+  BY_ID = new Map(ITEMS.filter(i => i.status !== 'not imported').map(i => [i.id, i]));
+  count();
+  // The picked entry is a new object after a rescan.
+  const picked = sel && ITEMS.find(i => i.key === sel.key);
+  if (sel) { sel = picked || null; if (picked) pick(picked, null); else { stopAnim(); $('info').replaceChildren(); } }
+  // A row with every chip on keeps them all on, also one a rescan brought.
+  for (const group of GROUPS) if (!EVERY[group] || isAll(group)) on[group] = null;
+  EVERY = {status: Object.keys(STATUS), homm: Object.keys(HOMM), kind: Object.keys(TOTAL.kind).sort(),
+    origin: Object.keys(ORIGIN).filter(o => TOTAL.origin[o])};
+  for (const group of GROUPS) on[group] ??= new Set(EVERY[group]);
   const tops = [...new Set(ITEMS.map(i => i.top))].sort();
   $('top').replaceChildren(el('option', {value: '', textContent: 'All'}), ...tops.map(t => el('option', {value: t, textContent: t})));
   const types = [...new Set(ITEMS.map(i => i.def_type).filter(Boolean))].sort();
@@ -263,19 +351,73 @@ async function readAssets() {
   quick();
   // A rescan keeps the boxes changed and not saved yet.
   if (!switchesChanged()) takeContent(data);
-  cats();
   $('wait').style.display = 'none';
+  Flags.failed = data.flags_broken;
+  Flags.show(data.flags);
+  const was = first && restoreView();
   draw();
+  if (was) openAsset(was, false);
 }
 // Page.init's load: the assets once, then (after Save or Revert) only the game's content.
 async function load() {
   if (!ITEMS.length) {
+    const asked = location.hash;  // picking the kept asset changes it
     await readAssets();
-    // #content or #content=<group> opens straight on the content view, #enabled=<group> on the switches, #terms=<group> on the terms.
-    const asked = location.hash.match(/^#(content|enabled|terms)(?:=(\w+))?$/);
-    if (asked) pickContent({content: '', enabled: 'on:', terms: 'term:'}[asked[1]] + (asked[2] || ''));
+    fromHash(asked);
   } else takeContent(await (await fetch('content')).json());
   Page.clean();
+}
+// What the address asks for: #id=<asset id, or an install file's archive and name> opens that asset,
+// #content or #content=<group> the content view, #enabled=<group> the switches, #rework=<group> the
+// rework tags, #terms=<group> the terms. In the tabs page it stands behind the tab's name.
+function fromHash(hash = location.hash) {
+  const asked = hash.replace(/^#assets#/, '#').match(/^#(id|content|enabled|rework|terms)(?:=(.+))?$/);
+  if (!asked) return;
+  let what = asked[2] || '';
+  try { what = decodeURIComponent(what); } catch (e) { /* a lone % */ }
+  if (asked[1] !== 'id') { pickContent({content: '', enabled: 'on:', rework: 'tag:', terms: 'term:'}[asked[1]] + what); return; }
+  // The asset picked last stays in the view kept with it.
+  if (sel && sel.key === what && cgroup === null) return;
+  openAsset(what, true);
+}
+addEventListener('hashchange', () => { if (ITEMS.length) fromHash(); });
+const hashOf = key => '#id=' + encodeURIComponent(key).replaceAll('%2F', '/');
+function setHash(hash) { history.replaceState(null, '', hash || location.pathname); }
+// Picks an asset by its key and brings its tile into sight; clear: out of every filter.
+function openAsset(key, clear) {
+  const item = BY_ID.get(key) || ITEMS.find(i => i.key === key) || ITEMS.find(i => i.key.toLowerCase() === key.toLowerCase());
+  if (!item) { if (clear) $('info').replaceChildren(el('p', {className: 'why', textContent: `No asset ${key} in the list.`})); return; }
+  if (clear) { leaveContent(); clearFilters(); setSort('id'); sel = item; draw(); }
+  const at = shown.indexOf(item);
+  if (at >= limit) { const from = limit; limit = at + 100; tiles(from); }
+  pick(item, TILES[at] || null);
+  TILES[at]?.scrollIntoView({block: 'center'});
+}
+// The filters, sorts and picked asset, kept in this browser.
+const BOXES = ['flagged', 'top', 'folder', 'deftype', 'minw', 'minh', 'minf', 'find', 'sort', 'sort2'];
+function saveView() {
+  const view = {cat, desc, desc2, sel: sel ? sel.key : ''};
+  for (const id of BOXES) view[id] = $(id).value;
+  for (const group of GROUPS) if (!isAll(group)) view[group] = [...on[group]];
+  keep('view', JSON.stringify(view));
+}
+// Puts the kept view back; returns the picked asset's key. What is no longer there is left out.
+function restoreView() {
+  let view = null;
+  try { view = JSON.parse(kept('view')); } catch (e) { /* not ours */ }
+  if (!view) return '';
+  cat = CATS.includes(view.cat) ? view.cat : '';
+  for (const group of GROUPS) {
+    const values = (view[group] || []).filter(v => EVERY[group].includes(v));
+    if (values.length) on[group] = new Set(values);
+  }
+  for (const id of BOXES) {
+    if (id === 'folder') folders();
+    const box = $(id), value = view[id] ?? '';
+    if (box.tagName !== 'SELECT' || [...box.options].some(o => o.value === value)) box.value = value;
+  }
+  setSort($('sort').value || 'id', !!view.desc, $('sort2').value, !!view.desc2);
+  return view.sel || '';
 }
 // What an entry is, by its DEF type, where it was imported to, or its kind.
 const CATS = ['Map objects', 'Creatures', 'Heroes', 'Towns', 'Spells & effects', 'Artifacts', 'Skills', 'Terrain', 'Interface',
@@ -302,17 +444,29 @@ function category(i) {
 const USE = {inuse: ['In use', 's-inuse', ['played', 'used', 'maybe']], unused: ['Unused', 's-unused', ['unused']],
   not: ['Not imported', 's-not', ['not imported']]};
 let cat = '';
+// How many entries have each value the lists and chips show, in one pass.
+const TOTAL = {};
+function count() {
+  COUNTS = {};
+  for (const group of GROUPS) TOTAL[group] = {};
+  for (const i of ITEMS) {
+    const mine = COUNTS[i.cat] ??= {all: 0};
+    mine.all++;
+    mine[i.status] = (mine[i.status] || 0) + 1;
+    for (const group of GROUPS) TOTAL[group][i[group]] = (TOTAL[group][i[group]] || 0) + 1;
+  }
+}
 function cats() {
   const rows = CATS.map(name => {
-    const mine = ITEMS.filter(i => i.cat === name);
-    if (!mine.length) return null;
+    const mine = COUNTS[name];
+    if (!mine) return null;
     const isOn = cat === name;
     const statusOnly = group => USE[group][2].length === on.status.size && USE[group][2].every(s => on.status.has(s));
     const row = el('div', {className: 'cat' + (isOn ? ' on' : ''), title: 'All ' + name.toLowerCase()},
-      el('span', {className: 'n', textContent: name}), el('span', {className: 'all', textContent: mine.length}));
+      el('span', {className: 'n', textContent: name}), el('span', {className: 'all', textContent: mine.all}));
     const split = el('div', {className: 'split'});
     for (const [group, [label, cls, statuses]] of Object.entries(USE)) {
-      const n = mine.filter(i => statuses.includes(i.status)).length;
+      const n = statuses.reduce((sum, s) => sum + (mine[s] || 0), 0);
       if (!n) continue;
       const chip = el('span', {className: cls + (isOn && statusOnly(group) ? ' on' : ''), textContent: n, title: `${label}: ${name.toLowerCase()}`});
       chip.onclick = e => { e.stopPropagation(); pickCat(name, statuses); };
@@ -325,95 +479,108 @@ function cats() {
   const all = el('div', {className: 'cat' + (cat || cgroup !== null ? '' : ' on')}, el('span', {className: 'n', textContent: 'Everything'}), el('span', {className: 'all', textContent: ITEMS.length}));
   all.onclick = () => pickCat('', Object.keys(STATUS));
   $('cats').replaceChildren(all, ...rows);
+  $('n-assets').textContent = ITEMS.length;
 }
+function clearFilters() {
+  for (const group of GROUPS) on[group] = new Set(EVERY[group]);
+  cat = '';
+  $('top').value = ''; folders(); $('deftype').value = $('flagged').value = '';
+  $('find').value = ''; $('minw').value = $('minh').value = $('minf').value = '';
+}
+function setSort(key, down = false, key2 = '', down2 = false) {
+  $('sort').value = key; desc = down; $('sort2').value = key2; desc2 = down2;
+  directions();
+}
+function directions() { $('dir').textContent = desc ? '\u2193' : '\u2191'; $('dir2').textContent = desc2 ? '\u2193' : '\u2191'; }
 // One category and the statuses to show; the other filters go back to all.
 function pickCat(name, statuses) {
   leaveContent();
+  clearFilters();
   cat = name;
   on.status = new Set(statuses);
-  on.kind = new Set(ITEMS.map(i => i.kind));
-  on.origin = new Set(ITEMS.map(i => i.origin));
-  on.homm = new Set(Object.keys(HOMM));
-  $('top').value = ''; folders(); $('deftype').value = ''; $('flagged').checked = false;
-  $('find').value = ''; $('minw').value = $('minh').value = $('minf').value = '';
-  $('sort').value = statuses.length < Object.keys(STATUS).length ? 'folder' : 'id';
-  refreshChips(); draw();
+  setSort(statuses.length < EVERY.status.length ? 'folder' : 'id');
+  draw();
 }
-// What is shown, in words, with a way back to everything.
+// The filters on now: [its words, what takes it off, whether the folded block holds it].
+function parts() {
+  const out = [], names = (group, name) => [...on[group]].map(name).join(' or ') || 'nothing';
+  const row = (group, words) => { if (!isAll(group)) out.push([words, () => { on[group] = new Set(EVERY[group]); }, true]); };
+  const box = (words, ids, folded = true) => { if (ids.some(id => $(id).value)) out.push([words, () => ids.forEach(id => { $(id).value = ''; }), folded]); };
+  if (cat) out.push([cat, () => { cat = ''; }, false]);
+  row('status', names('status', s => STATUS[s][0]));
+  row('homm', 'in HoMM3: ' + names('homm', h => HOMM[h][0].toLowerCase()));
+  row('kind', names('kind', k => k));
+  row('origin', 'from ' + names('origin', o => o));
+  if ($('top').value) out.push(['in ' + ($('folder').value || $('top').value), () => { $('top').value = ''; folders(); }, true]);
+  box('DEF type ' + $('deftype').value, ['deftype']);
+  box('\u201c' + $('find').value + '\u201d', ['find'], false);
+  box(`at least ${$('minw').value || 'any'} \u00d7 ${$('minh').value || 'any'} px`, ['minw', 'minh']);
+  box(`${$('minf').value} frames or more`, ['minf']);
+  box('flagged' + ($('flagged').value === '*' ? '' : ': ' + Flags.LISTS[$('flagged').value]?.[0].toLowerCase()), ['flagged']);
+  return out;
+}
+// What is shown, in words: each filter with a way off it, and a way back to everything.
 function showing() {
-  const parts = [];
-  parts.push(el('span', {}, 'Showing ', el('b', {textContent: cat || 'everything'})));
-  const allStatus = on.status.size === Object.keys(STATUS).length;
-  if (!allStatus) parts.push(el('span', {}, '\u203a ', el('b', {textContent: [...on.status].map(s => STATUS[s][0]).join(' or ')})));
-  const more = [];
-  if (on.kind.size !== new Set(ITEMS.map(i => i.kind)).size) more.push([...on.kind].join(', '));
-  if (on.origin.size !== new Set(ITEMS.map(i => i.origin)).size) more.push([...on.origin].join(', '));
-  if ($('top').value) more.push('in ' + $('top').value + ($('folder').value ? '/' + $('folder').value : ''));
-  if ($('deftype').value) more.push('DEF ' + $('deftype').value);
-  if ($('find').value) more.push('"' + $('find').value + '"');
-  if ($('flagged').checked) more.push('flagged');
-  if (on.homm.size !== Object.keys(HOMM).length) more.push('in HoMM3: ' + [...on.homm].map(h => HOMM[h][0].toLowerCase()).join(' or '));
-  if ($('minw').value || $('minh').value || $('minf').value) more.push('size or frames limited');
-  if (more.length) parts.push(el('span', {}, '\u203a ', el('b', {textContent: more.join(', ')})));
-  parts.push(el('span', {textContent: '\u2014 ' + shown.length + ' of ' + ITEMS.length}));
-  const filtered = cat || !allStatus || more.length;
-  if (filtered) {
+  const now = parts();
+  const kids = now.map(([words, off]) => {
+    const x = el('button', {textContent: '\u00d7', title: 'Take this filter off'});
+    x.onclick = () => { off(); draw(); };
+    return el('span', {className: 'part'}, words, x);
+  });
+  $('showing').replaceChildren(el('span', {}, 'Showing ', ...(kids.length ? [] : [el('b', {textContent: 'everything'})])), ...kids);
+  if (now.length) {
     const clear = el('button', {className: 'small x', textContent: 'Show everything'});
-    clear.onclick = () => pickCat('', Object.keys(STATUS));
-    parts.push(clear);
+    clear.onclick = () => { pickCat('', EVERY.status); try { localStorage.removeItem('editors.assets.view'); } catch (e) { /* private window */ } };
+    $('showing').append(clear);
   }
-  $('showing').replaceChildren(...parts);
+  const inside = now.filter(part => part[2]).length;
+  $('fold').textContent = `Filters${inside ? ` (${inside})` : ''} ${$('more-filters').hidden ? '\u25be' : '\u25b4'}`;
 }
 const LABEL = {status: 'In H3 Survivors', homm: 'In HoMM3', kind: 'Kind', origin: 'Source'};
-function chips(box, values, group, label, cls) {
+// A chip's number: how many would show with it on, by the other filters (FACET, from sift).
+function chips(box, group, label, cls, tip) {
+  const values = EVERY[group];
   $(box).replaceChildren(el('span', {textContent: LABEL[group]}), ...values.map(v => {
-    const c = el('span', {className: 'chip ' + cls(v) + (on[group].has(v) ? ' on' : ''), title: group === 'status' ? STATUS[v][2] : group === 'homm' ? HOMM[v][2] : group === 'origin' ? ORIGIN[v] : ''},
-      label(v), el('i', {textContent: ITEMS.filter(i => i[group] === v).length}));
+    const n = FACET[group][v] || 0;
+    const c = el('span', {className: 'chip ' + cls(v) + (on[group].has(v) ? ' on' : '') + (n ? '' : ' none'), title: [tip(v), `${TOTAL[group][v] || 0} in all.`].filter(Boolean).join('\n')},
+      label(v), el('i', {textContent: n}));
     c.onclick = e => {
       // A click picks only this one; Ctrl or Shift adds or removes it.
       if (e.ctrlKey || e.shiftKey || e.metaKey) on[group].has(v) ? on[group].delete(v) : on[group].add(v);
-      else if (on[group].size === 1 && on[group].has(v)) values.forEach(x => on[group].add(x));
-      else { on[group].clear(); on[group].add(v); }
-      chips(box, values, group, label, cls); draw();
+      else on[group] = new Set(on[group].size === 1 && on[group].has(v) ? values : [v]);
+      draw();
     };
     return c;
-  }), el('span', {textContent: 'click: only this, again: all, Ctrl+click: add', style: 'color:#6e6858'}));
+  }), ...(group === 'status' ? [el('span', {textContent: 'click: only this, again: all, Ctrl+click: add or remove', style: 'color:#6e6858'})] : []));
 }
-function refreshChips() {
-  const kinds = [...new Set(ITEMS.map(i => i.kind))].sort();
-  chips('statuses', Object.keys(STATUS), 'status', s => STATUS[s][0], s => 'st ' + STATUS[s][1]);
-  chips('homms', Object.keys(HOMM), 'homm', h => HOMM[h][0], h => 'st ' + HOMM[h][1]);
-  chips('kinds', kinds, 'kind', k => k, () => '');
-  chips('origins', Object.keys(ORIGIN).filter(o => ITEMS.some(i => i.origin === o)), 'origin', o => o, () => '');
+function allChips() {
+  chips('statuses', 'status', s => STATUS[s][0], s => 'st ' + STATUS[s][1], s => STATUS[s][2]);
+  chips('homms', 'homm', h => HOMM[h][0], h => 'st ' + HOMM[h][1], h => HOMM[h][2]);
+  chips('kinds', 'kind', k => k, () => '', () => '');
+  chips('origins', 'origin', o => o, () => '', o => ORIGIN[o]);
 }
-// One click to the lists worth going through.
+// One pick to the lists worth going through.
 function quick() {
-  const set = (statuses, kinds, sort, origins, homms) => {
+  const set = (statuses, kinds, sort, homms) => {
+    clearFilters();
     on.status = new Set(statuses);
-    on.kind = new Set(kinds || ITEMS.map(i => i.kind));
-    on.origin = new Set(origins || ITEMS.map(i => i.origin));
-    on.homm = new Set(homms || Object.keys(HOMM));
-    $('top').value = ''; folders(); $('deftype').value = ''; $('flagged').checked = false;
-    cat = '';
-    if (sort) {
-      $('sort').value = sort[0]; desc = !!sort[1]; $('dir').innerHTML = desc ? '&#x2193;' : '&#x2191;';
-      $('sort2').value = sort[2] || ''; desc2 = !!sort[3]; $('dir2').innerHTML = desc2 ? '&#x2193;' : '&#x2191;';
-    }
-    refreshChips(); draw();
+    if (kinds) on.kind = new Set(kinds);
+    if (homms) on.homm = new Set(homms);
+    setSort(...sort);
+    draw();
   };
-  const buttons = [
+  const lists = [
     ['Unused map objects', 'Map object sprites the game doesn\'t use: imported but unused, or never imported', () => pickCat('Map objects', ['unused', 'not imported'])],
     ['Unused sprites', 'Imported pictures and animations with no sign of use', () => set(['unused'], SPRITES, ['folder'])],
     ['Unused sounds', 'Imported sounds and music with no sign of use', () => set(['unused'], SOUNDS, ['folder'])],
     ['Not imported sprites', 'Pictures and animations in the install the importer never reads, by DEF type (creatures, map objects...), most frames first', () => set(['not imported'], SPRITES, ['def_type', false, 'frames', true])],
     ['Not imported sounds', 'Sounds and music in the install the importer never reads, longest first', () => set(['not imported'], SOUNDS, ['seconds', true])],
     ['Unused or not imported', 'Everything the game doesn\'t use', () => set(['unused', 'not imported'], null, ['status'])],
-    ['Unused by HoMM3', "HoMM3's own art and sound that nothing in HoMM3 names: likely cut content, imported or not, by kind and folder", () => set(Object.keys(STATUS), null, ['kind', false, 'folder'], null, ['cut'])],
-    ['Everything', 'Show all', () => set(Object.keys(STATUS), null, ['id'])],
+    ['Unused by HoMM3', "HoMM3's own art and sound that nothing in HoMM3 names: likely cut content, imported or not, by kind and folder", () => set(EVERY.status, null, ['kind', false, 'folder'], ['cut'])],
+    ['Everything', 'Show all', () => set(EVERY.status, null, ['id'])],
   ];
-  $('quick').replaceChildren(el('span', {textContent: 'Quick'}), ...buttons.map(([t, title, f]) => {
-    const b = el('button', {className: 'small quick', textContent: t, title}); b.onclick = f; return b;
-  }));
+  $('quick').replaceChildren(el('option', {textContent: 'Quick lists'}), ...lists.map(([t, title]) => el('option', {textContent: t, title})));
+  $('quick').onchange = () => { const n = $('quick').selectedIndex; $('quick').selectedIndex = 0; if (n) lists[n - 1][2](); };
 }
 // The tile's two labels: in H3 Survivors, in HoMM3.
 function tags(item) {
@@ -427,28 +594,32 @@ function folders() {
   $('folder').replaceChildren(el('option', {value: '', textContent: top ? 'every sub-folder' : '-'}), ...list.map(f => el('option', {value: f, textContent: f})));
   $('folder').disabled = !top;
 }
-function matches(item, words) {
-  if (!on.status.has(item.status) || !on.kind.has(item.kind) || !on.origin.has(item.origin)) return false;
-  if (cat && item.cat !== cat) return false;
-  if ($('top').value && item.top !== $('top').value) return false;
-  if ($('folder').value && item.folder !== $('folder').value) return false;
-  if ($('deftype').value && item.def_type !== $('deftype').value) return false;
-  if ($('minw').value && (item.w || 0) < Number($('minw').value)) return false;
-  if ($('minh').value && (item.h || 0) < Number($('minh').value)) return false;
-  if ($('minf').value && (item.frames || 0) < Number($('minf').value)) return false;
-  if ($('flagged').checked && !flags.has(item.key)) return false;
-  if (!on.homm.has(item.homm)) return false;
-  if (!words.length) return true;
-  const text = [item.id, item.folder, item.from.join(' '), item.named_as || '', item.def_type || '', item.origin, (item.parts || []).join(' '), (item.same_as || []).map(s => s.id).join(' '), item.homm3_effect || ''].join(' ').toLowerCase();
-  return words.every(w => text.includes(w));
+// Makes shown, by every filter, and FACET: for each chip, how many pass all but its own row.
+let FACET = {};
+function sift(tests) {
+  const top = $('top').value, folder = $('folder').value, type = $('deftype').value, flagged = $('flagged').value;
+  const w = Number($('minw').value), h = Number($('minh').value), frames = Number($('minf').value);
+  FACET = Object.fromEntries(GROUPS.map(g => [g, {}]));
+  const add = (group, item) => { FACET[group][item[group]] = (FACET[group][item[group]] || 0) + 1; };
+  shown = ITEMS.filter(item => {
+    if (cat && item.cat !== cat || top && item.top !== top || folder && item.folder !== folder || type && item.def_type !== type) return false;
+    if (w && (item.w || 0) < w || h && (item.h || 0) < h || frames && (item.frames || 0) < frames) return false;
+    if (flagged && (flagged === '*' ? !flagOf(item) : flagOf(item)?.list !== flagged) || !tests.every(test => test(item))) return false;
+    const off = GROUPS.filter(g => !on[g].has(item[g]));
+    if (off.length === 1) add(off[0], item);
+    if (off.length) return false;
+    for (const g of GROUPS) add(g, item);
+    return true;
+  });
 }
 // The value to sort by; undefined ones always go last.
 function value(item, key) {
   switch (key) {
     case 'status': return STATUS_ORDER[item.status];
+    case 'homm': return EVERY.homm.indexOf(item.homm);
     case 'groups': return item.groups_n;
     case 'from': return item.src_name || undefined;
-    case 'flag': return flags.has(item.key) ? 0 : 1;
+    case 'flag': return flagRank(item);
     case 'seen': return item.seen || undefined;
     case 'named': return item.status === 'not imported' ? undefined : item.named || 0;
     case 'def_type': return item.def_type || undefined;
@@ -463,16 +634,31 @@ function compare(a, b, key, down) {
   return down ? -c : c;
 }
 function draw() {
-  const words = $('find').value.toLowerCase().split(/\s+/).filter(Boolean);
   const key = $('sort').value, key2 = $('sort2').value;
-  shown = ITEMS.filter(i => matches(i, words));
+  sift(searchTests($('find').value));
   shown.sort((a, b) => compare(a, b, key, desc) || compare(a, b, key2, desc2) || a.id.localeCompare(b.id));
   limit = 300;
   $('count').textContent = shown.length + ' of ' + ITEMS.length;
   showing();
-  if ($('cats').childElementCount) cats();
+  allChips();
+  cats();
+  columns();
   tiles();
+  saveView();
 }
+// The list view's header: a click sorts by that column, again the other way.
+const COLUMNS = [['', ''], ['Name', 'id'], ['H3 Survivors', 'status'], ['HoMM3', 'homm'], ['Folder', 'folder'], ['Type', 'def_type'], ['Source', 'origin'], ['Size', 'bytes']];
+function columns() {
+  $('columns').hidden = $('mode').value !== 'list';
+  $('columns').replaceChildren(...COLUMNS.map(([name, key]) => {
+    const now = key && $('sort').value === key;
+    const c = el('span', {textContent: name + (now ? desc ? ' \u2193' : ' \u2191' : ''), title: key ? 'Sort by it; again: the other way' : ''});
+    if (key) c.onclick = () => { setSort(key, now && !desc, $('sort2').value, desc2); draw(); };
+    return c;
+  }));
+}
+// Tiles sorted by one of these stand under a heading for each value.
+const HEADED = {folder: i => i.folder, kind: i => i.kind, def_type: i => i.def_type || 'No DEF type', status: i => STATUS[i.status][0], origin: i => i.origin};
 const sizeText = n => n > 1e6 ? (n / 1e6).toFixed(1) + ' MB' : n > 1e3 ? Math.round(n / 1e3) + ' KB' : n + ' B';
 function thumb(item) {
   if (item.status === 'not imported') {
@@ -565,6 +751,8 @@ function toggleSound(item, button) {
 }
 player.onended = () => { if (playingTile) playingTile.textContent = '▶'; playingTile = null; };
 
+let TILES = [];  // the tiles drawn, in shown's order
+let GROUPED = new Map();  // a heading -> how many stand under it
 // Draws the list's first tiles; from: adds those after that many, keeping the rest.
 function tiles(from = 0) {
   const grid = $('grid');
@@ -574,6 +762,11 @@ function tiles(from = 0) {
   grid.style.setProperty('--tile', $('tile').value + 'px');
   if (!from) { watcher.disconnect(); playing.clear(); }
   const mode = $('animate').value;
+  const heading = list ? null : HEADED[$('sort').value];
+  if (!from) {
+    TILES = []; GROUPED = new Map();
+    if (heading) for (const item of shown) GROUPED.set(heading(item), (GROUPED.get(heading(item)) || 0) + 1);
+  }
   const drawn = shown.slice(from, limit).map(item => {
     const pic = el('div', {className: 'pic'});
     const src = thumb(item);
@@ -587,14 +780,13 @@ function tiles(from = 0) {
     // The name to tell me about an asset by: its full id (selectable), or its last part.
     const name = $('names').value === 'id' ? item.id : item.last;
     const facts = [item.w ? item.w + '×' + item.h : '', item.frames > 1 ? item.frames + ' fr' : '', item.seconds ? item.seconds + ' s' : ''].filter(Boolean).join(' ');
-    const flag = el('span', {className: 'flag' + (flags.has(item.key) ? ' on' : ''), textContent: '★', title: 'Flag it (kept in this browser): Only flagged, Copy flagged'});
-    flag.onclick = e => {
-      e.stopPropagation();
-      flags.has(item.key) ? flags.delete(item.key) : flags.add(item.key);
-      flag.classList.toggle('on', flags.has(item.key)); saveFlags();
-    };
+    // What a file with only the install's name shows.
+    const called = item.status === 'not imported' && (item.object || item.homm3_effect);
+    const flag = Flags.mark(el('span', {className: 'flag', textContent: '★'}), item.key);
+    flag.onclick = e => { e.stopPropagation(); Flags.set(item.key, flagOf(item) ? null : ''); };
+    flag.oncontextmenu = e => Flags.menu(e, item.key);
     const tile = el('div', {className: 'tile ' + STATUS[item.status][1] + (item === sel ? ' sel' : ''), title: item.id + (item.def_type ? ' (' + item.def_type + ')' : '')},
-      pic, el('div', {className: 'cap'}, el('b', {textContent: name}), el('span', {textContent: ' ' + facts})), flag);
+      pic, el('div', {className: 'cap'}, el('b', {textContent: name}), ...(called ? [el('span', {className: 'called', textContent: called})] : []), el('span', {textContent: ' ' + facts})), flag);
     tile.querySelector('.cap').append(tags(item));
     tile._item = item;
     if (animated(item) && (item.frames || 2) > 1) {
@@ -611,44 +803,60 @@ function tiles(from = 0) {
       el('span', {className: 'col ' + HOMM[item.homm][1], style: 'color:var(--c)', textContent: item.homm === 'none' ? '' : 'HoMM3: ' + HOMM[item.homm][0].toLowerCase()}),
       el('span', {className: 'col', textContent: item.folder}), el('span', {className: 'col', textContent: item.def_type || item.kind}),
       el('span', {className: 'col', textContent: item.origin}), el('span', {className: 'col', textContent: sizeText(item.bytes)}));
-    tile.onclick = () => pick(item, tile);
+    tile.classList.toggle('compared', COMPARED.includes(item.key));
+    tile.onclick = e => e.ctrlKey || e.metaKey ? compareWith(item) : pick(item, tile);
+    tile.ondblclick = e => { if (!e.ctrlKey && !e.target.closest('button, .flag')) large(true); };
     return tile;
   });
-  if (from) grid.append(...drawn); else grid.replaceChildren(...drawn);
+  TILES.push(...drawn);
+  const kids = !heading ? drawn : drawn.flatMap((tile, n) => {
+    const name = heading(tile._item), before = shown[from + n - 1];
+    return before && heading(before) === name ? [tile] : [el('h4', {textContent: name}, el('span', {textContent: GROUPED.get(name)})), tile];
+  });
+  if (from) grid.append(...kids); else grid.replaceChildren(...kids);
   $('more').style.display = shown.length > limit ? '' : 'none';
   $('more').textContent = `Show more (${shown.length - limit} left)`;
 }
 
 // ------------------------------------------------------------------ the preview
 let anim = null;
-function stopAnim() { if (anim) clearInterval(anim); anim = null; }
+// What the keys do to the preview: {toggle: play or stop it, step(by): a frame on or back}.
+let viewer = {};
+function stopAnim() { if (anim) clearInterval(anim); anim = null; viewer = {}; }
 function pick(item, tile) {
   sel = item;
+  if (cgroup === null) { setHash(hashOf(item.key)); saveView(); }
   document.querySelectorAll('.tile.sel').forEach(t => t.classList.remove('sel'));
   if (tile) { tile.classList.add('sel'); tile.scrollIntoView({block: 'nearest'}); }
   stopAnim();
   const info = $('info');
-  const view = el('div', {id: 'view'});
+  const view = el('div', {id: 'view', title: 'Double-click: large view'});
+  view.ondblclick = () => large(!document.body.classList.contains('large'));
   const ctl = el('div', {className: 'ctl'});
-  const zoom = el('select', {}, ...[1, 2, 3, 4].map(z => el('option', {value: z, textContent: z + '×'})));
-  zoom.value = item.w && item.w < 120 ? 3 : item.w && item.w < 260 ? 2 : 1;
+  const zoom = el('select', {id: 'pzoom'}, ...[1, 2, 3, 4, 6, 8].map(z => el('option', {value: z, textContent: z + '×'})));
+  zoom.value = heldZoom || (item.w && item.w < 120 ? 3 : item.w && item.w < 260 ? 2 : 1);
+  zoom.addEventListener('change', () => { if (heldZoom) heldZoom = zoom.value; });
   const raw = item.status === 'not imported';
-  info.replaceChildren(el('h2', {textContent: item.id}), view, ctl);
+  const shut = el('button', {id: 'shut', textContent: 'Close (Esc)', onclick: () => large(false)});
+  info.replaceChildren(el('h2', {textContent: item.id}), view, shut, ctl);
   if (item.kind === 'animation' && animated(item)) animation(item, view, ctl, zoom);
   else if (item.kind === 'picture' || item.kind === 'animation') {
     const img = el('img', {src: raw ? (item.ext === 'def' ? rawUrl(item) + '/thumb.png' : rawUrl(item)) : 'file/' + item.files[0]});
+    ctl.append('Zoom', zoom);
     const fit = () => { img.style.width = (img.naturalWidth * zoom.value) + 'px'; };
     img.onload = fit; zoom.onchange = fit;
-    view.append(img); ctl.append('Zoom', zoom);
+    view.append(img);
   } else if (SOUNDS.includes(item.kind)) {
     const audio = el('audio', {controls: true, src: soundUrl(item), style: 'width:100%'});
     view.append(audio);
+    viewer.toggle = () => { player.pause(); audio.paused ? audio.play().catch(() => {}) : audio.pause(); };
     if ($('play').checked) { player.pause(); audio.play().catch(() => {}); }
   } else if (item.kind === 'text' || (raw && item.ext === 'txt')) {
     const pre = el('pre', {textContent: '...'});
     fetch(raw ? rawUrl(item) : 'file/' + item.files[0]).then(r => r.text()).then(t => { pre.textContent = t.slice(0, 20000); });
     view.append(pre);
   } else view.append(el('span', {className: 'why', textContent: 'No preview for this kind.'}));
+  if (thumb(item)) ctl.append(swatches());
   const st = STATUS[item.status], hm = HOMM[item.homm];
   info.append(el('p', {className: 'answer'}, el('b', {textContent: 'In H3 Survivors: '}), el('span', {className: 'tag h3s ' + st[1], textContent: st[0]}), st[2]),
     el('p', {className: 'answer'}, el('b', {textContent: 'In HoMM3: '}), el('span', {className: 'tag homm ' + hm[1], textContent: hm[0]}),
@@ -666,67 +874,186 @@ function pick(item, tile) {
   row('Seen in play', item.seen ? 'first on ' + item.seen + (item.seen_by === 'bot' ? ', by the bot or a window tool (tools/asset-sweep.ps1)' : '') : '');
   row('Same thing imported', (item.same_as || []).map(s => el('div', {}, link(s.id), ` (${STATUS[s.status][0].toLowerCase()})`))
     .concat(item.same_more ? [el('div', {textContent: `and ${item.same_more} more`})] : []));
+  row('HoMM3 object', item.object || '');
   row('HoMM3 effect of', item.homm3_effect ? item.homm3_effect + " (HoMM3's own name for it, in Heroes3.exe)" : '');
   row('Named as', item.named_as ? el('code', {textContent: item.named_as}) : '');
   row('Id from', item.id_from ? 'an entry\'s id in ' + item.id_from : '');
-  row('Where', item.where.map(w => el('div', {}, el('code', {textContent: w}))).concat(item.named > item.where.length ? [el('div', {textContent: `and ${item.named - item.where.length} more`})] : []));
+  row('Where', item.where.map(w => el('div', {}, codeLink(w))).concat(item.named > item.where.length ? [el('div', {textContent: `and ${item.named - item.where.length} more`})] : []));
   row('Files', item.files.map(f => el('div', {}, el('code', {textContent: f}))));
   row('Parts', (item.parts || []).map(f => el('div', {}, el('code', {textContent: f}))));
   row('Made from', item.from.map(f => el('div', {}, el('code', {textContent: f.replace(/^music:/, 'Mp3/')}))));
   info.append(dl);
   const copy = el('button', {className: 'small', textContent: 'Copy id'});
   copy.onclick = () => navigator.clipboard.writeText(item.id);
-  const flag = el('button', {className: 'small', textContent: flags.has(item.key) ? '★ Flagged' : '☆ Flag'});
-  flag.onclick = () => { flags.has(item.key) ? flags.delete(item.key) : flags.add(item.key); saveFlags(); flag.textContent = flags.has(item.key) ? '★ Flagged' : '☆ Flag'; tiles(); };
-  info.append(copy, ' ', flag);
+  const share = el('button', {className: 'small', textContent: 'Copy link', title: 'An address that opens this asset here'});
+  share.onclick = () => navigator.clipboard.writeText(location.origin + '/#assets' + hashOf(item.key));
+  const note = el('textarea', {id: 'note', placeholder: 'A note for the flag: what to do with it'});
+  let wait = null;
+  // Kept as it is typed; a note on an unflagged entry flags it.
+  note.oninput = () => { clearTimeout(wait); wait = setTimeout(() => Flags.note(item.key, note.value.trim()), 400); };
+  note.onblur = () => { if (wait) { clearTimeout(wait); wait = null; if (note.value.trim() !== (flagOf(item)?.note || '')) Flags.note(item.key, note.value.trim()); } };
+  info.append(el('div', {className: 'ctl', id: 'flagging'}), note, copy, ' ', share);
+  showFlag();
+  if (!raw && SOUNDS.includes(item.kind) && /^(sfx|music)\//.test(item.id)) {
+    const hash = 'pick=' + encodeURIComponent(item.id);
+    const open = el('button', {className: 'small', textContent: 'Open in Sounds', title: 'When the game plays it, and choosing another for it'});
+    open.onclick = () => parent !== window ? parent.postMessage({open: {tool: 'sounds', hash}}, '*') : window.open('../sounds/#' + hash);
+    info.append(' ', open);
+  }
+}
+// The picked asset's flag: its list and its note.
+function showFlag() {
+  const now = sel && flagOf(sel);
+  const button = (list, name, title) => {
+    const b = el('button', {className: 'small' + (list ? ' f-' + list + (now?.list === list ? ' on' : '') : ''), textContent: name, title});
+    b.onclick = () => Flags.set(sel.key, now?.list === list ? null : list);
+    return b;
+  };
+  $('flagging').replaceChildren('Flag', ...Object.entries(Flags.LISTS).map(([list, [name, title]], n) =>
+    button(list, (now?.list === list ? '★ ' : '☆ ') + name, `${title} (key ${n + 1}); again: no flag`)),
+    ...(Flags.failed ? [el('span', {className: 'flag-failed', textContent: Flags.failed})] : []));
+  const note = $('note');
+  if (document.activeElement !== note) note.value = now?.note || '';
+}
+// A place in the code or data ("scripts/foo.gd:12") that opens it in VS Code.
+function codeLink(where) {
+  const code = el('code', {textContent: where}), found = where.match(/^([\w.-]+\/[\w./-]+\.\w+)(:\d+)?$/);
+  return found ? el('a', {href: `vscode://file/${encodeURI(REPO)}/${found[1]}${found[2] || ''}`, title: 'Open it in VS Code'}, code) : code;
 }
 // An imported id that opens its own entry when clicked.
 function link(id) {
-  const target = ITEMS.find(i => i.id === id && i.status !== 'not imported');
+  const target = BY_ID.get(id);
   const code = el('code', {textContent: id});
   if (!target) return code;
   return el('a', {href: '#', title: 'Open it', onclick: e => { e.preventDefault(); pick(target, null); }}, code);
 }
-// Plays an imported animation (its sheet and meta.json) or a DEF from the install, by group.
+// Plays an imported animation (its sheet and meta.json) or a DEF from the install, by group,
+// or every group side by side ('*').
 async function animation(item, view, ctl, zoom) {
-  const canvas = el('canvas');
-  view.append(canvas);
-  const group = el('select');
-  const fps = el('input', {type: 'number', value: 10, min: 1, max: 30, style: 'width:50px'});
-  const pause = el('button', {className: 'small', textContent: 'Pause'});
+  const group = el('select', {title: 'Which of its animations'});
+  const fps = el('input', {type: 'number', value: 10, min: 1, max: 60, style: 'width:50px'});
+  const usual = el('button', {className: 'small', title: 'Back to this speed'});
+  const pause = el('button', {className: 'small', textContent: 'Pause', title: 'Space'});
+  const slider = el('input', {type: 'range', min: 0, max: 0, value: 0, title: 'The frame shown'});
+  const back = el('button', {className: 'small', textContent: '◀', title: 'A frame back (,)'}), on = el('button', {className: 'small', textContent: '▶', title: 'A frame on (.)'});
   const fr = el('span');
-  let sheet = null, i = 0, going = true;
-  ctl.append('Group', group, 'Zoom', zoom, 'fps', fps, pause, fr);
+  let cells = [], i = 0, going = true, speed = 10;
+  const bar = el('div', {className: 'ctl'}, back, pause, on, slider, fr);
+  ctl.append('Group', group, 'Zoom', zoom, 'fps', fps, usual);
+  ctl.after(bar);
+  const longest = () => Math.max(1, ...cells.map(c => c.sheet.frames.length));
   const show = () => {
-    if (!sheet || !sheet.frames.length) return;
-    const k = i % sheet.frames.length, [x, y, w, h] = sheet.frames[k], z = Number(zoom.value);
-    canvas.width = w * z; canvas.height = h * z;
-    const g = canvas.getContext('2d'); g.imageSmoothingEnabled = false;
-    g.drawImage(sheet.img, x, y, w, h, 0, 0, w * z, h * z);
-    fr.textContent = `${k + 1}/${sheet.frames.length}`;
+    for (const c of cells) paint(c, i, Number(zoom.value));
+    const n = longest(), k = (i % n + n) % n;
+    slider.max = n - 1; slider.value = k;
+    fr.textContent = `${k + 1}/${n}`;
   };
-  const run = () => { stopAnim(); if (going) anim = setInterval(() => { i++; show(); }, 1000 / Math.max(1, Number(fps.value))); };
-  pause.onclick = () => { going = !going; pause.textContent = going ? 'Pause' : 'Play'; run(); };
-  canvas.onclick = () => { if (!going) { i++; show(); } };
+  const run = () => { clearInterval(anim); anim = null; if (going && longest() > 1) anim = setInterval(() => { i++; show(); }, 1000 / Math.max(1, Number(fps.value))); };
+  const play = now => { going = now; pause.textContent = going ? 'Pause' : 'Play'; run(); };
+  const step = by => { if (going) play(false); i += by; if (i < 0) i += longest(); show(); };
+  pause.onclick = () => play(!going);
+  back.onclick = () => step(-1); on.onclick = () => step(1);
+  slider.oninput = () => { if (going) play(false); i = Number(slider.value); show(); };
+  usual.onclick = () => { fps.value = speed; run(); };
   fps.onchange = run; zoom.onchange = show;
+  viewer = {toggle: pause.onclick, step};
   let groups;
-  if (item.status === 'not imported') groups = Object.entries(item.groups || {}).filter(([, n]) => n).map(([k, n]) => [k, n]);
+  if (item.status === 'not imported') groups = Object.entries(item.groups || {}).filter(([, n]) => n);
   else {
     const meta = await (await fetch('file/' + item.id + '/meta.json')).json();
     groups = Object.entries(meta).filter(([, v]) => v && v.frames && v.frames.length).map(([k, v]) => [k, v.frames.length]);
   }
-  if (sel !== item) return;
-  group.replaceChildren(...groups.map(([k, n]) => el('option', {value: k, textContent: `${k} (${n})`})));
+  if (sel !== item || !view.isConnected) return;
+  group.replaceChildren(...groups.map(([k, n]) => el('option', {value: k, textContent: `${k} (${n})`})),
+    ...(groups.length > 1 ? [el('option', {value: '*', textContent: `all groups (${groups.length})`})] : []));
   // Start on the group a tile plays: the first that moves.
   const moving = groups.find(([k, n]) => k === 'idle' && n > 1) || groups.find(([, n]) => n > 1);
   if (moving) group.value = moving[0];
   group.onchange = async () => {
-    const asked = group.value;
-    try { const s = await sheetOf(item, asked); if (sel !== item || group.value !== asked) return; sheet = s; }
-    catch { view.replaceChildren(el('span', {className: 'why', textContent: 'Can\'t show this one.'})); return; }
-    fps.value = Math.round(sheet.fps || 10); i = 0; show(); run();
+    const asked = group.value, all = asked === '*';
+    const found = await Promise.all((all ? groups.map(([k]) => k) : [asked]).map(name =>
+      sheetOf(item, name).then(sheet => ({sheet, name, canvas: el('canvas')}), () => null)));
+    if (sel !== item || !view.isConnected || group.value !== asked) return;
+    cells = found.filter(Boolean);
+    view.classList.toggle('many', all);
+    if (!cells.length) { view.replaceChildren(el('span', {className: 'why', textContent: 'Can\'t show this one.'})); return; }
+    view.replaceChildren(...cells.map(c => all ? el('figure', {}, c.canvas, el('figcaption', {textContent: `${c.name} (${c.sheet.frames.length})`})) : c.canvas));
+    speed = Math.round(cells[0].sheet.fps || 10);
+    usual.textContent = item.status === 'not imported' ? `${speed} fps` : `game: ${speed} fps`;
+    fps.value = speed; i = 0; show(); run();
   };
   group.onchange();
+}
+// One frame of a sheet on its canvas, drawn zoom times its size: {canvas, sheet}.
+function paint(cell, i, zoom) {
+  const frames = cell.sheet.frames, [x, y, w, h] = frames[(i % frames.length + frames.length) % frames.length];
+  cell.canvas.width = w; cell.canvas.height = h;
+  cell.canvas.style.width = w * zoom + 'px';
+  cell.canvas.getContext('2d').drawImage(cell.sheet.img, x, y, w, h, 0, 0, w, h);
+}
+// What stands behind the pictures: kept, for the preview and the tiles.
+const BACKS = {'': 'Checkered', black: 'Black', grass: 'Grass green', magenta: 'Magenta'};
+function setBack(back) {
+  for (const name of Object.keys(BACKS)) if (name) document.body.classList.toggle('back-' + name, name === back);
+  for (const b of document.querySelectorAll('.swatch')) b.classList.toggle('on', b.dataset.back === back);
+}
+function swatches() {
+  const now = kept('back') || '';
+  return el('span', {style: 'display:flex;gap:4px'}, ...Object.entries(BACKS).map(([back, title]) => {
+    const b = el('button', {className: 'swatch' + (back ? ' back-' + back : '') + (back === now ? ' on' : ''), title: title + ' behind the pictures'});
+    if (!back) b.style.background = 'repeating-conic-gradient(#555 0 25%, #222 0 50%) 0 0 / 8px 8px';
+    b.dataset.back = back;
+    b.onclick = () => { keep('back', back); setBack(back); };
+    return b;
+  }));
+}
+// The large view: the preview over the main area. The zoom it opens with holds for what is picked in it.
+let heldZoom = null;
+function large(on) {
+  if (on && (!sel || cgroup !== null)) return;
+  heldZoom = on ? $('pzoom')?.value || 1 : null;
+  document.body.classList.toggle('large', on);
+  fitLarge();
+}
+function fitLarge() {
+  const box = $('main').getBoundingClientRect(), style = document.body.style;
+  for (const [name, size] of [['--mx', box.left], ['--my', box.top], ['--mw', box.width], ['--mh', box.height]]) style.setProperty(name, size / uiScale() + 'px');
+}
+new ResizeObserver(fitLarge).observe($('main'));
+// Up to four pictures or animations side by side, all on the same frame: their keys.
+let COMPARED = [], comparing = null;
+async function compareWith(item) {
+  // The first one joins the picked one.
+  if (!COMPARED.length && sel && sel !== item && thumb(sel)) COMPARED = [sel.key];
+  if (COMPARED.includes(item.key)) COMPARED = COMPARED.filter(key => key !== item.key);
+  else if (thumb(item)) COMPARED = [...COMPARED, item.key].slice(-4);
+  for (const tile of TILES) tile.classList.toggle('compared', COMPARED.includes(tile._item.key));
+  const asked = COMPARED, items = asked.map(key => ITEMS.find(i => i.key === key)).filter(Boolean);
+  const cells = (await Promise.all(items.map(async one => {
+    try {
+      if (animated(one)) return {item: one, canvas: el('canvas'), sheet: await sheetOf(one)};
+      const img = new Image(); img.src = thumb(one); await img.decode();
+      return {item: one, canvas: el('canvas'), sheet: {img, frames: [[0, 0, img.naturalWidth, img.naturalHeight]]}};
+    } catch (e) { return null; }
+  }))).filter(Boolean);
+  if (asked !== COMPARED) return;
+  clearInterval(comparing); comparing = null;
+  $('compare').hidden = !cells.length;
+  const none = el('button', {className: 'small', textContent: 'Close'});
+  none.onclick = () => { COMPARED = [item.key]; compareWith(item); };
+  const zoom = el('select', {}, ...[1, 2, 3, 4].map(z => el('option', {value: z, textContent: z + '×'})));
+  zoom.value = cells.every(c => c.sheet.frames[0][2] < 110) ? 2 : 1;
+  let i = 0;
+  const show = () => { for (const c of cells) paint(c, i, Number(zoom.value)); };
+  zoom.onchange = show;
+  $('compare').replaceChildren(el('div', {className: 'ctl'}, `Side by side (${cells.length} of 4)`, zoom, none),
+    el('div', {className: 'cells'}, ...cells.map(c => {
+      const box = el('figure', {title: 'Click: pick it. Ctrl+click: take it away'}, el('div', {}, c.canvas), el('figcaption', {textContent: c.item.id}));
+      box.onclick = e => e.ctrlKey || e.metaKey ? compareWith(c.item) : pick(c.item, TILES[shown.indexOf(c.item)] || null);
+      return box;
+    })));
+  show();
+  if (cells.some(c => c.sheet.frames.length > 1)) comparing = setInterval(() => { i++; show(); }, 100);
 }
 
 // ---- Not in H3 Survivors yet: one group, or every group ('') under its heading; null = the assets.
@@ -738,6 +1065,10 @@ let SWITCHES = [], ON = {}, savedOn = {}, STAMP = {}, LOCKED = {}, NAMES = {};
 const switching = () => (cgroup || '').startsWith('on:');
 const naming = () => (cgroup || '').startsWith('term:');
 const switchesChanged = () => Object.keys(ON).some(k => ON[k] !== savedOn[k]);
+// "tag:<group>" is the Rework or rebalance list's; the tags themselves are rework.js's.
+let TAGGROUPS = [];
+const tagging = () => (cgroup || '').startsWith('tag:');
+const tagsOf = key => Rework.tags(key);
 function takeContent(data) {
   CONTENT = data.content.groups;
   SWITCHES = data.switches.groups;
@@ -745,6 +1076,7 @@ function takeContent(data) {
   ON = data.switches.on;
   savedOn = {...ON};
   STAMP = data.switches.stamp;
+  TAGGROUPS = data.tags.groups;
   for (const g of SWITCHES) for (const i of g.items) { LOCKED[i.key] = i.locked; NAMES[i.key] = i.name; }
   // The picked entry may have left the list, or come back as a new one.
   csel = null;
@@ -759,8 +1091,15 @@ function switched(keys, on) {
   switchesChanged() ? Page.dirty() : Page.clean();
   contentCats(); drawContent(); showBox();
 }
+// The counts and the tagged lists follow the tags, changed here or in another tab.
+Rework.onchange = () => { if (TAGGROUPS.length) { contentCats(); if (cgroup !== null && !naming()) drawContent(); } };
+// The key of an entry that can be tagged, in any of the lists, or undefined.
+function tagKey(group, item) {
+  const key = item.key || group.id + '/' + item.id;
+  return TAGGROUPS.some(g => key.startsWith(g.id + '/')) ? key : undefined;
+}
 // The switch of an entry of either view, or undefined: a Hero or a building has none.
-const switchOf = (group, item) => item.key || (group.id + '/' + item.id in ON ? group.id + '/' + item.id : undefined);
+const switchOf = (group, item) => item.key in ON ? item.key : (group.id + '/' + item.id in ON ? group.id + '/' + item.id : undefined);
 function switchBox(key) {
   const locked = LOCKED[key];
   const box = el('input', {type: 'checkbox', checked: ON[key], disabled: !!locked});
@@ -786,9 +1125,31 @@ function contentCats() {
     r.onclick = () => pickContent(gid);
     return r;
   };
+  const total = CONTENT.reduce((n, g) => n + g.items.length, 0), can = all.filter(i => !i.locked);
+  $('n-enabled').textContent = `${can.filter(i => ON[i.key]).length} of ${can.length}`;
+  $('n-rework').textContent = `${TAGGROUPS.flatMap(g => g.items).filter(i => tagsOf(i.key).length).length} tagged`;
+  $('n-content').textContent = total;
+  $('n-terms').textContent = TERMS.reduce((n, g) => n + g.terms.length, 0);
   $('scats').replaceChildren(line('on:', 'All of it', all, 'Every group, one under another'),
     ...SWITCHES.map(g => line('on:' + g.id, g.name, g.items, g.note)));
-  const total = CONTENT.reduce((n, g) => n + g.items.length, 0);
+  const tagged = (gid, name, items) => {
+    const r = el('div', {className: 'cat' + (cgroup === gid ? ' on' : '')}, el('span', {className: 'n', textContent: name}),
+      el('span', {className: 'all', textContent: `${items.filter(i => tagsOf(i.key).length).length} tagged`}));
+    const split = el('div', {className: 'split'});
+    for (const [tag, [label]] of Object.entries(Rework.TAGS)) {
+      const n = items.filter(i => tagsOf(i.key).includes(tag)).length;
+      if (!n) continue;
+      const chip = el('span', {className: 't-' + tag, textContent: `${label} ${n}`, title: 'Show only these'});
+      chip.onclick = e => { e.stopPropagation(); $('tonly').value = tag; pickContent(gid); };
+      split.append(chip);
+    }
+    if (split.childElementCount) r.append(split);
+    // All of it opens on the reminders; a group on every entry, to tag more.
+    r.onclick = () => { $('tonly').value = gid === 'tag:' ? 'any' : ''; pickContent(gid); };
+    return r;
+  };
+  $('rcats').replaceChildren(tagged('tag:', 'All tagged', TAGGROUPS.flatMap(g => g.items)),
+    ...TAGGROUPS.map(g => tagged('tag:' + g.id, g.name, g.items)));
   const row = (gid, name, n, of, note) => {
     const r = el('div', {className: 'cat' + (cgroup === gid ? ' on' : ''), title: note},
       el('span', {className: 'n', textContent: name}), el('span', {className: 'all', textContent: n}));
@@ -802,16 +1163,21 @@ function contentCats() {
     ...TERMS.map(g => row('term:' + g.id, g.name, g.terms.length, 0, g.name)));
 }
 function pickContent(gid) {
+  large(false);
   cgroup = gid; cat = '';
-  for (const id of ['filters', 'showing', 'grid', 'more', 'wait']) $(id).style.display = 'none';
+  const [view, group] = gid.includes(':') ? gid.split(':') : ['', gid];
+  setHash('#' + {on: 'enabled', tag: 'rework', term: 'terms', '': 'content'}[view] + (group && '=' + group));
+  for (const id of ['head', 'grid', 'more', 'wait']) $(id).style.display = 'none';
   $('content').style.display = '';
   $('main').scrollTop = 0;
+  openSection(switching() ? 'enabled' : tagging() ? 'rework' : naming() ? 'terms' : 'content');
   cats(); contentCats(); drawContent();
 }
 function leaveContent() {
   if (cgroup === null) return;
   cgroup = null; csel = null;
-  for (const id of ['filters', 'showing', 'grid']) $(id).style.display = '';
+  setHash('');
+  for (const id of ['head', 'grid']) $(id).style.display = '';
   $('content').style.display = 'none';
   contentCats();
 }
@@ -857,14 +1223,16 @@ function drawTerms(words) {
 function drawContent() {
   const words = $('cfind').value.toLowerCase().split(/\s+/).filter(Boolean);
   $('picturebar').style.display = naming() ? 'none' : '';
-  $('spellbar').style.display = cgroup.replace('on:', '') === 'spells' ? '' : 'none';
+  $('tagbar').style.display = tagging() ? '' : 'none';
+  $('spellbar').style.display = cgroup.replace(/^(on|tag):/, '') === 'spells' ? '' : 'none';
   $('termbar').style.display = naming() ? '' : 'none';
   $('cgrid').classList.toggle('terms', naming());
   if (naming()) { $('switchbar').style.display = 'none'; drawTerms(words); if (termsTaken === null) takeTerms(false); return; }
-  const asked = cgroup.replace('on:', ''), source = switching() ? SWITCHES : CONTENT;
+  const asked = cgroup.replace(/^(on|tag):/, ''), source = switching() ? SWITCHES : tagging() ? TAGGROUPS : CONTENT;
   const groups = source.filter(g => !asked || g.id === asked);
   const only = $('conly').value;
-  const wanted = i => !switching() || !only || (only === 'locked' ? !!i.locked : !i.locked && ON[i.key] === (only === 'on'));
+  const tag = $('tonly').value;
+  const wanted = i => tagging() ? !tag || (tag === 'any' ? tagsOf(i.key).length > 0 : tagsOf(i.key).includes(tag)) : !switching() || !only || (only === 'locked' ? !!i.locked : !i.locked && ON[i.key] === (only === 'on'));
   $('switchbar').style.display = switching() ? '' : 'none';
   shownSwitches = [];
   const kids = [];
@@ -874,13 +1242,13 @@ function drawContent() {
     const items = asked === 'spells' ? spellBar.pick(found) : found;
     n += items.length;
     if (switching()) shownSwitches.push(...items.map(i => i.key));
-    if (!asked && items.length) kids.push(el('h4', {textContent: g.name}, el('span', {textContent: `${items.length} — ${g.note}`})));
+    if (!asked && items.length) kids.push(el('h4', {textContent: g.name}, el('span', {textContent: items.length + (g.note ? ` — ${g.note}` : '')})));
     for (const item of items) kids.push(contentTile(g, item));
   }
-  if (!n) kids.push(el('p', {className: 'why', textContent: switching() ? 'Nothing here.' : 'Nothing unused here.'}));
+  if (!n) kids.push(el('p', {className: 'why', textContent: tagging() ? 'Nothing tagged here. Pick a group at the left to tag its entries.' : switching() ? 'Nothing here.' : 'Nothing unused here.'}));
   $('cgrid').replaceChildren(...kids);
   const g = source.find(x => x.id === asked);
-  $('cshow').replaceChildren(switching() ? 'Enabled in H3S › ' : 'Not in H3 Survivors yet › ', el('b', {textContent: g ? g.name : 'All of it'}));
+  $('cshow').replaceChildren(switching() ? 'Enabled in H3S › ' : tagging() ? 'Rework or rebalance › ' : 'Not in H3 Survivors yet › ', el('b', {textContent: g ? g.name : 'All of it'}));
   $('ccount').textContent = `${n} shown`;
 }
 function contentPic(item, zoom) {
@@ -890,12 +1258,12 @@ function contentPic(item, zoom) {
   return img;
 }
 function contentTile(group, item) {
-  const key = switchOf(group, item);
-  const tile = el('div', {className: 'tile' + (csel === item ? ' sel' : '') + (item.key ? (ON[key] ? ' enabled' : ' off') : ''), title: item.why.join('\n')},
+  const key = switchOf(group, item), tkey = tagKey(group, item);
+  const tile = el('div', {className: 'tile' + (csel === item ? ' sel' : '') + (switching() ? (ON[key] ? ' enabled' : ' off') : '') + (tkey && tagsOf(tkey).length ? ' tagged' : ''), title: item.why.join('\n')},
     el('div', {className: 'pic'}, contentPic(item, Number($('czoom').value))),
     el('div', {className: 'cap'}, el('b', {textContent: item.name}), el('span', {textContent: item.sub}),
       el('div', {className: 'tags'}, ...item.tags.map(t => el('span', {className: 'tag s-unused', textContent: t}))),
-      ...(key ? [switchBox(key)] : [])));
+      ...(key && !tagging() ? [switchBox(key)] : []), ...(tkey ? [Rework.box(tkey)] : [])));
   tile.onclick = () => {
     csel = item;
     document.querySelectorAll('#cgrid .tile.sel').forEach(t => t.classList.remove('sel'));
@@ -912,15 +1280,18 @@ function showContent(group, item) {
   if (item.assets.length) art.append(el('dt', {textContent: 'Imported art'}), el('dd', {}, ...item.assets.map(a => el('div', {}, link(a)))));
   const key = switchOf(group, item), box = key ? [switchBox(key)] : [];
   if (key) box[0].dataset.key = key;
+  const tkey = tagKey(group, item);
+  if (tkey) box.push(Rework.box(tkey));
   $('info').replaceChildren(el('h2', {textContent: item.name}), el('p', {className: 'why', textContent: item.sub}), ...box,
     el('div', {id: 'view'}, contentPic(item, 3)),
-    el('p', {className: 'answer'}, el('b', {textContent: group.name + ': '}), item.key ? group.note : 'why it is unused'),
+    el('p', {className: 'answer'}, el('b', {textContent: group.name + (tagging() ? '' : ': ')}), tagging() ? '' : item.key ? group.note : 'why it is unused'),
     el('ul', {className: 'whys'}, ...item.why.map(w => el('li', {textContent: w}))), dl, art);
 }
 $('cfind').oninput = () => { clearTimeout(typing); typing = setTimeout(drawContent, 150); };
 $('ctile').oninput = () => $('cgrid').style.setProperty('--ctile', $('ctile').value + 'px');
 $('czoom').onchange = drawContent;
 $('conly').onchange = drawContent;
+$('tonly').onchange = drawContent;
 $('allon').onclick = () => switched(shownSwitches, true);
 $('alloff').onclick = () => switched(shownSwitches, false);
 
@@ -928,15 +1299,32 @@ let typing = null;
 $('find').oninput = () => { clearTimeout(typing); typing = setTimeout(draw, 150); };
 for (const id of ['sort', 'sort2', 'folder', 'minw', 'minh', 'minf', 'deftype', 'flagged']) $(id).onchange = draw;
 $('top').onchange = () => { folders(); draw(); };
-$('dir').onclick = () => { desc = !desc; $('dir').innerHTML = desc ? '&#x2193;' : '&#x2191;'; draw(); };
-$('dir2').onclick = () => { desc2 = !desc2; $('dir2').innerHTML = desc2 ? '&#x2193;' : '&#x2191;'; draw(); };
+$('dir').onclick = () => { desc = !desc; directions(); draw(); };
+$('dir2').onclick = () => { desc2 = !desc2; directions(); draw(); };
 // Flagged first: the sort you had moves to "then"; a second click puts it back.
 $('starfirst').onclick = () => {
-  if ($('sort').value === 'flag') { $('sort').value = $('sort2').value || 'id'; $('sort2').value = ''; desc = desc2; desc2 = false; }
-  else { $('sort2').value = $('sort').value; desc2 = desc; $('sort').value = 'flag'; desc = false; }
-  $('dir').innerHTML = desc ? '&#x2193;' : '&#x2191;'; $('dir2').innerHTML = desc2 ? '&#x2193;' : '&#x2191;';
+  if ($('sort').value === 'flag') setSort($('sort2').value || 'id', desc2);
+  else setSort('flag', false, $('sort').value, desc);
   draw();
 };
+// The left lists fold, each with its own help; which are open is kept in this browser.
+const keep = (key, value) => { try { localStorage.setItem('editors.assets.' + key, value); } catch (e) { /* private window */ } };
+const kept = key => { try { return localStorage.getItem('editors.assets.' + key); } catch (e) { return null; } };
+for (const section of document.querySelectorAll('#left details')) {
+  const was = kept('sec.' + section.dataset.sec);
+  if (was !== null) section.open = was === '1';
+  section.ontoggle = () => keep('sec.' + section.dataset.sec, section.open ? '1' : '0');
+  section.querySelector('.help').onclick = e => {
+    e.preventDefault();  // not the fold
+    const about = section.querySelector('.about');
+    about.hidden = section.open && !about.hidden;
+    section.open = true;
+  };
+}
+setBack(kept('back') || '');
+function openSection(id) { document.querySelector(`#left details[data-sec=${id}]`).open = true; }
+$('more-filters').hidden = kept('filters') !== '1';
+$('fold').onclick = () => { $('more-filters').hidden = !$('more-filters').hidden; keep('filters', $('more-filters').hidden ? '0' : '1'); showing(); };
 // How the tiles look is kept in this browser.
 for (const id of ['mode', 'tile', 'zoom', 'names', 'animate', 'play']) {
   const box = $(id), key = 'editors.assets.' + id, own = id === 'play' ? 'checked' : 'value';
@@ -945,29 +1333,83 @@ for (const id of ['mode', 'tile', 'zoom', 'names', 'animate', 'play']) {
   if (was !== null) box[own] = id === 'play' ? was === 'true' : was;
   box.addEventListener('change', () => { try { localStorage.setItem(key, box[own]); } catch (e) { /* private window */ } });
 }
-$('mode').onchange = () => tiles();
+$('mode').onchange = () => { columns(); tiles(); };
 $('tile').oninput = () => $('grid').style.setProperty('--tile', $('tile').value + 'px');
 $('zoom').onchange = () => tiles();
 $('names').onchange = () => tiles();
 $('animate').onchange = () => tiles();
-$('copyflags').onclick = () => navigator.clipboard.writeText([...flags].sort().join('\n'));
-$('clearflags').onclick = () => { if (flags.size && confirm(`Clear ${flags.size} flag(s)?`)) { flags.clear(); saveFlags(); draw(); } };
+const flaggedKeys = () => Object.entries(Flags.all()).filter(([, f]) => ['', '*', f.list].includes($('flagged').value)).map(([key]) => key).sort();
+$('copyflags').onclick = () => navigator.clipboard.writeText(flaggedKeys().join('\n'));
+$('clearflags').onclick = () => { const keys = flaggedKeys(); if (keys.length && confirm(`Take ${keys.length} flag(s) off, with their notes?`)) { Flags.clear(keys); draw(); } };
 const showMore = () => { const from = limit; limit += 300; tiles(from); };
 $('more').onclick = showMore;
 // The next tiles come as the end of the list nears.
 new IntersectionObserver(seen => { if (seen[0].isIntersecting && shown.length > limit) showMore(); }, {root: $('main'), rootMargin: '600px'}).observe($('more'));
-$('rescan').onclick = async () => { $('rescan').disabled = true; $('rescan').textContent = 'Rescanning...'; sheets.clear(); await fetch('rescan'); await readAssets(); $('rescan').disabled = false; $('rescan').textContent = 'Rescan'; };
+$('rescan').onclick = async e => {
+  $('rescan').disabled = true; $('rescan').textContent = e.shiftKey ? 'Reading everything...' : 'Rescanning...';
+  sheets.clear();
+  await fetch(e.shiftKey ? 'rescan/full' : 'rescan');
+  await readAssets();
+  $('rescan').disabled = false; $('rescan').textContent = 'Rescan'; $('stale').hidden = true;
+};
+// Coming back to the tab: says so when something changed since the list was read.
+let asked = 0;
+addEventListener('focus', async () => {
+  if (!ITEMS.length || $('rescan').disabled || Date.now() - asked < 2000) return;
+  asked = Date.now();
+  try {
+    const {changed} = await (await fetch('fresh')).json();
+    $('stale').hidden = !changed.length;
+    $('stale').title = 'Changed: ' + changed.join(', ');
+  } catch (e) { /* the server is gone */ }
+});
+// The tile an arrow key leads to from tiles[at], or undefined: Left and Right go by one, Up
+// and Down to the nearest of the next row (past headings and short rows).
+function neighbour(tiles, at, key) {
+  const way = key === 'ArrowDown' || key === 'ArrowRight' ? 1 : -1, here = tiles[at];
+  let to = at + way;
+  if (key === 'ArrowDown' || key === 'ArrowUp') {
+    while (tiles[to] && tiles[to].offsetTop === here.offsetTop) to += way;
+    const row = tiles[to]?.offsetTop, off = n => Math.abs(tiles[n].offsetLeft - here.offsetLeft);
+    for (let n = to; tiles[n] && tiles[n].offsetTop === row; n += way) if (off(n) < off(to)) to = n;
+  }
+  return tiles[to];
+}
+function arrow(key) {
+  if (cgroup !== null) {
+    const all = [...document.querySelectorAll('#cgrid .tile')], at = all.findIndex(t => t.classList.contains('sel'));
+    const next = at < 0 ? all[0] : neighbour(all, at, key);
+    if (next) { next.onclick(); next.scrollIntoView({block: 'nearest'}); }
+    return;
+  }
+  const at = shown.indexOf(sel);
+  if (!TILES[at]) { if (TILES.length) pick(shown[0], TILES[0]); return; }
+  let next = neighbour(TILES, at, key);
+  // At the end of the tiles drawn: the next ones, then the same move.
+  if (!next && shown.length > limit) { showMore(); next = neighbour(TILES, at, key); }
+  if (next) pick(next._item, next);
+}
 addEventListener('keydown', e => {
-  const way = {ArrowDown: 1, ArrowUp: -1, ArrowRight: 1, ArrowLeft: -1}[e.key];
-  if (cgroup !== null || !sel || !way || e.altKey || e.ctrlKey || ['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
-  // Up and Down go by a row of tiles, Left and Right by one.
-  const tilesNow = [...$('grid').children], top = tilesNow[0]?.offsetTop;
-  const across = e.key === 'ArrowDown' || e.key === 'ArrowUp' ? Math.max(1, tilesNow.findIndex(t => t.offsetTop !== top)) : 1;
-  const at = shown.indexOf(sel) + way * across;
-  if (at < 0 || at >= shown.length) return;
-  e.preventDefault();
-  if (at >= limit) showMore();
-  pick(shown[at], $('grid').children[at]);
+  const find = $(cgroup === null ? 'find' : 'cfind'), now = document.activeElement;
+  if (e.altKey || e.ctrlKey || e.metaKey) return;
+  if (e.key === 'Escape' && document.body.classList.contains('large')) { e.preventDefault(); large(false); return; }
+  if (e.key === 'Escape' && (now === find || now === document.body) && find.value) {
+    e.preventDefault(); find.value = ''; cgroup === null ? draw() : drawContent();
+    return;
+  }
+  if (e.key === 'Escape' && now === find) { find.blur(); return; }
+  if (['INPUT', 'SELECT', 'TEXTAREA', 'AUDIO'].includes(now.tagName) && now.type !== 'checkbox') return;
+  const picked = cgroup === null && sel;
+  const act = e.key.startsWith('Arrow') ? () => arrow(e.key)
+    : e.key === '/' ? () => { find.focus(); find.select(); }
+    : e.key === 'Enter' && picked && !['BUTTON', 'SUMMARY', 'INPUT', 'A'].includes(now.tagName) ? () => large(!document.body.classList.contains('large'))
+    // Space on a button or a box is its own.
+    : e.key === ' ' && picked && viewer.toggle && !['BUTTON', 'SUMMARY', 'INPUT'].includes(now.tagName) ? viewer.toggle
+    : (e.key === ',' || e.key === '.') && picked && viewer.step ? () => viewer.step(e.key === '.' ? 1 : -1)
+    : e.key.toLowerCase() === 'f' && picked && !e.repeat ? () => Flags.set(sel.key, flagOf(sel) ? null : '')
+    : '123'.includes(e.key) && picked ? () => Flags.set(sel.key, Object.keys(Flags.LISTS)[e.key - 1])
+    : e.key.toLowerCase() === 'c' && picked ? () => navigator.clipboard.writeText(sel.id) : null;
+  if (act) { e.preventDefault(); act(); }
 });
 Page.init({tool: 'assets', load, body: () => ({on: ON, stamp: STAMP}),
   snap: () => ({on: {...ON}}), put: putSwitches,

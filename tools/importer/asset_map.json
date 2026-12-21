@@ -4,7 +4,7 @@
     "version": "Raise it after editing, so the game offers to import again.",
     "player_color": "Art with \"player_color\": 0 is in the first player's colour (red). The importer also makes it for players 1 to 7 (blue, tan, green, orange, purple, teal, pink) as <id>_player<n>, which the game shows for Settings.player_color. Another number (the lobby's blue frame) is made in that colour only. The Hero's crest has a frame per player, listed by hand."
   },
-  "version": 138,
+  "version": 139,
 
   "install": {
     "candidates": [
@@ -226,6 +226,19 @@
       "def": "spells.def",
       "table": "sptraits.txt",
       "numeric_column": 2,
+      "rename": {
+        "prot_from_water": "protection_from_water",
+        "prot_from_earth": "protection_from_earth"
+      }
+    },
+    {
+      "type": "named_icons",
+      "id_prefix": "spell/",
+      "def": "spellint.def",
+      "table": "sptraits.txt",
+      "numeric_column": 2,
+      "first_frame": 1,
+      "suffixes": ["/small"],
       "rename": {
         "prot_from_water": "protection_from_water",
         "prot_from_earth": "protection_from_earth"

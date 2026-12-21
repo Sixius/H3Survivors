@@ -35,16 +35,41 @@ def plain(path: Path):
     return content
 
 
-def source(script: str, data) -> str:
+def bare(text: str) -> str:
+    """Code without its comment lines and empty lines, which change no picture."""
+    if '"""' in text:
+        return text  # A line of a long text may start as a comment does.
+    return "\n".join(line.rstrip() for line in text.splitlines() if line.strip() and not line.lstrip().startswith("#"))
+
+
+# Path -> (size and date, the stamp of its code): a file is read again only once it was written.
+_stamps = {}
+
+
+def _code_stamp(path: Path) -> str:
+    about = path.stat()
+    age = (about.st_size, about.st_mtime_ns)
+    kept = _stamps.get(path)
+    if not kept or kept[0] != age:
+        text = path.read_text(encoding="utf-8")
+        kept = _stamps[path] = (age, stamp(bare(text) if path.suffix == ".gd" else text))
+    return kept[1]
+
+
+def source(script: str, data, shows=lambda path: True, art=None) -> str:
     """A fingerprint of what a picture is drawn from: data, the game's code and
-    the script that draws it (its path in the checkout)."""
+    the script that draws it (its path in the checkout), by what the files say
+    and not by their dates. shows(path) tells whether a file of the game's code
+    can change the picture; art is the part of the list of the art that can, all
+    of it by default."""
     code = []
-    for each in [*CODE, script, ART]:
-        path = REPO / each
-        for part in ([path] if path.is_file() else sorted(p for p in path.rglob("*") if p.suffix in CODE_TYPES)):
-            about = part.stat()
-            code.append([part.relative_to(REPO).as_posix(), about.st_size, about.st_mtime_ns])
-    return stamp([data, code])
+    for folder in CODE:
+        for part in sorted((REPO / folder).rglob("*")):
+            name = part.relative_to(REPO).as_posix()
+            if part.suffix in CODE_TYPES and shows(name):
+                code.append([name, _code_stamp(part)])
+    code.append([script, _code_stamp(REPO / script)])
+    return stamp([data, code, _code_stamp(REPO / ART) if art is None else art])
 
 
 class Shelf:

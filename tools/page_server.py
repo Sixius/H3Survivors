@@ -3,7 +3,7 @@ data file against its schema, and a writer that keeps a data file's own layout.
 
 Each page is a Tool, served under /<name>/:
     /<name>/          the page          /<name>/data    what it edits (JSON)
-    /<name>/art/...   imported art      POST /<name>/save  (needs the X-Tool header)
+    /<name>/art/...   imported art      POST /<name>/save, or a name in Tool.posts (needs the X-Tool header)
     /common/...       the shared form script and style
 
 tools/main_editor.py serves them all with tabs to switch between them. The server
@@ -18,7 +18,7 @@ import shutil
 import subprocess
 import traceback
 import webbrowser
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Callable, Optional
@@ -36,8 +36,10 @@ class Tool:
     state: Optional[Callable[[], dict]] = None
     # Returns the errors (empty when saved), or an answer {"errors": [...], ...}.
     save: Optional[Callable[[dict], object]] = None
-    # Other files of the page: path under /<name>/ -> (bytes, content type), or None.
+    # Other files of the page: path under /<name>/ -> (bytes or a file's Path, content type), or None.
     file: Optional[Callable[[str], Optional[tuple]]] = None
+    # What else the page writes at once: path under /<name>/ -> as save (POST, with the same header).
+    posts: dict = field(default_factory=dict)
     # What the page sends in X-Tool when saving; the name when empty.
     header: str = ""
     # Why the page can't be shown now, or "".
@@ -773,14 +775,20 @@ function syncFold() {
   $('fold').innerHTML = folded ? '&raquo;' : '&laquo;';
   for (const tool of TOOLS) buttons[tool.name].querySelector('.t').textContent = folded ? initials(tool.title) : tool.title;
 }
-function show(name) {
+// inner: what the tab should show, the part after its own # (assets#id=creature/pikeman).
+function show(name, inner = '') {
   if (!TOOLS.some(t => t.name === name)) name = TOOLS[0].name;
   current = name;
   if (!open[name]) {
     const frame = document.createElement('iframe');
-    frame.src = name + '/';
+    frame.src = name + '/' + (inner && '#' + inner);
     frames.append(frame);
     open[name] = frame;
+  } else if (inner) {
+    // A page reads its # again on a hashchange; the same one again makes none.
+    const page = open[name].contentWindow;
+    if (page.location.hash === '#' + inner) page.dispatchEvent(new HashChangeEvent('hashchange'));
+    else page.location.hash = inner;
   }
   for (const [key, frame] of Object.entries(open)) frame.classList.toggle('on', key === name);
   for (const [key, button] of Object.entries(buttons)) button.classList.toggle('on', key === name);
@@ -864,6 +872,8 @@ addEventListener('message', event => {
     } else if (data.tool === current) head();
   }
   if (data.key) keys(data.key);
+  // A page opens another tab on something in it.
+  if (data.open) show(data.open.tool, data.open.hash);
 });
 function step(by) {
   const list = TOOLS.map(t => t.name), i = list.indexOf(current);
@@ -890,9 +900,14 @@ addEventListener('keydown', event => {
 addEventListener('beforeunload', event => {
   if (Object.values(buttons).some(b => b.classList.contains('dirty'))) event.preventDefault();
 });
-addEventListener('hashchange', () => { if (location.hash.slice(1) !== current) show(location.hash.slice(1)); });
+// #<tab>, or #<tab>#<what to show in it>.
+function fromHash() {
+  const [, name, inner] = location.hash.match(/^#?([^#]*)#?(.*)$/);
+  if (!current || name !== current || inner) show(name, inner);
+}
+addEventListener('hashchange', fromHash);
 sizes();
-show(location.hash.slice(1));
+fromHash();
 </script>
 """
 
@@ -903,7 +918,7 @@ TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=u
 def serve(tools: list, port: int, open_page: bool = True, first: str = "") -> None:
     """Serves the tools on 127.0.0.1 (another port if that one is taken) and opens the
     browser, until Ctrl+C. GET serves pages, data and art inside their folders; POST to
-    <tool>/save needs the X-Tool header, which only the page itself sends."""
+    <tool>/save and Tool.posts needs the X-Tool header, which only the page itself sends."""
     by_name = {tool.name: tool for tool in tools}
 
     class Handler(BaseHTTPRequestHandler):
@@ -1011,7 +1026,9 @@ def serve(tools: list, port: int, open_page: bool = True, first: str = "") -> No
                     self.text("", 404)
             else:
                 found = tool.file(rest) if tool.file else None
-                if found:
+                if found and isinstance(found[0], Path):
+                    self.disk_file(*found)
+                elif found:
                     self.picture(*found)
                 else:
                     self.text("", 404)
@@ -1020,14 +1037,15 @@ def serve(tools: list, port: int, open_page: bool = True, first: str = "") -> No
             name, _, rest = self.path.lstrip("/").partition("/")
             tool = by_name.get(name)
             # Only the page itself may save: another site can't send this header.
-            if tool is None or rest != "save" or tool.save is None \
+            write = tool and (tool.save if rest == "save" else tool.posts.get(rest))
+            if not write \
                     or self.headers.get("X-Tool") != (tool.header or tool.name):
                 self.close_connection = True  # its body is left unread
                 self.text("", 403)
                 return
             try:
                 body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))))
-                result = tool.save(body)
+                result = write(body)
             except (ValueError, KeyError, TypeError, AttributeError, IndexError) as error:
                 result = [f"The page sent something this tool can't read ({error})."]
             # A list of errors, or a whole answer that has "errors".

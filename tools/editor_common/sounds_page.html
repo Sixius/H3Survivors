@@ -36,7 +36,7 @@
   #starred h2 { margin: 2px 0 4px; }
   #starred .row { padding: 1px 6px; }
   .star { background: none; border: none; padding: 0 3px; color: #6e6858; font-size: calc(15px * var(--text, 1)); }
-  .star.on { color: #ffd040; }
+  .star.on { color: var(--f); }
   .links a { color: #e0c070; cursor: pointer; text-decoration: underline dotted; margin-right: 10px; }
   #find, #pfind { width: 100%; }
 </style>
@@ -61,6 +61,7 @@
   <div id="pick"><p class="none">Press Change beside a sound to choose another for it. Up and Down move through the list and play each; Enter chooses.</p></div>
 </div>
 <script src="../common/page.js"></script>
+<script src="../common/flags.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const n = document.createElement(tag); Object.assign(n, props); n.append(...kids); return n; };
@@ -91,31 +92,22 @@ function playButton(url, title, disabled = false) {
 }
 
 // ---------------------------------------------------------------- the stars
-// The Assets tab's stars (kept in this browser): an imported file by its id
-// ("sfx/button"), an install file by where it is and its name
-// ("Data/Heroes3.snd/chest.wav"). A star set here shows there too.
-const STARS = 'assets.flags';
-const stars = () => { try { return new Set(JSON.parse(localStorage.getItem(STARS) || '[]')); } catch (e) { return new Set(); } };
-function setStar(key, on) {
-  const all = stars();
-  on ? all.add(key) : all.delete(key);
-  try { localStorage.setItem(STARS, JSON.stringify([...all])); } catch (e) { /* private window */ }
-  starred();
-  if (picking) files();
-}
+// The Assets tab's stars (flags.js): an imported file by its id ("sfx/button"), an
+// install file by where it is and its name ("Data/Heroes3.snd/chest.wav").
+Flags.onchange = () => { starred(); if (picking && $('files')) files(); };
 // The key an install file is starred by.
 const starKey = name => (D.install.where[name.toLowerCase()] || '') + '/' + name.toLowerCase();
 function starButton(key) {
-  const on = stars().has(key);
-  const b = el('button', {className: 'star' + (on ? ' on' : ''), textContent: on ? '★' : '☆', title: on ? 'Unstar' : 'Star it (shown in the Assets tab too)'});
-  b.onclick = e => { e.stopPropagation(); setStar(key, !on); };
+  const b = Flags.mark(el('button', {className: 'star', textContent: Flags.get(key) ? '★' : '☆'}), key);
+  b.onclick = e => { e.stopPropagation(); Flags.set(key, Flags.get(key) ? null : ''); };
+  b.oncontextmenu = e => Flags.menu(e, key);
   return b;
 }
 // The starred sounds and music: {key, id?, name?} (name: the install file, if any).
 function starredSounds() {
   const files = new Map([...D.install.sounds, ...D.install.music].map(n => [starKey(n).toLowerCase(), n]));
   const found = [];
-  for (const key of [...stars()].sort()) {
+  for (const key of Object.keys(Flags.all()).sort()) {
     if (D.ids[key]) found.push({key, id: key, name: D.ids[key].name});
     else if (files.has(key.toLowerCase())) found.push({key, name: files.get(key.toLowerCase())});
   }
@@ -126,6 +118,7 @@ function starred() {
   if (!D) return;
   const found = starredSounds();
   box.replaceChildren(el('h2', {textContent: `★ Starred (${found.length})`}));
+  if (Flags.failed) box.append(el('p', {className: 'flag-failed', textContent: Flags.failed}));
   if (!found.length) {
     box.append(el('p', {className: 'none', textContent: 'Star sounds and music with ☆ here or in the Assets tab.'}));
     return;
@@ -144,7 +137,7 @@ function starred() {
   }
   marks();
 }
-addEventListener('storage', e => { if (e.key === STARS) { starred(); if (picking) files(); } });
+Flags.load().catch(e => { Flags.failed = 'The stars could not be read: ' + e.message; starred(); });
 
 // ---------------------------------------------------------------- what a sound is
 const info = id => D.ids[id] || {kind: 'none'};
@@ -337,14 +330,18 @@ addEventListener('keydown', e => {
 // ---------------------------------------------------------------- loading and saving
 function touched() { Object.keys(changes).length ? Page.dirty() : Page.clean(); list(); show(); }
 function modeButtons() { $('m-ev').classList.toggle('on', mode === 'event'); $('m-id').classList.toggle('on', mode === 'id'); }
+// A link straight to one sound's choice: #pick=sfx/button (&find=chest).
+function fromHash(hash) {
+  if (!D.ids[hash.get('pick')]) return false;
+  picking = hash.get('pick'); mode = 'id'; sel = picking; modeButtons();
+  return true;
+}
+addEventListener('hashchange', () => { if (D && fromHash(new URLSearchParams(location.hash.slice(1)))) { list(); show(); picker(); } });
 async function load() {
   D = await (await fetch('data')).json();
   changes = {};
-  // A link straight to one sound's choice: #pick=sfx/button (&find=chest).
   const hash = new URLSearchParams(location.hash.slice(1));
-  if (!picking && hash.get('pick') && D.ids[hash.get('pick')]) {
-    picking = hash.get('pick'); mode = 'id'; sel = picking; modeButtons();
-  }
+  if (!picking) fromHash(hash);
   if (sel === null || mode === 'event' && !D.events[sel]) sel = mode === 'event' ? 0 : null;
   list(); show(); starred();
   if (picking) {

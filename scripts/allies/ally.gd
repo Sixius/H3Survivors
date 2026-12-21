@@ -7,6 +7,16 @@ extends Node2D
 ## What an enemy creature's ability left on this stack is a buff with this
 ## before its id.
 const AFFLICTION := "enemy_"
+## What a Hero's spell on a stack is kept under, before the spell's id (the
+## effect behavior's source).
+const SPELL_SOURCE := "spell_"
+## A buff with more seconds left than this lasts the whole run.
+const LASTING_SECONDS := 100000.0
+## The spell whose picture stands for an enemy ability's effect, where the
+## ability's id isn't a spell's; and for each value a caster's spell gives.
+const EFFECT_PICTURES := {"binding": "bind", "petrify": "stone_gaze", "blinding": "blind", "hold": "paralyze",
+		"aging": "age"}
+const BENEFIT_PICTURES := {"max_damage": "bless", "speed": "haste", "defense": "stone_skin"}
 
 var creature_id := ""
 ## The creature's entry from ContentFilter.
@@ -241,6 +251,47 @@ func afflictions() -> Array[Dictionary]:
 		var left: float = _buffs[source]["until"] - GameClock.now()
 		if source.begins_with(AFFLICTION) and left > 0.0:
 			result.append({"id": source.trim_prefix(AFFLICTION), "name": _buffs[source].get("word", ""), "left": left})
+	return result
+
+
+## Everything on this stack now, for its card's boxes: the Hero's spells, a
+## caster's spell and what enemy creatures' abilities left, as {name, picture
+## (a spell's small one, "" without), left (seconds; INF for the whole run),
+## harmful}; the harmful first, then those soonest over.
+func effects_now() -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for source: String in _buffs:
+		var entry: Dictionary = _buffs[source]
+		var left: float = entry["until"] - GameClock.now()
+		if left <= 0.0:
+			continue
+		var spell := ""
+		var word := ""
+		var harmful := false
+		if source.begins_with(AFFLICTION):
+			var id := source.trim_prefix(AFFLICTION)
+			spell = EFFECT_PICTURES.get(id, id)
+			word = entry.get("word", "")
+			harmful = true
+		elif source.begins_with(SPELL_SOURCE):
+			spell = source.trim_prefix(SPELL_SOURCE)
+			word = SpellData.shown_name(SpellData.find(spell))
+		elif source == AllyAbilities.BLOODLUST:
+			spell = "bloodlust"
+		elif source == AllyAbilities.BENEFIT:
+			for value: String in BENEFIT_PICTURES:
+				if entry["values"].has(value):
+					spell = BENEFIT_PICTURES[value]
+		else:
+			continue
+		if word.is_empty():
+			word = SpellData.shown_name(SpellData.find(spell))
+		result.append({"name": word, "picture": "spell/%s/small" % spell, "harmful": harmful,
+				"left": left if left < LASTING_SECONDS else INF})
+	result.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		if a["harmful"] != b["harmful"]:
+			return a["harmful"]
+		return a["left"] < b["left"])
 	return result
 
 

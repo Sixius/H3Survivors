@@ -634,4 +634,4 @@ func _end_on_hero() -> void:
 
 # Its modifiers' and buffs' source id.
 func _source() -> String:
-	return "spell_" + id
+	return Ally.SPELL_SOURCE + id

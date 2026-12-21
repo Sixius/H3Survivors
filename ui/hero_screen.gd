@@ -328,17 +328,11 @@ func _build_values() -> void:
 	var skills := _hero.skills.ids().size()
 	if skills < SKILL_SLOTS:
 		var at := HIT_POINTS if skills < SKILL_SLOTS - 1 else Vector2(SKILL_COLUMNS[1], HIT_POINTS.y)
-		_box(at, "skill/first_aid", UIText.t("Hit Points"), health, InfoCards.card.bind(UIText.t("Hit Points"),
-				AssetDB.get_texture("skill/first_aid"), [health,
-				UIText.t("Blows are cut by %d%%.") % roundi(_hero.stats.get_stat("damage_reduction") * 100.0)]))
+		_box(at, "skill/first_aid", UIText.t("Hit Points"), health, InfoCards.hit_points.bind(_hero))
 	var total := str(int(_experience.experience))
-	_box(EXPERIENCE, "ui/primary/experience", "Experience", total, InfoCards.card.bind("Experience",
-			AssetDB.get_texture("ui/primary/experience"), ["Level %d" % _experience.level,
-			UIText.t("%s so far; the next level is at %d.") % [total, ceili(_experience.threshold(_experience.level + 1))]]))
+	_box(EXPERIENCE, "ui/primary/experience", "Experience", total, InfoCards.experience.bind(_experience))
 	var rate := "%.1f a second" % _hero.spellbook.mana_per_second()
-	_box(MANA, "ui/primary/spell_points", "Spell Points", rate, InfoCards.card.bind("Spell Points",
-			AssetDB.get_texture("ui/primary/spell_points"),
-			[UIText.t("Comes in at %s.") % rate, UIText.t("A spell is cast once its cost has come in.")]))
+	_box(MANA, "ui/primary/spell_points", "Spell Points", rate, InfoCards.spell_points.bind(_hero))
 
 
 # The army's morale and the Hero's luck, in the art's two boxes.
@@ -534,5 +528,5 @@ func _army_card(creature: String) -> CreatureCard:
 	var card := CreatureCard.new(_hero.town, creature, _hero.stats,
 			_allies.army_ally(creature) if _allies != null else null)
 	if _allies != null:
-		card.add_note(InfoCards.morale_luck_line(CreatureCard.find(_hero.town, creature), _hero, _allies))
+		card.show_morale_luck(InfoCards.morale_luck_of(CreatureCard.find(_hero.town, creature), _hero, _allies))
 	return card

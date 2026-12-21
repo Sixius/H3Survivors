@@ -43,6 +43,7 @@
 </div>
 <script src="../common/form.js"></script>
 <script src="../common/page.js"></script>
+<script src="../common/rework.js"></script>
 <script src="../common/notes.js"></script>
 <script src="../common/entries.js"></script>
 <script src="../common/spell_list.js"></script>
@@ -93,6 +94,7 @@ let lastDrawn = () => [];
 const spellBar = SpellList.bar($('spellbar'), () => Entries.list());
 Entries.init({
   tool: 'spells',
+  rework: 'spells',
   preview,
   notes: {kind: 'spell', label: 'Change notes'},
   icon: s => 'art/spell/' + s.id + '.png',

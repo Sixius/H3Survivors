@@ -21,6 +21,8 @@
 //             or the page's own editor (node, which calls Entries.changed())
 //   notes     optional {kind, label, help}: a box for change notes
 //             on each entry (notes.js, tools/change_notes.py), saved with Save
+//   rework    optional: the entries' group in the Rework and Rebalance buttons
+//             (rework.js), shown by the name, in the list and in the table
 // A page without #add, #copy and #del can't add or remove entries.
 const Entries = (() => {
   const $ = id => document.getElementById(id);
@@ -32,6 +34,8 @@ const Entries = (() => {
   const put = (obj, path, value) => { const last = path[path.length - 1]; get(obj, path.slice(0, -1))[last] = value; };
   const itemSchema = () => Form.resolve(D.schema.properties[D.key].items);
   const savedEntry = e => (JSON.parse(saved).find(x => x.id === e.id) || null);
+  const reworkKey = e => opts.rework + '/' + e.id;
+  const onlyTagged = el('input', {type: 'checkbox'});
   const noteOf = (notes, e) => ((notes[opts.notes.kind] || {})[e.id] || '').trim();
   const noteChanged = e => !!opts.notes && noteOf(D.notes, e) !== noteOf(notesLoaded, e);
   const notesDirty = () => opts.notes && Notes.dirty(D.notes, notesLoaded);
@@ -50,7 +54,7 @@ const Entries = (() => {
   }
   function list() {
     const find = $('find').value.toLowerCase();
-    const found = D.entries.filter(e => (!$('ingame').checked || opts.inGame(e))
+    const found = D.entries.filter(e => (!$('ingame').checked || opts.inGame(e)) && (!onlyTagged.checked || Rework.tags(reworkKey(e)).length)
         && (!find || (e.name + ' ' + e.id + ' ' + opts.tag(e)).toLowerCase().includes(find)));
     shown = opts.pick ? opts.pick(found) : found;
     const rows = shown.map(e => {
@@ -60,7 +64,7 @@ const Entries = (() => {
       const note = opts.notes ? noteOf(D.notes, e) : '';
       const r = el('div', {className: 'row' + (e === sel ? ' sel' : '') + (JSON.stringify(was) === JSON.stringify(e) && !noteChanged(e) ? '' : ' changed')
           + (opts.inGame(e) ? '' : ' off')}, icon, el('span', {className: 'name', textContent: e.name}),
-        ...(note ? [el('span', {className: 'tag noted', textContent: '✎', title: note})] : []), el('span', {className: 'tag', textContent: opts.tag(e)}));
+        ...(opts.rework ? [Rework.marks(reworkKey(e))] : []), ...(note ? [el('span', {className: 'tag noted', textContent: '✎', title: note})] : []), el('span', {className: 'tag', textContent: opts.tag(e)}));
       r.onclick = () => { sel = e; list(); show(); };
       return r;
     });
@@ -109,7 +113,7 @@ const Entries = (() => {
   function title() {
     const icon = el('img', {src: opts.icon(sel)});
     icon.onerror = () => icon.remove();
-    $('title').replaceChildren(icon, sel.name);
+    $('title').replaceChildren(icon, sel.name, ...(opts.rework ? [Rework.box(reworkKey(sel))] : []));
   }
   function show() {
     if (!sel) return;
@@ -138,6 +142,7 @@ const Entries = (() => {
     $('find').oninput = filtered;
     if (opts.columns) Overview.init({button: $('table'), pane: document.querySelector('#main > .pane'), columns: opts.columns, rows: () => shown,
       open: e => api.select(e),
+      rework: opts.rework && reworkKey,
       note: opts.notes && (e => ({live: D.notes, loaded: notesLoaded, kind: opts.notes.kind, id: e.id, changed: touched}))});
     // Up and down move through the list when no field has the keys.
     addEventListener('keydown', ev => {
@@ -149,6 +154,11 @@ const Entries = (() => {
       if (next) { ev.preventDefault(); next.click(); $('list').querySelector('.sel')?.scrollIntoView({block: 'nearest'}); }
     });
     $('ingame').onchange = filtered;
+    if (opts.rework) {
+      $('ingame').closest('.listtools').append(el('label', {title: 'Tagged for a rework or a rebalance'}, onlyTagged, ' Only tagged'));
+      onlyTagged.onchange = filtered;
+      Rework.onchange = () => { if (D && onlyTagged.checked) list(); };
+    }
     // Whether every field is shown is kept in this browser, per tab.
     const openKey = 'editors.allOpen.' + opts.tool;
     const setOpen = on => {
