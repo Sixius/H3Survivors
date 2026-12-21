@@ -55,7 +55,7 @@ static func power_note(spell: Dictionary) -> String:
 	if not uses_power(spell):
 		return ""
 	var damage := SpellBase.damage_rules()
-	return UIText.t("Past %d Spell Power, each point counts only %d%%") \
+	return UIText.t("Spell Power past %d counts %d%%") \
 			% [int(damage["full_power_up_to"]), roundi(float(damage["power_after"]) * 100.0)]
 
 

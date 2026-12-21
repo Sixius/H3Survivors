@@ -25,5 +25,5 @@ func test_every_level_text_says_the_damage_a_point_of_spell_power_adds() -> void
 
 
 func test_only_damage_spells_say_how_high_spell_power_counts() -> void:
-	assert_eq(SpellData.power_note(SpellData.find("fireball")), "Past 12 Spell Power, each point counts only 60%")
+	assert_eq(SpellData.power_note(SpellData.find("fireball")), "Spell Power past 12 counts 60%")
 	assert_eq(SpellData.power_note(SpellData.find("haste")), "")
