@@ -186,7 +186,8 @@ class NewTallies(unittest.TestCase):
         two["log"]["settings"]["impossible_plus"] = 5
         two["log"]["end"]["army"] = [{"id": upgrade, "tier": 3, "count": 10}]
         two["damage"] = {"creature/" + upgrade: 100.0}
-        two["log"]["bosses"] = [{"day": 10, "id": "c", "hit_points": 1, "lived": 30.0, "hero_hurt": 0, "slain": True}]
+        two["log"]["bosses"] = [{"day": 10, "id": "c", "hit_points": 1, "lived": 30.0, "hero_hurt": 0, "slain": True,
+                                 "rule": "life"}]
         two["raised"] = 4
         return [one, two], spell, upgrade
 
@@ -205,6 +206,9 @@ class NewTallies(unittest.TestCase):
             self.assertIn("impossible   Month 1: 12; median 12 s, not slain 0; data", bosses)
             self.assertIn("impossible   Month 2: none; median -, not slain 1; data", bosses)
             self.assertIn("impossible+  Month 1: 30; median 30 s, not slain 0", bosses)
+            plus_line = next(row for row in bosses.splitlines() if row.strip().startswith("impossible+"))
+            self.assertTrue(plus_line.endswith("; Hit Points by life 1"), plus_line)
+            self.assertNotIn("Hit Points by", bosses.splitlines()[1])
             self.assertRegex(text, r"%s +100/100\*" % upgrade)
 
     def test_old_runs_and_help(self):

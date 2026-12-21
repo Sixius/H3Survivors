@@ -507,8 +507,7 @@ func difficulty_ids() -> Array:
 ## Whether the difficulty can be picked: balance.json's locked ones open only
 ## once a Victory on the one below has opened them for this save.
 func difficulty_unlocked(id: String) -> bool:
-	var blocks: Variant = JsonFile.cached_field(BALANCE_PATH, "difficulties")
-	var locked := blocks is Dictionary and blocks.get(id) is Dictionary and bool(blocks[id].get("locked", false))
+	var locked := bool(_difficulty_block(id).get("locked", false))
 	return not locked or SaveData.difficulty_opened(id) or SaveData.won_on(id)
 
 
@@ -561,29 +560,20 @@ func plus_mult(key: String) -> float:
 ## and where there is none. Experience, banks' guards and the other
 ## difficulties' measures go by heads() alone.
 func wave_week(week: int) -> float:
-	var blocks: Variant = JsonFile.cached_field(BALANCE_PATH, "difficulties")
-	if not blocks is Dictionary or not blocks.get(difficulty) is Dictionary:
-		return 1.0
-	var weeks: Array = blocks[difficulty].get("wave_weeks", [])
+	var weeks: Array = _difficulty_block().get("wave_weeks", [])
 	return float(weeks[week - 1]) if week >= 1 and week <= weeks.size() else 1.0
 
 
 ## What the blows and shots of plain creatures and of blue and red stacks are
 ## multiplied by on the current difficulty (its crowd_blows); 1 where not given.
 func crowd_blows() -> float:
-	var blocks: Variant = JsonFile.cached_field(BALANCE_PATH, "difficulties")
-	if not blocks is Dictionary or not blocks.get(difficulty) is Dictionary:
-		return 1.0
-	return float(blocks[difficulty].get("crowd_blows", 1.0))
+	return float(_difficulty_block().get("crowd_blows", 1.0))
 
 
 ## What the crowd's shots alone are multiplied by on the current difficulty,
 ## beside crowd_blows() (its crowd_shots); 1 where not given.
 func crowd_shots() -> float:
-	var blocks: Variant = JsonFile.cached_field(BALANCE_PATH, "difficulties")
-	if not blocks is Dictionary or not blocks.get(difficulty) is Dictionary:
-		return 1.0
-	return float(blocks[difficulty].get("crowd_shots", 1.0))
+	return float(_difficulty_block().get("crowd_shots", 1.0))
 
 
 ## How many come on a difficulty in a Week, as a multiple of a wave's budget:
@@ -591,10 +581,9 @@ func crowd_shots() -> float:
 ## current difficulty times plus.heads_mult for each Impossible+ tier. 1 for an
 ## unknown difficulty.
 func heads(week: int, id := difficulty) -> float:
-	var blocks: Variant = JsonFile.cached_field(BALANCE_PATH, "difficulties")
-	if not blocks is Dictionary or not blocks.get(id) is Dictionary:
+	var block := _difficulty_block(id)
+	if block.is_empty():
 		return 1.0
-	var block: Dictionary = blocks[id]
 	var result := float(block.get("heads", 1.0)) * (1.0 + float(block.get("heads_per_week", 0.0)) * maxi(week - 1, 0))
 	return result * plus_mult("heads_mult") if id == difficulty else result
 
@@ -603,23 +592,27 @@ func heads(week: int, id := difficulty) -> float:
 func difficulty_name(id := difficulty) -> String:
 	if id == "impossible" and impossible_plus_unlocked():
 		return plus_name(mini(impossible_plus, impossible_plus_open()))
-	var blocks: Variant = JsonFile.cached_field(BALANCE_PATH, "difficulties")
-	return String(blocks.get(id, {}).get("name", id)) if blocks is Dictionary else id
+	return String(_difficulty_block(id).get("name", id))
 
 
 ## An Impossible+ tier's name: "Impossible+3", or "Impossible" for tier 0.
 func plus_name(tier: int) -> String:
-	var blocks: Variant = JsonFile.cached_field(BALANCE_PATH, "difficulties")
-	var title := String(blocks.get("impossible", {}).get("name", "impossible")) if blocks is Dictionary else "impossible"
+	var title := String(_difficulty_block("impossible").get("name", "impossible"))
 	return title + ("+%d" % tier if tier > 0 else "")
 
 
 # balance.json's difficulties.impossible.plus block, or null when there is none.
 func _impossible_plus_block() -> Variant:
+	return _difficulty_block("impossible").get("plus")
+
+
+# balance.json's difficulties block of a difficulty (the current one unless
+# given), or {} when there is none.
+func _difficulty_block(id := difficulty) -> Dictionary:
 	var blocks: Variant = JsonFile.cached_field(BALANCE_PATH, "difficulties")
-	if not blocks is Dictionary or not blocks.get("impossible") is Dictionary:
-		return null
-	return blocks["impossible"].get("plus")
+	if not blocks is Dictionary or not blocks.get(id) is Dictionary:
+		return {}
+	return blocks[id]
 
 
 ## heads (Week 1's; see heads() for a Week), gold_mult and mana_regen of the

@@ -238,6 +238,7 @@ func _test_enemies() -> void:
 	_check(is_equal_approx(run_log.get("healed_by", {}).get("spell/cure", 0.0), 30.0)
 			and run_log["healed_by"].has("regeneration") and run_log.get("experience_by", {}).get("chest", 0.0) == 1.0
 			and boss.get("id", "") == "angel" and boss.get("slain", true) == false and boss.has("lived")
+			and boss.get("rule", "") == "elite"
 			and boss.has("hero_hurt") and not boss.has("hurt_before"),
 			"the log tells healing and Experience by source, and the boss left alive: " + str(boss))
 	var last_week: Dictionary = run_log["weeks"].back() if not run_log.get("weeks", []).is_empty() else {}
@@ -586,6 +587,9 @@ func _test_hud_and_endings() -> void:
 	_check(ended == [["victory", 84]], "reaching Month 4, Week 1, Day 1 is a Victory: " + str(ended))
 	var scores: Array = save.high_scores()
 	_check(scores.size() == 2 and scores[0]["victory"] and not scores[1]["victory"], "both runs are in High Scores")
+	var won_run: Dictionary = save.recent_runs()[0]
+	var missing: Array = won_run.keys().filter(func(key: String) -> bool: return not left.has(key))
+	_check(won_run["victory"] and missing.is_empty(), "the run left keeps every stat a finished run does: " + str(missing))
 	_node("Events").run_ended.disconnect(on_end)
 	run.queue_free()
 	await _frames(2)

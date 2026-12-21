@@ -1512,20 +1512,15 @@ func _end_run(result: String) -> void:
 		resources.add_bonus("gold", goal_gold)
 	# On Victory the last Day is over; on Defeat the Hero fell during this one.
 	var days := Calendar.day - 1 if won else Calendar.day
-	var stats := {"hero": hero.hero_id, "days": days, "creatures_defeated": _creatures_defeated,
-			"level": experience.level, "seed": Rng.current_seed, "difficulty": Settings.difficulty_name(),
-			"resources": resources.collected.duplicate(), "mines_captured": map_objects.owned_count(),
-			"mine_bonus": bonus, "mines_held": mines_held, "scrolls_read": scrolls.read_count, "won_over": diplomacy.won_over,
-			"raised": necromancy.raised_total, "damage": DamageTally.totals.duplicate(), "retreat": retreat,
-			"excess_damage": DamageTally.excess.duplicate(), "secondary_hero": hero.secondary_id}
+	var stats := _run_stats(days, retreat, bonus, mines_held)
+	stats["secondary_hero"] = hero.secondary_id
 	_sample(maxi(days, 1))
 	stats["history"] = _history.duplicate()
 	# On Victory a Grail carried is taken home; on Defeat it is lost.
 	stats["grail"] = grail_hunt.finish_run(won, hero.town)
 	stats["goal"] = _goal_stats(won, mult, goal_gold)
-	var siege_rules := _siege.rules()
-	stats["log"] = log.finish({"siege": {"town": String(siege_rules.get("town", "")), "taken": _siege.is_taken()},
-			"pandora": {"opened": pandora_day > 0, "day": pandora_day, "score_mult": pandora_mult if pandora_day > 0 else 1.0}})
+	_close_run_stats(stats, {"pandora": {"opened": pandora_day > 0, "day": pandora_day,
+			"score_mult": pandora_mult if pandora_day > 0 else 1.0}})
 	# A goal's Victory in place of surviving counts as lasting the whole game.
 	# The Days since Pandora's Box was opened count pandora_mult times, and each
 	# Impossible+ tier multiplies the whole by plus.score_mult.
@@ -1543,9 +1538,6 @@ func _end_run(result: String) -> void:
 		SaveData.add_difficulty_won(Settings.difficulty)
 		if Settings.difficulty == "impossible":
 			SaveData.add_plus_won(hero.hero_id, tier)
-	# For the end screen's Damage taken.
-	stats["damage_taken"] = HurtTally.taken.duplicate(true)
-	stats["healed"] = HurtTally.healed.duplicate()
 	var kept := stats.merged({"victory": won, "difficulty": difficulty_name})
 	SaveData.add_high_score(hero.hero_id, days, _creatures_defeated, Rng.current_seed, won,
 			victory_goal.goal.get("name", ""), score, retreat, hero.secondary_id, difficulty_name, high_score_review(kept))
@@ -1650,21 +1642,35 @@ func _keep_left_run(how: String) -> void:
 	var from: Variant = JsonFile.load_field(BALANCE_PATH, "left_runs_from_day")
 	if _end_screen != null or hero == null or not hero.is_alive() or from == null or Calendar.day < int(from):
 		return
-	var stats := {"hero": hero.hero_id, "days": Calendar.day, "creatures_defeated": _creatures_defeated,
-			"level": experience.level, "seed": Rng.current_seed, "difficulty": Settings.difficulty_name(),
-			"resources": resources.collected.duplicate(), "mines_captured": map_objects.owned_count(),
-			"mine_bonus": {}, "mines_held": {}, "scrolls_read": scrolls.read_count, "won_over": diplomacy.won_over,
-			"raised": necromancy.raised_total, "damage": DamageTally.totals.duplicate(), "retreat": false,
-			"excess_damage": DamageTally.excess.duplicate(), "left": how, "victory": false, "grail": "", "goal": _goal_stats(false, 1.0, 0),
-			"secondary_hero": hero.secondary_id}
+	var stats := _run_stats(Calendar.day, false, {}, {})
+	stats.merge({"left": how, "victory": false, "grail": "", "goal": _goal_stats(false, 1.0, 0),
+			"secondary_hero": hero.secondary_id})
 	_sample(Calendar.day)
 	stats["history"] = _history.duplicate()
+	_close_run_stats(stats, {"left": how})
+	SaveData.add_recent_run(stats)
+
+
+# What a run that ended and a run that was left both keep, as it stands now.
+# The callers add the rest in their own order, which the saved run keeps.
+func _run_stats(days: int, retreat: bool, mine_bonus: Dictionary, mines_held: Dictionary) -> Dictionary:
+	return {"hero": hero.hero_id, "days": days, "creatures_defeated": _creatures_defeated,
+			"level": experience.level, "seed": Rng.current_seed, "difficulty": Settings.difficulty_name(),
+			"resources": resources.collected.duplicate(), "mines_captured": map_objects.owned_count(),
+			"mine_bonus": mine_bonus, "mines_held": mines_held, "scrolls_read": scrolls.read_count, "won_over": diplomacy.won_over,
+			"raised": necromancy.raised_total, "damage": DamageTally.totals.duplicate(), "retreat": retreat,
+			"excess_damage": DamageTally.excess.duplicate()}
+
+
+# The last of a run's stats, for both as well: the run log, closed with the
+# siege and what log_extras adds, and the end screen's Damage taken.
+func _close_run_stats(stats: Dictionary, log_extras: Dictionary) -> void:
 	var siege_rules := _siege.rules()
-	stats["log"] = log.finish({"siege": {"town": String(siege_rules.get("town", "")), "taken": _siege.is_taken()},
-			"left": how})
+	var extras := {"siege": {"town": String(siege_rules.get("town", "")), "taken": _siege.is_taken()}}
+	extras.merge(log_extras)
+	stats["log"] = log.finish(extras)
 	stats["damage_taken"] = HurtTally.taken.duplicate(true)
 	stats["healed"] = HurtTally.healed.duplicate()
-	SaveData.add_recent_run(stats)
 
 
 # The end screen's and the run log's account of the goal; {} without one.

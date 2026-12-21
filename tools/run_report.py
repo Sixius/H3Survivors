@@ -28,7 +28,9 @@ when the Hero is that spell's specialist), and "Month bosses", by difficulty
 median and how many lived on, beside data/balance.json's
 enemies.life.boss_seconds; and "Mini bosses" (log format 12 on), by difficulty,
 Month and speed (below the Hero's base speed or not): how many came, the
-seconds the slain ones lived (median and longest) and how many lived on.
+seconds the slain ones lived (median and longest) and how many lived on. Both
+end with what set those bosses' Hit Points (log format 13 on; the rules of
+EnemyFactory.boss_life() and mini_boss_life()).
 
 --brief prints a few lines per run in place of its block (how it ended, the
 build, what hurt the Hero and what dealt the damage, siege and banks, the worst
@@ -64,6 +66,42 @@ MIN_CAME = 20  # an enemy kind is ranked by harm per 100 come only when this man
 FEW_SHOWN = 10  # how many of the kinds too few to rank are listed
 BRIEF_TOP = 5  # sources listed per line in --brief
 BRIEF_KINDS = 20  # ranked enemy kinds listed in --brief
+
+
+_BALANCE = None
+
+
+def balance():
+    """data/balance.json, read once; {} when it can't be read."""
+    global _BALANCE
+    if _BALANCE is None:
+        try:
+            with open(REPO / "data" / "balance.json", encoding="utf-8") as file:
+                _BALANCE = json.load(file)
+        except (OSError, ValueError):
+            _BALANCE = {}
+    return _BALANCE
+
+
+def life_seconds(kind, difficulty, month):
+    """The seconds data/balance.json's enemies.life gives a "boss" or "mini_boss" on a
+    difficulty: a list's entry for the Month (its last for later Months) or a number;
+    None where not listed."""
+    try:
+        seconds = balance()["enemies"]["life"][kind + "_seconds"].get(difficulty)
+    except (KeyError, AttributeError, TypeError):
+        return None
+    if isinstance(seconds, list):
+        return seconds[min(month, len(seconds)) - 1] if seconds else None
+    return seconds
+
+
+def rules_text(rules):
+    """What set the Hit Points of a group's bosses (log format 13 on), as "; Hit Points by
+    life 3, ai_value 1"; "" for older logs."""
+    if not rules:
+        return ""
+    return "; Hit Points by " + ", ".join("%s %d" % pair for pair in sorted(rules.items()))
 
 
 def percent(part, whole):
@@ -486,8 +524,7 @@ def targets_report(runs, calibrate=False):
     """Each difficulty's runs against data/balance.json's targets: the good players, the
     other players and the bot by Town profile, apart. Runs left from System Options and
     runs without a log are left out."""
-    with open(REPO / "data" / "balance.json", encoding="utf-8") as file:
-        targets = json.load(file)["targets"]
+    targets = balance()["targets"]
     good = set(targets["good_players"])
     groups = collections.defaultdict(list)
     for run in runs:
@@ -630,51 +667,39 @@ def spell_damage(runs):
         print("  " + line)
 
 
-def boss_seconds(difficulty, month):
-    """The seconds data/balance.json's enemies.life.boss_seconds gives a Month boss on a
-    difficulty: a list's entry for the Month (its last for later Months) or a number."""
-    try:
-        with open(REPO / "data" / "balance.json", encoding="utf-8") as file:
-            seconds = json.load(file)["enemies"]["life"]["boss_seconds"].get(difficulty)
-    except (OSError, ValueError, KeyError, AttributeError):
-        return None
-    if isinstance(seconds, list):
-        return seconds[min(month, len(seconds)) - 1] if seconds else None
-    return seconds
-
-
 def month_bosses(runs):
     """Prints, by difficulty (Impossible+N pooled apart from plain) and Month, the
     seconds the slain Month bosses lived, their median and how many were not slain,
-    beside the seconds the data gives."""
-    groups = collections.defaultdict(lambda: ([], [0]))
+    beside the seconds the data gives, and what set their Hit Points (log format 13 on)."""
+    groups = collections.defaultdict(lambda: ([], [0], collections.Counter()))
     for run in runs:
         log = run.get("log") or {}
         group = difficulty_id(run) + ("+" if plus_of(run) else "")
         for boss in log.get("bosses") or []:
             month = (int(boss.get("day", 1)) + DAYS_PER_MONTH - 1) // DAYS_PER_MONTH
-            lived, alive = groups[(group, month)]
+            lived, alive, rules = groups[(group, month)]
+            if boss.get("rule"):
+                rules[boss["rule"]] += 1
             if boss.get("slain"):
                 lived.append(boss.get("lived", 0))
             else:
                 alive[0] += 1
     print("\n=== Month bosses: seconds the slain ones lived, their median, not slain; data's boss_seconds")
     order = {name: at for at, name in enumerate(DIFFICULTIES)}
-    for (group, month), (lived, alive) in sorted(groups.items(), key=lambda kv: (
+    for (group, month), (lived, alive, rules) in sorted(groups.items(), key=lambda kv: (
             order.get(kv[0][0].rstrip("+"), 99), kv[0][0], kv[0][1])):
-        wanted = boss_seconds(group.rstrip("+"), month)
-        print("  %-12s Month %d: %s; median %s, not slain %d; data %s" % (
+        wanted = life_seconds("boss", group.rstrip("+"), month)
+        print("  %-12s Month %d: %s; median %s, not slain %d; data %s%s" % (
             group, month, " ".join("%.0f" % s for s in sorted(lived)) or "none",
             "%.0f s" % statistics.median(lived) if lived else "-", alive[0],
-            "-" if wanted is None else "%s s" % wanted))
+            "-" if wanted is None else "%s s" % wanted, rules_text(rules)))
 
 
 def hero_base_speed():
     """The Hero's base speed in data/balance.json (stats.base.move_speed), or None."""
     try:
-        with open(REPO / "data" / "balance.json", encoding="utf-8") as file:
-            return float(json.load(file)["stats"]["base"]["move_speed"])
-    except (OSError, ValueError, KeyError, TypeError):
+        return float(balance()["stats"]["base"]["move_speed"])
+    except (ValueError, KeyError, TypeError):
         return None
 
 
@@ -682,16 +707,19 @@ def mini_bosses(runs):
     """Prints, by difficulty (Impossible+N pooled apart from plain), Month and speed
     (slower than the Hero's base speed or not), how many mini bosses came, the
     seconds the slain ones lived (median and longest) and how many lived on, beside
-    data/balance.json's enemies.life.mini_boss_seconds. Log format 12 on."""
+    data/balance.json's enemies.life.mini_boss_seconds, and what set their Hit Points
+    (log format 13 on). Log format 12 on."""
     hero = hero_base_speed()
-    groups = collections.defaultdict(lambda: ([], [0]))
+    groups = collections.defaultdict(lambda: ([], [0], collections.Counter()))
     for run in runs:
         log = run.get("log") or {}
         group = difficulty_id(run) + ("+" if plus_of(run) else "")
         for boss in log.get("mini_bosses") or []:
             month = (int(boss.get("day", 1)) + DAYS_PER_MONTH - 1) // DAYS_PER_MONTH
             slow = hero is not None and float(boss.get("speed", 0)) < hero
-            lived, alive = groups[(group, month, "slow" if slow else "fast")]
+            lived, alive, rules = groups[(group, month, "slow" if slow else "fast")]
+            if boss.get("rule"):
+                rules[boss["rule"]] += 1
             if boss.get("slain"):
                 lived.append(boss.get("lived", 0))
             else:
@@ -699,21 +727,15 @@ def mini_bosses(runs):
     print("\n=== Mini bosses (log format 12 on): slow = below the Hero's base speed (%s);"
           " came, seconds the slain ones lived (median, longest), not slain; data's mini_boss_seconds"
           % ("-" if hero is None else "%.0f" % hero))
-    try:
-        with open(REPO / "data" / "balance.json", encoding="utf-8") as file:
-            wanted = json.load(file)["enemies"]["life"].get("mini_boss_seconds", {})
-    except (OSError, ValueError, KeyError, AttributeError):
-        wanted = {}
     order = {name: at for at, name in enumerate(DIFFICULTIES)}
-    for (group, month, speed), (lived, alive) in sorted(groups.items(), key=lambda kv: (
+    for (group, month, speed), (lived, alive, rules) in sorted(groups.items(), key=lambda kv: (
             order.get(kv[0][0].rstrip("+"), 99), kv[0][0], kv[0][1], kv[0][2] != "slow")):
-        data = wanted.get(group.rstrip("+")) if isinstance(wanted, dict) else None
-        if isinstance(data, list):
-            data = data[min(month, len(data)) - 1] if data else None
-        print("  %-12s Month %d %-4s: came %3d; median %s, longest %s, not slain %d; data %s" % (
+        data = life_seconds("mini_boss", group.rstrip("+"), month)
+        print("  %-12s Month %d %-4s: came %3d; median %s, longest %s, not slain %d; data %s%s" % (
             group, month, speed, len(lived) + alive[0],
             "%.0f s" % statistics.median(lived) if lived else "-",
-            "%.0f s" % max(lived) if lived else "-", alive[0], "-" if data is None else "%s s" % data))
+            "%.0f s" % max(lived) if lived else "-", alive[0], "-" if data is None else "%s s" % data,
+            rules_text(rules)))
 
 
 def threats(runs, min_came=MIN_CAME, ranked_shown=None):

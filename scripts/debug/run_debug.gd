@@ -1141,11 +1141,30 @@ func _command_spawn_boss(creature_id := "") -> String:
 	var raw := _find_creature(creature_id)
 	if run.hero == null or raw.is_empty():
 		return "usage: spawn_boss <creature id>, e.g. spawn_boss angel"
-	var boss: Variant = run._events.send_boss(raw, bool(raw["upgraded"]))
-	var hit_points: int = int((boss as Creature).max_hp) if boss is Creature else 0
-	return "A %s boss approaches: %d Hit Points, blows x%.2f by AI value, %d red stacks escorting" % [raw["name"],
-			hit_points, EnemyFactory.boss_ratio(raw, Calendar.month, bool(raw["upgraded"])),
-			WeekMonthEvents.escort_count(Calendar.month)]
+	var upgraded := bool(raw["upgraded"])
+	run._events.send_boss(raw, upgraded)
+	var blows := EnemyFactory.boss_blows(raw, Calendar.curve_month(), upgraded)
+	return "A %s boss approaches: %s; blows x%.2f (AI value's ratio %.2f, the Month's x%.2f); %d red stacks escorting" % [raw["name"],
+			_life_text(EnemyFactory.boss_life(raw, Calendar.curve_month(), upgraded, Calendar.curve_week())),
+			blows["mult"], blows["ratio"], blows["by_month"], WeekMonthEvents.escort_count(Calendar.curve_month())]
+
+
+# A boss's or mini boss's Hit Points and how they came about (an answer of
+# EnemyFactory.boss_life() or mini_boss_life()).
+func _life_text(life: Dictionary) -> String:
+	var parts: PackedStringArray = []
+	var rule := String(life.get("rule", ""))
+	if rule == "life":
+		parts.append("by enemies.life: %.1f damage a second x %s s / danger %.2f" % [life["army_dps"], life["seconds"], life["danger"]])
+	else:
+		parts.append("by %s: its own %.1f x%.2f as an elite" % ["AI value" if rule == "ai_value" else "its elite bonus", life["base"], life["elite"]])
+	if life.has("ratio"):
+		parts.append("x%.2f AI value's ratio" % life["ratio"])
+	if not is_equal_approx(float(life.get("plus", 1.0)), 1.0):
+		parts.append("x%.2f Impossible+" % life["plus"])
+	if not is_equal_approx(float(life.get("slow", 1.0)), 1.0):
+		parts.append("x%.2f for being slow" % life["slow"])
+	return "%d Hit Points %s" % [int(life.get("hit_points", 0.0)), ", ".join(parts)]
 
 
 # The Week's mini bosses of this creature, as many as the difficulty sends.
@@ -1154,9 +1173,8 @@ func _command_spawn_mini_boss(creature_id := "") -> String:
 	if run.hero == null or raw.is_empty():
 		return "usage: spawn_mini_boss <creature id>, e.g. spawn_mini_boss royal_griffin"
 	var count: int = run._events.send_mini_bosses(raw)
-	var stats := EnemyFactory.create(raw, "mini_boss")
-	EnemyFactory.scale_mini_boss(stats, raw, Calendar.week)
-	return "%d mighty %s approach: %d Hit Points each" % [count, raw["name"], int(stats["hit_points"])]
+	return "%d mighty %s approach, each %s" % [count, raw["name"],
+			_life_text(EnemyFactory.mini_boss_life(raw, Calendar.curve_week()))]
 
 
 # A stack of this creature: a blue one, or a red one of the count given (this

@@ -7,14 +7,47 @@ extends RefCounted
 ## Berserk, "resist" in the stats) and, on Impossible+, more Hit Points each
 ## tier (difficulties.impossible.plus.bordered_hp_mult). The Hero's Spell Power
 ## cuts that resistance to their Blind and Berserk (resist_cut()).
+## A boss's and a mini boss's Hit Points are worked out in one place each
+## (boss_life(), mini_boss_life()), whose answer names the rule that set them.
 
 const BALANCE_PATH := "res://data/balance.json"
 
 
 ## {id, level, hit_points, speed, damage, min_damage, defense, attack, xp, radius, scale, flags}, or {} after
-## an error. elite is "", "mini_boss" or "boss": tougher, harder hitting, larger.
+## an error. elite is "", "mini_boss" or "boss": tougher, harder hitting, larger,
+## with the Hit Points of elite_life(). A Month's boss comes from create_boss()
+## and a Week's mini boss from create_mini_boss().
 ## Stacks (several of a creature in one body) are made by create_stack().
 static func create(raw: Dictionary, elite := "") -> Dictionary:
+	return _build(raw, elite, {} if elite.is_empty() else elite_life(raw, elite))
+
+
+## A Month's boss of raw: create()'s boss with the Hit Points of boss_life(),
+## the blows of boss_blows() and the Experience of boss_experience(). "life" and
+## "blows" hold those two answers, which say how each number came about. week:
+## the Week it comes in (0: the Month's last, when bosses come). {} after an error.
+static func create_boss(raw: Dictionary, month: int, upgraded: bool, week := 0) -> Dictionary:
+	var stats := _build(raw, "boss", boss_life(raw, month, upgraded, week))
+	if stats.is_empty():
+		return {}
+	var blows := boss_blows(raw, month, upgraded)
+	stats["xp"] = boss_experience(int(stats["xp"]), month)
+	stats["damage"] *= blows["mult"]
+	stats["min_damage"] *= blows["mult"]
+	stats["blows"] = blows
+	return stats
+
+
+## A Week's mini boss of raw: create()'s mini boss with the Hit Points of
+## mini_boss_life() ("life" holds its answer). Its blows stay its elite
+## bonus's. {} after an error.
+static func create_mini_boss(raw: Dictionary, week: int) -> Dictionary:
+	return _build(raw, "mini_boss", mini_boss_life(raw, week))
+
+
+# create(), with the Hit Points an elite gets (life: an answer of elite_life(),
+# boss_life() or mini_boss_life(), kept as the stat "life").
+static func _build(raw: Dictionary, elite: String, life: Dictionary) -> Dictionary:
 	var rules: Variant = JsonFile.cached_field(BALANCE_PATH, "enemies")
 	if not rules is Dictionary:
 		return {}
@@ -35,7 +68,8 @@ static func create(raw: Dictionary, elite := "") -> Dictionary:
 	}
 	if not elite.is_empty():
 		var bonus: Dictionary = rules[elite]
-		stats["hit_points"] *= bonus["hp"]
+		stats["hit_points"] = life["hit_points"]
+		stats["life"] = life
 		stats["damage"] *= bonus["damage"]
 		stats["min_damage"] *= bonus["damage"]
 		# Rounded, not cut: a share such as 2.5 counts in full.
@@ -48,24 +82,90 @@ static func create(raw: Dictionary, elite := "") -> Dictionary:
 	return stats
 
 
-## A Month's boss scaled by AI value (enemies.boss.by_value): its Hit Points
-## times boss_ratio() and its blows times boss_ratio() ^ damage_power. Nothing
-## without by_value.
-## Its Experience goes through boss_experience().
-## On a difficulty enemies.life lists, its Hit Points come from life_hit_points()
-## instead. Slow ones get more (slow_life_mult()). week: the Week it comes in
-## (0: the Month's last, when bosses come).
-static func scale_boss(stats: Dictionary, raw: Dictionary, month: int, upgraded: bool, week := 0) -> void:
-	stats["xp"] = boss_experience(int(stats["xp"]), month)
-	var by: Dictionary = JsonFile.cached_field(BALANCE_PATH, "enemies")["boss"].get("by_value", {})
+## The Hit Points of an elite ("boss" or "mini_boss") by its bonus alone, the
+## rule "elite": the creature's own (base: HoMM3's times enemies.hp_scale) times
+## the bonus's hp (elite) times Impossible+'s bordered_hp_mult (plus).
+## {rule, base, elite, plus, hit_points}; {} after an error.
+static func elite_life(raw: Dictionary, elite: String) -> Dictionary:
+	var rules: Variant = JsonFile.cached_field(BALANCE_PATH, "enemies")
+	if not rules is Dictionary:
+		return {}
+	var base: float = raw["hp"] * rules["hp_scale"]
+	var bonus := float(rules[elite]["hp"])
+	var plus := Settings.plus_mult("bordered_hp_mult")
+	return {"rule": "elite", "base": base, "elite": bonus, "plus": plus, "hit_points": base * bonus * plus}
+
+
+## A Month's boss's Hit Points and the rule that set them, one of three:
+## "life" on a difficulty and Month enemies.life lists: life_hit_points(), with
+##   its parts army_dps, seconds, danger and plus;
+## "ai_value" elsewhere: elite_life()'s (with its parts) times boss_ratio() (ratio);
+## "elite" without enemies.boss.by_value: elite_life()'s alone.
+## The first two are multiplied by slow_life_mult() (slow). week: the Week it
+## comes in (0: the Month's last). {rule, hit_points, the rule's parts}.
+static func boss_life(raw: Dictionary, month: int, upgraded: bool, week := 0) -> Dictionary:
+	var life := elite_life(raw, "boss")
+	if life.is_empty() or _by_value().is_empty():
+		return life
+	var listed := _listed_life(raw, "boss", week if week > 0 else month * 4)
+	if not listed.is_empty():
+		return listed
+	life["rule"] = "ai_value"
+	life["ratio"] = boss_ratio(raw, month, upgraded)
+	life["slow"] = slow_life_mult(raw, "boss")
+	life["hit_points"] = life["hit_points"] * life["ratio"] * life["slow"]
+	return life
+
+
+## A mini boss's Hit Points in this Week and the rule that set them: "life" on a
+## difficulty enemies.life lists (life_hit_points(), with its parts army_dps,
+## seconds, danger and plus), "elite" elsewhere (elite_life()'s, with its
+## parts); both times slow_life_mult() (slow). {rule, hit_points, the rule's parts}.
+static func mini_boss_life(raw: Dictionary, week: int) -> Dictionary:
+	var listed := _listed_life(raw, "mini_boss", week)
+	if not listed.is_empty():
+		return listed
+	var life := elite_life(raw, "mini_boss")
+	if life.is_empty():
+		return life
+	life["slow"] = slow_life_mult(raw)
+	life["hit_points"] = life["hit_points"] * life["slow"]
+	return life
+
+
+# The rule "life" for a boss or mini boss (kind) of raw in this Week, or {}
+# where enemies.life gives it no Hit Points.
+static func _listed_life(raw: Dictionary, kind: String, week: int) -> Dictionary:
+	var lives := life_hit_points(raw, kind, week)
+	if lives <= 0.0:
+		return {}
+	var slow := slow_life_mult(raw, kind)
+	return {"rule": "life", "army_dps": army_dps(week), "seconds": life_seconds(kind, week), "danger": danger(raw),
+			"plus": Settings.plus_mult("bordered_hp_mult"), "slow": slow, "hit_points": lives * slow}
+
+
+## What a Month's boss's blows are multiplied by, beside its elite bonus's
+## damage: boss_ratio() ^ enemies.boss.by_value.damage_power (ratio: the
+## ratio itself) times blows_mult() (by_month). {mult, ratio, by_month}; a mult
+## of 1 without by_value.
+static func boss_blows(raw: Dictionary, month: int, upgraded: bool) -> Dictionary:
+	var by := _by_value()
 	if by.is_empty():
-		return
+		return {"mult": 1.0, "ratio": 1.0, "by_month": 1.0}
 	var ratio := boss_ratio(raw, month, upgraded)
-	var hits := pow(ratio, float(by["damage_power"])) * blows_mult(month)
-	var lives := life_hit_points(raw, "boss", week if week > 0 else month * 4)
-	stats["hit_points"] = (lives if lives > 0.0 else stats["hit_points"] * ratio) * slow_life_mult(raw)
-	stats["damage"] *= hits
-	stats["min_damage"] *= hits
+	var by_month := blows_mult(month)
+	return {"mult": pow(ratio, float(by["damage_power"])) * by_month, "ratio": ratio, "by_month": by_month}
+
+
+# enemies.boss.by_value, or {}.
+static func _by_value() -> Dictionary:
+	return JsonFile.cached_field(BALANCE_PATH, "enemies")["boss"].get("by_value", {})
+
+
+# The value for a Month in a list of one per Month, the last standing for
+# later ones.
+static func _of_month(months: Array, month: int) -> float:
+	return float(months[clampi(month, 1, months.size()) - 1])
 
 
 ## The Experience a Month's boss gives, of what it is worth: past the Month's
@@ -85,26 +185,16 @@ static func boss_experience(worth: int, month: int) -> int:
 ## (enemies.boss.by_value.blows_by_month: one per Month, the last standing for
 ## later ones; 1 where not listed).
 static func blows_mult(month: int) -> float:
-	var by: Dictionary = JsonFile.cached_field(BALANCE_PATH, "enemies")["boss"].get("by_value", {})
-	var months: Array = by.get("blows_by_month", {}).get(Settings.difficulty, [])
-	if months.is_empty():
-		return 1.0
-	return float(months[clampi(month, 1, months.size()) - 1])
+	var months: Array = _by_value().get("blows_by_month", {}).get(Settings.difficulty, [])
+	return 1.0 if months.is_empty() else _of_month(months, month)
 
 
-## A mini boss's Hit Points from life_hit_points() on a difficulty enemies.life
-## lists, its elite bonus's elsewhere; more for a slow one (slow_life_mult()).
-## Its blows stay its elite bonus's.
-static func scale_mini_boss(stats: Dictionary, raw: Dictionary, week: int) -> void:
-	var lives := life_hit_points(raw, "mini_boss", week)
-	stats["hit_points"] = (lives if lives > 0.0 else stats["hit_points"]) * slow_life_mult(raw)
-
-
-## What a boss's or mini boss's Hit Points are multiplied by for being slow
-## (enemies.slow_life): a little for each 10 pixels a second below the fastest
-## creature, more for each 10 below the Hero's base speed, the bonus divided by
-## its danger() and times the difficulty's share (by_difficulty). 1 without one.
-static func slow_life_mult(raw: Dictionary) -> float:
+## What a boss's or mini boss's (kind) Hit Points are multiplied by for being
+## slow (enemies.slow_life): a little for each 10 pixels a second below the
+## fastest creature, more for each 10 below the Hero's base speed (below_hero; a
+## Month's boss below_hero_boss where given), the bonus divided by its danger()
+## and times the difficulty's share (by_difficulty). 1 without one.
+static func slow_life_mult(raw: Dictionary, kind := "mini_boss") -> float:
 	var rules: Dictionary = JsonFile.cached_field(BALANCE_PATH, "enemies")
 	var slow: Dictionary = rules.get("slow_life", {})
 	var share := float(slow.get("by_difficulty", {}).get(Settings.difficulty, 0.0))
@@ -115,27 +205,31 @@ static func slow_life_mult(raw: Dictionary) -> float:
 	var hero := float(JsonFile.cached_field(BALANCE_PATH, "stats")["base"]["move_speed"])
 	var speed := curve(points, raw["speed"])
 	var above := maxf(fastest - maxf(speed, hero), 0.0) * float(slow["above_hero"])
-	var below := maxf(hero - speed, 0.0) * float(slow["below_hero"])
+	var below_rate := float(slow.get("below_hero_boss", slow["below_hero"]) if kind == "boss" else slow["below_hero"])
+	var below := maxf(hero - speed, 0.0) * below_rate
 	return 1.0 + (above + below) / 10.0 / danger(raw) * share
 
 
 ## The Hit Points a boss or mini boss (kind) of raw has in this Week by
 ## enemies.life: the damage a typical army deals a second then (army_dps()),
-## times the seconds it should live on the run's difficulty (a number, or one
-## per Month, the last standing for later ones), over its danger
+## times the seconds it should live (life_seconds()), over its danger
 ## (enemies.boss.by_value.danger), times Impossible+'s bordered_hp_mult. 0 on a
 ## difficulty life doesn't list.
 static func life_hit_points(raw: Dictionary, kind: String, week: int) -> float:
-	var life := _life()
-	var listed: Variant = life.get(kind + "_seconds", {}).get(Settings.difficulty, 0.0)
-	var seconds := 0.0
-	if listed is Array and not (listed as Array).is_empty():
-		seconds = float(listed[clampi(ceili(week / 4.0), 1, (listed as Array).size()) - 1])
-	elif not listed is Array:
-		seconds = float(listed)
+	var seconds := life_seconds(kind, week)
 	if seconds <= 0.0:
 		return 0.0
 	return army_dps(week) * seconds / danger(raw) * Settings.plus_mult("bordered_hp_mult")
+
+
+## The seconds a boss or mini boss (kind) should live in this Week on the run's
+## difficulty (enemies.life's boss_seconds and mini_boss_seconds: a number, or
+## one per Month, the last standing for later ones). 0 where not listed.
+static func life_seconds(kind: String, week: int) -> float:
+	var listed: Variant = _life().get(kind + "_seconds", {}).get(Settings.difficulty, 0.0)
+	if listed is Array:
+		return 0.0 if (listed as Array).is_empty() else _of_month(listed, ceili(week / 4.0))
+	return float(listed)
 
 
 ## The damage a second a typical army of the run's difficulty deals a boss in
@@ -156,8 +250,7 @@ static func army_dps(week: int) -> float:
 ## How much deadlier than its AI value says a creature is as a boss
 ## (enemies.boss.by_value.danger), 1 for most.
 static func danger(raw: Dictionary) -> float:
-	var by: Dictionary = JsonFile.cached_field(BALANCE_PATH, "enemies")["boss"].get("by_value", {})
-	return maxf(float(by.get("danger", {}).get(raw["id"], 1.0)), 0.01)
+	return maxf(float(_by_value().get("danger", {}).get(raw["id"], 1.0)), 0.01)
 
 
 # enemies.life, or {}.
@@ -172,11 +265,10 @@ static func _life() -> Dictionary:
 ## factor for the Month, over raw's AI value times its danger, within least
 ## and most. 1 without enemies.boss.by_value.
 static func boss_ratio(raw: Dictionary, month: int, upgraded: bool) -> float:
-	var by: Dictionary = JsonFile.cached_field(BALANCE_PATH, "enemies")["boss"].get("by_value", {})
+	var by := _by_value()
 	if by.is_empty():
 		return 1.0
-	var months: Array = by["by_difficulty"].get(Settings.difficulty, [1.0])
-	var factor := float(months[clampi(month, 1, months.size()) - 1])
+	var factor := _of_month(by["by_difficulty"].get(Settings.difficulty, [1.0]), month)
 	var ratio := _town_level7_value(upgraded) * factor / (maxf(float(raw["ai_value"]), 1.0) * danger(raw))
 	return clampf(ratio, float(by["least"]), float(by["most"]))
 
@@ -202,13 +294,11 @@ static func resist_cut(spell_power: float) -> float:
 	return clampf(float(cut["per_spell_power"]) * maxf(spell_power, 0.0), 0.0, float(cut["most"]))
 
 
-# A bordered creature's share of the difficulty: resistance and, on
-# Impossible+, more Hit Points.
+# A bordered creature's resistance on the run's difficulty.
 static func _border(stats: Dictionary, rules: Dictionary) -> void:
 	var resist := float(rules.get("bordered_resist", {}).get(Settings.difficulty, 0.0))
 	if resist > 0.0:
 		stats["resist"] = resist
-	stats["hit_points"] *= Settings.plus_mult("bordered_hp_mult")
 
 
 ## A stack: count of a creature in one body, as a HoMM3 stack (enemies.stacks;
@@ -239,6 +329,25 @@ static func create_stack(raw: Dictionary, tier: String, count: int, week_raw: Di
 	stats["stack_tier"] = tier
 	var rules: Variant = JsonFile.cached_field(BALANCE_PATH, "enemies")
 	_border(stats, rules if rules is Dictionary else {})
+	stats["hit_points"] *= Settings.plus_mult("bordered_hp_mult")
+	return stats
+
+
+## A Creature Bank's guard: size of a creature in one body, with the Hit Points
+## of that many and the Experience of one (the bank is the reward), drawn
+## larger times (the banks' scale). Kept out of Diplomacy and the like as bosses are
+## ("boss"); its elite is "guard". It gets no bordered resistance and no
+## Impossible+ Hit Points here: a bank sets its guards' resistance itself.
+## {} after an error.
+static func create_guard(raw: Dictionary, size: int, larger: float) -> Dictionary:
+	var stats := create(raw)
+	if stats.is_empty():
+		return {}
+	stats["hit_points"] *= size
+	stats["scale"] *= larger
+	stats["radius"] *= larger
+	stats["boss"] = true
+	stats["elite"] = "guard"
 	return stats
 
 

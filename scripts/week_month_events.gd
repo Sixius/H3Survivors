@@ -146,9 +146,7 @@ func _on_day_started(_day: int) -> void:
 func send_mini_bosses(raw: Dictionary) -> int:
 	var count := mini_boss_count()
 	for i in count:
-		var stats := EnemyFactory.create(raw, "mini_boss")
-		EnemyFactory.scale_mini_boss(stats, raw, Calendar.curve_week())
-		_spawn.call(stats, _spawner.edge_position())
+		_spawn.call(EnemyFactory.create_mini_boss(raw, Calendar.curve_week()), _spawner.edge_position())
 	return count
 
 
@@ -282,8 +280,7 @@ func _send_boss() -> String:
 ## The Month's boss of raw, scaled by AI value for the Month and difficulty
 ## (enemies.boss.by_value, enemies.life), with its escort. Returns the boss.
 func send_boss(raw: Dictionary, upgraded: bool) -> Variant:
-	var stats := EnemyFactory.create(raw, "boss")
-	EnemyFactory.scale_boss(stats, raw, Calendar.curve_month(), upgraded, Calendar.curve_week())
+	var stats := EnemyFactory.create_boss(raw, Calendar.curve_month(), upgraded, Calendar.curve_week())
 	var at := _spawner.edge_position()
 	var boss: Variant = _spawn.call(stats, at)
 	_send_escort(raw, at)

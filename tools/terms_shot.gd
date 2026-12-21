@@ -73,9 +73,7 @@ func _warhost(_save: Node) -> void:
 func _mini_boss(_save: Node) -> void:
 	var run := await _run()
 	var raw := _creature("royal_griffin")
-	var stats: Dictionary = _factory().create(raw, "mini_boss")
-	_factory().scale_mini_boss(stats, raw, 2)
-	run.spawn_creature(stats, run.hero.position + Vector2(160, 0))
+	run.spawn_creature(_factory().create_mini_boss(raw, 2), run.hero.position + Vector2(160, 0))
 	await _map_shot("mini_boss", run, Vector2(120, 0))
 
 
@@ -265,9 +263,7 @@ func _stack(run: Node, id: String, tier: String, at: Vector2) -> void:
 
 func _send_boss(run: Node, at: Vector2) -> void:
 	var raw := _creature("angel")
-	var stats: Dictionary = _factory().create(raw, "boss")
-	_factory().scale_boss(stats, raw, 1, false)
-	run.spawn_creature(stats, run.hero.position + at)
+	run.spawn_creature(_factory().create_boss(raw, 1, false), run.hero.position + at)
 
 
 # A run with no creatures coming and the Hero unhurt.

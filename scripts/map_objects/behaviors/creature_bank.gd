@@ -260,14 +260,10 @@ func _spawn_stack(site: MapSite, id: String, size: int, index: int, count: int) 
 	var raw := _creature(id)
 	if raw.is_empty() or manager.spawn.is_null():
 		return null
-	var stats := EnemyFactory.create(raw)
 	# Experience of one creature only: the bank is the reward.
-	stats["hit_points"] *= size
-	stats["scale"] *= float(rules["scale"])
-	stats["radius"] *= float(rules["scale"])
-	# Kept out of Diplomacy and the like, as bosses are.
-	stats["boss"] = true
-	stats["elite"] = "guard"
+	var stats := EnemyFactory.create_guard(raw, size, float(rules["scale"]))
+	if stats.is_empty():
+		return null
 	var offset: Array = rules["post"]
 	var post := site.position + Vector2(offset[0], offset[1])
 	if count > 1:

@@ -128,14 +128,12 @@ func test_month_bosses_are_scaled_by_ai_value_and_difficulty() -> void:
 	assert_gt(EnemyFactory.boss_ratio(dragon, 3, false), EnemyFactory.boss_ratio(dragon, 1, false), "and later Months")
 	# Easy lists enemies.life for Month 1 only: later Months' Hit Points follow the ratio too.
 	Settings.difficulty = "easy"
-	var stats := EnemyFactory.create(dragon, "boss")
-	var plain := stats.duplicate()
-	EnemyFactory.scale_boss(stats, dragon, 2, false)
+	var plain := EnemyFactory.create(dragon, "boss")
+	var stats := EnemyFactory.create_boss(dragon, 2, false)
 	var ratio := EnemyFactory.boss_ratio(dragon, 2, false)
 	assert_almost_eq(stats["hit_points"], plain["hit_points"] * ratio * EnemyFactory.slow_life_mult(dragon), 0.01)
 	assert_almost_eq(stats["damage"], plain["damage"] * pow(ratio, float(by["damage_power"])) * EnemyFactory.blows_mult(2), 0.01)
-	var first := EnemyFactory.create(dragon, "boss")
-	EnemyFactory.scale_boss(first, dragon, 1, false)
+	var first := EnemyFactory.create_boss(dragon, 1, false)
 	assert_almost_eq(first["hit_points"], EnemyFactory.life_hit_points(dragon, "boss", 4) * EnemyFactory.slow_life_mult(dragon), 0.01, "Month 1 by its life")
 	var crystal := _level7("crystal_dragon")
 	assert_almost_eq(EnemyFactory.boss_ratio(crystal, 1, false), float(by["least"]), 0.0001,
@@ -148,9 +146,8 @@ func test_the_first_boss_gives_less_of_a_great_worth() -> void:
 	assert_eq(EnemyFactory.boss_experience(int(cap["from"]) + 1000, 1), int(cap["from"]) + roundi(1000 * float(cap["over"])))
 	assert_eq(EnemyFactory.boss_experience(5000, 2), 5000, "later Months give all")
 	var devil := _level7("devil")
-	var stats := EnemyFactory.create(devil, "boss")
-	var worth := int(stats["xp"])
-	EnemyFactory.scale_boss(stats, devil, 1, false)
+	var worth := int(EnemyFactory.create(devil, "boss")["xp"])
+	var stats := EnemyFactory.create_boss(devil, 1, false)
 	assert_eq(stats["xp"], EnemyFactory.boss_experience(worth, 1))
 
 
@@ -164,9 +161,8 @@ func test_bosses_and_mini_bosses_live_as_long_as_the_difficulty_says() -> void:
 	assert_almost_eq(EnemyFactory.army_dps(8), float(dps[1]), 0.001)
 	assert_almost_eq(EnemyFactory.army_dps(1), float(dps[0]) * float(life["week_one"]), 0.001, "Week 1 at its share")
 	assert_almost_eq(EnemyFactory.army_dps(40), float(dps[dps.size() - 1]), 0.001, "flat past the last")
-	var stats := EnemyFactory.create(behemoth, "boss")
-	var plain := stats.duplicate()
-	EnemyFactory.scale_boss(stats, behemoth, 1, false, 4)
+	var plain := EnemyFactory.create(behemoth, "boss")
+	var stats := EnemyFactory.create_boss(behemoth, 1, false, 4)
 	assert_almost_eq(stats["hit_points"], float(dps[0]) * float(life["boss_seconds"]["hard"][0]) * EnemyFactory.slow_life_mult(behemoth), 0.01,
 			"the army's damage a second times the seconds it should live, more for a slow one")
 	var ratio := EnemyFactory.boss_ratio(behemoth, 1, false)
@@ -176,15 +172,54 @@ func test_bosses_and_mini_bosses_live_as_long_as_the_difficulty_says() -> void:
 			"a deadly boss lives shorter")
 	assert_gt(EnemyFactory.life_hit_points(behemoth, "boss", 8), EnemyFactory.life_hit_points(behemoth, "boss", 4),
 			"later Months, longer lives")
-	var mini := EnemyFactory.create(behemoth, "mini_boss")
-	EnemyFactory.scale_mini_boss(mini, behemoth, 2)
+	var mini := EnemyFactory.create_mini_boss(behemoth, 2)
 	assert_almost_eq(mini["hit_points"], EnemyFactory.army_dps(2) * float(life["mini_boss_seconds"]["hard"]) * EnemyFactory.slow_life_mult(behemoth), 0.01)
 	Settings.difficulty = "easy"
 	assert_eq(EnemyFactory.life_hit_points(behemoth, "boss", 8), 0.0, "a Month given 0 seconds keeps the old rule")
-	var easy := EnemyFactory.create(behemoth, "mini_boss")
-	var before: float = easy["hit_points"]
-	EnemyFactory.scale_mini_boss(easy, behemoth, 2)
+	var before: float = EnemyFactory.create(behemoth, "mini_boss")["hit_points"]
+	var easy := EnemyFactory.create_mini_boss(behemoth, 2)
 	assert_almost_eq(easy["hit_points"], before * EnemyFactory.slow_life_mult(behemoth), 0.01)
+
+
+func test_a_boss_and_a_mini_boss_say_what_set_their_hit_points() -> void:
+	var behemoth := _level7("behemoth")
+	Settings.difficulty = "hard"
+	var life := EnemyFactory.boss_life(behemoth, 1, false, 4)
+	assert_eq(life["rule"], "life", "a Month enemies.life lists")
+	assert_almost_eq(float(life["hit_points"]), life["army_dps"] * life["seconds"] / life["danger"] * life["plus"] * life["slow"], 0.01)
+	var boss := EnemyFactory.create_boss(behemoth, 1, false, 4)
+	assert_eq(boss["life"], life, "the boss carries the answer")
+	assert_eq(boss["hit_points"], life["hit_points"])
+	assert_eq(EnemyFactory.create_mini_boss(behemoth, 2)["life"]["rule"], "life")
+	var blows := EnemyFactory.boss_blows(behemoth, 2, false)
+	assert_almost_eq(float(blows["mult"]), pow(blows["ratio"], float(rules["boss"]["by_value"]["damage_power"])) * blows["by_month"], 0.0001)
+	assert_eq(boss["blows"], EnemyFactory.boss_blows(behemoth, 1, false))
+	Settings.difficulty = "easy"
+	var later := EnemyFactory.boss_life(behemoth, 2, false)
+	assert_eq(later["rule"], "ai_value", "a Month given no seconds goes by AI value")
+	assert_almost_eq(float(later["hit_points"]), later["base"] * later["elite"] * later["plus"] * later["ratio"] * later["slow"], 0.01)
+	var mini := EnemyFactory.mini_boss_life(behemoth, 2)
+	assert_eq(mini["rule"], "elite", "a difficulty without mini boss seconds keeps the elite bonus")
+	assert_almost_eq(float(mini["hit_points"]), mini["base"] * mini["elite"] * mini["plus"] * mini["slow"], 0.01)
+	var plain := EnemyFactory.create(behemoth, "mini_boss")
+	assert_eq(plain["life"]["rule"], "elite")
+	assert_eq(plain["hit_points"], EnemyFactory.elite_life(behemoth, "mini_boss")["hit_points"])
+	assert_false(EnemyFactory.create(behemoth).has("life"), "a plain creature has none")
+
+
+func test_a_banks_guard_is_many_in_one_body_worth_one() -> void:
+	Settings.difficulty = "impossible"
+	var one := EnemyFactory.create(RAW)
+	var guard := EnemyFactory.create_guard(RAW, 15, 1.3)
+	assert_almost_eq(float(guard["hit_points"]), one["hit_points"] * 15, 0.001, "the Hit Points of all")
+	assert_eq(guard["xp"], one["xp"], "the Experience of one")
+	assert_eq(guard["damage"], one["damage"], "and its own blows")
+	assert_almost_eq(float(guard["scale"]), one["scale"] * 1.3, 0.0001)
+	assert_almost_eq(float(guard["radius"]), one["radius"] * 1.3, 0.0001)
+	assert_true(guard["boss"])
+	assert_eq(guard["elite"], "guard")
+	assert_false(guard.has("resist"), "no bordered resistance: the bank sets its own")
+	assert_false(guard.has("life"))
 
 
 func test_slow_bosses_get_more_hit_points() -> void:
@@ -209,12 +244,16 @@ func test_slow_bosses_get_more_hit_points() -> void:
 			(EnemyFactory.slow_life_mult(harmless) - 1.0) / EnemyFactory.danger(dragon), 0.0001, "a deadly one gets less")
 	var behemoth := _level7("behemoth")
 	var full := EnemyFactory.slow_life_mult(behemoth)
-	var mini := EnemyFactory.create(behemoth, "mini_boss")
-	EnemyFactory.scale_mini_boss(mini, behemoth, 2)
+	var mini := EnemyFactory.create_mini_boss(behemoth, 2)
 	assert_almost_eq(mini["hit_points"], EnemyFactory.life_hit_points(behemoth, "mini_boss", 2) * full, 0.01, "mini bosses too")
-	var boss := EnemyFactory.create(behemoth, "boss")
-	EnemyFactory.scale_boss(boss, behemoth, 2, false)
-	assert_almost_eq(boss["hit_points"], EnemyFactory.life_hit_points(behemoth, "boss", 8) * full, 0.01)
+	var boss := EnemyFactory.create_boss(behemoth, 2, false)
+	var as_boss := EnemyFactory.slow_life_mult(behemoth, "boss")
+	assert_almost_eq(boss["hit_points"], EnemyFactory.life_hit_points(behemoth, "boss", 8) * as_boss, 0.01)
+	assert_almost_eq(as_boss, 1.0 + ((fastest - hero) * float(slow["above_hero"]) + (hero - 52.0) * float(slow["below_hero_boss"])) / 10.0, 0.0001,
+			"a Month's boss by its own rate below the Hero's speed")
+	assert_lt(as_boss, full, "which is less than a mini boss's")
+	assert_eq(EnemyFactory.slow_life_mult(_of_speed(19), "boss"), EnemyFactory.slow_life_mult(_of_speed(19)),
+			"above the Hero's speed both get the same")
 	Settings.difficulty = "expert"
 	assert_between(EnemyFactory.slow_life_mult(behemoth), 1.01, full - 0.01, "a smaller bonus on Expert")
 	for id: String in ["easy", "normal", "hard"]:

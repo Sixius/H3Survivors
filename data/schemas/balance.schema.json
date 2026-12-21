@@ -1308,10 +1308,11 @@
           "type": "object",
           "required": ["above_hero", "below_hero", "by_difficulty"],
           "additionalProperties": false,
-          "description": "Extra Hit Points for slow bosses and mini bosses, as a share of their own, for each 10 pixels a second of speed: above_hero for what they lack from speed_curve's fastest down to the Hero's base speed (stats.base.move_speed), below_hero for what they lack below that. The sum is divided by the creature's danger (boss.by_value.danger) and multiplied by by_difficulty's share. Left out, speed doesn't matter.",
+          "description": "Extra Hit Points for slow bosses and mini bosses, as a share of their own, for each 10 pixels a second of speed: above_hero for what they lack from speed_curve's fastest down to the Hero's base speed (stats.base.move_speed), below_hero for what they lack below that (below_hero_boss for a Month's boss). The sum is divided by the creature's danger (boss.by_value.danger) and multiplied by by_difficulty's share. Left out, speed doesn't matter.",
           "properties": {
             "above_hero": { "type": "number", "minimum": 0 },
             "below_hero": { "type": "number", "minimum": 0 },
+            "below_hero_boss": { "type": "number", "minimum": 0, "description": "below_hero for a Month's boss, so that mini bosses can have their own. Left out, below_hero's." },
             "by_difficulty": { "type": "object", "description": "Difficulty id -> the share of the bonus it gives; none for a difficulty left out. Impossible+ takes Impossible's.", "additionalProperties": { "type": "number", "minimum": 0 } }
           }
         },

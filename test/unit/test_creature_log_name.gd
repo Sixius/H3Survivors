@@ -37,12 +37,10 @@ func test_made_mini_bosses_and_bank_guards_are_not_called_bosses() -> void:
 	var boss := _enemy(EnemyFactory.create(_raw(), "boss"))
 	assert_eq(boss.log_name(), boss.creature_id + "/boss")
 	var mini := _enemy(EnemyFactory.create(_raw(), "mini_boss"))
+	assert_eq(mini.life_rule, "elite", "and knows what set its Hit Points")
 	assert_true(mini.is_boss, "a mini-boss is kept out like a boss")
 	assert_eq(mini.log_name(), mini.creature_id + "/mini_boss")
-	var stats := EnemyFactory.create(_raw())
-	stats["boss"] = true
-	stats["elite"] = "guard"
-	var guard := _enemy(stats)
+	var guard := _enemy(EnemyFactory.create_guard(_raw(), 5, 1.2))
 	assert_eq(guard.log_name(), guard.creature_id + "/guard")
 
 

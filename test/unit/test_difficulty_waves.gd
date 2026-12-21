@@ -69,3 +69,20 @@ func test_heads_leave_the_weeks_wave_sizes_out() -> void:
 	var block := _block("normal")
 	assert_almost_eq(Settings.heads(5), float(block["heads"]) * (1.0 + float(block.get("heads_per_week", 0.0)) * 4.0),
 			0.0001, "Experience and banks' guards go by heads alone")
+
+
+func test_an_unknown_difficulty_counts_one_and_keeps_its_id() -> void:
+	Settings.difficulty = "no_such"
+	assert_eq(Settings.wave_week(1), 1.0)
+	assert_eq(Settings.crowd_blows(), 1.0)
+	assert_eq(Settings.crowd_shots(), 1.0)
+	assert_eq(Settings.heads(3), 1.0)
+	assert_eq(Settings.heads(3, "no_such_either"), 1.0)
+	assert_eq(Settings.difficulty_name(), "no_such")
+	assert_true(Settings.difficulty_unlocked("no_such"), "nothing locks it")
+
+
+func test_a_plus_tiers_name_is_impossibles_with_the_tier() -> void:
+	var title := String(_block("impossible")["name"])
+	assert_eq(Settings.plus_name(0), title)
+	assert_eq(Settings.plus_name(3), title + "+3")

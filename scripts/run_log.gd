@@ -26,7 +26,9 @@ extends Node
 ## 11: days keeps every Day only in the first Week and the last Month before the
 ## end; between them each Week's last Day and the Day of the lowest Hit Points.
 ## 12: mini_bosses, each Week's mini bosses as bosses are (with their speed).
-const FORMAT := 12
+## 13: each boss and mini boss has "rule": what set its Hit Points
+## (EnemyFactory.boss_life(): "life", "ai_value" or "elite").
+const FORMAT := 13
 ## Days at the start and before the end of a run that keep a sample each.
 const DAYS_ALL_FIRST := Calendar.DAYS_PER_WEEK
 const DAYS_ALL_LAST := Calendar.DAYS_PER_WEEK * Calendar.WEEKS_PER_MONTH
@@ -608,7 +610,8 @@ func _on_creature_spawned(creature: Creature) -> void:
 	if creature.elite != "boss" and creature.elite != "mini_boss":
 		return
 	var boss := {"id": creature.creature_id, "day": Calendar.day, "seconds": snappedf(GameClock.now(), 0.1),
-			"hit_points": snappedf(creature.max_hp, 0.1), "slain": false, "hurt_before": _hurt_total}
+			"hit_points": snappedf(creature.max_hp, 0.1), "rule": creature.life_rule, "slain": false,
+			"hurt_before": _hurt_total}
 	if creature.elite == "boss":
 		_bosses.append(boss)
 	else:
