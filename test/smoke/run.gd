@@ -51,15 +51,15 @@ func _test_run_music(run: Node2D) -> void:
 	var settings: Node = _node("Settings")
 	var audio: Node = _node("AudioDB")
 	var map: Object = run.map
-	run._music_rules = JsonFile.load_field("res://data/feel.json", "combat_music")
-	var tracks: Dictionary = run._music_rules["terrain"]
-	run._follow_run_music(true)
-	_check(run._run_music == "combat" and audio._playlist_tracks == Array(run._music_rules["tracks"]),
+	run.music._music_rules = JsonFile.load_field("res://data/feel.json", "combat_music")
+	var tracks: Dictionary = run.music._music_rules["terrain"]
+	run.music.follow_run_music(true)
+	_check(run.music._run_music == "combat" and audio._playlist_tracks == Array(run.music._music_rules["tracks"]),
 			"run music: the combat tracks unless Options say Terrain")
 	settings.run_music = "terrain"
-	run._follow_run_music()
+	run.music.follow_run_music()
 	var here: String = map.terrain_of(map.cell_at(run.hero.position))
-	_check(run._run_music == here and audio._playlist_tracks == [tracks[here]],
+	_check(run.music._run_music == here and audio._playlist_tracks == [tracks[here]],
 			"on Terrain the ground's own track takes over at once")
 	var other := Vector2i(-1, -1)
 	for i: int in map.size * map.size:
@@ -69,15 +69,15 @@ func _test_run_music(run: Node2D) -> void:
 			break
 	var start: Vector2 = run.hero.position
 	run.hero.position = map.bounds.position + (Vector2(other) + Vector2(0.5, 0.5)) * map.tile
-	run._follow_run_music()
-	_check(other.x >= 0 and run._run_music == here, "on new ground the track waits a little")
-	run._terrain_since -= float(run._music_rules["terrain_linger"]) + 1.0
-	run._follow_run_music()
+	run.music.follow_run_music()
+	_check(other.x >= 0 and run.music._run_music == here, "on new ground the track waits a little")
+	run.music._terrain_since -= float(run.music._music_rules["terrain_linger"]) + 1.0
+	run.music.follow_run_music()
 	var there: String = map.terrain_of(other)
-	_check(run._run_music == there and audio._playlist_tracks == [tracks[there]], "then the new ground's track plays")
+	_check(run.music._run_music == there and audio._playlist_tracks == [tracks[there]], "then the new ground's track plays")
 	settings.run_music = "combat"
-	run._follow_run_music()
-	_check(run._run_music == "combat" and audio._playlist_tracks == Array(run._music_rules["tracks"]),
+	run.music.follow_run_music()
+	_check(run.music._run_music == "combat" and audio._playlist_tracks == Array(run.music._music_rules["tracks"]),
 			"back on Combat the combat tracks return")
 	run.hero.position = start
 

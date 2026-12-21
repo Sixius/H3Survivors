@@ -88,39 +88,16 @@ var log := RunLog.new()
 var map := WorldMap.new()
 ## The run's debug console commands.
 var debug: RunDebug
+## The run's music.
+var music: RunMusic
 
 var _ground := TerrainGround.new()
 ## The enemy castle, if the map has one: its moat on the ground, its walls with the units.
 var _siege := SiegeCastle.new()
-## The castle's siege music plays (near the castle, until it is taken).
-var _siege_music := false
-## When the Hero last rode out of the castle's reach with the siege music on
-## (it lingers; INF while not out), and when the combat music last came back
-## (the siege music waits before it starts again; -INF for never).
-var _siege_left_at := INF
-var _siege_music_stopped_at := -INF
-## Times the siege music has given way this run: each makes the wait before it
-## may start again longer (music.again_growth).
-var _siege_music_stops := 0
-## A boss is on screen, or was lately (its tune has played), and when a boss
-## was last seen on screen.
-var _boss_music := false
-var _boss_seen_at := -INF
-var _boss_checked_at := -INF
 ## The siege stats of the Town's special buildings are on (TownSpecials), and
 ## when that was last looked at.
 var _town_siege := false
 var _town_siege_checked_at := -INF
-## Times the combat playlist came back after the siege music, for a fresh order.
-var _music_returns := 0
-## feel.json combat_music, read when the run's music starts; {} until then.
-var _music_rules := {}
-## What the run's music plays: "combat", a terrain id (Options' Run music on
-## Terrain), or "" before it starts. The terrain the Hero is on that isn't
-## yet the one playing, and since when.
-var _run_music := ""
-var _terrain_seen := ""
-var _terrain_since := 0.0
 ## Hero and creatures, drawn in order of height on screen. Stays at the origin,
 ## which SpatialGrid relies on.
 var _units := Node2D.new()
@@ -271,6 +248,8 @@ func _ready() -> void:
 	debug = RunDebug.new(self)
 	add_child(debug)
 	debug.register()
+	music = RunMusic.new(self)
+	add_child(music)
 
 
 ## Call after the run is in the tree.
@@ -289,6 +268,20 @@ func start(hero_id: String) -> void:
 	if data.is_empty():
 		exit_requested.emit()
 		return
+	var secondary := _start_hero(hero_id, data)
+	var ballista_refund := _start_hero_bonuses()
+	_start_map(data)
+	_start_followers(secondary)
+	_start_places()
+	_start_skills_and_machines()
+	_start_calendar()
+	_start_hud(data, ballista_refund)
+	_start_first_day(hero_id)
+
+
+# start()'s steps, in its order, which decides the whole run. The Hero, their
+# Secondary Hero (returned; {} without one) and the Town's artifact preset.
+func _start_hero(hero_id: String, data: Dictionary) -> Dictionary:
 	hero = HERO.instantiate()
 	_units.add_child(hero)
 	# Ultimate Heroes: the Secondary Hero chosen on New Game brings their own.
@@ -297,11 +290,17 @@ func start(hero_id: String) -> void:
 	hero_note.setup(hero)
 	# The artifacts of the Town's preset chosen in the Artifacts screen.
 	hero.artifacts.wear(SaveData.artifact_preset(hero.town, SaveData.chosen_artifact_preset(hero.town)))
+	return secondary
+
+
+# What the Hero brings and the Town gives: war machines, mana, the special
+# buildings' stats and the Mage Guild's research. Returns what a Ballista
+# bought by a Hero with their own was paid back; {} for none.
+func _start_hero_bonuses() -> Dictionary:
 	# The war machines bought at a Blacksmith, for this run only.
 	# A Ballista bought by a Hero who starts with their own is paid back.
 	var brought := WarMachines.refund_own(hero, SaveData.take_war_machines())
 	WarMachines.equip(hero, brought[0])
-	var ballista_refund: Dictionary = brought[1]
 	# Mana: the difficulty's share (less than none above Normal) and the home
 	# Town's Mage Guild.
 	hero.stats.add_modifier("difficulty", "mana_regen", "flat",
@@ -314,6 +313,11 @@ func start(hero_id: String) -> void:
 	rerolls_left = int(MageGuild.total(hero.town, "rerolls"))
 	banishes_left = int(MageGuild.total(hero.town, "banishes"))
 	hero.defeated.connect(_on_hero_defeated)
+	return brought[1]
+
+
+# The rules read afresh, the run's siege Town, the map and the castle on it.
+func _start_map(data: Dictionary) -> void:
 	ContentFilter.reload()
 	CreatureBehavior.forget_rules()
 	AllyManager.forget_rules()
@@ -343,6 +347,11 @@ func start(hero_id: String) -> void:
 	_siege.garrison.shots = _shots
 	_spawner.share = _siege.garrison.wave_share
 	_siege.keep.taken.connect(_on_castle_taken)
+
+
+# The Hero's creatures, the Secondary Hero riding along, the spell book's
+# hooks and what is picked up.
+func _start_followers(secondary: Dictionary) -> void:
 	allies.setup(hero, _units)
 	if not secondary.is_empty() and SaveData.secondary_hero_joins():
 		companion = HeroCompanion.new()
@@ -355,6 +364,10 @@ func start(hero_id: String) -> void:
 	experience.setup(hero, _units)
 	resources.setup(hero, _units)
 	chests.setup(hero, _units)
+
+
+# The map's places and what they may do, the Grail hunt and the Tavern's goal.
+func _start_places() -> void:
 	map_objects.spawn = spawn_creature
 	map_objects.give_artifact = give_artifact
 	map_objects.spell_upgraded = effects.spell_upgraded
@@ -376,6 +389,10 @@ func start(hero_id: String) -> void:
 			hunt_kind == REVEAL_PUZZLE.ARTIFACT_HUNT)
 	artifact_drops.setup(hero, _units, map.tile)
 	_setup_victory_goal()
+
+
+# The skills that act in the run and the war machines.
+func _start_skills_and_machines() -> void:
 	effects.setup(hero)
 	tactics.setup(hero, _ui, _announcement.offset_top + JsonFile.feel("skill_effects")["tactics"]["below"])
 	scrolls.setup(hero, experience)
@@ -390,6 +407,10 @@ func start(hero_id: String) -> void:
 	field_catapult.setup(hero)
 	diplomacy.setup(hero, allies)
 	necromancy.setup(hero, allies)
+
+
+# The calendar, the Week and Month events and the spawner.
+func _start_calendar() -> void:
 	Calendar.start()
 	_events.setup(_spawner, spawn_creature)
 	_events.announced.connect(announce)
@@ -399,6 +420,10 @@ func start(hero_id: String) -> void:
 	_spawner.setup(hero, spawn_creature)
 	_events.begin()
 	victory_days = TavernGoals.victory_days()
+
+
+# The HUD, the camera and the first announcements.
+func _start_hud(data: Dictionary, ballista_refund: Dictionary) -> void:
 	_hud = HUD.instantiate()
 	_hud.setup(hero, experience, allies)
 	_hud.window_open = _is_window_open
@@ -428,7 +453,11 @@ func start(hero_id: String) -> void:
 		var shown: Array = JsonFile.feel("grail_puzzle")["seer_size"]
 		return map_objects.seer_areas(Vector2(float(shown[0]), float(shown[1])))
 	_announcement.offset_right = -covered.x
-	_play_music_once_shown()
+
+
+# The music, the Town's start bonuses, the run log and the first Day's sample.
+func _start_first_day(hero_id: String) -> void:
+	music.play_once_shown()
 	if MageGuild.has(hero.town, "full_start"):
 		hero.spellbook.fill_mana()
 	_start_town_specials()
@@ -1222,92 +1251,6 @@ func is_dying() -> bool:
 	return _dying
 
 
-# Setting up the run takes a while with the loading screen's last frame still
-# showing; the music waits for the run's first frame to be drawn.
-func _play_music_once_shown() -> void:
-	await RenderingServer.frame_post_draw
-	if is_inside_tree() and hero != null and hero.is_alive():
-		var music: Variant = JsonFile.load_field("res://data/feel.json", "combat_music")
-		_music_rules = music if music is Dictionary else {}
-		_follow_run_music(true)
-
-
-# Options' Run music, followed each frame: the combat playlist, or the track of
-# the terrain under the Hero (combat_music.terrain), which takes over once the
-# Hero has been on the new terrain for terrain_linger seconds and crossfades
-# over terrain_fade. A switch in Options mid-run crossfades at once. at_once:
-# the run's first music, with no fade and no wait.
-func _follow_run_music(at_once := false) -> void:
-	if _music_rules.is_empty() or _winning or _end_screen != null or hero == null or not hero.is_alive():
-		return
-	var fade := 0.0 if at_once else float(_music_rules.get("terrain_fade", 0.0))
-	if Settings.run_music != "terrain":
-		if _run_music != "combat":
-			_run_music = "combat"
-			_play_combat_music(fade)
-		return
-	var tracks: Dictionary = _music_rules.get("terrain", {})
-	var terrain := map.terrain_of(map.cell_at(hero.position))
-	if terrain == _run_music or not tracks.has(terrain):
-		_terrain_seen = _run_music
-		return
-	if terrain != _terrain_seen:
-		_terrain_seen = terrain
-		_terrain_since = GameClock.now()
-	# From the combat music (the run's start or Options) there is nothing to wait for.
-	if not tracks.has(_run_music) or GameClock.now() - _terrain_since >= float(_music_rules.get("terrain_linger", 0.0)):
-		_run_music = terrain
-		AudioDB.play_playlist([tracks[terrain]], fade, hash([Rng.current_seed, "music", terrain]), fade)
-
-
-# The combat tracks in a shuffled order of the run's own, crossfading. fade_in:
-# seconds to crossfade from what plays now; a fresh order each time it comes back.
-func _play_combat_music(fade_in := 0.0) -> void:
-	var music: Variant = JsonFile.load_field("res://data/feel.json", "combat_music")
-	if music is Dictionary:
-		var seed := hash([Rng.current_seed, "music"]) if _music_returns == 0 \
-				else hash([Rng.current_seed, "music", _music_returns])
-		AudioDB.play_playlist(music.get("tracks", []), music.get("fade_seconds", 0.0), seed, fade_in)
-
-
-# The siege music while the garrison is near the Hero (until the castle is
-# taken), fading in over the combat playlist, which plays on, and out again. Riding in and out
-# quickly doesn't keep switching: the siege music lingers for music.linger
-# seconds after the Hero leaves, and once the combat music is back the siege
-# music waits music.again_after seconds before it starts again.
-func _follow_siege_music() -> void:
-	var rules := _siege.rules()
-	if rules.is_empty() or _end_screen != null:
-		return
-	var music: Dictionary = rules["music"]
-	# By the walls, much nearer than where the garrison wakes.
-	var near := _siege.garrison.near(float(music.get("near", -1.0)))
-	var now := GameClock.now()
-	if near or not _siege_music:
-		_siege_left_at = INF
-	if near == _siege_music:
-		return
-	if near:
-		# Each time it has played, it waits longer before it starts again.
-		var wait := float(music["again_after"]) * pow(float(music.get("again_growth", 1.0)), maxi(_siege_music_stops - 1, 0))
-		if now - _siege_music_stopped_at < wait:
-			return
-	elif not _siege.garrison.has_fallen():
-		if is_inf(_siege_left_at):
-			_siege_left_at = now
-		if now - _siege_left_at < float(music["linger"]):
-			return
-	_siege_music = near
-	_siege_left_at = INF
-	# Over the combat music, which plays on under it.
-	if near:
-		AudioDB.play_music_layer(music["siege"], float(music["fade"]))
-	else:
-		_siege_music_stopped_at = now
-		_siege_music_stops += 1
-		AudioDB.stop_music_layer(float(music["fade"]))
-
-
 # What the Town's special buildings give as the run starts: a map place's boost
 # (the Stables) and Experience (the Battle Scholar Academy).
 func _start_town_specials() -> void:
@@ -1335,44 +1278,18 @@ func _follow_town_siege() -> void:
 	_town_siege_checked_at = now
 	if not _town_siege and TownSpecials.effects(hero.town, "siege_effects").is_empty():
 		return
-	var on := _siege.garrison.near()
-	if not on:
-		var screen := _screen_rect()
-		for creature in SpatialGrid.all():
-			if creature.elite == "boss" and creature.is_alive() and screen.has_point(creature.position):
-				on = true
-				break
+	var on := _siege.garrison.near() or _boss_on_screen()
 	TownSpecials.set_besieging(hero, on, _town_siege)
 	_town_siege = on
 
 
-# The boss tune (a short HoMM3 battle jingle) over the combat music, once, when
-# a boss (elite "boss": only the end of a Month's, spawner.bosses_by_week_of_month;
-# not mini-bosses or bank guards) comes on screen; again only after no boss has been on screen for
-# combat_music.boss_linger seconds. The siege music goes first: while it plays,
-# the boss tune waits.
-func _follow_boss_music() -> void:
-	var now := GameClock.now()
-	if now - _boss_checked_at < BOSS_CHECK_SECONDS or _end_screen != null or hero == null:
-		return
-	_boss_checked_at = now
-	var music: Variant = JsonFile.load_field("res://data/feel.json", "combat_music")
-	if music is not Dictionary or not music.has("boss"):
-		return
-	if _siege_music:
-		_boss_music = false
-		return
+# Whether a Month's boss (elite "boss") is alive on screen.
+func _boss_on_screen() -> bool:
 	var screen := _screen_rect()
 	for creature in SpatialGrid.all():
 		if creature.elite == "boss" and creature.is_alive() and screen.has_point(creature.position):
-			_boss_seen_at = now
-			break
-	var wanted := now - _boss_seen_at < float(music.get("boss_linger", 0.0))
-	if wanted == _boss_music:
-		return
-	_boss_music = wanted
-	if wanted:
-		AudioDB.play_music_layer(music["boss"], float(music.get("boss_fade", 0.0)))
+			return true
+	return false
 
 
 # The flag is up: the castle's message and HoMM3's Win Battle over a dip in the
@@ -1384,9 +1301,9 @@ func _on_castle_taken() -> void:
 	if SaveData.unlock_town(String(rules["town"])):
 		text += " " + String(rules["keep"]["unlocked_text"]) % _siege.town_name()
 	announce(text)
-	var music: Dictionary = rules["music"]
-	AudioDB.play_jingle_over(music["won"], float(music["won_dip_db"]), float(music["won_dip_fade"]))
-	_follow_siege_music()
+	var siege_music: Dictionary = rules["music"]
+	AudioDB.play_jingle_over(siege_music["won"], float(siege_music["won_dip_db"]), float(siege_music["won_dip_fade"]))
+	music.follow_siege_music()
 	_drop_siege_reward()
 
 
@@ -1552,7 +1469,7 @@ func _end_run(result: String) -> void:
 	_end_screen.towns_requested.connect(func() -> void: towns_requested.emit())
 	_ui.add_child(_end_screen)
 	if won:
-		_play_victory_music()
+		music.play_victory()
 
 
 ## The Days lasted as the score counts them: those since Pandora's Box was
@@ -1682,15 +1599,6 @@ func _goal_stats(won: bool, mult: float, gold: int) -> Dictionary:
 			"mult": mult, "gold": gold, "progress": victory_goal.progress, "count": victory_goal.count()}
 
 
-# The battle music stops and HoMM3's Win Scenario plays once.
-func _play_victory_music() -> void:
-	AudioDB.stop_jingle()
-	AudioDB.play_music("")
-	var music: Variant = JsonFile.load_field("res://data/feel.json", "combat_music")
-	if music is Dictionary and music.has("victory"):
-		AudioDB.play_jingle(music["victory"])
-
-
 # Each frame: the winning sweep, the goal, the siege and boss music, and the
 # announcement's time on screen.
 func _process(_delta: float) -> void:
@@ -1698,10 +1606,10 @@ func _process(_delta: float) -> void:
 		_sweep()
 	_cast_tomes()
 	_check_victory_goal()
-	_follow_run_music()
-	_follow_siege_music()
+	music.follow_run_music()
+	music.follow_siege_music()
 	_follow_town_siege()
-	_follow_boss_music()
+	music.follow_boss_music()
 	_announcement.visible = GameClock.now() < _announced_until
 
 

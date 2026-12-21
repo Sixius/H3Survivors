@@ -33,7 +33,8 @@ READ = ["balance.json", "feel.json", "ui_texts.json", "creatures_h3.json"]
 # the run hidden, no enemies coming. Leave a script out here only when that is
 # sure: a film would otherwise stay as it was before a change to it.
 NOT_FILMED = ("ui/", "scenes/main.tscn", "scripts/siege/", "scripts/autoload/debug_", "scripts/autoload/save_data.gd",
-              "scripts/debug/autoplay_bot.gd", "scripts/debug/invariants.gd", "scripts/debug/pixel_edges.gd",
+              "scripts/debug/autoplay_bot.gd", "scripts/debug/game_commands.gd", "scripts/debug/invariants.gd",
+              "scripts/debug/pixel_edges.gd",
               "scripts/debug/run_debug.gd", "scripts/art_pack.gd", "scripts/artifact_forge.gd", "scripts/background_",
               "scripts/chest_manager.gd", "scripts/data_references.gd", "scripts/data_validator.gd",
               "scripts/game_folder.gd", "scripts/game_logs.gd", "scripts/game_updates.gd", "scripts/grail_hunt.gd",

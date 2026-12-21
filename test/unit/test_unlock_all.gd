@@ -20,4 +20,4 @@ func test_unlock_all_opens_everything() -> void:
 			assert_true(TownRules.is_built(town_id, building["id"]), "%s %s" % [town_id, building["id"]])
 	assert_eq(Ultimate.grail_buildings(), TownRules.town_ids().size())
 	for resource: String in TownRules.RESOURCES:
-		assert_gte(int(SaveData.resources()[resource]), DebugConsole.UNLOCK_ALL_AMOUNT, resource)
+		assert_gte(int(SaveData.resources()[resource]), GameCommands.UNLOCK_ALL_AMOUNT, resource)

@@ -620,8 +620,8 @@ func _command_hero_note(text: String = "No creatures to upgrade") -> String:
 
 # Whether the boss tune plays, and when a boss was last on screen.
 func _command_boss_music() -> String:
-	return "boss music %s, a boss last seen on screen %.1f s ago" % ["on" if run._boss_music else "off",
-			GameClock.now() - run._boss_seen_at]
+	return "boss music %s, a boss last seen on screen %.1f s ago" % ["on" if run.music._boss_music else "off",
+			GameClock.now() - run.music._boss_seen_at]
 
 
 # The treasury artifact taking the castle gives now: its class order for the
@@ -1466,6 +1466,6 @@ func _command_horde_stacks() -> String:
 func _command_run_music(choice: String = "") -> String:
 	if not choice.is_empty():
 		Settings.run_music = choice
-		run._follow_run_music()
-	return "Run music: %s, playing %s (Hero on %s)" % [Settings.run_music, run._run_music,
+		run.music.follow_run_music()
+	return "Run music: %s, playing %s (Hero on %s)" % [Settings.run_music, run.music._run_music,
 			run.map.terrain_of(run.map.cell_at(run.hero.position))]

@@ -27,11 +27,13 @@ Names only. Parameters, types and behaviour are in the code: grep the script bef
 - `DebugConsole`: `register_command`, `note_load`
 - `DamageTally` (`scripts/debug/damage_tally.gd`): `enabled`, `by_week`, `totals`, `add`, `reset`; sources `spell/<id>`, `creature/<id>`, `ballista`, `catapult`, `offense`, `towers`; `excess`
 - `RunDebug` (`scripts/debug/run_debug.gd`): `run`, `register`
+- `GameCommands` (`scripts/debug/game_commands.gd`): `register`, `UNLOCK_ALL_AMOUNT`
 
 **Run, Hero and creatures**
 
 - `Run.hero_note`; `HeroNote` (`ui/hero_note.gd`: `setup`, `show_text`)
-- `Run`: `debug`, `spawn_creature`, `give_artifact`, `place_window`, `answer_place`, `prison_show`, `puzzle_window`, `open_puzzle`, `grail_hunt`, `dig`, `artifact_drops`, `victory_goal`, `skip_single_level_ups`, `enemy_shots`, `log`, `enemies_alive`, `rerolls_left`, `banishes_left`, `banished`, `reroll_level_up`, `banish_level_up`, `open_seer_map`, `place_shop`; `is_dying`; `field_catapult`, `reveal_map`, `open_pandora`, `pandora_day`, `pandora_mult`, `pandora_days`, `ballista_2`, `siege_castle`
+- `RunMusic` (`scripts/run_music.gd`, the Run's child `Run.music`): `run`, `play_once_shown`, `follow_run_music`, `follow_siege_music`, `follow_boss_music`, `play_victory`
+- `Run`: `debug`, `music`, `spawn_creature`, `give_artifact`, `place_window`, `answer_place`, `prison_show`, `puzzle_window`, `open_puzzle`, `grail_hunt`, `dig`, `artifact_drops`, `victory_goal`, `skip_single_level_ups`, `enemy_shots`, `log`, `enemies_alive`, `rerolls_left`, `banishes_left`, `banished`, `reroll_level_up`, `banish_level_up`, `open_seer_map`, `place_shop`; `is_dying`; `field_catapult`, `reveal_map`, `open_pandora`, `pandora_day`, `pandora_mult`, `pandora_days`, `ballista_2`, `siege_castle`
 - `ChestManager`: `blocked`
 - `RunLog` (`scripts/run_log.gd`): `FORMAT`, `setup`, `offered`, `chest_chosen`, `artifact_found`, `finish`
 - `RunExport` (`scripts/run_export.gd`): `FORMAT`, `player_id`, `data` (optional `since`), `write` (optional `every_run`), `runs_since`, `written_runs`, `folder_override`, `PLAYER_FILE`, `SINCE_FILE` (`last-export.txt`), `EARLIEST`; export key `since` (format 4); debug `export_runs [all]`; `RunLog` log format 12 (`DAYS_ALL_FIRST`, `DAYS_ALL_LAST`, `_kept_days`, read by `test/unit/test_run_log_days.gd`; log key `mini_bosses`, read by `tools/run_report.py`)

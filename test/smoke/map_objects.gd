@@ -324,28 +324,28 @@ func _test_siege_win(run: Node2D, save: Node) -> void:
 	var audio: Node = _node("AudioDB")
 	var battle_music: String = audio._music_id
 	run.debug._command_siege()
-	run._follow_siege_music()
-	_check(run._siege_music and audio.music_layer() == "music/siege/defend_castle" and audio._music_id == battle_music,
+	run.music.follow_siege_music()
+	_check(run.music._siege_music and audio.music_layer() == "music/siege/defend_castle" and audio._music_id == battle_music,
 			"near the castle the siege music plays over the battle music, which goes on")
 	var gate_spot: Vector2 = run.hero.position
 	var siege_music_rules: Dictionary = run._siege.rules()["music"]
 	# The map's start, far from the castle.
 	run.hero.position = Vector2.ZERO
-	run._follow_siege_music()
-	_check(not garrison.near() and run._siege_music, "riding out, the siege music lingers")
+	run.music.follow_siege_music()
+	_check(not garrison.near() and run.music._siege_music, "riding out, the siege music lingers")
 	run.hero.position = gate_spot + Vector2(-(float(siege_music_rules["near"]) + 400.0), 0.0)
 	_check(garrison.near() and not garrison.near(float(siege_music_rules["near"])),
 			"the garrison wakes farther out than the siege music starts")
 	run.hero.position = Vector2.ZERO
-	run._siege_left_at -= float(siege_music_rules["linger"]) + 1.0
-	run._follow_siege_music()
-	_check(not run._siege_music and audio.music_layer().is_empty(), "and gives way once the Hero has stayed away")
+	run.music._siege_left_at -= float(siege_music_rules["linger"]) + 1.0
+	run.music.follow_siege_music()
+	_check(not run.music._siege_music and audio.music_layer().is_empty(), "and gives way once the Hero has stayed away")
 	run.hero.position = gate_spot
-	run._follow_siege_music()
-	_check(not run._siege_music, "coming straight back doesn't start it again")
-	run._siege_music_stopped_at -= float(siege_music_rules["again_after"]) + 1.0
-	run._follow_siege_music()
-	_check(run._siege_music and audio.music_layer() == "music/siege/defend_castle", "only after a while")
+	run.music.follow_siege_music()
+	_check(not run.music._siege_music, "coming straight back doesn't start it again")
+	run.music._siege_music_stopped_at -= float(siege_music_rules["again_after"]) + 1.0
+	run.music.follow_siege_music()
+	_check(run.music._siege_music and audio.music_layer() == "music/siege/defend_castle", "only after a while")
 	_check(not keep.at_keep() and keep.progress == 0.0, "at the gate the Hero is not at the keep")
 	var oval: Array = keep.zone_oval()
 	_check(keep._zone.get_parent() == run._siege and keep._zone.get_index() == 0 and keep.rules.has("zone")
@@ -401,7 +401,7 @@ func _test_siege_win(run: Node2D, save: Node) -> void:
 	_check(not garrison.near() and garrison.wave_share() == 1.0 and garrison.members().is_empty(),
 			"after the win the castle stays quiet and waves come in full")
 	_check(not catapults.place(0) and not catapults.has_catapult(0), "no catapult is set up once the castle is taken")
-	_check(not run._siege_music and audio.music_layer().is_empty() and audio._music_id == battle_music,
+	_check(not run.music._siege_music and audio.music_layer().is_empty() and audio._music_id == battle_music,
 			"the siege music fades out over the battle music")
 	if audio._request("music/prison/win_battle") != null:
 		_check(audio._ducking and audio._jingle.stream != null and not audio._music.stream_paused,

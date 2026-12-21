@@ -127,14 +127,14 @@ EVENTS = {
     "ui/towns.gd:_ready": ("Music", "A Town (each Town its own)", ["music/town/{data/towns.json:towns.*.id}"]),
     "ui/towns.gd:select_town": ("Music", "Another Town is chosen", ["music/town/{data/towns.json:towns.*.id}"]),
     "ui/towns.gd:leave": ("Music", "Back from the Towns to the main menu", None),
-    "scripts/run.gd:_play_combat_music": ("Music", "A run: the battle music, in turn", ["data/feel.json:combat_music.tracks.*"]),
-    "scripts/run.gd:_follow_run_music": ("Music", "A run with Options' Run music on Terrain: the ground under the Hero",
-                                         ["data/feel.json:combat_music.terrain.*"]),
-    "scripts/run.gd:_follow_boss_music": ("Music", "A boss is on the field", ["data/feel.json:combat_music.boss"]),
-    "scripts/run.gd:_follow_siege_music": ("Music", "A siege: the castle's theme over the battle music",
-                                           ["data/siege.json:music.siege"]),
+    "scripts/run_music.gd:_play_combat_music": ("Music", "A run: the battle music, in turn", ["data/feel.json:combat_music.tracks.*"]),
+    "scripts/run_music.gd:follow_run_music": ("Music", "A run with Options' Run music on Terrain: the ground under the Hero",
+                                            ["data/feel.json:combat_music.terrain.*"]),
+    "scripts/run_music.gd:follow_boss_music": ("Music", "A boss is on the field", ["data/feel.json:combat_music.boss"]),
+    "scripts/run_music.gd:follow_siege_music": ("Music", "A siege: the castle's theme over the battle music",
+                                              ["data/siege.json:music.siege"]),
     "scripts/run.gd:_on_castle_taken": ("Music", "An enemy castle is taken", ["data/siege.json:music.won"]),
-    "scripts/run.gd:_play_victory_music": ("Music", "Victory", ["data/feel.json:combat_music.victory"]),
+    "scripts/run_music.gd:play_victory": ("Music", "Victory", ["data/feel.json:combat_music.victory"]),
     "ui/prison_show.gd:_ready": ("Music", "Prison: the show's jingle",
                                  ["data/map_objects.json:objects.*.effect.jingles.*.music"]),
 }
@@ -259,10 +259,10 @@ def data_values(selector: str, cache: dict) -> list:
 
 
 def _scripts():
-    """The game's scripts that may call AudioDB (AudioDB and the console left out)."""
+    """The game's scripts that may call AudioDB (AudioDB and the console's commands left out)."""
     for folder in CODE_DIRS:
         for file in sorted((REPO / folder).rglob("*.gd")) if (REPO / folder).is_dir() else []:
-            if file.name not in ("audio_db.gd", "debug_console.gd"):
+            if file.name not in ("audio_db.gd", "debug_console.gd", "game_commands.gd"):
                 yield file
 
 
