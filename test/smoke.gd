@@ -100,8 +100,9 @@ func _initialize() -> void:
 					root.get_node("GameClock").pause_sources()])
 			# A place's window holding the game: which, and where the Hero stood.
 			for node in root.get_children():
-				if node.get("_pending_places") is Array:
-					for waiting: Array in node.get("_pending_places"):
+				var places: Variant = node.get("places")
+				if places is Node and places.get("_pending_places") is Array:
+					for waiting: Array in places.get("_pending_places"):
 						printerr("  waiting: %s at %s, the Hero at %s" % [waiting[0].entry["id"], waiting[0].position,
 								node.hero.position if node.get("hero") != null else "?"])
 			quit(1))

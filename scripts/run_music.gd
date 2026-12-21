@@ -20,8 +20,6 @@ var _siege_music_stops := 0
 var _boss_music := false
 var _boss_seen_at := -INF
 var _boss_checked_at := -INF
-## Times the combat playlist came back after the siege music, for a fresh order.
-var _music_returns := 0
 ## feel.json combat_music, read when the run's music starts; {} until then.
 var _music_rules := {}
 ## What the run's music plays: "combat", a terrain id (Options' Run music on
@@ -77,12 +75,12 @@ func follow_run_music(at_once := false) -> void:
 
 
 # The combat tracks in a shuffled order of the run's own, crossfading. fade_in:
-# seconds to crossfade from what plays now; a fresh order each time it comes back.
+# seconds to crossfade from what plays now. The order is the same each time it
+# starts in a run; AudioDB shuffles it again each round.
 func _play_combat_music(fade_in := 0.0) -> void:
 	var music: Variant = JsonFile.load_field("res://data/feel.json", "combat_music")
 	if music is Dictionary:
-		var seed := hash([Rng.current_seed, "music"]) if _music_returns == 0 \
-				else hash([Rng.current_seed, "music", _music_returns])
+		var seed := hash([Rng.current_seed, "music"])
 		AudioDB.play_playlist(music.get("tracks", []), music.get("fade_seconds", 0.0), seed, fade_in)
 
 

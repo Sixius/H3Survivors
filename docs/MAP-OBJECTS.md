@@ -103,5 +103,5 @@ Worked example: a **Water Wheel** that gives Gold once.
 - **IDE errors.** "Could not find type MapObjectWindow" in the editor after adding a `class_name` is a stale cache. Run `godot --headless --path . --import`; the headless checks are what count.
 - **Autoplay bot.** Every window must be answerable without a person: the bot answers place windows in `scripts/debug/autoplay_bot.gd` (first card, or OK) and skips the Prison's show. A new window type needs a line there, or the bot stalls paused.
 - **Creatures of a place** (a bank's guard) come through `manager.spawn` and are pooled. A handler on their `died` signal must check that the creature is still one it set (in `site.state["guards"]`), since a pooled node is used again; `Creature.setup()` clears `stack_size` and hides the count box.
-- **Pausing.** A window pauses through `GameClock` (`PLACE_SOURCE` in `run.gd`). Don't pause or resume anywhere else for a place.
+- **Pausing.** A window pauses through `GameClock` (`PLACE_SOURCE` in `run_places.gd`). Don't pause or resume anywhere else for a place.
 - **Ore and small amounts.** Per-pickup percentages round to nothing on piles of 1 to 3. That's why mines pay at the end.

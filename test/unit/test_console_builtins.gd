@@ -124,8 +124,10 @@ func test_the_other_switches() -> void:
 	var banned := ContentFilter.banned_spells(town)
 	assert_eq(DebugConsole.execute("spell_bans " + town),
 			"%s bans: %s" % [town, ", ".join(banned) if not banned.is_empty() else "nothing"])
-	assert_eq(DebugConsole.execute("spell_bans nope"), "nope bans: nothing")
 	assert_true(Settings.town_spell_bans, "a Town's id switches nothing")
+	assert_eq(DebugConsole.execute("spell_bans nope"),
+			"usage: spell_bans <on|off|%s>" % "|".join(TownRules.town_ids()))
+	assert_true(Settings.town_spell_bans, "an unknown id switches nothing")
 	Settings.town_spell_bans = was
 
 	var joins := SaveData.secondary_hero_joins()
@@ -163,6 +165,10 @@ func test_wrong_arguments_get_the_usage_lines() -> void:
 		"give_resource gold nope": "usage: give_resource <%s> <amount>" % "|".join(TownRules.RESOURCES),
 		"research nope all": "usage: research <%s> <all|%s>" % [towns, "|".join(research)],
 		"give_grail nope": "usage: give_grail <%s>" % towns,
+		"reset_town nope": "usage: reset_town <%s>" % towns,
+		"spell_bans nope": "usage: spell_bans <on|off|%s>" % towns,
+		"prestige nope": "usage: prestige <n>",
+		"prestige 1.5": "usage: prestige <n>",
 		"grail_buildings nope": "usage: grail_buildings <0 to %d>" % TownRules.town_ids().size(),
 		"grail_buildings -1": "usage: grail_buildings <0 to %d>" % TownRules.town_ids().size(),
 		"ultimate_seen nope": "usage: ultimate_seen <all|none|list>",
@@ -174,6 +180,27 @@ func test_wrong_arguments_get_the_usage_lines() -> void:
 	}
 	for line: String in expected:
 		assert_eq(DebugConsole.execute(line), expected[line], line)
+
+
+func test_reset_town_refuses_an_unknown_town_and_changes_nothing() -> void:
+	var town: String = TownRules.town_ids()[0]
+	var building: String = TownRules.buildings(town).filter(func(entry: Dictionary) -> bool:
+		return not TownRules.is_built(town, entry["id"]))[0]["id"]
+	SaveData.add_building(town, building, {})
+	var saved := FileAccess.get_file_as_string(SaveData.path)
+	assert_eq(DebugConsole.execute("reset_town nope"), "usage: reset_town <%s>" % "|".join(TownRules.town_ids()))
+	assert_true(TownRules.is_built(town, building), "the Towns keep what they built")
+	assert_eq(FileAccess.get_file_as_string(SaveData.path), saved, "the save is as it was")
+	assert_eq(DebugConsole.execute("reset_town " + town), "%s is back to its starting buildings" % town)
+	assert_false(TownRules.is_built(town, building), "a known Town is reset")
+
+
+func test_prestige_refuses_what_is_no_number_and_changes_nothing() -> void:
+	assert_string_starts_with(DebugConsole.execute("prestige 2"), "Ultimate Prestige taken 2 time(s); prestige <n> sets it. ")
+	assert_eq(DebugConsole.execute("prestige nope"), "usage: prestige <n>")
+	assert_eq(SaveData.prestige(), 2)
+	assert_string_starts_with(DebugConsole.execute("prestige"), "Ultimate Prestige taken 2 time(s); prestige <n> sets it. ")
+	assert_string_starts_with(DebugConsole.execute("prestige 0"), "Ultimate Prestige taken 0 time(s); prestige <n> sets it. ")
 
 
 func test_progress_commands_answer_as_they_did() -> void:

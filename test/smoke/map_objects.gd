@@ -530,7 +530,7 @@ func _test_hill_fort(run: Node2D, places: Node) -> void:
 	var stack: int = run.allies.all()[0].count()
 	var fort: Node = places.place(places.find("hill_fort"), run.hero.position)
 	await _frames(3)
-	var shown: Array = run._place_window._request.get("rewards", []) if run._place_window != null else []
+	var shown: Array = run.places._place_window._request.get("rewards", []) if run.places._place_window != null else []
 	_check(shown.size() == 1 and shown[0]["icon"] == "ui/creature_small/skeleton_warrior",
 			"the Hill Fort shows a small picture of each creature it upgrades: " + str(shown))
 	run.answer_place("")
@@ -646,8 +646,8 @@ func _test_obelisks(run: Node2D, places: Node, clock: Node, laid: Array) -> void
 	puzzle = run.puzzle_window()
 	_check(puzzle != null and clock.is_paused() and puzzle.fading.is_empty() and puzzle.covering.size() == 43,
 			"the puzzle key opens it with nothing fading")
-	var cross: Vector2 = run._puzzle_picture.cross_at
-	var holder: Node2D = run._puzzle_picture.get_child(0)
+	var cross: Vector2 = run.places._puzzle_picture.cross_at
+	var holder: Node2D = run.places._puzzle_picture.get_child(0)
 	_check(puzzle != null and puzzle.cross_at == cross
 			and cross == load("res://ui/puzzle_picture.gd").cross_place(_node("Rng").current_seed, run.map.tile)
 			and holder.position + run.map.middle_of(run.map.grail_spot) == cross,
@@ -656,9 +656,9 @@ func _test_obelisks(run: Node2D, places: Node, clock: Node, laid: Array) -> void
 		puzzle.closed.emit()
 	await _frames(2)
 	_check(run.puzzle_window() == null and not clock.is_paused(), "and it closes")
-	_check(run._puzzle_picture.get_texture() != null and run._puzzle_picture.size == Vector2i(592, 544),
+	_check(run.places._puzzle_picture.get_texture() != null and run.places._puzzle_picture.size == Vector2i(592, 544),
 			"the land around the Grail is drawn once, at the original's size")
-	var off: Vector2 = run._puzzle_picture.cross_at - Vector2(296, 272)
+	var off: Vector2 = run.places._puzzle_picture.cross_at - Vector2(296, 272)
 	_check(absf(off.x) >= 592 * 0.05 - 1.0 and absf(off.x) <= 592 * 0.2 + 1.0
 			and absf(off.y) >= 544 * 0.05 - 1.0 and absf(off.y) <= 544 * 0.2 + 1.0,
 			"the X lies near the picture's middle, not on it")
@@ -731,7 +731,7 @@ func _test_banks(run: Node2D, places: Node, save: Node) -> void:
 	run.hero.position = crypt.position
 	await _frames(2)
 	run.hero.set_process(true)
-	_check(crypt.state.get("beaten", false) and run.place_window() != null and run._pending_places[0][0] == crypt,
+	_check(crypt.state.get("beaten", false) and run.place_window() != null and run.places._pending_places[0][0] == crypt,
 			"all four beaten opens the Crypt")
 	run.answer_place("")
 	await _frames(1)
@@ -805,8 +805,12 @@ func _test_mines(run: Node2D, places: Node, clock: Node) -> void:
 		creature.vanish()
 	run.resources.gain("ore", 50)
 	var ore: int = int(run.resources.collected.get("ore", 0))
+	run.open_puzzle()
+	var puzzle_open: bool = run.puzzle_window() != null
 	run._end_run("defeat")
 	await _frames(1)
+	_check(puzzle_open and run.puzzle_window() == null and not run.places.is_open(),
+			"the run's end closes an open puzzle map")
 	var stats: Dictionary = run._end_screen.stats
 	_check(stats["mines_captured"] == 1 and stats["mine_bonus"].get("ore", 0) == roundi(ore * 0.1)
 			and stats["resources"]["ore"] == ore + roundi(ore * 0.1), "a mine adds to the run's ore: " + str(stats["mine_bonus"]))

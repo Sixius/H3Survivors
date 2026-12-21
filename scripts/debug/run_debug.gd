@@ -404,7 +404,7 @@ func _command_prison_show(flash := "base") -> String:
 	request.merge({"show": "prison", "heroes": heroes, "music": jingles[0]["music"], "flash": flash}, true)
 	site.use_up()
 	site.waiting = true
-	run._on_place_window(site, request)
+	run.places.request_window(site, request)
 	return "the %s show for %s" % [flash, ", ".join(PackedStringArray(heroes.map(
 			func(hero: Dictionary) -> String: return hero["name"])))]
 
@@ -830,9 +830,9 @@ func _command_puzzle(visited := "") -> String:
 	var shown := clampi(visited.to_int(), 0, counts.y)
 	if run._is_window_open():
 		return "close the open window first"
-	GameClock.pause(Run.PUZZLE_SOURCE)
-	run._open_puzzle_window(shown, counts.y, shown - 1)
-	run._puzzle_window.closed.connect(run._close_puzzle)
+	GameClock.pause(RunPlaces.PUZZLE_SOURCE)
+	run.places._open_puzzle_window(shown, counts.y, shown - 1)
+	run.places._puzzle_window.closed.connect(run.places._close_puzzle)
 	return "puzzle as if %d of %d Obelisks were visited" % [shown, counts.y]
 
 

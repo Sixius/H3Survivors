@@ -22,23 +22,14 @@ const DROP_PLACE_MARGIN := 20.0
 const BOSS_CHECK_SECONDS := 0.25
 const END_SOURCE := "run_end"
 const PORTAL_SOURCE := "town_portal"
-const LEVEL_SOURCE := "level_up"
 const HERO_SOURCE := "hero_screen"
 const BOOK_SOURCE := "spell_book"
 const CHEST_SOURCE := "chest"
-const PLACE_SOURCE := "map_object"
-const PUZZLE_SOURCE := "puzzle"
 const CHEST_WINDOW := preload("res://ui/chest_window.gd")
-const BLACKSMITH_WINDOW := preload("res://ui/blacksmith_window.gd")
-const LEVEL_UP := preload("res://ui/level_up_screen.tscn")
 const HUD := preload("res://ui/hud.tscn")
 const HERO_SCREEN := preload("res://ui/hero_screen.gd")
 const SPELL_BOOK := preload("res://ui/spell_book.gd")
 const SYSTEM_OPTIONS := preload("res://ui/system_options.tscn")
-const UNIVERSITY_WINDOW := preload("res://ui/university_window.gd")
-const MARKET_WINDOW := preload("res://ui/market_window.gd")
-const ARTIFACT_MARKET_WINDOW := preload("res://ui/artifact_market_window.gd")
-const RECRUIT_WINDOW := preload("res://ui/recruit_window.gd")
 const DEFEAT := preload("res://ui/defeat_screen.tscn")
 const VICTORY := preload("res://ui/victory_screen.tscn")
 const REVEAL_PUZZLE := preload("res://scripts/map_objects/behaviors/reveal_puzzle.gd")
@@ -90,6 +81,10 @@ var map := WorldMap.new()
 var debug: RunDebug
 ## The run's music.
 var music: RunMusic
+## The map places' windows.
+var places: RunPlaces
+## The level-ups waiting, their window, its rerolls and banishes.
+var level_ups: RunLevelUps
 
 var _ground := TerrainGround.new()
 ## The enemy castle, if the map has one: its moat on the ground, its walls with the units.
@@ -125,45 +120,18 @@ var _creatures_defeated := 0
 var _creatures_taken := 0
 ## How the run stood at each Day, for the statistics.
 var _history: Array[Dictionary] = []
-## Levels reached but not yet chosen for, oldest first.
-var _pending_levels: Array[int] = []
-var _level_screen: Control
-var _offers: Array = []
 ## Level-up rerolls and skill banishes left in this run, from the research of
 ## the Hero's Town's Mage Guild (MageGuild).
 var rerolls_left := 0
 var banishes_left := 0
 ## Ids of the skills banished in this run: never offered again.
 var banished: Array[String] = []
-## The level now being chosen for, the ids turned down at it by a reroll or
-## banish, and the redraws so far in the run (each rolls its own way).
-var _level_shown := 0
-var _rejected: Array[String] = []
-var _redraws := 0
 ## Set by a debug command: one-choice level-ups take their choice with
 ## no window for the rest of this run.
 var skip_single_level_ups := false
 ## Opened chests still to be chosen from, oldest first.
 var _pending_chests: Array[Dictionary] = []
 var _chest_window: CHEST_WINDOW
-## Places on the map whose windows wait their turn, as [site, request], oldest first.
-var _pending_places: Array[Array] = []
-var _place_window: MapObjectWindow
-## The Prison's show, which takes a place window's turn.
-var _prison_show: PrisonShow
-## The Seer's map in the spell book, which takes a place window's turn.
-var _seer_window: SeerMapWindow
-## The War Machine Factory's shop (the Town Blacksmith's window), centred in
-## its holder; it takes a place window's turn.
-var _place_shop: Control
-## The puzzle map: after an Obelisk (taking a place window's turn), or from its key.
-var _puzzle_window: PuzzleWindow
-## Opened from an Obelisk, so closing it answers the place.
-var _puzzle_for_place := false
-## The land around the Grail, drawn once for the puzzle window.
-var _puzzle_picture := PuzzlePicture.new()
-## The Seer's maps, by dig spot, each drawn when first shown.
-var _seer_pictures: Dictionary[Vector2i, PuzzlePicture] = {}
 var _hud: Control
 var _options: Control
 var _hero_screen: Control
@@ -178,6 +146,8 @@ var _input_guard := PopupInputGuard.new()
 
 
 func _ready() -> void:
+	places = RunPlaces.new(self)
+	level_ups = RunLevelUps.new(self)
 	# Below the flat spell effects, which sit just under the units.
 	_ground.z_index = -10
 	add_child(_ground)
@@ -217,7 +187,7 @@ func _ready() -> void:
 	artifact_drops.collect_grail = grail_hunt.take_grail
 	# Off places' pictures, with room for the artifact's own (about a box wide).
 	artifact_drops.on_place = func(at: Vector2) -> bool: return map_objects.on_body(at, DROP_PLACE_MARGIN)
-	map_objects.window_requested.connect(_on_place_window)
+	map_objects.window_requested.connect(places.request_window)
 	map_objects.announce = announce
 	map_objects.note = hero_note.show_text
 	add_child(effects)
@@ -250,6 +220,8 @@ func _ready() -> void:
 	debug.register()
 	music = RunMusic.new(self)
 	add_child(music)
+	add_child(places)
+	add_child(level_ups)
 
 
 ## Call after the run is in the tree.
@@ -337,8 +309,7 @@ func _start_map(data: Dictionary) -> void:
 	map.generate(Rng.current_seed, ContentFilter.native_terrain(home[0]) if not home.is_empty() else "")
 	hero.map = map
 	_ground.show_map(map, Rng.current_seed)
-	_puzzle_picture.setup(map, Rng.current_seed)
-	add_child(_puzzle_picture)
+	places.draw_puzzle(map)
 	_siege.setup(map, _units, hero)
 	_siege.catapults.announce = announce
 	_siege.keep.announce = announce
@@ -557,63 +528,18 @@ func _on_creature_died(_creature_id: String, _position: Vector2, _xp: int) -> vo
 	_creatures_defeated += 1
 
 
-# Several levels at once wait their turn.
+# A level does its part to the Hero at once; its choice waits its turn.
 func _on_level_up(level: int) -> void:
 	hero.skills.set_hero_level(level)
 	var mana := MageGuild.total(hero.town, "mana_on_level_up")
 	if mana > 0.0:
 		hero.spellbook.add_mana(mana)
-	_pending_levels.append(level)
-	# Deferred: the signal arrives in the middle of collecting.
-	_show_level_up.call_deferred()
-
-
-# Shows the next waiting level-up, unless a window is open or nothing waits.
-# The primary skill rises at once; the window offers the rest.
-func _show_level_up() -> void:
-	if _is_window_open() or _pending_levels.is_empty() or hero == null or not hero.is_alive():
-		return
-	GameClock.pause(LEVEL_SOURCE)
-	var level: int = _pending_levels.pop_front()
-	var primary := LevelUpPool.gain_primary(hero, level)
-	_offers = LevelUpPool.offers(hero, level, banished)
-	log.offered(_offers)
-	_level_shown = level
-	_rejected = []
-	# Everything learned: only the primary skill rises, with no window. With one
-	# choice only and its window skipped for this run, that choice is taken.
-	var taken: Dictionary = _offers[0] if _offers.size() == 1 and skip_single_level_ups else {}
-	if _offers.is_empty() or not taken.is_empty():
-		GameClock.resume(LEVEL_SOURCE)
-		var gained: String = InfoCards.PRIMARY[primary][0] + " +1" if InfoCards.PRIMARY.has(primary) else ""
-		if not taken.is_empty():
-			LevelUpPool.apply(taken, hero, experience)
-			Events.upgrade_chosen.emit(taken["kind"], taken["id"])
-			var to := int(taken.get("to", 0))
-			var learned: String = String(taken["name"])
-			if to > 0 and not taken.get("name_only", false):
-				learned = "%s %s" % [LevelUpPool.LEVEL_NAMES[to - 1], learned]
-			gained += (", " if not gained.is_empty() else "") + learned
-		_offers = []
-		announce("Level %d" % level + (": " + gained if not gained.is_empty() else ""))
-		if _pending_levels.is_empty():
-			_show_chest()
-			_show_place()
-		else:
-			_show_level_up.call_deferred()
-		return
-	_level_screen = LEVEL_UP.instantiate()
-	_level_screen.setup(hero, level, primary, _offers)
-	_level_screen.set_charges(_level_charges())
-	_level_screen.chosen.connect(_on_choice)
-	_level_screen.reroll_requested.connect(reroll_level_up)
-	_level_screen.banish_requested.connect(banish_level_up)
-	_ui.add_child(_level_screen)
+	level_ups.queue(level)
 
 
 ## The choices of the level-up now waiting, or [] when none is.
 func level_up_offers() -> Array:
-	return _offers if _level_screen != null else []
+	return level_ups.offers()
 
 
 ## The enemies' shots in flight.
@@ -628,84 +554,21 @@ func siege_castle() -> SiegeCastle:
 
 ## Answers it with one of level_up_offers(), as the level-up window does.
 func choose_level_up(offer: Dictionary) -> void:
-	if _level_screen != null and offer in _offers:
-		_on_choice(offer)
+	level_ups.choose(offer)
 
 
 ## Draws the waiting level-up's skill cards again for one of rerolls_left: all
 ## of them, or with the Careful Reroll research only the one at index. False
 ## when there is no reroll left or nothing to draw again.
 func reroll_level_up(index := -1) -> bool:
-	if _level_screen == null or rerolls_left <= 0:
-		return false
-	var which := _skill_cards()
-	if MageGuild.has(hero.town, "single_reroll"):
-		which = which.filter(func(i: int) -> bool: return i == index)
-	if which.is_empty():
-		return false
-	rerolls_left -= 1
-	_redraw(which, "reroll")
-	return true
+	return level_ups.reroll(index)
 
 
 ## Banishes the skill of the card at index for one of banishes_left: it isn't
 ## offered again in this run, and another takes its place. False when there is
 ## no banish left or the card is no skill.
 func banish_level_up(index: int) -> bool:
-	if _level_screen == null or banishes_left <= 0 or not index in _skill_cards():
-		return false
-	banishes_left -= 1
-	banished.append(_offers[index]["id"])
-	_redraw([index], "banish")
-	return true
-
-
-# Indexes of the waiting level-up's skill cards.
-func _skill_cards() -> Array:
-	return range(_offers.size()).filter(func(i: int) -> bool: return _offers[i]["kind"] == "skill")
-
-
-# effect: what the level-up window shows over the cards drawn again.
-func _redraw(which: Array, effect: String) -> void:
-	for i: int in which:
-		_rejected.append(_offers[i]["id"])
-	_redraws += 1
-	_offers = LevelUpPool.redraw(hero, _level_shown, _offers, which, _redraws, banished, _rejected)
-	if _offers.is_empty():
-		# The last card was banished with nothing to take its place.
-		_close_level_up()
-	else:
-		log.offered(_offers)
-		_level_screen.set_charges(_level_charges())
-		_level_screen.show_offers(_offers, effect, which)
-
-
-# What the level-up window's Reroll and Banish buttons show.
-func _level_charges() -> Dictionary:
-	return {"rerolls": rerolls_left, "banishes": banishes_left,
-			"can_reroll": MageGuild.has(hero.town, "rerolls"), "can_banish": MageGuild.has(hero.town, "banishes"),
-			"single": MageGuild.has(hero.town, "single_reroll")}
-
-
-# The player took a card: it is applied and the window closes.
-func _on_choice(offer: Dictionary) -> void:
-	LevelUpPool.apply(offer, hero, experience)
-	Events.upgrade_chosen.emit(offer["kind"], offer["id"])
-	_close_level_up()
-
-
-# Closes the level-up window, then shows the next level-up, or what waited.
-func _close_level_up() -> void:
-	_level_screen.queue_free()
-	_ui.remove_child(_level_screen)
-	_level_screen = null
-	_offers = []
-	if _pending_levels.is_empty():
-		GameClock.resume(LEVEL_SOURCE)
-		_show_chest()
-		_show_place()
-	else:
-		_show_level_up()
+	return level_ups.banish(index)
 
 
 ## Finds an artifact of the class: it hops out at `at` (by the Hero when left
@@ -838,7 +701,7 @@ func choose_chest(kind: String) -> void:
 		# A level this brings is shown by the deferred call it makes.
 		experience.gain(_chest_experience(outcome), "chest")
 	_show_chest.call_deferred()
-	_show_place.call_deferred()
+	places.show_next.call_deferred()
 
 
 # Closes the chest window and lets the game run again.
@@ -851,23 +714,9 @@ func _close_chest_window() -> void:
 
 # Windows owed while another was open, in turn: level-ups, chests, then places.
 func _show_waiting() -> void:
-	_show_level_up()
+	level_ups.show_next()
 	_show_chest()
-	_show_place()
-
-
-# A map place asks for a window: queued, or said in a line when the player
-# ticked that window away.
-func _on_place_window(site: MapSite, request: Dictionary) -> void:
-	# A window ticked away with "Don't show again": a line says it instead.
-	var shows: String = request.get("skip_setting", "")
-	if not shows.is_empty() and not Settings.get(shows):
-		announce("%s: %s" % [request["title"], request["caption"]])
-		map_objects.answer(site, "")
-		return
-	_pending_places.append([site, request])
-	# Deferred: the signal arrives in the middle of the managers' frame.
-	_show_place.call_deferred()
+	places.show_next()
 
 
 # Scholar's Monday: a line for the Week's message, or Ultimate Scholar's window,
@@ -875,203 +724,51 @@ func _on_place_window(site: MapSite, request: Dictionary) -> void:
 func _study(week: int) -> String:
 	if not Scholar.asks(hero, week):
 		return Scholar.study(hero, week)
-	_pending_places.append([func(choice: String) -> void: announce(Scholar.answered(hero, choice)), Scholar.request(hero)])
-	_show_place.call_deferred()
+	places.queue(func(choice: String) -> void: announce(Scholar.answered(hero, choice)), Scholar.request(hero))
 	return ""
-
-
-# Shows the next waiting map place's window, of whatever kind it asks for: the
-# Prison's show, a shop, the University, the puzzle map, a Seer's map, or the
-# plain place window.
-func _show_place() -> void:
-	if _is_window_open() or _pending_places.is_empty() or hero == null or not hero.is_alive():
-		return
-	GameClock.pause(PLACE_SOURCE)
-	if _pending_places[0][1].get("show") == "prison":
-		_prison_show = PrisonShow.new()
-		_prison_show.setup(_pending_places[0][1])
-		_prison_show.chosen.connect(answer_place)
-		_ui.add_child(_prison_show)
-		return
-	if _pending_places[0][1].get("show") == "blacksmith":
-		_place_shop = Control.new()
-		var center := UIKit.center_window(_place_shop)
-		var request: Dictionary = _pending_places[0][1]
-		var shop := BLACKSMITH_WINDOW.new(UIText.t("Return to the map"), hero, int(request.get("copies", 1)),
-				String(request.get("title", "Blacksmith")))
-		center.add_child(shop)
-		shop.closed.connect(answer_place.bind(""))
-		_ui.add_child(_place_shop)
-		if not shop.picked.is_empty():
-			shop.slots[shop.picked].grab_focus()
-		return
-	var shop_window := _shop_window(_pending_places[0][1])
-	if shop_window != null:
-		_place_shop = Control.new()
-		UIKit.center_window(_place_shop).add_child(shop_window)
-		shop_window.closed.connect(answer_place.bind(""))
-		_ui.add_child(_place_shop)
-		return
-	if _pending_places[0][1].get("show") == "university":
-		var university: Control = UNIVERSITY_WINDOW.new()
-		university.setup(_pending_places[0][1])
-		university.chosen.connect(answer_place)
-		_place_shop = university
-		_ui.add_child(university)
-		return
-	if _pending_places[0][1].get("show") == "puzzle":
-		var request: Dictionary = _pending_places[0][1]
-		_open_puzzle_window(int(request["visited"]), int(request["total"]), int(request["visited"]) - 1)
-		_puzzle_for_place = true
-		_show_obelisks()
-		return
-	if _pending_places[0][1].get("show") == "seer_map":
-		var seer: Dictionary = _pending_places[0][1]
-		var picture := _seer_picture(seer["spot"])
-		seer["picture"] = picture.get_texture()
-		seer["cross"] = picture.cross_at
-		# A new quest: the HUD's dig and Seer's map buttons show.
-		_show_grail.call_deferred()
-		_seer_window = SeerMapWindow.new()
-		_seer_window.setup(seer)
-		_seer_window.chosen.connect(answer_place)
-		_ui.add_child(_seer_window)
-		return
-	_place_window = MapObjectWindow.new()
-	_place_window.setup(_pending_places[0][1])
-	_place_window.chosen.connect(answer_place)
-	_ui.add_child(_place_window)
-
-
-# The window of a map place's shop that closes with closed: the Trading Post's
-# Marketplace, the Black Market, the Freelancer's Guild; null for any other.
-func _shop_window(request: Dictionary) -> Control:
-	match request.get("show"):
-		"market":
-			var market := MARKET_WINDOW.new(String(request["title"]), "Return to the map", float(request["rate"]))
-			market.give_slots[TownRules.RESOURCES[0]].grab_focus.call_deferred()
-			return market
-		"black_market":
-			return ARTIFACT_MARKET_WINDOW.new(request)
-		"recruit":
-			return RECRUIT_WINDOW.new(request)
-	return null
-
-
-# The Seer's map for a dig spot: the land round it, the X in the middle.
-func _seer_picture(spot: Vector2i) -> PuzzlePicture:
-	if not _seer_pictures.has(spot):
-		var picture := PuzzlePicture.new()
-		var wanted: Array = JsonFile.feel("grail_puzzle")["seer_size"]
-		picture.size = Vector2i(int(wanted[0]), int(wanted[1]))
-		picture.draw_around(hero.map, Rng.current_seed, spot, Vector2(picture.size) / 2.0, true)
-		add_child(picture)
-		_seer_pictures[spot] = picture
-	return _seer_pictures[spot]
 
 
 ## The HUD's Seer's map button: the map of the nearest Seer's treasure still
 ## buried, as its Hut shows it again.
 func open_seer_map() -> void:
-	if _is_window_open() or hero == null or not hero.is_alive():
-		return
-	var open := map_objects.dig_quests()
-	if not open.is_empty():
-		map_objects.show_seer_map(open[0])
+	places.open_seer_map()
 
 
 ## The place window now open, or null.
 func place_window() -> MapObjectWindow:
-	return _place_window
+	return places.place_window()
 
 
 ## The Seer's map now open, or null.
 func seer_window() -> SeerMapWindow:
-	return _seer_window
+	return places.seer_window()
 
 
 ## The Prison's show now playing, or null.
 func prison_show() -> PrisonShow:
-	return _prison_show
+	return places.prison_show()
 
 
 ## The War Machine Factory's shop now open (its holder), or null.
 func place_shop() -> Control:
-	return _place_shop
+	return places.place_shop()
 
 
 ## The puzzle window now open, or null.
 func puzzle_window() -> PuzzleWindow:
-	return _puzzle_window
+	return places.puzzle_window()
 
 
 ## Answers the open place window with a choice's id, or "" for OK or Decline.
 ## The Prison's show and an Obelisk's puzzle window answer "" when they close.
 func answer_place(choice: String) -> void:
-	if _place_window == null and _prison_show == null and _seer_window == null and _place_shop == null \
-			and not (_puzzle_window != null and _puzzle_for_place):
-		return
-	var waiting: Array = _pending_places.pop_front()
-	_close_place_window()
-	if waiting[0] is Callable:
-		(waiting[0] as Callable).call(choice)
-	else:
-		map_objects.answer(waiting[0], choice)
-	_show_waiting.call_deferred()
-
-
-# Closes whichever place window is open and lets the game run again.
-func _close_place_window() -> void:
-	var windows: Array[Control] = [_place_window, _prison_show, _seer_window, _place_shop]
-	if _puzzle_for_place:
-		windows.append(_puzzle_window)
-		_puzzle_window = null
-		_puzzle_for_place = false
-	for window: Control in windows:
-		if window != null:
-			_ui.remove_child(window)
-			window.queue_free()
-	_place_window = null
-	_prison_show = null
-	_seer_window = null
-	_place_shop = null
-	GameClock.resume(PLACE_SOURCE)
+	places.answer(choice)
 
 
 ## The puzzle map, paused, from its key or the HUD. In a run with no Grail to
 ## hunt it only says so.
 func open_puzzle() -> void:
-	if _is_window_open() or hero == null or not hero.is_alive():
-		return
-	var counts := map_objects.obelisks()
-	if counts.y == 0:
-		announce(UIText.t("There is no Grail to hunt in this run."))
-		return
-	GameClock.pause(PUZZLE_SOURCE)
-	_open_puzzle_window(counts.x, counts.y, -1)
-	_puzzle_window.closed.connect(_close_puzzle)
-
-
-# Opening from an Obelisk: closing answers the place instead.
-func _open_puzzle_window(visited: int, total: int, fade_from: int) -> void:
-	_puzzle_window = PuzzleWindow.new()
-	_puzzle_window.setup(_puzzle_picture.get_texture(), hero.town, visited, total, fade_from,
-			_puzzle_picture.cross_at)
-	_puzzle_window.closed.connect(func() -> void:
-		if _puzzle_for_place:
-			answer_place(""))
-	_ui.add_child(_puzzle_window)
-
-
-# Closes a puzzle map opened from its key (one from an Obelisk answers the place).
-func _close_puzzle() -> void:
-	if _puzzle_window == null or _puzzle_for_place:
-		return
-	_ui.remove_child(_puzzle_window)
-	_puzzle_window.queue_free()
-	_puzzle_window = null
-	GameClock.resume(PUZZLE_SOURCE)
-	_show_waiting()
+	places.open_puzzle()
 
 
 ## The dig key or button: starts digging for the Grail where the Hero stands.
@@ -1393,17 +1090,12 @@ func _end_run(result: String) -> void:
 	Engine.time_scale = 1.0
 	GameClock.pause(END_SOURCE)
 	AudioDB.stop_music_layer()
-	_pending_levels.clear()
+	level_ups.forget_waiting()
 	_pending_chests.clear()
 	if _chest_window != null:
 		_close_chest_window()
-	_pending_places.clear()
-	if _place_window != null or _prison_show != null or _seer_window != null or _place_shop != null:
-		_close_place_window()
-	if _level_screen != null:
-		_ui.remove_child(_level_screen)
-		_level_screen.queue_free()
-		_level_screen = null
+	places.end_run()
+	level_ups.end_run()
 	if _options != null:
 		_close_system_options()
 	if _hero_screen != null:
@@ -1653,12 +1345,12 @@ func _exit_tree() -> void:
 	GameClock.resume(PAUSE_SOURCE)
 	GameClock.resume(DEBUG_SOURCE)
 	GameClock.resume(END_SOURCE)
-	GameClock.resume(LEVEL_SOURCE)
+	GameClock.resume(RunLevelUps.LEVEL_SOURCE)
 	GameClock.resume(HERO_SOURCE)
 	GameClock.resume(BOOK_SOURCE)
 	GameClock.resume(CHEST_SOURCE)
-	GameClock.resume(PLACE_SOURCE)
-	GameClock.resume(PUZZLE_SOURCE)
+	GameClock.resume(RunPlaces.PLACE_SOURCE)
+	GameClock.resume(RunPlaces.PUZZLE_SOURCE)
 	# Leaving while the Town Portal's choice is open (System Options over it).
 	GameClock.resume(PORTAL_SOURCE)
 	Calendar.stop()
@@ -1710,16 +1402,14 @@ func _close_spell_book() -> void:
 # Windows that come up by themselves hold riding keys back for a moment; those
 # the player opens (the Hero screen, spell book, options) don't.
 func _on_window_added(node: Node) -> void:
-	if node != null and node in [_level_screen, _chest_window, _place_window, _prison_show, _seer_window, _place_shop,
-			_puzzle_window, _end_screen]:
+	if node != null and (node in [_chest_window, _end_screen] or level_ups.is_window(node) or places.is_window(node)):
 		_input_guard.arm()
 
 
 # Whether a window holds the run now (the Town Portal's choice pauses it apart).
 func _is_window_open() -> bool:
-	return _level_screen != null or _options != null or _end_screen != null or _hero_screen != null \
-			or _spell_book != null or _chest_window != null or _place_window != null or _prison_show != null \
-			or _seer_window != null or _place_shop != null or _puzzle_window != null
+	return level_ups.is_open() or _options != null or _end_screen != null or _hero_screen != null \
+			or _spell_book != null or _chest_window != null or places.is_open()
 
 
 ## System Options, paused: resume, restart (the run is kept with the Recent

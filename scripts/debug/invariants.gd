@@ -45,7 +45,7 @@ static func _pauses(run: Run) -> PackedStringArray:
 	if run.get_tree().paused and sources.is_empty():
 		problems.append("the game is paused with no pause source")
 	var windows := {Run.PAUSE_SOURCE: run._options, Run.HERO_SOURCE: run._hero_screen,
-			Run.BOOK_SOURCE: run._spell_book, Run.LEVEL_SOURCE: run._level_screen, Run.END_SOURCE: run._end_screen}
+			Run.BOOK_SOURCE: run._spell_book, RunLevelUps.LEVEL_SOURCE: run.level_ups.window(), Run.END_SOURCE: run._end_screen}
 	for source: String in windows:
 		if source in sources and windows[source] == null:
 			problems.append("pause '%s' is held with its window closed" % source)

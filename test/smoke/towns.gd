@@ -257,9 +257,9 @@ func _test_mage_guild() -> void:
 	run.experience.drop(int(run.experience.threshold(2)), hero.position + Vector2(20, 0))
 	var clock := _node("GameClock")
 	var until: float = clock.now() + 3.0
-	while run._level_screen == null and clock.now() < until:
+	while run.level_ups._level_screen == null and clock.now() < until:
 		await process_frame
-	var level_up: Node = run._level_screen
+	var level_up: Node = run.level_ups._level_screen
 	_check(level_up != null and level_up.reroll_button.visible and level_up.reroll_button.text == "Reroll (2)"
 			and level_up.banish_button.visible and level_up.banish_button.text == "Banish (2)",
 			"the level-up shows Reroll and Banish with what is left")
@@ -278,7 +278,7 @@ func _test_mage_guild() -> void:
 	run.rerolls_left = 0
 	_check(not run.reroll_level_up(1), "no reroll without one left")
 	run.choose_level_up(run.level_up_offers()[0])
-	_check(run._level_screen == null, "a choice is still made as before")
+	_check(run.level_ups._level_screen == null, "a choice is still made as before")
 	hero.spellbook.get_spell(spell).mana = 0.0
 	hero.spellbook.shared_mana = 0.0
 	run._on_level_up(run.experience.level)

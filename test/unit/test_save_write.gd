@@ -103,3 +103,73 @@ func _write(file_path: String, text: String) -> void:
 	var file := FileAccess.open(file_path, FileAccess.WRITE)
 	file.store_string(text)
 	file.close()
+
+
+func test_the_copy_one_write_back_is_the_save_before() -> void:
+	SaveData.add_resource("gold", 11)
+	var before := FileAccess.get_file_as_string(SaveData.path)
+	SaveData.add_resource("gold", 22)
+	assert_eq(FileAccess.get_file_as_string(SaveData.path + SaveData.BACKUP), before)
+	var written: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(SaveData.path))
+	assert_eq(int(written["resources"]["gold"]), int(JSON.parse_string(before)["resources"]["gold"]) + 22)
+	assert_eq(FileAccess.get_file_as_string(SaveData.path), JSON.stringify(SaveData._save_data(), "\t"),
+			"the file is the whole save, as text")
+
+
+# A folder where the temp file goes stands in for a disk that can't be written.
+func test_a_write_that_cannot_be_made_keeps_the_save_and_its_copy_as_they_were() -> void:
+	SaveData.add_resource("gold", 11)
+	SaveData.add_resource("gold", 11)
+	var before := FileAccess.get_file_as_string(SaveData.path)
+	var copy_before := FileAccess.get_file_as_string(SaveData.path + SaveData.BACKUP)
+	var temp := "%s.%d%s" % [SaveData.path, OS.get_process_id(), SaveData.TEMP]
+	DirAccess.make_dir_recursive_absolute(temp)
+	SaveData.add_resource("gold", 500)
+	assert_push_error("was not written whole")
+	DirAccess.remove_absolute(temp)
+	assert_eq(FileAccess.get_file_as_string(SaveData.path), before, "the save on disk is the one before")
+	assert_eq(FileAccess.get_file_as_string(SaveData.path + SaveData.BACKUP), copy_before, "and so is its copy")
+	assert_eq(_temps(), [] as Array[String])
+	SaveData.save()
+	assert_eq(FileAccess.get_file_as_string(SaveData.path), JSON.stringify(SaveData._save_data(), "\t"),
+			"the next write that can be made holds the change")
+
+
+# A folder with something in it where the copy goes: it can't be replaced.
+func test_a_copy_that_cannot_be_kept_does_not_stop_the_write() -> void:
+	SaveData.save()
+	var copy := SaveData.path + SaveData.BACKUP
+	DirAccess.remove_absolute(copy)
+	DirAccess.make_dir_recursive_absolute(copy)
+	_write(copy.path_join("in_the_way"), "x")
+	SaveData.add_resource("gold", 33)
+	assert_push_error("cannot keep a copy")
+	assert_eq(FileAccess.get_file_as_string(SaveData.path), JSON.stringify(SaveData._save_data(), "\t"))
+	DirAccess.remove_absolute(copy.path_join("in_the_way"))
+	DirAccess.remove_absolute(copy)
+	assert_eq(_temps(), [] as Array[String])
+
+
+func test_a_settings_file_is_one_of_this_version_or_older_with_a_table_of_settings() -> void:
+	assert_true(SaveData._is_settings({"version": float(SaveData.SETTINGS_VERSION), "settings": {}}))
+	assert_true(SaveData._is_settings({"version": 1.0, "settings": {"max_fps": 60.0}}))
+	for broken: Variant in [null, [], "settings", {}, {"settings": {}}, {"version": 1.0},
+			{"version": "1", "settings": {}}, {"version": 1.0, "settings": []}, {"version": 0.0, "settings": {}},
+			{"version": SaveData.SETTINGS_VERSION + 1.0, "settings": {}}]:
+		assert_false(SaveData._is_settings(broken), JSON.stringify(broken))
+
+
+func test_a_setting_of_the_wrong_kind_is_passed_over_and_the_rest_read() -> void:
+	var fps: int = Settings.max_fps
+	var volume: float = Settings.music_volume
+	var shake: bool = Settings.camera_shake
+	var other := 37.0 if volume != 37.0 else 38.0
+	_write(SaveData.settings_path, JSON.stringify({"version": SaveData.SETTINGS_VERSION, "settings": {
+			"max_fps": "fast", "camera_shake": 1.0, "music_volume": other, "not_a_setting": true}}))
+	SaveData.load_save()
+	assert_eq(Settings.max_fps, fps, "a text is no frame rate")
+	assert_eq(Settings.camera_shake, shake, "a number is no yes or no")
+	assert_eq(Settings.music_volume, other, "the rest is read")
+	assert_false(FileAccess.file_exists(SaveData.settings_path + SaveData.RESET_BACKUP), "the file is not reset for it")
+	Settings.music_volume = volume
+	SaveData.save_settings()

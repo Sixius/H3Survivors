@@ -136,7 +136,7 @@ func _level(_save: Node, _rules: Script) -> void:
 	var run := await _run()
 	run.experience.gain(run.experience.threshold(2))
 	await _frames(8)
-	var screen: Control = run._level_screen
+	var screen: Control = run.level_ups._level_screen
 	var offers: Array = screen._offers.duplicate(true)
 	offers[0]["to"] = 4
 	offers[0]["from"] = 3

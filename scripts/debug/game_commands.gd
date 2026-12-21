@@ -131,11 +131,13 @@ static func _register_settings() -> void:
 
 
 # Town spell bans (Settings.town_spell_bans): "on" or "off" switches them; with a
-# Town's id, lists what that Town bans.
+# Town's id, lists what that Town bans; anything else gets the usage line.
 static func _spell_bans_command(what: String = "") -> String:
 	if what in ["on", "off"]:
 		Settings.town_spell_bans = what == "on"
 	elif not what.is_empty():
+		if not what in TownRules.town_ids():
+			return "usage: spell_bans <on|off|%s>" % "|".join(TownRules.town_ids())
 		var banned := ContentFilter.banned_spells(what)
 		return "%s bans: %s" % [what, ", ".join(banned) if not banned.is_empty() else "nothing"]
 	return "Town spell bans %s (spell_bans on|off, or a Town's id for its list)" % (
@@ -166,6 +168,8 @@ static func _register_progress() -> void:
 			SaveData.add_resource(resource, UNLOCK_ALL_AMOUNT)
 		for id: String in Settings.difficulty_ids():
 			SaveData.unlock_difficulty(id)
+		# The difficulties wait for the next save, and so do the resources during a run.
+		SaveData.save()
 		return "every Town unlocked, built (the Grail too), researched and holding every working artifact; +%d of each resource; every difficulty open" % (
 				UNLOCK_ALL_AMOUNT))
 	DebugConsole.register_command("unlock_difficulties", func() -> String:
@@ -182,9 +186,12 @@ static func _register_progress() -> void:
 
 
 # prestige [n]: reports how often the Ultimate Prestige was taken; with n, sets it.
+# What is no whole number gets the usage line.
 static func _prestige_command(count: String = "") -> String:
 	if count.is_valid_int():
 		SaveData.set_prestige(count.to_int())
+	elif not count.is_empty():
+		return "usage: prestige <n>"
 	return "Ultimate Prestige taken %d time(s); prestige <n> sets it. %s" % [SaveData.prestige(),
 			"Its button is in the main menu's Options." if Ultimate.is_unlocked("prestige")
 			else "Its button shows once every Town has its Grail building (grail_buildings 9)."]
@@ -192,6 +199,8 @@ static func _prestige_command(count: String = "") -> String:
 
 static func _register_towns() -> void:
 	DebugConsole.register_command("reset_town", func(town_id: String) -> String:
+		if not town_id in TownRules.town_ids():
+			return "usage: reset_town <%s>" % "|".join(TownRules.town_ids())
 		SaveData.reset_town(town_id)
 		return "%s is back to its starting buildings" % town_id)
 	DebugConsole.register_command("research", func(town_id: String, research_id: String) -> String:

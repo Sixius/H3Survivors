@@ -460,33 +460,33 @@ func _test_levels() -> void:
 	var primary: Dictionary = hero.stats.primary_skills()
 	var clock := _node("GameClock")
 	var until: float = clock.now() + 3.0
-	while run._level_screen == null and clock.now() < until:
+	while run.level_ups._level_screen == null and clock.now() < until:
 		await process_frame
 	_check(experience.level == 3 and experience.pickup_count() == 1, "near pickups are collected, far ones stay")
-	_check(run._level_screen != null and paused, "a level-up pauses and shows the choices")
+	_check(run.level_ups._level_screen != null and paused, "a level-up pauses and shows the choices")
 	var total := func(skills: Dictionary) -> int: return skills.values().reduce(
 			func(a: int, b: int) -> int: return a + b, 0)
 	_check(total.call(hero.stats.primary_skills()) == total.call(primary) + 1, "one primary skill rose")
-	var window: Node = run._level_screen
+	var window: Node = run.level_ups._level_screen
 	window._armed = true
 	window._cards[1].pressed.emit()
-	_check(window._cards[1].is_chosen() and run._level_screen == window
+	_check(window._cards[1].is_chosen() and run.level_ups._level_screen == window
 			and not window._cards[0].is_chosen(), "clicking a card waits for the check mark")
 	var focused := root.gui_get_focus_owner()
 	await _press_key(KEY_DOWN)
 	_check(root.gui_get_focus_owner() == focused, "down stays on the choices")
-	var guarded: Node = run._level_screen
+	var guarded: Node = run.level_ups._level_screen
 	guarded._armed = true
 	await _press_key(KEY_E)
 	_check(is_instance_valid(guarded) and run._input_guard.is_up(),
 			"a key right after a window pops up by itself does nothing")
 	for key: Key in [KEY_E, KEY_SPACE]:
-		var open: Node = run._level_screen
+		var open: Node = run.level_ups._level_screen
 		open._armed = true
 		run._input_guard._left = 0.0
 		await _press_key(key)
 		_check(not is_instance_valid(open), "%s takes the choice" % OS.get_keycode_string(key))
-	_check(run._level_screen == null and not paused, "queued levels are chosen one at a time, then play resumes")
+	_check(run.level_ups._level_screen == null and not paused, "queued levels are chosen one at a time, then play resumes")
 	run.queue_free()
 	await _frames(2)
 
