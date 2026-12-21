@@ -76,7 +76,7 @@
       "boss_seconds": { "easy": [20, 0], "normal": [30, 60], "hard": [45, 45], "expert": [25, 45], "impossible": [18, 60] },
       "mini_boss_seconds": { "normal": 20, "hard": 20, "expert": 20, "impossible": 6 }
     },
-    "slow_life": { "above_hero": 0.02, "below_hero": 0.1, "by_difficulty": { "expert": 0.5, "impossible": 1.0 } },
+    "slow_life": { "above_hero": 0.02, "below_hero": 0.2, "by_difficulty": { "expert": 0.5, "impossible": 1.0 } },
     "stacks": {
       "sizes": [[1, "few"], [5, "several"], [10, "pack"], [20, "lots"], [50, "horde"], [100, "throng"], [250, "swarm"], [500, "zounds"], [1000, "legion"]],
       "blue": { "count": [5, 5], "damage": [1.25, 1.25], "scale": [1.15, 1.15] },

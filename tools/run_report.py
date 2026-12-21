@@ -20,13 +20,15 @@ any), the scrolls read (with
 the Hero's Eagle Eye level when taken) and the creatures raised. In the creatures'
 tally, * marks the pair from a run whose Hero is that creature's specialist (the
 creature named in data/heroes.json or its upgrade, as data/towns.json pairs them).
-Two more tallies follow: "Spells that deal damage", a line per spell per run
+Three more tallies follow: "Spells that deal damage", a line per spell per run
 (the spell's level at the end, casts, Spell Points spent, damage per cast and per
 Spell Point, the same with overkill added, and its share of the run's damage; *
 when the Hero is that spell's specialist), and "Month bosses", by difficulty
 (Impossible+N runs pooled) and Month: the seconds the slain bosses lived, their
 median and how many lived on, beside data/balance.json's
-enemies.life.boss_seconds.
+enemies.life.boss_seconds; and "Mini bosses" (log format 12 on), by difficulty,
+Month and speed (below the Hero's base speed or not): how many came, the
+seconds the slain ones lived (median and longest) and how many lived on.
 
 --brief prints a few lines per run in place of its block (how it ended, the
 build, what hurt the Hero and what dealt the damage, siege and banks, the worst
@@ -667,6 +669,53 @@ def month_bosses(runs):
             "-" if wanted is None else "%s s" % wanted))
 
 
+def hero_base_speed():
+    """The Hero's base speed in data/balance.json (stats.base.move_speed), or None."""
+    try:
+        with open(REPO / "data" / "balance.json", encoding="utf-8") as file:
+            return float(json.load(file)["stats"]["base"]["move_speed"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def mini_bosses(runs):
+    """Prints, by difficulty (Impossible+N pooled apart from plain), Month and speed
+    (slower than the Hero's base speed or not), how many mini bosses came, the
+    seconds the slain ones lived (median and longest) and how many lived on, beside
+    data/balance.json's enemies.life.mini_boss_seconds. Log format 12 on."""
+    hero = hero_base_speed()
+    groups = collections.defaultdict(lambda: ([], [0]))
+    for run in runs:
+        log = run.get("log") or {}
+        group = difficulty_id(run) + ("+" if plus_of(run) else "")
+        for boss in log.get("mini_bosses") or []:
+            month = (int(boss.get("day", 1)) + DAYS_PER_MONTH - 1) // DAYS_PER_MONTH
+            slow = hero is not None and float(boss.get("speed", 0)) < hero
+            lived, alive = groups[(group, month, "slow" if slow else "fast")]
+            if boss.get("slain"):
+                lived.append(boss.get("lived", 0))
+            else:
+                alive[0] += 1
+    print("\n=== Mini bosses (log format 12 on): slow = below the Hero's base speed (%s);"
+          " came, seconds the slain ones lived (median, longest), not slain; data's mini_boss_seconds"
+          % ("-" if hero is None else "%.0f" % hero))
+    try:
+        with open(REPO / "data" / "balance.json", encoding="utf-8") as file:
+            wanted = json.load(file)["enemies"]["life"].get("mini_boss_seconds", {})
+    except (OSError, ValueError, KeyError, AttributeError):
+        wanted = {}
+    order = {name: at for at, name in enumerate(DIFFICULTIES)}
+    for (group, month, speed), (lived, alive) in sorted(groups.items(), key=lambda kv: (
+            order.get(kv[0][0].rstrip("+"), 99), kv[0][0], kv[0][1], kv[0][2] != "slow")):
+        data = wanted.get(group.rstrip("+")) if isinstance(wanted, dict) else None
+        if isinstance(data, list):
+            data = data[min(month, len(data)) - 1] if data else None
+        print("  %-12s Month %d %-4s: came %3d; median %s, longest %s, not slain %d; data %s" % (
+            group, month, speed, len(lived) + alive[0],
+            "%.0f s" % statistics.median(lived) if lived else "-",
+            "%.0f s" % max(lived) if lived else "-", alive[0], "-" if data is None else "%s s" % data))
+
+
 def threats(runs, min_came=MIN_CAME, ranked_shown=None):
     """Enemy creatures by kind over every run whose log counts them (format 7 on):
     how many came and died, what they did to the Hero by contact, shot and
@@ -740,6 +789,7 @@ def main():
     threats(runs, min_came, BRIEF_KINDS if brief else None)
     spell_damage(runs)
     month_bosses(runs)
+    mini_bosses(runs)
 
 
 if __name__ == "__main__":

@@ -25,7 +25,8 @@ extends Node
 ## crowd in its Defend's reach asked for (0.6 rebalance, step 7).
 ## 11: days keeps every Day only in the first Week and the last Month before the
 ## end; between them each Week's last Day and the Day of the lowest Hit Points.
-const FORMAT := 11
+## 12: mini_bosses, each Week's mini bosses as bosses are (with their speed).
+const FORMAT := 12
 ## Days at the start and before the end of a run that keep a sample each.
 const DAYS_ALL_FIRST := Calendar.DAYS_PER_WEEK
 const DAYS_ALL_LAST := Calendar.DAYS_PER_WEEK * Calendar.WEEKS_PER_MONTH
@@ -90,6 +91,8 @@ var _casts: Dictionary = {}
 var _cast_seen: Dictionary = {}
 ## Each boss: what, when, how long it lived and what the Hero lost meanwhile.
 var _bosses: Array[Dictionary] = []
+## Each mini boss the same way, with its speed in pixels a second.
+var _mini_bosses: Array[Dictionary] = []
 ## The level-up's offers drawn again or banished before the pick.
 var _passed: Array = []
 var _redraws := 0
@@ -372,7 +375,7 @@ func chest_chosen(kind: String) -> void:
 func finish(extra: Dictionary = {}) -> Dictionary:
 	_sample(Calendar.day)
 	_close_week(_open_week)
-	for boss in _bosses:
+	for boss in _bosses + _mini_bosses:
 		if boss.has("hurt_before"):
 			_close_boss(boss)
 	_see_siege()
@@ -419,7 +422,7 @@ func finish(extra: Dictionary = {}) -> Dictionary:
 			"start": _start, "end": _build(), "ultimate": _ultimate(), "picks": _picks, "levels": _levels,
 			"kills": _kills, "hurt": _rounded(_hurt), "healed": snappedf(_healed_total, 0.1),
 			"healed_by": healed_by, "experience_by": _rounded(_experience_by), "casts": _rounded(_casts),
-			"bosses": _bosses, "redraws": _redraws, "banished": Array(_run.banished),
+			"bosses": _bosses, "mini_bosses": _mini_bosses, "redraws": _redraws, "banished": Array(_run.banished),
 			"artifacts_found": _artifacts, "visits": _visits,
 			"last_hits": _last_hits, "weeks": weeks,
 			"enemy_abilities": {"hatred": _rounded(EnemyAbilities.hatred), "landed": EnemyAbilities.landed.duplicate(),
@@ -596,16 +599,21 @@ func _on_week_started(week: int) -> void:
 	_open_week = week
 
 
-# Counts each creature that came by kind, and starts a record for each boss.
+# Counts each creature that came by kind, and starts a record for each boss and
+# mini boss.
 func _on_creature_spawned(creature: Creature) -> void:
 	# Counted once the spawn is done: a bank's guard becomes a stack, and a
 	# defender gets its behavior, just after.
 	_count_spawn.call_deferred(creature, creature.serial)
-	if creature.elite != "boss":
+	if creature.elite != "boss" and creature.elite != "mini_boss":
 		return
 	var boss := {"id": creature.creature_id, "day": Calendar.day, "seconds": snappedf(GameClock.now(), 0.1),
 			"hit_points": snappedf(creature.max_hp, 0.1), "slain": false, "hurt_before": _hurt_total}
-	_bosses.append(boss)
+	if creature.elite == "boss":
+		_bosses.append(boss)
+	else:
+		boss["speed"] = snappedf(creature.speed, 0.1)
+		_mini_bosses.append(boss)
 	_boss_of[creature] = [boss, creature.serial]
 	_watch(creature)
 
