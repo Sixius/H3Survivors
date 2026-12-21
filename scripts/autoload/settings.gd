@@ -545,6 +545,22 @@ func plus_tier() -> int:
 	return mini(impossible_plus, impossible_plus_open()) if difficulty == "impossible" else 0
 
 
+
+## Whether the Impossible+ rule starting at the tier plus.<key> (such as
+## faster_from) holds now; false below Impossible+ and where there is none.
+func plus_rule(key: String) -> bool:
+	var plus: Variant = _impossible_plus_block()
+	var tier := plus_tier()
+	return tier > 0 and plus is Dictionary and plus.has(key) and tier >= int(plus[key])
+
+
+## A number of balance.json's Impossible+ block (plus.<key>); fallback where
+## there is none.
+func plus_value(key: String, fallback := 0.0) -> float:
+	var plus: Variant = _impossible_plus_block()
+	return float(plus.get(key, fallback)) if plus is Dictionary else fallback
+
+
 ## A compounding Impossible+ factor (plus.heads_mult, bordered_hp_mult,
 ## score_mult) to the power of the tier that counts now: 1 below Impossible+.
 func plus_mult(key: String) -> float:

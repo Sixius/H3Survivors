@@ -83,7 +83,8 @@ func scaled(amount: float) -> float:
 
 
 ## Sends Events.level_up once for every level gained, and each heals the Hero
-## level_up_heal Hit Points. source: where it came from,
+## level_up_heal Hit Points, none on Impossible+ from
+## plus.no_level_gains_from. source: where it came from,
 ## for gained.
 func gain(amount: float, source := "creatures") -> void:
 	assert(is_finite(amount) and amount >= 0.0, "ExperienceManager: %s experience from %s" % [amount, source])
@@ -93,7 +94,8 @@ func gain(amount: float, source := "creatures") -> void:
 	while experience >= threshold(level + 1):
 		level += 1
 		AudioDB.play_sfx("sfx/level_up")
-		if _hero != null and float(_rules.get("level_up_heal", 0.0)) > 0.0:
+		if _hero != null and float(_rules.get("level_up_heal", 0.0)) > 0.0 \
+				and not Settings.plus_rule("no_level_gains_from"):
 			_hero.heal(float(_rules["level_up_heal"]), "level_up")
 		Events.level_up.emit(level)
 

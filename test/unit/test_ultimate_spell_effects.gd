@@ -389,10 +389,10 @@ func test_ultimate_stone_skin_shrugs_off_small_blows() -> void:
 	var spell := _learn("stone_skin")
 	assert_true(spell.fire())
 	assert_almost_eq(hero.stats.get_stat("damage_reduction"), 0.18, 0.0001, "Expert's share")
-	assert_eq(hero.take_damage(3.0), 0.0)
+	assert_eq(hero.take_damage(1.0), 0.0)
 	assert_eq(hero.hp, hero.max_hp())
 	GameClock._elapsed += 2.0
-	assert_gt(hero.take_damage(30.0), 0.0, "a great one still lands")
+	assert_gt(hero.take_damage(3.0), 0.0, "a blow of 3 lands")
 	hero.spellbook.remove("stone_skin")
 	assert_eq(hero.stats.get_stat("blow_floor"), 0.0, "gone with the spell")
 	Settings.protection_on_creatures = was

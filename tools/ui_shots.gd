@@ -288,6 +288,15 @@ func _set_new_game() -> void:
 	var screen: Node = load("res://ui/hero_select.tscn").instantiate()
 	root.add_child(screen)
 	await _shot("screen")
+	# Impossible+ with its tier beside the highest open.
+	var settings := root.get_node("Settings")
+	var difficulty: String = settings.difficulty
+	_do("impossible_plus 20")
+	screen.call("_show_difficulty")
+	await _shot("impossible_plus")
+	settings.impossible_plus = 0
+	settings.difficulty = difficulty
+	screen.call("_show_difficulty")
 	var count := 0
 	for control: Node in screen.find_children("*", "HommButton", true, false):
 		var hint: String = control.get("hint")

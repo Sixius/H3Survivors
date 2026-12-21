@@ -55,12 +55,12 @@ static func _build(raw: Dictionary, elite: String, life: Dictionary) -> Dictiona
 	var stats := {
 		"id": raw["id"],
 		"level": level,
-		"hit_points": raw["hp"] * rules["hp_scale"],
-		"speed": curve(rules["speed_curve"], raw["speed"]),
+		"hit_points": base_hp(raw) * rules["hp_scale"],
+		"speed": curve(rules["speed_curve"], raw["speed"] + plus_speed(raw)),
 		"damage": (raw["dmg_min"] + raw["dmg_max"]) / 2.0 * rules["damage_scale"],
 		"min_damage": raw["dmg_min"] * rules["damage_scale"],
-		"defense": raw["def"],
-		"attack": raw.get("att", 0),
+		"defense": raw["def"] + plus_points(false, level),
+		"attack": raw.get("att", 0) + plus_points(true, level),
 		"xp": maxi(roundi(raw["ai_value"] * rules["xp_scale"] * xp_level_mult(rules, level)), 1),
 		"radius": rules["radius_base"] + rules["radius_per_level"] * level,
 		"scale": rules["level_scale"][level - 1],
@@ -82,15 +82,69 @@ static func _build(raw: Dictionary, elite: String, life: Dictionary) -> Dictiona
 	return stats
 
 
+## A creature's HoMM3 Hit Points, with Impossible+'s plus.more_hp from
+## plus.more_hp_from.
+static func base_hp(raw: Dictionary) -> float:
+	return float(raw["hp"]) + (Settings.plus_value("more_hp") if Settings.plus_rule("more_hp_from") else 0.0)
+
+
+## The HoMM3 Speed Impossible+ adds to a creature: plus.faster_speed from
+## plus.faster_from if it is among the slowest plus.faster_share of
+## creatures_h3.json; 0 otherwise.
+static func plus_speed(raw: Dictionary) -> float:
+	if not Settings.plus_rule("faster_from"):
+		return 0.0
+	return Settings.plus_value("faster_speed") if float(raw["speed"]) <= slow_speed_top() else 0.0
+
+
+## The highest HoMM3 Speed among the slowest plus.faster_share of all
+## creatures: a Speed counts while every creature at it or slower fits within
+## the share. Below every Speed when none fits.
+static func slow_speed_top() -> float:
+	var share := Settings.plus_value("faster_share")
+	if _slow_top_share == share:
+		return _slow_top
+	var speeds: Array[float] = []
+	var rows: Variant = JsonFile.cached_field("res://data/creatures_h3.json", "creatures")
+	for row: Dictionary in (rows if rows is Array else []):
+		speeds.append(float(row["speed"]))
+	speeds.sort()
+	var top := -1.0
+	for i: int in speeds.size():
+		var last_at := i == speeds.size() - 1 or speeds[i + 1] > speeds[i]
+		if last_at and i + 1 <= share * speeds.size():
+			top = speeds[i]
+	_slow_top_share = share
+	_slow_top = top
+	return top
+
+
+static var _slow_top_share := -1.0
+static var _slow_top := -1.0
+
+
+## The Attack (attack true) or Defense Impossible+ adds to a creature of a
+## level: a point every plus.attack_defense_every tiers, Attack and Defense in
+## turn, Attack first; each level above the first starts
+## plus.attack_defense_level_delay points later.
+static func plus_points(attack: bool, level: int) -> int:
+	var every := int(Settings.plus_value("attack_defense_every"))
+	if every <= 0:
+		return 0
+	var steps := maxi(floori(float(Settings.plus_tier()) / every)
+			- int(Settings.plus_value("attack_defense_level_delay")) * maxi(level - 1, 0), 0)
+	return ceili(steps / 2.0) if attack else floori(steps / 2.0)
+
+
 ## The Hit Points of an elite ("boss" or "mini_boss") by its bonus alone, the
-## rule "elite": the creature's own (base: HoMM3's times enemies.hp_scale) times
+## rule "elite": the creature's own (base: base_hp() times enemies.hp_scale) times
 ## the bonus's hp (elite) times Impossible+'s bordered_hp_mult (plus).
 ## {rule, base, elite, plus, hit_points}; {} after an error.
 static func elite_life(raw: Dictionary, elite: String) -> Dictionary:
 	var rules: Variant = JsonFile.cached_field(BALANCE_PATH, "enemies")
 	if not rules is Dictionary:
 		return {}
-	var base: float = raw["hp"] * rules["hp_scale"]
+	var base: float = base_hp(raw) * rules["hp_scale"]
 	var bonus := float(rules[elite]["hp"])
 	var plus := Settings.plus_mult("bordered_hp_mult")
 	return {"rule": "elite", "base": base, "elite": bonus, "plus": plus, "hit_points": base * bonus * plus}

@@ -38,7 +38,7 @@ Each spell's Ultimate level, as built (numbers are made up; damage is never rais
 | Bless | Next tier: +20% damage |
 | Fortune | A lucky blow or shot also hits the enemies touching its target |
 | Mirth | Each enemy the Hero's creatures defeat adds 1 second, up to 30 seconds left |
-| Stone Skin | Blows of 3 damage or less do nothing |
+| Stone Skin | Blows of 1 damage or less do nothing (was 3) |
 | Haste | For good; stacks that come later get it too |
 | Bloodlust | The Hero's own Attack on top, and 50% faster blows |
 | Precision | The Hero's own Attack on top, and the shots fly on through every enemy in their way |

@@ -119,6 +119,9 @@ const PLUS_NOTICE := "impossible_plus"
 const DIFFICULTY_TEXT := Rect2(63, 340, 316, 170)
 ## The inside of that box's bottom border on the picture.
 const DIFFICULTY_BOTTOM := 518.0
+## The highest that text may start when it is too long for its box (a long
+## Impossible+ list): just below the Secondary Hero's cosmetic line.
+const DIFFICULTY_TOP_MOST := 272.0
 ## Over Begin and Back, and as wide: the game's two buttons here are 200 and 128.
 const ADVANCED := Rect2(411, 504, 166, 20)
 const MORE := Rect2(581, 504, 166, 20)
@@ -1004,6 +1007,35 @@ static func difficulty_lines(id: String) -> Array[String]:
 	lines.append("Gold: %d%%" % roundi(100.0 * float(block["gold_mult"])))
 	var mana := float(block["mana_regen"])
 	lines.append(UIText.t("Spell Points: unchanged") if is_zero_approx(mana) else UIText.t("Spell Points: %+.1f / second") % mana)
+	if id == "impossible" and tier > 0:
+		lines.append_array(plus_lines())
+	return lines
+
+
+## The Impossible+ rules the chosen tier brings beyond the numbers above, as
+## short lines. The one on Ultimate skill levels shows only once Ultimate skills
+## are open.
+static func plus_lines() -> Array[String]:
+	var lines: Array[String] = []
+	var points: Array[String] = []
+	for level: int in range(1, 8):
+		var attack := EnemyFactory.plus_points(true, level)
+		var defense := EnemyFactory.plus_points(false, level)
+		if attack + defense > 0:
+			points.append("%d: +%d/+%d" % [level, attack, defense])
+	if not points.is_empty():
+		lines.append(UIText.t("Attack/Defense by creature level:"))
+		for first: int in range(0, points.size(), 4):
+			lines.append(", ".join(points.slice(first, first + 4)))
+	if Settings.plus_rule("faster_from"):
+		lines.append(UIText.t("Slowest creatures: +%d Speed") % roundi(Settings.plus_value("faster_speed")))
+	if Settings.plus_rule("more_hp_from"):
+		lines.append(UIText.t("Creatures: +%d base Hit Points") % roundi(Settings.plus_value("more_hp")))
+	if Settings.plus_rule("ultimate_skills_from") and Ultimate.is_unlocked("skills"):
+		lines.append(UIText.t("Ultimate skill levels from Hero level %d") % roundi(Settings.plus_value("ultimate_skills_level")))
+	if Settings.plus_rule("no_level_gains_from"):
+		lines.append(UIText.t("Level-up: no Hit Points or Spell Points"))
+		lines.append(UIText.t("No safety moment after a hit"))
 	return lines
 
 
@@ -1013,7 +1045,9 @@ func _show_difficulty() -> void:
 		difficulty_spots[id].set_chosen(id == Settings.difficulty)
 	if plus_label != null:
 		var tier := Settings.plus_tier()
-		plus_label.text = "+%d" % tier if tier > 0 else ""
+		# The highest tier open beside the one chosen: "+3 / 8".
+		plus_label.text = ("+%d / %d" % [tier, Settings.impossible_plus_open()]) \
+				if Settings.difficulty == "impossible" and Settings.impossible_plus_unlocked() else ""
 		var open := Settings.difficulty == "impossible" and Settings.impossible_plus_unlocked()
 		plus_up.set_enabled(open and Settings.impossible_plus < Settings.impossible_plus_open())
 		plus_down.set_enabled(open and Settings.impossible_plus > 0)
@@ -1022,8 +1056,20 @@ func _show_difficulty() -> void:
 		plus_down.visible = plus_up.visible
 	var title := Settings.difficulty_name()
 	(_window.get_node("difficulty") as Label).text = title
-	(_window.get_node("difficulty_details") as Label).text = "Difficulty: %s\n\n%s" % [title,
-			"\n".join(difficulty_lines(Settings.difficulty))]
+	var details := _window.get_node("difficulty_details") as Label
+	details.text = "Difficulty: %s\n\n%s" % [title, "\n".join(difficulty_lines(Settings.difficulty))]
+	_fit_difficulty_text(details)
+
+
+# Starts the difficulty's text at its usual top (feel.json
+# new_game.difficulty_text_y), or higher as far as a long text needs, up to
+# DIFFICULTY_TOP_MOST, so it ends inside its box.
+func _fit_difficulty_text(details: Label) -> void:
+	var usual := float(_layout.get("difficulty_text_y", DIFFICULTY_TEXT.position.y))
+	details.size.y = 0.0
+	var top := clampf(DIFFICULTY_BOTTOM - details.get_minimum_size().y, DIFFICULTY_TOP_MOST, usual)
+	details.position.y = top
+	details.size.y = DIFFICULTY_BOTTOM - top
 
 
 # Tavern, Blacksmith, Mage Guild, Artifacts, Favored Skill, Begin and Back.

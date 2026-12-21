@@ -184,6 +184,10 @@ func setup(data: Dictionary, secondary: Dictionary = {}) -> void:
 	var hit: Variant = JsonFile.load_field("res://data/feel.json", "hero_hit")
 	_grace = hit["invulnerable_seconds"] if hit is Dictionary else 0.0
 	_shot_grace = float((hit as Dictionary).get("shot_invulnerable_seconds", 0.0)) if hit is Dictionary else 0.0
+	# Impossible+ from plus.no_level_gains_from: no moment of safety at all.
+	if Settings.plus_rule("no_level_gains_from"):
+		_grace = 0.0
+		_shot_grace = 0.0
 	sprite.setup("hero/" + hero_id)
 	if hp_bar == null:
 		hp_bar = WorldBar.new("hero")

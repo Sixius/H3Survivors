@@ -101,6 +101,11 @@ func set_hero_level(level: int) -> void:
 	_refresh_specialty()
 
 
+## The Hero's level.
+func hero_level() -> int:
+	return _hero_level
+
+
 ## The Hero level as specialties count it now.
 func counted_level() -> float:
 	return _counted_level

@@ -532,7 +532,7 @@ func _on_creature_died(_creature_id: String, _position: Vector2, _xp: int) -> vo
 func _on_level_up(level: int) -> void:
 	hero.skills.set_hero_level(level)
 	var mana := MageGuild.total(hero.town, "mana_on_level_up")
-	if mana > 0.0:
+	if mana > 0.0 and not Settings.plus_rule("no_level_gains_from"):
 		hero.spellbook.add_mana(mana)
 	level_ups.queue(level)
 

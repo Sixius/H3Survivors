@@ -204,11 +204,12 @@ func _test_hero_select() -> void:
 	screen.plus_up.pressed.emit()
 	screen.plus_up.pressed.emit()
 	screen.plus_down.pressed.emit()
-	_check(settings.impossible_plus == 1 and screen.plus_label.text == "+1"
+	_check(settings.impossible_plus == 1 and screen.plus_label.text == "+1 / %d" % settings.impossible_plus_open()
 			and (screen.find_child("difficulty", true, false) as Label).text == "Impossible+1"
 			and settings.difficulty == "impossible", "+ raises Impossible+ and - lowers it")
 	screen.step_impossible_plus(-5)
-	_check(settings.impossible_plus == 0 and screen.plus_label.text == "", "Impossible+ stops at Impossible")
+	_check(settings.impossible_plus == 0 and screen.plus_label.text == "+0 / %d" % settings.impossible_plus_open(),
+			"Impossible+ stops at Impossible")
 	settings.impossible_plus = previous_plus
 	settings.difficulty = previous_difficulty
 	save._difficulties_won.erase("impossible")

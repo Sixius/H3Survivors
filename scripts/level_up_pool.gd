@@ -239,11 +239,19 @@ static func candidates(hero: Hero, rules: Dictionary) -> Array:
 		var more := favored_weight if id == favored else 1.0
 		var level := hero.skills.level(id)
 		if level > 0:
-			if level < SkillManager.top_level(skill):
+			if level < SkillManager.top_level(skill) and not ultimate_held_back(hero, level):
 				result.append(_offer("skill", skill, level, maxf(weight, 1.0) * rules["owned_weight"] * more))
 		elif weight > 0 and hero.skills.ids().size() < cap:
 			result.append(_offer("skill", skill, 0, weight * more))
 	return result
+
+
+## Whether a Secondary skill at level stays below its Ultimate level for now:
+## on Impossible+ from plus.ultimate_skills_from, before Hero level
+## plus.ultimate_skills_level.
+static func ultimate_held_back(hero: Hero, level: int) -> bool:
+	return level >= Ultimate.BASE_LEVELS and Settings.plus_rule("ultimate_skills_from") \
+			and hero.skills.hero_level() < int(Settings.plus_value("ultimate_skills_level"))
 
 
 ## Gives the Hero what was chosen. The spell and skill managers do the work.
