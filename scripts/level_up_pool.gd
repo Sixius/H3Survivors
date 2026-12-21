@@ -99,6 +99,13 @@ static func redraw(hero: Hero, level: int, shown: Array, which: Array, attempt: 
 
 ## How many secondary skills the Hero can have: progression.json's skill_cap and
 ## the slots researched in the Hero's Town's Mage Guild.
+## Whether the offers hold two or more skills and every one is new, to learn at
+## Basic: then Careful Reroll draws them all again.
+static func all_basic(offers: Array) -> bool:
+	var skills := offers.filter(func(offer: Dictionary) -> bool: return offer["kind"] == "skill")
+	return skills.size() >= 2 and skills.all(func(offer: Dictionary) -> bool: return int(offer["from"]) == 0)
+
+
 static func skill_cap(hero: Hero) -> int:
 	return int(JsonFile.load_dict(PATH).get("skill_cap", 0)) + int(MageGuild.total(hero.town, "skill_slots"))
 

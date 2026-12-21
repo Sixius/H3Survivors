@@ -568,10 +568,12 @@ func _cast_from_shared_meter(income: float) -> void:
 			return
 
 
-# Past the shortest gap, and unless casting when full, done with the last cast.
-# A buff on the Hero's side always waits for its last cast to wear off.
+# Past the shortest gap (none for an Ultimate magic school's spells), and
+# unless casting when full, done with the last cast. A buff on the Hero's side
+# always waits for its last cast to wear off.
 func _may_cast(spell: SpellBase) -> bool:
-	return GameClock.now() - spell.last_cast >= _min_gap \
+	var gap := _min_gap * (_hero.stats.get_stat("cast_gap_mult", spell.filter()) if _hero != null and _hero.stats != null else 1.0)
+	return GameClock.now() - spell.last_cast >= gap \
 			and (Settings.cast_when_full or not spell.is_busy()) and not spell.holds_back()
 
 

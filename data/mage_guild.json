@@ -32,7 +32,7 @@
     {"id": "reroll_2", "icon": "spell/view_earth", "name": "Second Reroll", "tier": 2, "requires": "reroll_1", "rerolls": 1,
       "text": "A second reroll in each run: 2 in all."},
     {"id": "single_reroll", "icon": "skill/air_magic", "name": "Careful Reroll", "tier": 2, "requires": "reroll_1", "single_reroll": 1,
-      "text": "A reroll draws only the chosen skill again and keeps the other."},
+      "text": "A reroll draws only the chosen skill again and keeps the other, if possible."},
     {"id": "mana_on_level_up", "icon": "skill/air_magic_advanced", "name": "Magic Insight", "tier": 2, "mana_on_level_up": 10,
       "text": "Each level-up grants 10 Spell Points instantly."},
     {"id": "skill_slot_2", "icon": "spell/fly", "name": "Eighth Skill", "tier": 3, "requires": "skill_slot_1", "skill_slots": 1,

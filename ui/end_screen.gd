@@ -9,6 +9,7 @@ signal towns_requested
 signal closed
 
 const STATISTICS := preload("res://ui/statistics.gd")
+const TOWNS_SCRIPT := preload("res://ui/towns.gd")
 const CREATURES_PATH := "res://data/creatures_h3.json"
 ## Boxes in each row of the Hero page.
 const HERO_COLUMNS := 8
@@ -65,6 +66,8 @@ var _new_game := HommButton.new(UIText.t("New Game"))
 var _main_menu := HommButton.new(UIText.t("Main Menu"))
 var statistics_button := HommButton.new("Statistics")
 var _towns := HommButton.new("Towns")
+## The Towns button's glow, till Towns is first opened (feel.json towns_glow).
+var towns_glow: Tween
 var back_button := HommButton.new("Back")
 
 
@@ -273,8 +276,42 @@ func _button_row() -> HBoxContainer:
 	_towns.hint = UIText.t("Build and upgrade your Towns")
 	_towns.pressed.connect(func() -> void: towns_requested.emit())
 	buttons.add_child(_towns)
+	if not SaveData.notice_seen(TOWNS_SCRIPT.OPENED_NOTICE):
+		_glow(_towns)
 	buttons.add_child(_main_menu)
 	return buttons
+
+
+# Until Towns is first opened its button glows, so the player finds where the
+# run's Gold goes: a halo round it and its own look added over it, coming and going.
+func _glow(button: HommButton) -> void:
+	var feel: Dictionary = JsonFile.load_dict("res://data/feel.json").get("towns_glow", {})
+	var half := float(feel.get("pulse_seconds", 1.4)) / 2.0
+	var ring := StyleBoxFlat.new()
+	ring.draw_center = false
+	ring.shadow_color = Color.html(String(feel.get("color", "#ffd860")))
+	ring.shadow_size = int(feel.get("halo", 10))
+	var halo := Panel.new()
+	halo.add_theme_stylebox_override("panel", ring)
+	halo.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	halo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	halo.show_behind_parent = true
+	halo.modulate.a = 0.0
+	button.add_child(halo)
+	var light := Panel.new()
+	light.add_theme_stylebox_override("panel", button.get_theme_stylebox("normal"))
+	light.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	light.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var adding := CanvasItemMaterial.new()
+	adding.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	light.material = adding
+	light.modulate.a = 0.0
+	button.add_child(light)
+	towns_glow = light.create_tween().set_loops()
+	towns_glow.tween_property(light, "modulate:a", float(feel.get("strength", 0.6)), half).set_trans(Tween.TRANS_SINE)
+	towns_glow.parallel().tween_property(halo, "modulate:a", 1.0, half).set_trans(Tween.TRANS_SINE)
+	towns_glow.tween_property(light, "modulate:a", 0.0, half).set_trans(Tween.TRANS_SINE)
+	towns_glow.parallel().tween_property(halo, "modulate:a", 0.0, half).set_trans(Tween.TRANS_SINE)
 
 
 # Left and right step along the row; up and down stay put.

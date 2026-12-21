@@ -57,6 +57,8 @@ static var HIT_POINTS: Vector2:
 ## With eight skills: in the empty stretch under the backpack.
 static var HIT_POINTS_SPARE: Vector2:
 	get: return WindowLayout.point(LAYOUT, "hit_points_spare")
+## Pixels the words of the spare place's Hit Points stand lower than in an art box.
+const HIT_POINTS_SPARE_DROP := 4.0
 ## The art's boxes on the figure, by the slots in artifacts.json.
 const WORN := {
 	"head": [Vector2(444, 22)], "neck": [Vector2(444, 72)], "torso": [Vector2(444, 122)],
@@ -88,6 +90,10 @@ static var BACKPACK_COUNT: Rect2:
 static var BACKPACK_TITLE: Rect2:
 	get: return WindowLayout.rect(LAYOUT, "backpack_title")
 const BACKPACK_TEXT := "Found this run"
+## In the row under the backpack, beside the Hit Points' spare place: what
+## enemy creatures have left on the Hero (HeroEffects), a line each.
+static var EFFECTS: Rect2:
+	get: return WindowLayout.rect(LAYOUT, "effects")
 static var BOOK: Rect2:
 	get: return WindowLayout.rect(LAYOUT, "book")
 static var FLAG: Vector2:
@@ -179,6 +185,7 @@ func _build_window() -> void:
 	_backpack.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_window.add_child(_backpack)
 	_build_backpack()
+	_build_effects()
 	_build_hero_list()
 	_build_army()
 	_window.status_bar(STATUS)
@@ -350,9 +357,12 @@ func _build_values() -> void:
 	var health := "%d / %d" % [ceili(_hero.hp), roundi(_hero.max_hp())]
 	var skills := _hero.skills.ids().size()
 	var at := HIT_POINTS if skills < SKILL_SLOTS - 1 else Vector2(SKILL_COLUMNS[1], HIT_POINTS.y)
+	# Under the backpack no art box frames the words: they stand level with the picture's middle.
+	var drop := 0.0
 	if skills >= SKILL_SLOTS:
 		at = HIT_POINTS_SPARE
-	_box(at, "skill/first_aid", UIText.t("Hit Points"), health, InfoCards.hit_points.bind(_hero))
+		drop = HIT_POINTS_SPARE_DROP
+	_box(at, "skill/first_aid", UIText.t("Hit Points"), health, InfoCards.hit_points.bind(_hero), drop)
 	var total := str(int(_experience.experience))
 	_box(EXPERIENCE, "ui/primary/experience", "Experience", total, InfoCards.experience.bind(_experience))
 	var rate := "%.1f / second" % _hero.spellbook.mana_per_second()
@@ -473,6 +483,52 @@ func _build_backpack() -> void:
 		_backpack.add_child(arrow)
 
 
+## What enemy creatures have left on the Hero, a line each for the box beside
+## the Hit Points: "Poisoned x2 5 s". More than its lines hold: without the
+## seconds, two to a line. [] with nothing on the Hero.
+func effects_lines() -> Array[String]:
+	var effects: Array = _hero.effects.active() if _hero.effects != null else []
+	var named: Array[String] = []
+	var timed: Array[String] = []
+	for effect: Dictionary in effects:
+		var name := "%s%s" % [effect["name"], " x%d" % effect["times"] if int(effect["times"]) > 1 else ""]
+		named.append(name)
+		timed.append("%s %d s" % [name, ceili(float(effect["left"]))])
+	var font := UIKit.theme().get_font("font", &"HommOutlinedLabel")
+	var font_size := UIKit.theme().get_font_size("font_size", &"HommOutlinedLabel")
+	var room := maxi(int(EFFECTS.size.y / font.get_height(font_size)), 1) if font != null else 3
+	var fits := func(line: String) -> bool:
+		return font == null or font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x <= EFFECTS.size.x
+	if timed.size() <= room and timed.all(fits):
+		return timed
+	if named.size() <= room:
+		return named
+	var paired: Array[String] = []
+	var i := 0
+	while i < named.size():
+		var two := "%s, %s" % [named[i], named[i + 1]] if i + 1 < named.size() else named[i]
+		if i + 1 < named.size() and fits.call(two):
+			paired.append(two)
+			i += 2
+		else:
+			paired.append(named[i])
+			i += 1
+	return paired
+
+
+# What enemy creatures have left on the Hero, stacked beside the Hit Points.
+# Lines past the box's room end in "...".
+func _build_effects() -> void:
+	var lines := effects_lines()
+	if lines.is_empty():
+		return
+	var box := _window.label(EFFECTS, "\n".join(lines), &"HommOutlinedLabel", HORIZONTAL_ALIGNMENT_LEFT)
+	box.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	var font := box.get_theme_font("font")
+	if font != null:
+		box.max_lines_visible = maxi(int(EFFECTS.size.y / font.get_height(box.get_theme_font_size("font_size"))), 1)
+
+
 # The original lists the player's Heroes down the side; a run has the one.
 func _build_hero_list() -> void:
 	_window.picture("ui/hero_flag", FLAG)
@@ -526,9 +582,9 @@ func open_spell_book() -> SPELL_BOOK:
 
 
 # A picture with a heading and a value beside it, as one box to point at.
-func _box(at: Vector2, icon_id: String, heading: String, value: String, info: Callable) -> ChoiceIcon:
+func _box(at: Vector2, icon_id: String, heading: String, value: String, info: Callable, drop := 0.0) -> ChoiceIcon:
 	_picture(icon_id, Rect2(at, Vector2(BOX.y, BOX.y)))
-	var line := Rect2(at + Vector2(BOX.y + 6.0, 2.0), Vector2(BOX.x - BOX.y - 8.0, 19.0))
+	var line := Rect2(at + Vector2(BOX.y + 6.0, 2.0 + drop), Vector2(BOX.x - BOX.y - 8.0, 19.0))
 	_window.label(line, heading, &"HommOutlinedLabel", HORIZONTAL_ALIGNMENT_LEFT)
 	line.position.y += 20.0
 	_window.label(line, value, &"HommOutlinedLabel", HORIZONTAL_ALIGNMENT_LEFT)

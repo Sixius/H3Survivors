@@ -533,6 +533,7 @@
       "spell_power": 0,
       "max_spell_level": 2,
       "mana_cost_mult": 1.0,
+      "cast_gap_mult": 1.0,
       "melee_damage_mult": 1.0,
       "ranged_damage_mult": 1.0,
       "attack": 0,
@@ -598,6 +599,7 @@
       "resist_chance": { "max": 0.5, "soft_from": 0.3 },
       "mana_regen": { "min": 0 },
       "mana_cost_mult": { "min": 0.2 },
+      "cast_gap_mult": { "min": 0 },
       "morale": { "min": -3 },
       "luck": { "min": -3 }
     }

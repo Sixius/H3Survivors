@@ -104,12 +104,13 @@ func choose(offer: Dictionary) -> void:
 
 ## Draws the waiting level-up's skill cards again for one of the run's
 ## rerolls_left: all of them, or with the Careful Reroll research only the one
-## at index. False when there is no reroll left or nothing to draw again.
+## at index (all of them when every one is a Basic skill). False when there is
+## no reroll left or nothing to draw again.
 func reroll(index := -1) -> bool:
 	if _level_screen == null or run.rerolls_left <= 0:
 		return false
 	var which := _skill_cards()
-	if MageGuild.has(run.hero.town, "single_reroll"):
+	if MageGuild.has(run.hero.town, "single_reroll") and not LevelUpPool.all_basic(_offers):
 		which = which.filter(func(i: int) -> bool: return i == index)
 	if which.is_empty():
 		return false

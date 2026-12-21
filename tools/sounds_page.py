@@ -118,6 +118,7 @@ EVENTS = {
     "ui/forge_window.gd:forge": ("Towns and windows", "Forge: an artifact is forged", None),
     "ui/forge_window.gd:forge_combination": ("Towns and windows", "Forge: a combination artifact is forged", None),
     "ui/forge_window.gd:trash": ("Towns and windows", "Forge: an artifact is thrown away", None),
+    "ui/forge_window.gd:_on_filter_input": ("Towns and windows", "Forge: the filter steps back (right-click)", None),
     "ui/level_up_screen.gd:show_offers": ("Towns and windows", "Level-up cards: reroll or banish", None),
     "ui/level_up_screen.gd:_on_card_input": ("Towns and windows", "Level-up cards: a card is picked", None),
     "ui/main_menu.gd:_ready": ("Music", "The main menu", None),

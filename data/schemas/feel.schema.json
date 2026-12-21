@@ -188,6 +188,17 @@
         "terrain_fade": { "type": "number", "minimum": 0, "description": "Seconds one terrain's track crossfades into the next over." }
       }
     },
+    "towns_glow": {
+      "description": "The end screen's Towns button glowing until Towns is first opened.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "pulse_seconds": {"type": "number", "minimum": 0.1, "description": "Seconds of one glow, brightening and back."},
+        "strength": {"type": "number", "minimum": 0, "maximum": 1, "description": "How strongly the button's own picture is added over it at the glow's height (0: no glow)."},
+        "color": {"type": "string", "description": "The halo's colour round the button, as #rrggbb."},
+        "halo": {"type": "number", "minimum": 0, "description": "Pixels the halo spreads out from the button's edge at the glow's height."}
+      }
+    },
     "hero_note": {
       "description": "The small box of text over the Hero's head for a place's short word, such as the Hill Fort's when no creature can be upgraded.",
       "type": "object",

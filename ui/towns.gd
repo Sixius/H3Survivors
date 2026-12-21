@@ -13,6 +13,9 @@ signal run_requested(hero_id: String)
 signal hero_pick_requested(town_id: String)
 
 const ART := "town/%s/%s"
+## The one-time notice (SaveData.notice_seen) that Towns has been opened: till
+## then the end screen's Towns button glows.
+const OPENED_NOTICE := "towns_opened"
 const HALL := preload("res://ui/town_hall_window.gd")
 const BUILD := preload("res://ui/build_window.gd")
 const FORT := preload("res://ui/fort_window.gd")
@@ -144,6 +147,7 @@ var scroll_reader: UltimateScrolls
 # the note on crumbled Grail buildings or the Grail question.
 func _ready() -> void:
 	theme = UIKit.theme()
+	SaveData.mark_notice_seen(OPENED_NOTICE)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	set_process(false)
 	var ids := open_ids()

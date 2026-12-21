@@ -220,6 +220,7 @@ func _ready() -> void:
 	if ArtifactForge.is_open(ArtifactForge.TWIN):
 		filter_button = _text_button("", FILTER_BUTTON, UIText.t("Show the artifacts of one slot at a time"))
 		filter_button.pressed.connect(next_filter)
+		filter_button.gui_input.connect(_on_filter_input)
 	var right := extent.x - SIZE.x + EXIT.end.x
 	recipes_button = _text_button(RECIPES_BUTTON_TEXT,
 			Rect2(Vector2(right - RECIPES_BUTTON.x, RECIPES_BUTTON_TOP), RECIPES_BUTTON),
@@ -365,12 +366,22 @@ func filters() -> Array[String]:
 	return result
 
 
-## Shows the next slot's artifacts only; after the last, all again.
-func next_filter() -> void:
+## Shows the next slot's artifacts only; after the last, all again. A step
+## of -1 goes the other way (right-click on the filter button).
+func next_filter(step := 1) -> void:
 	var all := filters()
-	slot_filter = all[(all.find(slot_filter) + 1) % all.size()]
+	slot_filter = all[posmod(all.find(slot_filter) + step, all.size())]
 	_page = 0
 	_refresh()
+
+
+# Right-click on the filter button steps back through the slots.
+func _on_filter_input(event: InputEvent) -> void:
+	var click := event as InputEventMouseButton
+	if click != null and click.pressed and click.button_index == MOUSE_BUTTON_RIGHT:
+		AudioDB.play_sfx("sfx/button")
+		next_filter(-1)
+		filter_button.accept_event()
 
 
 ## Forges what is on the anvil. Returns the new item's id, or "".
@@ -798,11 +809,18 @@ func _build_anvil() -> void:
 	lines.append_array(ArtifactForge.layout(id).map(func(part: String) -> String:
 		return String(ArtifactManager.find(part).get("name", part))))
 	_wrapped(NAME, "\n".join(lines))
-	_wrapped(EFFECTS, "\n".join(InfoCards.artifact_lines(id)))
+	var effects := _wrapped(EFFECTS, "\n".join(InfoCards.artifact_lines(id)))
 	state_text = ArtifactForge.problem(town_id, chosen)
 	if state_text.is_empty():
 		state_text = UIText.t("Forging destroys one copy of each.\nA %s can't be taken apart again.") % ArtifactForge.NAMES[kind]
-	_wrapped(STATE, state_text)
+	# A long list of effects (a Quarterfact's) runs on over the cost and the
+	# lines under it: those make way.
+	var font := effects.get_theme_font("font")
+	if font != null and font.get_multiline_string_size(effects.text, HORIZONTAL_ALIGNMENT_CENTER,
+			EFFECTS.size.x, effects.get_theme_font_size("font_size")).y > EFFECTS.size.y:
+		cost_line.visible = false
+	else:
+		_wrapped(STATE, state_text)
 	forge_button.set_enabled(ArtifactForge.problem(town_id, chosen).is_empty())
 
 

@@ -208,6 +208,18 @@ func _set_hero() -> void:
 	await _frames(4)
 	run.open_hero_screen()
 	await _shot("full")
+	run._hero_screen.closed.emit()
+	# What enemies left on the Hero, under the backpack; too many for the seconds.
+	run.hero.effects.apply("curse", "Cursed", 3.0)
+	run.hero.effects.apply("poison", "Poisoned", 5.0, [], 3)
+	run.hero.effects.apply("poison", "Poisoned", 5.0, [], 3)
+	run.open_hero_screen()
+	await _shot("effects")
+	run._hero_screen.closed.emit()
+	for pair: Array in [["disease", "Diseased"], ["weakness", "Weakened"], ["slow", "Slowed"], ["binding", "Bound"]]:
+		run.hero.effects.apply(pair[0], pair[1], 8.0)
+	run.open_hero_screen()
+	await _shot("effects_many")
 	await _free(run)
 
 
@@ -215,6 +227,10 @@ func _set_hero() -> void:
 # is ended for the shape of its numbers, which are then set by hand, so two
 # versions show the same run.
 func _set_end() -> void:
+	var save := root.get_node("SaveData")
+	var seen_before: Array = save._notices_seen.duplicate()
+	# Towns opened before: no glow, so the pictures stay alike.
+	save.mark_notice_seen("towns_opened")
 	var run := await _run()
 	run._end_run("defeat")
 	await _frames(SETTLE_FRAMES)
@@ -235,6 +251,19 @@ func _set_end() -> void:
 		screen.show_statistics()
 		await _shot(length + "_statistics")
 		await _free(screen)
+	# Before Towns is first opened its button glows, here at its brightest.
+	save._notices_seen.erase("towns_opened")
+	var glowing: Node = load("res://ui/defeat_screen.tscn").instantiate()
+	glowing.stats = _end_stats(ended.duplicate(true), true)
+	root.add_child(glowing)
+	await _frames(2)
+	if glowing.towns_glow != null:
+		var half := float(JSON.parse_string(FileAccess.get_file_as_string("res://data/feel.json"))["towns_glow"]["pulse_seconds"]) / 2.0
+		glowing.towns_glow.custom_step(half * 0.99)
+		glowing.towns_glow.pause()
+	await _shot("towns_glow")
+	await _free(glowing)
+	save._notices_seen = seen_before
 
 
 # A run's numbers set by hand: big and tiny amounts, many sources; few of each when short.
@@ -432,6 +461,34 @@ func _set_artifacts() -> void:
 	await _shot("forge_quarter")
 	forge.show_recipes(false)
 	await _shot("forge_folded")
+	# The Quarterfact with the longest list of effects: past its box, the cost
+	# and the lines under it make way.
+	for entry: Dictionary in same_slot.slice(0, 4):
+		forge.remove_part(entry["id"])
+	var cards: GDScript = load("res://ui/info_cards.gd")
+	var forging: GDScript = load("res://scripts/artifact_forge.gd")
+	var by_slot := {}
+	for entry: Dictionary in working:
+		if by_slot.get(entry["slot"], []).size() < 10:
+			by_slot[entry["slot"]] = by_slot.get(entry["slot"], []) + [entry["id"]]
+	var tried: Array = []
+	for ids_of_slot: Array in by_slot.values():
+		var n := ids_of_slot.size()
+		for a in n:
+			for b in range(a + 1, n):
+				for c in range(b + 1, n):
+					for d in range(c + 1, n):
+						var ids: Array = [ids_of_slot[a], ids_of_slot[b], ids_of_slot[c], ids_of_slot[d]]
+						tried.append([cards.artifact_lines(forging.forged_id(ids)).size(), ids])
+	tried.sort_custom(func(x: Array, y: Array) -> bool: return x[0] > y[0])
+	for pair: Array in tried:
+		for id: String in pair[1]:
+			forge.add_part(id)
+		if forge.chosen.size() == 4:
+			break
+		for id: String in pair[1]:
+			forge.remove_part(id)
+	await _shot("forge_quarter_long")
 	await _free(forge)
 
 

@@ -18,8 +18,8 @@ const FAVORED_SKILL := preload("res://ui/favored_skill_window.gd")
 const BLACKSMITH_ID := "blacksmith"
 const NO_GOAL_QUESTION := "No victory goal is picked in the Tavern. Begin without one?"
 const ARTIFACTS_CAPTION := "Artifacts"
-## "new" in gold (GoldWords).
-const ARTIFACTS_NEW := "Artifacts ({new})"
+## "NEW" in gold (GoldWords).
+const ARTIFACTS_NEW := "Artifacts ({NEW})"
 const ART := "ui/lobby"
 const TAVERN_ART := "ui/map_object/tavern"
 ## How far the map's Tavern stands over the bonus box, above and below; it is

@@ -459,6 +459,7 @@
             "defense",
             "max_spell_level",
             "mana_cost_mult",
+            "cast_gap_mult",
             "melee_damage_mult",
             "ranged_damage_mult",
             "morale",
@@ -541,6 +542,11 @@
             },
             "mana_cost_mult": {
               "type": "number"
+            },
+            "cast_gap_mult": {
+              "type": "number",
+              "minimum": 0,
+              "description": "Times mana.min_gap, the shortest time between two casts of one spell; 0 lets a spell cast again as soon as its mana allows (Ultimate magic schools, by school)."
             },
             "melee_damage_mult": {
               "type": "number"

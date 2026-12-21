@@ -397,7 +397,7 @@ func _test_tavern() -> void:
 	var caption := func() -> String:
 		var found: Array = lobby.artifacts_button.find_children("*", "Label", true, false)
 		return found[0].text if not found.is_empty() else lobby.artifacts_button.text
-	_check(String(caption.call()).contains("{new}"), "a new artifact marks the Artifacts button (new)")
+	_check(String(caption.call()).contains("{NEW}"), "a new artifact marks the Artifacts button (NEW)")
 	var looked: Control = lobby.open_artifacts()
 	looked.closed.emit()
 	await _frames(1)

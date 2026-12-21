@@ -97,7 +97,7 @@ Names only. Parameters, types and behaviour are in the code: grep the script bef
 - `SkillManager`: `acquire`, `level_up`, `level_text`, `specialty_creature`, `specialty_creature_entry`, `is_specialty_creature`, `creature_stat_bonus`, `creature_speed_bonus`, `creature_growth_share`, `counted`, `counted_level`, `level_note`, `mine_mult`, `mine_skill`; `balance.json` `specialties` (`full_levels`, `past_share`, `mines`), `skills.scrolls.pull_radius`, `pull_acceleration`, `allies.specialty.growth_by_level`
 - `SpellBase`: `effective_power`, `damage_rules`, `holds_back`, `hit` (with `art_scale`)
 - Spell behaviors (`scripts/spells/behaviors/`): `chain`, `ground`, `teleport`, `guest`, `town_portal`; `SpellEffect.show_bolt`; chain behavior `leap_share`
-- `LevelUpPool`: `school_mark`, `SCHOOLS`, `extra_choices`, `spell_offers`, `redraw`, `skill_cap`, `offers` (takes the banished ids)
+- `LevelUpPool`: `school_mark`, `SCHOOLS`, `extra_choices`, `spell_offers`, `redraw`, `skill_cap`, `all_basic`, `offers` (takes the banished ids)
 - `MageGuild` (`scripts/mage_guild.gd`): `PATH`, `BUILDING`, `DESCRIPTION`, `path`, `all`, `find`, `tiers`, `of_tier`, `tier_cost`, `cost`, `cost_text`, `is_guild`, `level`, `researched`, `status`, `locked_text`, `research`, `total`, `has`, `favored`, `set_favored`, `class_skills`, `within_reach`
 - `CreatureCard`: `add_note`
 - `HommWindow` (`ui/components/homm_window.gd`): `wrap_title` (used by `InfoCards.card`)
@@ -289,3 +289,4 @@ Names only. Parameters, types and behaviour are in the code: grep the script bef
 - Browsers polish (2026-12-21): `tools/ui_shots.gd` set `browsers`
 - Scores polish (2026-12-21): `tools/ui_shots.gd` set `scores`
 - Menu polish (2026-12-21): `tools/ui_shots.gd` set `menu`
+- Forge notes (2026-12-21): `ForgeWindow.next_filter`'s step; stat `cast_gap_mult` (balance.json `stats.base`, `stats.limits`); feel.json `towns_glow` (`pulse_seconds`, `strength`); Towns screen `OPENED_NOTICE` (notice `towns_opened`); end screen `towns_glow`; map_objects.json `rules.near_reach`; window_layouts.json `hero_screen.effects`

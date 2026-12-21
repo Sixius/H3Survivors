@@ -221,8 +221,9 @@ func lay_elsewhere(entry: Dictionary) -> MapSite:
 
 
 ## A place of that entry on open ground near a point, tiles [least, most] tiles
-## away, never over another's ground; elsewhere on the map when there is no
-## room near. Null when the map has no room at all.
+## away, never over another's ground; with no room there, on the nearest open
+## ground past least (up to the rules' near_reach times most away), and only then elsewhere
+## on the map. Null when the map has no room at all.
 func lay_near(entry: Dictionary, at: Vector2, tiles: Array) -> MapSite:
 	if hero == null or hero.map == null:
 		return null
@@ -239,7 +240,29 @@ func lay_near(entry: Dictionary, at: Vector2, tiles: Array) -> MapSite:
 		var cell := middle + Vector2i((Vector2.from_angle(_hashed(key + ["angle"]) * TAU) * far).round())
 		if _fits(map, cell, size) and not overlaps(cell, size, taken):
 			return place(entry, map.middle_of(cell))
+	var nearest := _nearest_open(map, middle, size, float(tiles[0]), float(tiles[1]) * float(_rules.get("near_reach", 4)), taken)
+	if nearest != NO_CELL:
+		return place(entry, map.middle_of(nearest))
 	return lay_elsewhere(entry)
+
+
+# The open tile nearest to middle, at least least and at most most tiles away,
+# where a place of that size fits apart from the others. NO_CELL when none.
+static func _nearest_open(map: WorldMap, middle: Vector2i, size: Array, least: float, most: float,
+		taken: Array[Rect2i]) -> Vector2i:
+	var best := NO_CELL
+	var best_far := INF
+	var reach := ceili(most)
+	for y in range(middle.y - reach, middle.y + reach + 1):
+		for x in range(middle.x - reach, middle.x + reach + 1):
+			var cell := Vector2i(x, y)
+			var far := Vector2(cell - middle).length()
+			if far < least or far > most or far >= best_far:
+				continue
+			if _fits(map, cell, size) and not overlaps(cell, size, taken):
+				best = cell
+				best_far = far
+	return best
 
 
 # Every place's tile and ground, for laying another apart from them.

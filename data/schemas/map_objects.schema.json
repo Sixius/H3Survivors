@@ -24,6 +24,7 @@
         "spacing": {"type": "number", "minimum": 0, "description": "Fewest tiles between two places laid with the map."},
         "start_clear": {"type": "number", "minimum": 0, "description": "Tiles around the start kept free of places."},
         "tries": {"type": "integer", "minimum": 1, "description": "Spots tried for each place at each spacing: the full one, then each of closer's."},
+        "near_reach": {"type": "number", "minimum": 1, "description": "A place laid near a point (the Shrines of Magic round the Hero after a wish) whose tries found no spot in its ring takes the nearest open tile out to this many times the ring's outer distance, and only then a spot elsewhere on the map."},
         "closer": {"type": "array", "items": {"type": "number", "minimum": 0, "maximum": 1}, "description": "Shares of spacing a place may stand at when it found no spot at the full spacing, tried in turn; after the last, it takes the open tile of its ring farthest from the other places, or failing that such a tile anywhere on the map. No place is left out."},
         "bank_corners": {
           "type": "object",

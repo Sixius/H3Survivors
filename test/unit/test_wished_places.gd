@@ -265,6 +265,30 @@ func _site(id: String) -> Array:
 	return [behavior, site]
 
 
+func test_the_shrines_wished_for_stand_near_the_hero() -> void:
+	var around: Array = MapObjectManager.find("market_of_wishes")["effect"]["around_tiles"]
+	var most := float(around[1]) * float(rules["near_reach"])
+	for run_seed in range(1, 7):
+		var map := WorldMap.new()
+		map.generate(run_seed, ["grass", "dirt", "snow", "swamp"][run_seed % 4])
+		var hero := _hero("sandro")
+		hero.map = map
+		var world: Node2D = add_child_autofree(Node2D.new())
+		var manager: MapObjectManager = add_child_autofree(MapObjectManager.new())
+		manager.setup(hero, world, null, null, null)
+		manager.set_process(false)
+		# Where the map's places stand, as a Market of Wishes may.
+		var spots: Array = manager.sites.slice(0, 15).map(func(site: MapSite) -> Vector2: return site.position)
+		for at: Vector2 in spots:
+			for id: String in ["shrine_of_magic_gesture", "shrine_of_magic_thought", "shrine_of_magic_mastery"]:
+				var site := manager.lay_near(MapObjectManager.find(id), at, around)
+				assert_not_null(site, "seed %d" % run_seed)
+				if site != null:
+					assert_lte(site.position.distance_to(at), (most + 2.0) * map.tile,
+							"seed %d: %s near %s, not across the map" % [run_seed, id, at])
+		hero.map = null
+
+
 # A still Hero of that id.
 func _hero(id: String) -> Hero:
 	var hero: Hero = add_child_autofree(HERO.instantiate())
