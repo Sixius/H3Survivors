@@ -99,7 +99,7 @@ func _ready() -> void:
 	recent_button.rotation = -PI / 2.0
 	recent_button.pressed.connect(open_recent_runs)
 	window.add_child(recent_button)
-	export_button = HommButton.new(UIText.t("Export Runs"), UIText.t("Write these runs' data to a file, to balance the game from"))
+	export_button = HommButton.new(UIText.t("Export Runs"), UIText.t("Save these runs' data to a file"))
 	export_button.size = Vector2(EXPORT.size.y, EXPORT.size.x)
 	export_button.position = Vector2(EXPORT.position.x, EXPORT.end.y)
 	export_button.rotation = -PI / 2.0

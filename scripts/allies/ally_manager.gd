@@ -4,6 +4,9 @@ extends Node
 ## The Hero's creatures in a run: at most one per tier of the Hero's own Town, so
 ## never duplicates, and an upgraded creature takes its base creature's place.
 
+## One of the Hero's creatures defeated an enemy with a blow or shot.
+signal felled(ally: Ally, enemy: Creature)
+
 const BALANCE_PATH := "res://data/balance.json"
 const ALLY := preload("res://scenes/ally.tscn")
 const SHOT := preload("res://scenes/spell_effect.tscn")
@@ -563,6 +566,13 @@ func shoot(from: Vector2, target: Creature, damage: float, shooter: Ally, roll: 
 	_shots.append(shot)
 
 
+## Notes something on the shot last let go (Ultimate Fortune's "splash": the
+## reach of a lucky shot's damage round its target).
+func tag_last_shot(key: String, value: Variant) -> void:
+	if not _shots.is_empty():
+		_shots[-1][key] = value
+
+
 ## A shot of no ally's (a taken castle's tower, SiegeGarrison): creature's
 ## projectile from from at target, at speed, for damage counted under source in
 ## DamageTally; one whose target is gone flies on to reach from where it set off.
@@ -641,6 +651,7 @@ func _process(delta: float) -> void:
 				ShotArt.land(_hero.spellbook, shot["creature"], at)
 			if is_instance_valid(shooter) and not chained:
 				if alive:
+					(shooter as Ally).splash(target, shot["damage"], float(shot.get("splash", 0.0)))
 					(shooter as Ally).strike(target, shot["damage"])
 					_chain(shot, at)
 				_cloud(shooter as Ally, target, at, shot["roll"])

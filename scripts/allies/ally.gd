@@ -16,6 +16,8 @@ const LASTING_SECONDS := 100000.0
 ## ability's id isn't a spell's; and for each value a caster's spell gives.
 const EFFECT_PICTURES := {"binding": "bind", "petrify": "stone_gaze", "blinding": "blind", "hold": "paralyze",
 		"aging": "age"}
+## Ultimate Counterstrike: the most enemies touching the Hero one strike back reaches.
+const COUNTER_SPLASH_MOST := 32
 const BENEFIT_PICTURES := {"max_damage": "bless", "speed": "haste", "defense": "stone_skin"}
 
 var creature_id := ""
@@ -168,6 +170,12 @@ func answer(attacker: Creature) -> void:
 	if _answers.size() >= most:
 		return
 	_answers.append(now)
+	# Ultimate Counterstrike: every enemy touching the Hero is struck too.
+	var margin := buff("counter_splash")
+	if margin > 0.0 and _hero != null:
+		for other in _hero.pressing(margin, COUNTER_SPLASH_MOST):
+			if other != attacker and AllyTargeting.alive(other):
+				strike(other, _strike_damage(other, _roll(), 0.0, 1.0))
 	strike(attacker, _strike_damage(attacker, _roll(), 0.0, 1.0))
 
 
@@ -232,6 +240,12 @@ func add_buff(source_id: String, values: Dictionary, duration: float) -> void:
 ## Takes one spell's values off the stack.
 func remove_buff(source_id: String) -> void:
 	_buffs.erase(source_id)
+
+
+## Moves the time a spell's values end at (Ultimate Mirth). Nothing without them.
+func extend_buff(source_id: String, until: float) -> void:
+	if _buffs.has(source_id):
+		_buffs[source_id]["until"] = until
 
 
 ## An enemy creature's ability lands on this stack for seconds (EnemyAbilities):
@@ -634,16 +648,18 @@ func _attack(enemy: Creature, double: bool) -> void:
 	if not shooter:
 		movement.travelled = 0.0
 	var luck_roll := _chance("luck")
-	var lucky := MoraleLuck.luck_mult(luck(), luck_roll)
+	var luck_now := luck_against(enemy)
+	var lucky := MoraleLuck.luck_mult(luck_now, luck_roll)
 	var damage := _strike_damage(enemy, rolled, hexes, lucky)
 	if lucky > 1.0:
-		_manager.show_effect("good_luck", self, MoraleLuck.wins("good_luck", luck(), luck_roll))
+		_manager.show_effect("good_luck", self, MoraleLuck.wins("good_luck", luck_now, luck_roll))
 	sprite.face(enemy.position.x - position.x, true)
 	if shooter:
 		# A shot still waiting on the last animation goes now, as that is cut short.
 		_release_shots()
 		sprite.shoot_at(enemy.position - position, attack_pace())
-		_pending_shots.append({"enemy": enemy, "aim": enemy.position, "damage": damage, "roll": rolled})
+		_pending_shots.append({"enemy": enemy, "aim": enemy.position, "damage": damage, "roll": rolled,
+				"splash": buff("luck_splash") if lucky > 1.0 else 0.0})
 		_add_arrows(enemy)
 	else:
 		# So does a blow still waiting.
@@ -698,6 +714,8 @@ func _land_blow() -> void:
 		DamageTally.add("creature/" + creature_id, other, hurt)
 		other.take_damage(hurt)
 	_show_ring()
+	if float(blow["lucky"]) > 1.0:
+		splash(enemy, damage, buff("luck_splash"))
 	strike(enemy, damage)
 	_start_ram(enemy, blow)
 
@@ -786,6 +804,8 @@ func _release_shots() -> void:
 					* float(AllyManager.rules().get("arrow_gap", 0.0)) * int(shot["beside"])
 		if AllyTargeting.alive(enemy):
 			_manager.shoot(launch["from"], enemy, shot["damage"], self, shot["roll"], launch["lift"])
+			if float(shot.get("splash", 0.0)) > 0.0:
+				_manager.tag_last_shot("splash", shot["splash"])
 		elif is_instance_valid(enemy):
 			_manager.shoot(launch["from"], enemy, shot["damage"], self, shot["roll"], launch["lift"], aim)
 	if not _pending_shots.is_empty():
@@ -863,6 +883,26 @@ func ignores_morale() -> bool:
 	return MoraleLuck.undead_ignore() and "undead" in raw.get("flags", [])
 
 
+## Its luck for a blow or shot at this enemy: its own, with what Ultimate
+## Misfortune on the enemy adds, within the same limits.
+func luck_against(enemy: Creature) -> int:
+	var more := enemy.luck_against() if enemy != null else 0
+	return luck() if more == 0 else clampi(luck() + more, -MoraleLuck.LIMIT, MoraleLuck.most(_hero.stats, "luck"))
+
+
+## Ultimate Fortune: a lucky blow's or shot's damage also lands on the enemies
+## within reach pixels of its target's edge. Nothing with reach 0.
+func splash(enemy: Creature, damage: float, reach: float) -> void:
+	if reach <= 0.0:
+		return
+	for other in SpatialGrid.overlap_circle(enemy.position, enemy.radius + reach):
+		if other != enemy and other.is_alive():
+			DamageTally.add("spell/fortune", other, damage)
+			other.take_damage(damage)
+			if not other.is_alive():
+				_manager.felled.emit(self, other)
+
+
 ## The stack's luck, -3 to +3: the Hero's with Fortune on top.
 func luck() -> int:
 	var own := AllyAbilities.least_luck(creature_id, MoraleLuck.luck_of(_hero.stats) + roundi(buff("luck")))
@@ -877,6 +917,7 @@ func strike(enemy: Creature, damage: float) -> void:
 	AllyAbilities.after_hit(creature_id, enemy, _chance)
 	if not enemy.is_alive():
 		AllyAbilities.on_kill(self, enemy, _manager)
+		_manager.felled.emit(self, enemy)
 	var back := AllyAbilities.return_seconds(creature_id)
 	if back > 0.0 and role == "attacker":
 		movement.return_until = GameClock.now() + back

@@ -154,6 +154,7 @@ func register() -> void:
 	DebugConsole.register_command("war_machine", _command_war_machine)
 	DebugConsole.register_command("war_machine_option", _command_war_machine_option)
 	DebugConsole.register_command("parley", _command_parley)
+	DebugConsole.register_command("flee", _command_flee)
 	DebugConsole.register_command("raise", _command_raise)
 	DebugOverlay.register_stat("Mana", _mana_text)
 	DebugOverlay.register_stat("Spells", _spell_text)
@@ -285,6 +286,18 @@ func _command_parley() -> String:
 	var named := creature.creature_id
 	run.diplomacy.join(creature)
 	return "%s fights for you until dawn" % named
+
+
+# The nearest weak enemy runs from the Hero, as with Ultimate Diplomacy.
+func _command_flee() -> String:
+	if run.hero == null:
+		return "no run"
+	var creature := run.diplomacy.nearest_candidate()
+	if creature == null:
+		return "no weak enemy near"
+	var seconds := float(JsonFile.load_field(Diplomacy.BALANCE_PATH, "skills")["diplomacy"]["flee_seconds"])
+	creature.flee(seconds)
+	return "%s flees for %s seconds" % [creature.creature_id, seconds]
 
 
 # Drops a treasure chest at the Hero's feet.

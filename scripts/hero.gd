@@ -91,6 +91,9 @@ var _shielded_until := 0.0
 ## What made the Hero safe until _shielded_until (shield_until's why), for
 ## HurtTally.
 var _shielded_by := ""
+## Ultimate Shield: blows from creatures touching the Hero that still do nothing, until that time.
+var _blocks_left := 0
+var _blocks_until := 0.0
 
 signal defeated
 ## A hit slid off (Resistance).
@@ -231,6 +234,28 @@ func resists() -> bool:
 	return true
 
 
+## Ultimate Shield: the next count blows from creatures touching the Hero do
+## nothing, until that time. 0 takes what is left away.
+func block_blows(count: int, until: float) -> void:
+	_blocks_left = count
+	_blocks_until = until
+
+
+## How many blows Ultimate Shield still stops.
+func blocks_left() -> int:
+	return _blocks_left if GameClock.now() < _blocks_until else 0
+
+
+## Ultimate Resistance (resist_effects): true when what an enemy's ability or
+## spell would leave on the Hero does nothing.
+func resists_effects() -> bool:
+	if stats.get_stat("resist_effects") <= 0.0:
+		return false
+	resisted.emit()
+	AudioDB.play_sfx(RESIST_SOUND)
+	return true
+
+
 ## Gives back up to amount Hit Points, never past the most. Returns how many
 ## came back. source: what healed, for healed.
 func heal(amount: float, source: String) -> float:
@@ -307,6 +332,12 @@ func take_damage(amount: float, contact := false, shot := false, source := "", a
 	if resists():
 		HurtTally.add(source, 0.0, {}, {"skill_resistance": amount})
 		return 0.0
+	if contact and _blocks_left > 0 and GameClock.now() < _blocks_until:
+		_blocks_left -= 1
+		_safe_until = GameClock.now() + _grace * stats.get_stat("blow_grace_mult")
+		HurtTally.add(source, 0.0, {}, {"spell_shield": amount})
+		blocked.emit(amount, amount)
+		return 0.0
 	var reflect := stats.get_stat("contact_reflect_chance") if contact else \
 			(stats.get_stat("shot_reflect_chance") if shot else 0.0)
 	if reflect > 0.0 and attacker != null and Rng.randf() < reflect:
@@ -332,6 +363,11 @@ func take_damage(amount: float, contact := false, shot := false, source := "", a
 	var after_defense := taken
 	var capped := minf(taken, most_blow())
 	taken = capped * cut
+	# Ultimate Stone Skin: a blow this small does nothing.
+	if taken <= stats.get_stat("blow_floor"):
+		HurtTally.add(source, 0.0, {}, {"spell_stone_skin": amount})
+		blocked.emit(amount, amount)
+		return 0.0
 	hp = maxf(hp - taken, 0.0)
 	var blocked_by := blocked_parts(capped * (1.0 - cut), contact, shot)
 	# What the max damage per hit cut off is left out: it is no one's block.
@@ -501,7 +537,7 @@ func _process(delta: float) -> void:
 	if ground != null and ground.is_moat(position):
 		velocity *= float(ground.rules["moat_speed"])
 	elif map != null:
-		velocity *= map.speed_factor(position, stats.get_stat("scenery_cut"))
+		velocity *= map.speed_factor(position, stats.get_stat("scenery_cut"), stats.get_stat("road_bonus_mult"))
 	var next := position + velocity * delta
 	if ground != null:
 		next = ground.slide(position, next)
@@ -713,7 +749,7 @@ func molasses() -> float:
 	var weight := 0.0
 	for creature in SpatialGrid.in_radius(position, edge + float(_shove["fly_height"]) + SpatialGrid.max_radius()):
 		var lift := float(_shove["fly_height"]) if creature.airborne else 0.0
-		if creature.is_alive() and creature.behavior != null \
+		if creature.is_alive() and creature.behavior != null and creature.slows_hero() \
 				and creature.contact_spot(self).distance_to(creature.position) - creature.radius - lift <= edge:
 			weight += creature.hp
 	if weight <= 0.0:

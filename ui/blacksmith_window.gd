@@ -83,7 +83,7 @@ var _option_marks: Dictionary[String, TextureRect] = {}
 ## close_hint: what Close says it does (the War Machine Factory on the map opens
 ## this shop too). most: how many of each may be had; title: the shop's name
 ## (the Weaponsmith on the map sells a second of each).
-func _init(close_hint := "Return to the town", hero: Hero = null, most := 1, title := "Blacksmith") -> void:
+func _init(close_hint := "Return to the Town", hero: Hero = null, most := 1, title := "Blacksmith") -> void:
 	super("ui/town/build_bg", SIZE)
 	_hero = hero
 	_most = most
@@ -243,8 +243,8 @@ func _add_option(option: String, at: Vector2) -> void:
 	var line: String = UIText.t(OPTION_LINES[option])
 	label(Rect2(at + Vector2(OPTION_BOX.x + 4, 0), Vector2(OPTION_TEXT_WIDTH, OPTION_BOX.y)), line,
 			&"HommOutlinedLabel", HORIZONTAL_ALIGNMENT_LEFT)
-	var hint := UIText.t("Buy it for the next run each time New Run opens, if you can pay") if option == "autobuy" \
-			else UIText.t("Show it on New Game, with a tick when bought; buy or undo it there")
+	var hint := UIText.t("Buy it again before every run, if you can pay") if option == "autobuy" \
+			else UIText.t("Show it on New Game, to buy or undo there")
 	option_spots[option] = hotspot(Rect2(at, Vector2(OPTION_BOX.x + 4 + OPTION_TEXT_WIDTH, OPTION_BOX.y)),
 			hint, toggle_option.bind(option))
 

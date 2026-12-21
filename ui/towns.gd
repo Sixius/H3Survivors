@@ -738,7 +738,7 @@ func _build_panel() -> void:
 	# As in the game, the two icons show the hall and the keep standing now.
 	var hall := TownRules.newest_built(_town_id, "village_hall")
 	var keep := TownRules.newest_built(_town_id, "fort")
-	_hall_button = panel.hotspot(HALL_ICON, UIText.t("%s: build in your town") % _name_or(hall, UIText.t("Town Hall")), open_hall,
+	_hall_button = panel.hotspot(HALL_ICON, UIText.t("%s: build in your Town") % _name_or(hall, UIText.t("Town Hall")), open_hall,
 			_level_icon("hall_icon", hall, "village_hall"))
 	_fort_button = panel.hotspot(FORT_ICON, UIText.t("%s: your creatures") % _name_or(keep, "Fort"), open_fort,
 			_level_icon("fort_icon", keep, "fort"))

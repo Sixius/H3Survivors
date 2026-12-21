@@ -24,7 +24,7 @@ func _test_menu() -> void:
 	menu.call("_tell_update", "9.9.9", "https://example.com/page", check)
 	var found: Node = menu.find_child("update_found", true, false)
 	_check(found != null and found.find_children("*", "Label", true, false).any(
-			func(label: Label) -> bool: return label.text.contains("download page")),
+			func(label: Label) -> bool: return label.text.replace("\n", " ").contains("download page")),
 			"an update found outside an install offers its download page")
 	if found != null:
 		found.queue_free()

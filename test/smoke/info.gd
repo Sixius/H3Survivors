@@ -84,6 +84,10 @@ func _test_info() -> void:
 	_check(paused and hero_screen != null and hero_screen.primary_spots.size() == 4
 			and hero_screen.skill_spots.size() == 2
 			and hero_screen.army_spots.size() == run.allies.all().size(), "the Hero screen shows what is owned")
+	var screen_words: Array = hero_screen.find_children("*", "Label", true, false).map(
+			func(label: Label) -> String: return label.text)
+	_check(screen_words.has("Hit Points") and screen_words.has(str(run.allies.all()[0].count())),
+			"with the Hit Points and each stack's count")
 	hero_screen.skill_spots[0].grab_focus()
 	await _info(true)
 	_check(_popups().size() == 1, "its boxes tell about themselves")

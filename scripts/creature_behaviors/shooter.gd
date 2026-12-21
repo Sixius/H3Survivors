@@ -33,7 +33,7 @@ func update(creature: Creature, delta: float) -> void:
 	elif to_hero.length() > by_level("shoot_distance", creature.level):
 		velocity = _heading(creature, to_hero.normalized()) * creature.speed * creature.speed_mult() * _ground(creature)
 	elif creature.shots != null and not holds_first_shot(creature) and GameClock.now() >= _next_attack:
-		_next_attack = GameClock.now() + shoot_wait(creature)
+		_next_attack = GameClock.now() + shoot_wait(creature) * creature.blow_gap_mult()
 		# Bad morale may let the shot go by; good morale wins a quick extra one.
 		var morale := creature.morale_roll()
 		if morale < 0:

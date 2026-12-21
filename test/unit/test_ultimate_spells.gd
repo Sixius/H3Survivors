@@ -148,17 +148,16 @@ func test_destroy_undead_passes_the_living_by_at_every_level() -> void:
 	assert_true(spell.ignores(living))
 
 
-func test_ultimate_shield_and_air_shield_may_throw_a_hit_back() -> void:
+func test_ultimate_shield_stops_the_first_blows_and_goes_with_the_spell() -> void:
 	var was: bool = Settings.protection_on_creatures
 	Settings.protection_on_creatures = false
 	var shield := _learn("shield", 4)
 	assert_true(shield.fire())
-	assert_almost_eq(hero.stats.get_stat("contact_reflect_chance"), 0.3, 0.0001)
-	var air := _learn("air_shield", 4)
-	assert_true(air.fire())
-	assert_almost_eq(hero.stats.get_stat("shot_reflect_chance"), 0.5, 0.0001)
+	assert_eq(hero.blocks_left(), 3)
+	assert_eq(hero.stats.get_stat("contact_reflect_chance"), 0.0, "nothing is thrown back any more")
+	assert_almost_eq(hero.stats.get_stat("contact_damage_reduction"), 0.3, 0.0001, "Expert's share")
 	hero.spellbook.remove("shield")
-	assert_eq(hero.stats.get_stat("contact_reflect_chance"), 0.0, "gone with the spell")
+	assert_eq(hero.blocks_left(), 0, "gone with the spell")
 	Settings.protection_on_creatures = was
 
 
@@ -205,13 +204,25 @@ func test_ultimate_slayer_names_every_level_7_creature_and_adds_damage() -> void
 
 
 func test_next_tier_buffs_and_the_second_group() -> void:
-	assert_eq(_learn("fortune", 4).stat("luck"), 3.0)
-	assert_eq(_learn("mirth", 4).stat("morale"), 3.0)
-	assert_almost_eq(_learn("bless", 4).stat("damage_bonus"), 0.06, 0.0001)
-	var slow := _learn("slow", 3)
-	assert_eq(slow.stat("groups"), 0.0)
-	hero.spellbook.level_up("slow")
-	assert_eq(slow.stat("groups"), 1.0, "one more group than the biggest")
+	assert_almost_eq(_learn("bless", 4).stat("damage_bonus"), 0.2, 0.0001)
+	var blind := _learn("blind", 3)
+	assert_eq(blind.stat("groups"), 0.0)
+	hero.spellbook.level_up("blind")
+	assert_eq(blind.stat("groups"), 1.0, "one more group than the biggest")
+
+
+func test_the_reworked_ultimates_keep_experts_numbers() -> void:
+	for pair: Array in [["fortune", "luck"], ["mirth", "morale"], ["stone_skin", "effect"], ["slow", "effect"],
+			["curse", "effect"], ["weakness", "effect"], ["misfortune", "effect"], ["sorrow", "effect"],
+			["counterstrike", "counter"], ["resurrection", "raise"], ["animate_dead", "raise"]]:
+		var spell := _learn(pair[0], 3)
+		var expert := spell.stat(pair[1])
+		var everyone := spell.stat("all")
+		hero.spellbook.level_up(pair[0])
+		assert_eq(spell.level, 4, pair[0])
+		assert_eq(spell.stat(pair[1]), expert, pair[0])
+		assert_eq(spell.stat("all"), everyone, pair[0])
+		assert_eq(spell.stat("groups"), 0.0, pair[0])
 
 
 func test_ultimate_haste_lasts_for_good() -> void:

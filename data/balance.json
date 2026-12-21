@@ -499,7 +499,7 @@
     "first_aid": {
       "mend_seconds": 4.0
     },
-    "diplomacy": { "own_town_factor": 2.0, "max_at_once": 12, "reach": 36, "leave_seconds": 1.5, "days": 2 },
+    "diplomacy": { "own_town_factor": 2.0, "max_at_once": 12, "reach": 36, "leave_seconds": 1.5, "days": 2, "flee_seconds": 5.0 },
     "necromancy": { "scale": 0.05, "raises": "skeleton", "heal_scale": 0.015 }
   },
   "morale_luck": {
@@ -570,7 +570,13 @@
       "interact_speed": 1.0,
       "wound_mend": 0.0,
       "blow_grace_mult": 1.0,
-      "xp_growth_cut": 0.0
+      "xp_growth_cut": 0.0,
+      "spell_crit_per_power": 0.0,
+      "resist_effects": 0,
+      "road_bonus_mult": 1.0,
+      "join_upgraded": 0,
+      "refuse_flee_chance": 0.0,
+      "blow_floor": 0.0
     },
     "primary_skills": {
       "attack": [{ "stat": "attack", "per_point": 1 }],

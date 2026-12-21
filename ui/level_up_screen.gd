@@ -56,8 +56,16 @@ const OK_END := 4
 const REROLL := "reroll"
 const BANISH := "banish"
 const EFFECT_SOUNDS := {REROLL: "sfx/scroll", BANISH: "sfx/magic_resist"}
-## How far outside its picture an Ultimate choice's golden frame stands.
+## How far outside its picture the selected choice's frame stands, and an
+## Ultimate choice's golden frame outside that.
+const SELECT_MARGIN := 3.0
 const ULTIMATE_FRAME := 3.0
+## Between the window and a choice's card beside it, and the least kept free
+## between a card and the view's edge (feel.json level_up.side_cards).
+const SIDE_GAP := 8.0
+const SIDE_MARGIN := 4.0
+## The tint of the card of the choice not selected.
+const SIDE_UNSELECTED := Color(0.72, 0.72, 0.72)
 
 var _hero: Hero
 var _level := 1
@@ -79,6 +87,10 @@ var leaving_cards: Array[TextureRect] = []
 var ultimate_frames: Dictionary[int, ReferenceRect] = {}
 ## The cards and their words, rebuilt by show_offers().
 var _choices: Control
+## Each choice's card beside the window, by choice (side_cards); null entries
+## for those not shown.
+var side_cards: Array[Control] = []
+var _side_holder: Control
 
 
 ## Who levelled, to which level, the primary skill gained ("" for none) and the choices.
@@ -165,6 +177,14 @@ func _ready() -> void:
 	var center := UIKit.center_window(self)
 	var window := _window()
 	center.add_child(window)
+	if _has_side_cards():
+		# Over the map, so the cards beside it stay clear of the panel.
+		center.offset_right = -UIKit.size("hud_panel_width")
+		_side_holder = Control.new()
+		_side_holder.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		_side_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(_side_holder)
+		window.item_rect_changed.connect(_place_side_cards)
 
 	var data := HeroData.find(_hero.hero_id)
 	var hero_name: String = data.get("name", _hero.hero_id.capitalize())
@@ -210,7 +230,11 @@ func _build_choices() -> void:
 	for i in _offers.size():
 		var offer: Dictionary = _offers[i]
 		var middle := WINDOW.x / 2.0 + (i - (_offers.size() - 1) / 2.0) * CHOICE_SPACING
-		var card := ChoiceIcon.new(AssetDB.get_texture(offer["icon"]), CHOICE_BOX)
+		var picture: Texture2D = AssetDB.get_texture(offer["icon"])
+		var card := ChoiceIcon.new(picture, CHOICE_BOX)
+		# The frame of the one selected hugs the picture, as in HoMM3.
+		var shown := picture.get_size().min(CHOICE_BOX)
+		card.frame_picture(shown, SELECT_MARGIN)
 		card.position = Vector2(roundf(middle - CHOICE_BOX.x / 2.0), CHOICES_TOP)
 		card.focus_entered.connect(_select.bind(i))
 		card.pressed.connect(_select.bind(i))
@@ -225,7 +249,7 @@ func _build_choices() -> void:
 				name_line, &"HommOutlinedLabel")
 		if int(offer.get("to", 0)) > Ultimate.BASE_LEVELS:
 			words.add_theme_color_override("font_color", theme.get_color("font_color", "HommHeading"))
-			ultimate_frames[i] = _ultimate_frame(card)
+			ultimate_frames[i] = _ultimate_frame(card, shown)
 		if i > 0:
 			_label(_choices, Rect2(middle - CHOICE_SPACING / 2.0 - OR_WIDTH / 2.0, CHOICES_TOP, OR_WIDTH,
 					CHOICE_BOX.y), "or")
@@ -237,13 +261,14 @@ func _build_choices() -> void:
 
 # A choice that reaches Ultimate stands out: a golden frame round its picture
 # that glows and dims, and its words in gold.
-func _ultimate_frame(card: ChoiceIcon) -> ReferenceRect:
+func _ultimate_frame(card: ChoiceIcon, shown: Vector2) -> ReferenceRect:
 	var frame := ReferenceRect.new()
 	frame.editor_only = false
 	frame.border_width = 2.0
 	frame.border_color = theme.get_color("font_color", "HommHeading")
-	frame.position = card.position - Vector2.ONE * ULTIMATE_FRAME
-	frame.size = CHOICE_BOX + Vector2.ONE * ULTIMATE_FRAME * 2.0
+	var out := SELECT_MARGIN + ULTIMATE_FRAME
+	frame.position = card.position + ((CHOICE_BOX - shown) / 2.0).floor() - Vector2.ONE * out
+	frame.size = shown + Vector2.ONE * out * 2.0
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_choices.add_child(frame)
 	var feel: Dictionary = JsonFile.feel("level_up")
@@ -330,6 +355,52 @@ func _select(index: int) -> void:
 	for i in _cards.size():
 		_cards[i].set_chosen(i == index)
 	_show_charges()
+	if _has_side_cards():
+		_build_side_cards()
+
+
+# Whether the choices' cards show beside the window (feel.json level_up.side_cards).
+func _has_side_cards() -> bool:
+	return bool(JsonFile.feel("level_up").get("side_cards", false))
+
+
+# With two choices, each one's card on its side of the window, the one not
+# selected dimmed; with another number, only the selected one's, at the left.
+func _build_side_cards() -> void:
+	for child in _side_holder.get_children():
+		_side_holder.remove_child(child)
+		child.queue_free()
+	side_cards.clear()
+	for i in _offers.size():
+		var card: Control = InfoCards.offer(_offers[i], _hero) if _offers.size() == 2 or i == _selected else null
+		side_cards.append(card)
+		if card == null:
+			continue
+		card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		for part in card.find_children("*", "Control", true, false):
+			(part as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
+		card.modulate = Color.WHITE if i == _selected else SIDE_UNSELECTED
+		_side_holder.add_child(card)
+		card.resized.connect(_place_side_cards)
+	_place_side_cards()
+
+
+# Each card against its side of the window, level with its middle, on the screen.
+func _place_side_cards() -> void:
+	if _window_art == null or _side_holder == null:
+		return
+	var window := _window_art.get_global_rect()
+	var view := get_viewport_rect().size
+	for i in side_cards.size():
+		var card := side_cards[i]
+		if card == null:
+			continue
+		var right := side_cards.size() == 2 and i == 1
+		var at := Vector2(window.end.x + SIDE_GAP if right else window.position.x - SIDE_GAP - card.size.x,
+				window.get_center().y - card.size.y / 2.0)
+		at.x = clampf(at.x, SIDE_MARGIN, maxf(view.x - card.size.x - SIDE_MARGIN, SIDE_MARGIN))
+		at.y = clampf(at.y, SIDE_MARGIN, maxf(view.y - card.size.y - SIDE_MARGIN, SIDE_MARGIN))
+		card.global_position = at.floor()
 
 
 # Handled here, before the button would take Space or Enter as a click.

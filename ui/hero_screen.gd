@@ -51,9 +51,12 @@ const SKILL_STEP := 48.0
 ## research of the Town's Mage Guild.
 const SKILL_SLOTS := 8
 ## In the art's fourth row of skills: its first box, or its second when a
-## seventh skill has the first. With eight skills there is no box left for it.
+## seventh skill has the first.
 static var HIT_POINTS: Vector2:
 	get: return WindowLayout.point(LAYOUT, "hit_points")
+## With eight skills: in the empty stretch under the backpack.
+static var HIT_POINTS_SPARE: Vector2:
+	get: return WindowLayout.point(LAYOUT, "hit_points_spare")
 ## The art's boxes on the figure, by the slots in artifacts.json.
 const WORN := {
 	"head": [Vector2(444, 22)], "neck": [Vector2(444, 72)], "torso": [Vector2(444, 122)],
@@ -97,6 +100,7 @@ const ARMY_STEP := 66.0
 static var ARMY_SIZE: Vector2:
 	get: return WindowLayout.size(LAYOUT, "army_size")
 const ARMY_SLOTS := 7
+const ARMY_COUNT_HEIGHT := 16.0
 static var EXIT: Rect2:
 	get: return WindowLayout.rect(LAYOUT, "exit")
 ## In the empty red stretch right of the army.
@@ -180,7 +184,7 @@ func _build_window() -> void:
 	_window.status_bar(STATUS)
 	exit_button = _window.image_button("ui/exit", "OK", EXIT, UIText.t("Return to the game"))
 	exit_button.pressed.connect(func() -> void: closed.emit())
-	artifacts_button = HommButton.new("Artifacts", UIText.t("The %s artifact collection and its presets (changed only before a run)")
+	artifacts_button = HommButton.new("Artifacts", UIText.t("%s artifacts and presets (changed only before a run)")
 			% ArtifactManager.town_name(_hero.town))
 	artifacts_button.custom_minimum_size = ARTIFACTS_BUTTON.size
 	artifacts_button.position = ARTIFACTS_BUTTON.position
@@ -326,12 +330,13 @@ func _specialty_parts(entry: Dictionary) -> Array:
 func _build_values() -> void:
 	var health := "%d / %d" % [ceili(_hero.hp), roundi(_hero.max_hp())]
 	var skills := _hero.skills.ids().size()
-	if skills < SKILL_SLOTS:
-		var at := HIT_POINTS if skills < SKILL_SLOTS - 1 else Vector2(SKILL_COLUMNS[1], HIT_POINTS.y)
-		_box(at, "skill/first_aid", UIText.t("Hit Points"), health, InfoCards.hit_points.bind(_hero))
+	var at := HIT_POINTS if skills < SKILL_SLOTS - 1 else Vector2(SKILL_COLUMNS[1], HIT_POINTS.y)
+	if skills >= SKILL_SLOTS:
+		at = HIT_POINTS_SPARE
+	_box(at, "skill/first_aid", UIText.t("Hit Points"), health, InfoCards.hit_points.bind(_hero))
 	var total := str(int(_experience.experience))
 	_box(EXPERIENCE, "ui/primary/experience", "Experience", total, InfoCards.experience.bind(_experience))
-	var rate := "%.1f a second" % _hero.spellbook.mana_per_second()
+	var rate := "%.1f / second" % _hero.spellbook.mana_per_second()
 	_box(MANA, "ui/primary/spell_points", "Spell Points", rate, InfoCards.spell_points.bind(_hero))
 
 
@@ -341,10 +346,17 @@ func _build_morale_luck() -> void:
 		return
 	var morale := MoraleLuck.army_morale(_hero.stats, _allies.army_creatures())
 	var luck := MoraleLuck.luck_of(_hero.stats)
-	_picture(MoraleLuck.icon("morale", morale), MORALE_BOX)
-	_spot(MORALE_BOX, "Morale %+d" % morale, InfoCards.morale_luck.bind("morale", _hero, _allies))
-	_picture(MoraleLuck.icon("luck", luck), LUCK_BOX).modulate = MoraleLuck.icon_tint("luck", luck)
-	_spot(LUCK_BOX, "Luck %+d" % luck, InfoCards.morale_luck.bind("luck", _hero, _allies))
+	for pair: Array in [["morale", MORALE_BOX, morale], ["luck", LUCK_BOX, luck]]:
+		var kind: String = pair[0]
+		var box: Rect2 = pair[1]
+		var value: int = pair[2]
+		# Past three, as on the creature card: one symbol and the number.
+		var past := absi(value) > MoraleLuck.LIMIT
+		_picture(MoraleLuck.icon(kind, signi(value) if past else value), box).modulate = MoraleLuck.icon_tint(kind, value)
+		if past:
+			_window.label(Rect2(box.position + Vector2(0.0, box.size.y - 17.0), Vector2(box.size.x - 3.0, 15.0)),
+					"%+d" % value, &"HommOutlinedLabel", HORIZONTAL_ALIGNMENT_RIGHT)
+		_spot(box, "%s %+d" % [kind.capitalize(), value], InfoCards.morale_luck.bind(kind, _hero, _allies))
 
 
 # The secondary skills, two to a row.
@@ -463,6 +475,9 @@ func _build_army() -> void:
 		var creature := allies[i].creature_id
 		var rect := Rect2(ARMY_AT + Vector2(i * ARMY_STEP, 0), ARMY_SIZE)
 		_picture("ui/creature_big/" + creature, rect)
+		# The stack's count at the portrait's foot, as the panel's army row has it.
+		_window.label(Rect2(rect.position + Vector2(0.0, rect.size.y - ARMY_COUNT_HEIGHT), Vector2(rect.size.x - 3.0, ARMY_COUNT_HEIGHT)),
+				load("res://ui/hud.gd").stack_count_text(allies[i].count()), &"HommOutlinedLabel", HORIZONTAL_ALIGNMENT_RIGHT)
 		# The status bar names the stack's Hold (Ally.defend).
 		var hint := UIText.t("%s, Hold %s") % [allies[i].raw["name"], InfoCards.short_number(roundf(allies[i].defend()))]
 		army_spots.append(_spot(rect, hint,

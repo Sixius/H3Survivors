@@ -163,7 +163,7 @@ func _update() -> void:
 			trader_text += " " + UIText.t("You have too little.")
 	else:
 		trader_text = UIText.t(HINT_DONE) if _bought else UIText.t(HINT_START)
-	_trader.text = trader_text
+	_trader.text = UIKit.balanced(trader_text, MARKET.TRADER.size.x, _trader.theme_type_variation)
 	trade_button.set_enabled(can_pay)
 
 

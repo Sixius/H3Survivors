@@ -693,9 +693,8 @@ func _refresh() -> void:
 			(_marks[switch] as TextureRect).texture = AssetDB.get_texture("ui/check_on" if on else "ui/check_off")
 		else:
 			(_marks[switch] as Label).text = "X" if on else ""
-		switch_spots[switch].hint = "%s: %s" % [_title(switch), "on" if on else "off"]
-		if OptionsData.locked(switch):
-			switch_spots[switch].hint = UIText.t("%s (can't be changed)") % switch_spots[switch].hint
+		# The box and its label say the rest; the right-click card explains the switch.
+		switch_spots[switch].hint = UIText.t("%s (can't be changed)") % _title(switch) if OptionsData.locked(switch) else ""
 	for setting: String in _cycle_labels:
 		var shown := {"word": "?", "hint": ""}
 		for option: Dictionary in _choices(setting):

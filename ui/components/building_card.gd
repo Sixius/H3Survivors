@@ -22,7 +22,11 @@ func _init(town_id: String, id: String) -> void:
 	building_id = id
 	status = "unused" if TownRules.building(town_id, id).is_empty() else TownRules.status(town_id, id)
 	var building := TownRules.building_name(town_id, id)
-	super("", "%s: %s" % [building, status_text(status)])
+	# A building that waits for others names them.
+	var needed: Array = TownRules.missing_requirements(town_id, id).map(
+			func(other: String) -> String: return TownRules.building_name(town_id, other)) if status == "locked" else []
+	super("", "%s: %s" % [building, status_text(status) if needed.is_empty()
+			else UIText.t("needs %s") % ", ".join(PackedStringArray(needed))])
 	custom_minimum_size = BOX
 	size = BOX
 	for state: String in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:

@@ -131,7 +131,7 @@ function plain(g, L) {
   const t = textRect();
   g.save(); g.beginPath(); g.rect(t[0], t[1], t[2], t[3]); g.clip();
   g.fillStyle = '#f0e8c8'; g.font = '13px serif';
-  ['Difficulty: Normal', '', 'Creatures: 100% of Normal', 'Gold: 100%', 'Spell Points: unchanged'].forEach((line, i) => g.fillText(line, t[0], t[1] + 13 + i * 16));
+  ['Difficulty: Normal', '', 'Creatures: 100%', 'Gold: 100%', 'Spell Points: unchanged'].forEach((line, i) => g.fillText(line, t[0], t[1] + 13 + i * 16));
   g.restore();
 }
 // The game's own picture of the window for the places on the page now

@@ -79,7 +79,7 @@
         "box": {"w": 136, "h": 44, "about": "A picture with two lines beside it."},
         "morale_box": {"x": 175, "y": 179, "w": 53, "h": 45, "about": "The art's morale and luck boxes."},
         "luck_box": {"x": 233, "y": 179, "w": 53, "h": 45},
-        "hit_points": {"x": 18, "y": 420, "about": "In the art's fourth row of skills: its first box, or its second when a seventh skill has the first. With eight skills there is no box left for it."},
+        "hit_points": {"x": 18, "y": 420, "about": "In the art's fourth row of skills: its first box, or its second when a seventh skill has the first."}, "hit_points_spare": {"x": 380, "y": 422, "about": "With eight skills: in the empty stretch under the backpack."},
         "slot": {"w": 44, "h": 44},
         "backpack_at": {"x": 338, "y": 357, "about": "The art's backpack row under the figure, and the arrows either side."},
         "backpack_back": {"x": 312, "y": 357, "w": 24, "h": 44},

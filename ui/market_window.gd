@@ -78,7 +78,7 @@ var _traded := false
 
 # Lays out both panels of resources, the showcases, the slider and the buttons.
 # trade_rate 0 is the Marketplace's own.
-func _init(title := "Marketplace", exit_hint := "Return to the town", trade_rate := 0.0) -> void:
+func _init(title := "Marketplace", exit_hint := "Return to the Town", trade_rate := 0.0) -> void:
 	super("ui/market/bg", SIZE)
 	rate = trade_rate
 	label(TITLE, title, &"HommHeading")
@@ -197,7 +197,7 @@ func _update() -> void:
 				lot.x, give.capitalize()]
 	else:
 		trader_text = UIText.t(HINT_DONE) if _traded else UIText.t(HINT_START)
-	_trader.text = trader_text
+	_trader.text = UIKit.balanced(trader_text, TRADER.size.x, _trader.theme_type_variation)
 	max_button.set_enabled(can_trade and slider.max_value > 0)
 	trade_button.set_enabled(can_trade and slider.value > 0)
 

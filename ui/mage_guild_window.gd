@@ -146,7 +146,7 @@ func _init(town_id := "") -> void:
 	_bar.position = RESOURCE_BAR
 	add_child(_bar)
 	status_bar(STATUS)
-	exit_button = image_button("ui/exit", "OK", EXIT, UIText.t("Return to the town"))
+	exit_button = image_button("ui/exit", "OK", EXIT, UIText.t("Return to the Town"))
 	exit_button.pressed.connect(func() -> void: closed.emit())
 	_update()
 

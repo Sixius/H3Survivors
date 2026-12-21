@@ -29,7 +29,7 @@ func _ready() -> void:
 	center.add_child(window)
 
 	var text := Label.new()
-	text.text = UIText.t("Keep the gold, or give it to the peasants for Experience.")
+	text.text = UIKit.balanced(UIText.t("Keep the gold, or give it to the peasants for Experience."), UIKit.size("dialog_width"))
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	text.custom_minimum_size.x = UIKit.size("dialog_width")

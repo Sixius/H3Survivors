@@ -10,10 +10,12 @@ signal closed
 
 const STATISTICS := preload("res://ui/statistics.gd")
 const CREATURES_PATH := "res://data/creatures_h3.json"
-## Pictures in each row of the Hero page.
-const HERO_COLUMNS := 5
-## The Hero page's pictures' box.
-const HERO_ICON := Vector2(44, 44)
+## Boxes in each row of the Hero page.
+const HERO_COLUMNS := 8
+## Between its boxes, as in the run's panel.
+const HERO_GAP := 2
+## A primary skill's picture on its line.
+const HERO_PRIMARY_ICON := Vector2(28, 28)
 ## Rows the Damage dealt table shows before it scrolls.
 const DAMAGE_ROWS := 8
 ## Rows it keeps at the least when the window would be taller than its room.
@@ -24,11 +26,8 @@ const WINDOW_HEIGHT_MOST := 560.0
 const NAME_WIDTH := 160.0
 ## The widest a value beside its heading in the results gets before it wraps.
 const VALUE_WIDTH := 180.0
-## Each picture's place on the Hero page; its words wrap within it.
-const HERO_CELL := 100.0
 ## The least a tab is wide, so four stand over the tables without widening them.
 const TAB_WIDTH := 120.0
-const HERO_CAPTION_LINES := 3
 ## What the window leaves free of the height it has, above and below it together.
 const SCREEN_MARGIN := 48.0
 ## Bar colours in the damage table: the Hero's creatures, spells, the rest.
@@ -48,6 +47,7 @@ const GOAL_MARKS := {true: "ui/town/mark_built", false: "ui/town/mark_locked"}
 
 ## The title of a run ended by Town Portal: neither Victory nor Defeat.
 const RETREAT_TITLE := "Tactical Retreat"
+const EXCESS_HINT := "Excess: dealt past the last Hit Point"
 
 ## {days, creatures_defeated, level, resources: {resource: amount}, history: Array,
 ## mines_captured, mine_bonus: {resource: amount}, mines_held: {resource: {mines, share,
@@ -116,6 +116,13 @@ func _fit_pages(window: Control, top: Control, damage: Control) -> void:
 	for page: Control in pages:
 		page.visible = page == pages[0]
 		page.custom_minimum_size = most
+		# A shorter page's table uses the room the tallest page gives it, and
+		# scrolls only if it still doesn't fit.
+		var scroll: ScrollContainer = page.find_child("Scroll", true, false)
+		if scroll != null:
+			scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+			if scroll.vertical_scroll_mode == ScrollContainer.SCROLL_MODE_SHOW_ALWAYS:
+				scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 
 
 # Keeps the window within the screen (above the HUD's bar in a run) and no
@@ -263,7 +270,7 @@ func _button_row() -> HBoxContainer:
 	buttons.add_child(_new_game)
 	statistics_button.pressed.connect(show_statistics)
 	buttons.add_child(statistics_button)
-	_towns.hint = UIText.t("Build and upgrade your towns")
+	_towns.hint = UIText.t("Build and upgrade your Towns")
 	_towns.pressed.connect(func() -> void: towns_requested.emit())
 	buttons.add_child(_towns)
 	buttons.add_child(_main_menu)
@@ -408,34 +415,54 @@ func hero_page() -> PanelContainer:
 	title.text = UIText.t("Hero")
 	title.theme_type_variation = &"HommHeading"
 	column.add_child(title)
+	# The primary skills on one line: picture, name and value.
 	var primary: Dictionary = build.get("primary_skills", {})
-	var entries: Array = []
+	var line := HBoxContainer.new()
+	line.add_theme_constant_override("separation", UIKit.size("separation") * 2)
 	for id: String in InfoCards.PRIMARY:
-		if primary.has(id):
-			var value := int(primary[id])
-			entries.append(["ui/primary/" + id, "%s\n%d" % [InfoCards.PRIMARY[id][0], value],
-					func() -> Control: return InfoCards.primary(id, value)])
-	_hero_section(column, UIText.t("Primary Skills"), entries)
-	entries = []
+		if not primary.has(id):
+			continue
+		var value := int(primary[id])
+		var cell := HBoxContainer.new()
+		cell.mouse_filter = Control.MOUSE_FILTER_STOP
+		var picture := TextureRect.new()
+		picture.custom_minimum_size = HERO_PRIMARY_ICON
+		picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if AssetDB.has_texture("ui/primary/" + id):
+			picture.texture = AssetDB.get_texture("ui/primary/" + id)
+		cell.add_child(picture)
+		var words := Label.new()
+		# As on the Hero screen, "Power" for short.
+		words.text = "%s %d" % ["Power" if id == "spell_power" else InfoCards.PRIMARY[id][0], value]
+		words.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cell.add_child(words)
+		InfoPopup.attach(cell, func() -> Control: return InfoCards.primary(id, value))
+		line.add_child(cell)
+	column.add_child(line)
+	var entries: Array = []
 	var skills: Dictionary = build.get("skills", {})
 	for id: String in skills:
 		var level := clampi(int(skills[id]), 1, LevelUpPool.LEVEL_NAMES.size())
-		entries.append(["skill/" + id + LevelUpPool.SKILL_ICON_SUFFIXES[level - 1],
-				"%s\n%s" % [LevelUpPool.LEVEL_NAMES[level - 1], SkillManager.find(id).get("name", id.capitalize())],
+		entries.append(["skill/" + id + LevelUpPool.SKILL_ICON_SUFFIXES[level - 1], level,
+				"%s %s" % [LevelUpPool.LEVEL_NAMES[level - 1], SkillManager.find(id).get("name", id.capitalize())],
 				func() -> Control: return InfoCards.skill(id, level)])
-	_hero_section(column, UIText.t("Secondary Skills"), entries)
+	_hero_section(column, entries)
 	entries = []
 	var spells: Dictionary = build.get("spells", {})
 	for id: String in spells:
 		var level := clampi(int(spells[id]), 1, LevelUpPool.LEVEL_NAMES.size())
-		entries.append(["spell/" + id,
-				"%s\n%s" % [LevelUpPool.LEVEL_NAMES[level - 1], SpellData.find(id).get("name", id.capitalize())],
+		# The panel's small spell picture, where the import has it.
+		var art := "spell/%s/small" % id
+		entries.append([art if AssetDB.has_texture(art) else "spell/" + id, level,
+				"%s %s" % [LevelUpPool.LEVEL_NAMES[level - 1], SpellData.find(id).get("name", id.capitalize())],
 				func() -> Control: return InfoCards.spell(id, level)])
-	_hero_section(column, UIText.t("Spells"), entries)
+	_hero_section(column, entries)
 	entries = []
 	for id: String in build.get("artifacts", []):
-		entries.append(["artifact/" + id, InfoCards.artifact_title(id), func() -> Control: return InfoCards.artifact(id)])
-	_hero_section(column, UIText.t("Artifacts"), entries)
+		entries.append(["artifact/" + id, 0, InfoCards.artifact_title(id), func() -> Control: return InfoCards.artifact(id)])
+	_hero_section(column, entries)
 	# Many spells make it long: it scrolls as the damage tables do (_fit_height).
 	var scroll := ScrollContainer.new()
 	scroll.name = "Scroll"
@@ -448,41 +475,24 @@ func hero_page() -> PanelContainer:
 	return panel
 
 
-# A heading and its pictures in rows, each with its words under it and its card
-# on right-click; entries are [art id, caption, card]. Nothing for none.
-func _hero_section(column: VBoxContainer, heading: String, entries: Array) -> void:
+# One kind's boxes in rows, as the run's panel shows skills and spells: a
+# picture with its level's letter, its name on hover and its card on
+# right-click; entries are [art id, level (0 for none), name, card]. Nothing
+# for none. No heading: with one over each kind a full Hero's page would scroll.
+func _hero_section(column: VBoxContainer, entries: Array) -> void:
 	if entries.is_empty():
 		return
-	var title := Label.new()
-	title.text = heading
-	title.theme_type_variation = &"HommHeading"
-	column.add_child(title)
 	var grid := GridContainer.new()
-	grid.columns = mini(entries.size(), HERO_COLUMNS)
-	grid.add_theme_constant_override("h_separation", UIKit.size("separation"))
-	grid.add_theme_constant_override("v_separation", UIKit.size("separation"))
+	grid.columns = HERO_COLUMNS
+	grid.add_theme_constant_override("h_separation", HERO_GAP)
+	grid.add_theme_constant_override("v_separation", HERO_GAP)
 	for entry: Array in entries:
-		var cell := VBoxContainer.new()
-		cell.add_theme_constant_override("separation", 0)
-		cell.mouse_filter = Control.MOUSE_FILTER_STOP
-		var picture := TextureRect.new()
-		picture.custom_minimum_size = HERO_ICON
-		picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		if AssetDB.has_texture(entry[0]):
-			picture.texture = AssetDB.get_texture(entry[0])
-		cell.add_child(picture)
-		var caption := Label.new()
-		caption.text = entry[1]
-		caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		caption.custom_minimum_size.x = HERO_CELL
-		caption.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		caption.max_lines_visible = HERO_CAPTION_LINES
-		caption.text_overrun_behavior = TextServer.OVERRUN_TRIM_WORD_ELLIPSIS
-		cell.add_child(caption)
-		InfoPopup.attach(cell, entry[2])
-		grid.add_child(cell)
+		var box := SpellSlot.new(Vector2(UIKit.size("hud_slot_width"), UIKit.size("hud_slot_height")))
+		box.show_picture(AssetDB.get_texture(entry[0]) if AssetDB.has_texture(entry[0]) else null, entry[1])
+		box.mouse_filter = Control.MOUSE_FILTER_STOP
+		box.tooltip_text = entry[2]
+		InfoPopup.attach(box, entry[3])
+		grid.add_child(box)
 	column.add_child(grid)
 
 
@@ -674,7 +684,7 @@ func _taken_row(table: GridContainer, row_height: float, source: String, amount:
 		bar.anchor_right = maxf(amount / whole, 0.01)
 		track.add_child(bar)
 	table.add_child(track)
-	var numbers := [str(roundi(amount)), "%d%%" % roundi(amount / whole * 100.0) if whole > 0.0 else ""]
+	var numbers := [amount_text(amount), share_text(amount / whole) if whole > 0.0 else ""]
 	for number: int in more:
 		numbers.append(str(number) if number > 0 else "")
 	while numbers.size() < table.columns - 3:
@@ -712,6 +722,9 @@ func damage_table() -> PanelContainer:
 	title.text = UIText.t("Damage dealt")
 	title.theme_type_variation = &"HommHeading"
 	var row_height := UIKit.size("separation") * 3
+	_taken_heading(table, row_height, ["", UIText.t("Dealt")] + ([UIText.t("Excess")] if not excess.is_empty() else []),
+			["", "", UIText.t(EXCESS_HINT)])
+	table.add_child(Control.new())
 	for source: String in sources:
 		var share := float(damage[source]) / total
 		var picture := TextureRect.new()
@@ -747,7 +760,7 @@ func damage_table() -> PanelContainer:
 		track.add_child(bar)
 		table.add_child(track)
 		var amount := Label.new()
-		amount.text = str(roundi(float(damage[source])))
+		amount.text = amount_text(float(damage[source]))
 		amount.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		table.add_child(amount)
 		if not excess.is_empty():
@@ -755,19 +768,20 @@ func damage_table() -> PanelContainer:
 			var extra := roundi(float(excess.get(source, 0.0)))
 			past.text = "+%d" % extra if extra > 0 else ""
 			past.modulate = EXCESS_TINT
-			past.tooltip_text = UIText.t("Excess: dealt past the last Hit Point")
+			past.tooltip_text = UIText.t(EXCESS_HINT)
 			past.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 			past.mouse_filter = Control.MOUSE_FILTER_PASS
 			table.add_child(past)
 		var percent := Label.new()
-		percent.text = "%d%%" % roundi(share * 100.0)
+		percent.text = share_text(share)
 		percent.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		table.add_child(percent)
 	var scroll := ScrollContainer.new()
 	scroll.name = "Scroll"
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	if sources.size() > DAMAGE_ROWS:
+	# The heading is one of the rows shown.
+	if sources.size() + 1 > DAMAGE_ROWS:
 		scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_ALWAYS
 		scroll.custom_minimum_size.y = DAMAGE_ROWS * row_height + (DAMAGE_ROWS - 1) * UIKit.size("separation")
 	scroll.add_child(table)
@@ -874,7 +888,18 @@ static func source_art(source: String) -> String:
 	# Ultimate First Aid's mended wounds and Necromancy's healing, in the Damage taken table.
 	if source in ["first_aid", "necromancy"]:
 		return "skill/" + source
-	return ""
+	# A war machine has its artifact picture.
+	return "artifact/" + source if not source.contains("/") and AssetDB.has_texture("artifact/" + source) else ""
+
+
+## An amount as a table shows it: whole, and "<1" for what rounds to nothing.
+static func amount_text(amount: float) -> String:
+	return "<1" if amount > 0.0 and amount < 0.5 else str(roundi(amount))
+
+
+## A share of a whole (0 to 1) in percent, likewise.
+static func share_text(share: float) -> String:
+	return "<1%" if share > 0.0 and share < 0.005 else "%d%%" % roundi(share * 100.0)
 
 
 ## The graphs of the run, over this screen.

@@ -101,6 +101,7 @@ UIKit/constants/card_width = 210
 UIKit/constants/button_margin = 6
 UIKit/constants/button_min_width = 200
 UIKit/constants/dialog_width = 360
+UIKit/constants/hover_width = 300
 UIKit/constants/menu_new_game_x = 644
 UIKit/constants/menu_new_game_y = 70
 UIKit/constants/menu_towns_x = 645

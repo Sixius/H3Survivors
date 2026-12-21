@@ -48,7 +48,7 @@ func visit(site: MapSite) -> Dictionary:
 	var effect: Dictionary = site.entry["effect"]
 	var needed := required_level(effect)
 	if manager.experience != null and manager.experience.level < needed:
-		var shut := message(site, effect["level_text"] % needed, "", UIText.t("Needs Hero level %d") % needed)
+		var shut := message(site, effect["level_text"] % needed)
 		shut["decline"] = "Leave"
 		return shut
 	var cost: Dictionary = effect.get("cost", {})

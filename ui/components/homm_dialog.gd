@@ -22,7 +22,7 @@ func _init(title_text := "", message := "", with_cancel := true) -> void:
 
 	_window = HommWindow.new(title_text)
 	var label := Label.new()
-	label.text = message
+	label.text = UIKit.balanced(message, UIKit.size("dialog_width"))
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.custom_minimum_size.x = UIKit.size("dialog_width")

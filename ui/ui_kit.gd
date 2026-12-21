@@ -47,6 +47,58 @@ static func reload() -> void:
 	_share_fonts(null)
 
 
+## Keeps a wrapping label's lines even at whatever width it is given: its text
+## is balanced again whenever the label is resized. Only for a label whose
+## text stays as it is now: a text set later would be put back.
+static func keep_balanced(label: Label) -> void:
+	var plain := label.text
+	var again := func() -> void:
+		var even := balanced(plain, label.size.x, label.theme_type_variation)
+		if label.size.x > 1.0 and label.text != even:
+			label.text = even
+	label.resized.connect(again)
+
+
+## text with a line break put wherever it would wrap at width, each wrapped
+## paragraph's lines as even as they can be: "Chance a hit on you / does
+## nothing: 10%", never a last line of one word. A paragraph that fits a line
+## is left alone. variation: whose font the text is drawn in ("" the game's own).
+static func balanced(text: String, width: float, variation := &"") -> String:
+	var kind := variation if not variation.is_empty() else &"Label"
+	var font := theme().get_font("font", kind)
+	var font_size := theme().get_font_size("font_size", kind)
+	if font == null or width <= 0.0:
+		return text
+	var result := PackedStringArray()
+	for paragraph: String in text.split("\n"):
+		var lines := _wrapped(paragraph, width, font, font_size)
+		if lines.size() > 1:
+			# The narrowest width that needs no more lines than the full one.
+			var low := width / lines.size()
+			var high := width
+			while high - low > 1.0:
+				var middle := (low + high) / 2.0
+				if _wrapped(paragraph, middle, font, font_size).size() <= lines.size():
+					high = middle
+				else:
+					low = middle
+			lines = _wrapped(paragraph, high, font, font_size)
+		result.append("\n".join(lines))
+	return "\n".join(result)
+
+
+# A paragraph's lines when wrapped at width.
+static func _wrapped(paragraph: String, width: float, font: Font, font_size: int) -> PackedStringArray:
+	var shaped := TextParagraph.new()
+	shaped.width = width
+	shaped.add_string(paragraph, font, font_size)
+	var lines := PackedStringArray()
+	for i in shaped.get_line_count():
+		var part := shaped.get_line_range(i)
+		lines.append(paragraph.substr(part.x, part.y - part.x).strip_edges())
+	return lines
+
+
 ## The dark sheet a window lays over what is behind it, added to holder.
 static func add_dim(holder: Control) -> ColorRect:
 	var dim := ColorRect.new()

@@ -822,9 +822,10 @@ func _test_mines(run: Node2D, places: Node, clock: Node) -> void:
 	run._end_screen.stats["excess_damage"] = {}
 	var damage_scroll: ScrollContainer = run._end_screen.damage_table().find_child("Scroll", true, false)
 	var damage_grid: GridContainer = damage_scroll.get_child(0)
-	var first_name: Label = damage_grid.get_child(1)
-	var first_share: Label = damage_grid.get_child(4)
-	_check(damage_grid.get_child_count() == 10 and first_name.text == "Skeleton" and first_share.text == "75%"
+	# A row of headings, then five cells a row.
+	var first_name: Label = damage_grid.get_child(6)
+	var first_share: Label = damage_grid.get_child(9)
+	_check(damage_grid.get_child_count() == 15 and first_name.text == "Skeleton" and first_share.text == "75%"
 			and damage_scroll.vertical_scroll_mode == ScrollContainer.SCROLL_MODE_DISABLED,
 			"the end screen shows each creature's and spell's damage, most first, an upgrade on its plain form's row: %d cells, %s %s" % [
 			damage_grid.get_child_count(), first_name.text, first_share.text])

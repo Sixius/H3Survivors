@@ -27,25 +27,36 @@ Each spell's Ultimate level, as built (numbers are made up; damage is never rais
 | Ice Bolt | Shatters on its target into 5 shards flying on, for half each |
 | Chain Lightning | Two chains from the first enemy struck, 7 more enemies each |
 | Fireball | The ground burns for 3 seconds after, a quarter of the damage each second |
-| Frost Ring | A second ring closes in on the same spot half a second later, its animation played backwards |
+| Frost Ring | The ring starts at the Hero and spreads out to twice its size, striking each enemy once |
 | Death Ripple | One wave that runs out far over the ground from the Hero, striking each enemy as it gets there |
 | Fire Shield | When its time is up the flames fly outward through every enemy in their way |
 | Fire Wall | A ring of 10 flames round the Hero |
 | Land Mine | A blast sets off the mines within 80 px, each hurting all near it |
-| Destroy Undead | A constant aura: one cast lasts for good, a wave every 2 seconds at the undead near |
+| Destroy Undead | A constant aura: one cast lasts for good, a wave every 2 seconds at the undead near. It destroys every undead that is no boss, guard or stack; those take the damage |
 | Inferno | 2 blasts on the same spot, each 50% wider |
 | Titan's Lightning Bolt | None: only Titan's Thunder casts it |
-| Bless, Fortune, Mirth, Stone Skin | Next tier: +6% damage, luck +3, morale +3, 27% |
+| Bless | Next tier: +20% damage |
+| Fortune | A lucky blow or shot also hits the enemies touching its target |
+| Mirth | Each enemy the Hero's creatures defeat adds 1 second, up to 30 seconds left |
+| Stone Skin | Blows of 3 damage or less do nothing |
 | Haste | For good; stacks that come later get it too |
 | Bloodlust | The Hero's own Attack on top, and 50% faster blows |
 | Precision | The Hero's own Attack on top, and the shots fly on through every enemy in their way |
 | Frenzy | Every stack, and 50% faster blows |
-| Slayer | +8 Attack and +8 damage for each creature, against every level 7 creature, for 10 seconds |
+| Slayer | +12 Attack and +8 damage for each creature, against every level 7 creature, for 20 seconds (+12 and 20 seconds 2026-12-20) |
 | Prayer | The Hero's own Attack and Defense on top |
-| Shield | 3 in 10 blows are thrown back at the creature |
-| Air Shield | Half the shots are thrown back at the shooter |
-| Cure | As much again over 3 seconds (my design: the Hero's stacks have no Hit Points to heal) |
-| Slow, Curse, Weakness, Misfortune, Sorrow, Blind | The two biggest groups |
+| Shield | The first 3 blows after each cast do nothing |
+| Air Shield | Flying enemies near the Hero are 50% slower |
+| Cure | Takes enemy spells and abilities off the Hero and their creatures, and is cast for that alone (the lower levels no longer do) |
+| Blind | The two biggest groups |
+| Slow | Slowed enemies also strike half as often |
+| Curse | When a cursed enemy dies, the curse jumps to the 2 nearest enemies |
+| Weakness | Weakened enemies can't slow the Hero |
+| Misfortune | The Hero's creatures get luck +2 against unlucky enemies |
+| Sorrow | An enemy that skips an attack stands frozen for 1 second |
+| Counterstrike | A strike back hits every enemy touching the Hero |
+| Resurrection | When the time is up, 1 creature stays for good, once a Week |
+| Animate Dead | +20 Hit Points for each enemy that died near the Hero in the last 10 seconds |
 | Forgetfulness | The two biggest groups, for good |
 | Berserk | Those a berserk enemy strikes go berserk too |
 | Disrupting Ray | The ray sweeps across a wide cone, every enemy it passes |

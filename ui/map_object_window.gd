@@ -80,6 +80,7 @@ func _add_message(window: HommWindow) -> void:
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	text.custom_minimum_size.x = UIKit.size("dialog_width")
+	UIKit.keep_balanced(text)
 	window.add_content(text)
 	var icon: String = _request.get("icon", "")
 	if not icon.is_empty():

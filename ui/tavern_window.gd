@@ -116,7 +116,7 @@ func _button_row() -> HBoxContainer:
 	reroll_button = HommButton.new(_reroll_label(), UIText.t("Hear of other deeds"))
 	reroll_button.pressed.connect(reroll)
 	buttons.add_child(reroll_button)
-	exit_button = HommButton.new("Leave", UIText.t("Return to the town"))
+	exit_button = HommButton.new("Leave", UIText.t("Return to the Town"))
 	exit_button.pressed.connect(func() -> void: closed.emit())
 	buttons.add_child(exit_button)
 	return buttons
@@ -254,6 +254,9 @@ func _wrapped(line: String) -> Label:
 	var label := _centered(line)
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.custom_minimum_size.x = UIKit.size("dialog_width")
+	# A line that stays as written keeps even lines; the others are rewritten as choices change.
+	if not line.is_empty():
+		UIKit.keep_balanced(label)
 	return label
 
 

@@ -138,6 +138,14 @@ func update(creature: Creature, delta: float) -> void:
 	_chase(creature, delta, creature.contact_spot(creature.target))
 
 
+## One step straight away from the Hero (Creature.flee()).
+func flee(creature: Creature, delta: float) -> void:
+	var away := creature.target.position.direction_to(creature.position)
+	if away.is_zero_approx():
+		away = Vector2.RIGHT
+	_move(creature, away * _speed(creature) * _ground(creature), delta)
+
+
 # update() with the creature's contact spot already worked out.
 func _chase(creature: Creature, delta: float, spot: Vector2) -> void:
 	var to_hero := spot - creature.position
@@ -272,7 +280,7 @@ func _attack_by_contact(creature: Creature) -> void:
 			_strike(creature, true)
 	if GameClock.now() < _next_attack:
 		return
-	_next_attack = GameClock.now() + rules()["contact_interval"]
+	_next_attack = GameClock.now() + float(rules()["contact_interval"]) * creature.blow_gap_mult()
 	# Bad morale may let the blow go by; good morale wins a quick extra one.
 	var morale := creature.morale_roll()
 	if morale < 0:

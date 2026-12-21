@@ -783,6 +783,7 @@
       "additionalProperties": false,
       "properties": {
         "arm_seconds": {"type": "number", "minimum": 0},
+        "side_cards": {"description": "True shows each choice's card beside the window (two choices: one each side; otherwise the selected one's, at the left), and centres the window over the map, clear of the panel. False leaves the cards to right-click.", "type": "boolean"},
         "reroll_seconds": {"type": "number", "minimum": 0},
         "banish_seconds": {"type": "number", "minimum": 0},
         "banish_scale": {"type": "number", "minimum": 0},
@@ -1201,7 +1202,7 @@
         "sand_width": {
           "type": "number",
           "minimum": 0.01,
-          "description": "How wide Quicksand's patches are drawn, times their area, in place of patch_width: an enemy is held once its body touches the patch's circle, so the sand reaches past that circle by about a body. patch_width when missing."
+          "description": "How wide Quicksand's patches are drawn, times their area, in place of patch_width: an enemy is held once its body touches the patch's circle, so the sand is drawn a little past that circle. patch_width when missing."
         },
         "sweep_ray": {
           "type": "object",

@@ -148,7 +148,7 @@
       "state": "shown",
       "choices": [
         {"value": "combat", "word": "Combat", "hint": "Heroes III's combat tracks, shuffled"},
-        {"value": "terrain", "word": "Terrain", "hint": "The music of the ground under the Hero, as on Heroes III's adventure map"}
+        {"value": "terrain", "word": "Terrain", "hint": "The music of the ground under the Hero"}
       ]
     },
     "minimap_look": {
@@ -358,9 +358,9 @@
       "title": "Screen",
       "state": "shown",
       "choices": [
-        {"value": "window", "word": "Window", "hint": "The game runs in a window that can be moved and resized. F11 switches to the whole screen"},
-        {"value": "borderless", "word": "Borderless", "hint": "A window with no border that covers the whole screen: switching to other programs is quick. F11 switches back"},
-        {"value": "full_screen", "word": "Full screen", "hint": "The game takes the screen for itself: may run a little smoother, but switching away is slower. F11 switches back"}
+        {"value": "window", "word": "Window", "hint": "A window you can move and resize. F11: the whole screen"},
+        {"value": "borderless", "word": "Borderless", "hint": "A window with no border over the whole screen: quick to switch away from. F11: back to a window"},
+        {"value": "full_screen", "word": "Full screen", "hint": "The screen for the game alone: may run smoother, slower to switch away from. F11: back to a window"}
       ]
     },
     "max_fps": {

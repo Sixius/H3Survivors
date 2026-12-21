@@ -9,24 +9,39 @@ extends SpellBase
 ## damage (Fireball); a Fire Field (the spell's "burn" art) lies there meanwhile,
 ## fading in and out (feel.json spells.burn_width, burn_fade). With echo, a second blast follows echo_delay later at the
 ## same spot, its animation played backwards (Frost Ring). With repeat, that many
-## more blasts land on the same spot, repeat_delay apart (Inferno).
+## more blasts land on the same spot, repeat_delay apart (Inferno). With
+## from_hero (Ultimate Frost Ring) the blast starts at the Hero instead and
+## spreads out over ring_spread_seconds to 1 + ring_spread times its area,
+## striking each enemy once as it reaches it.
 
 var _pending: Array[Dictionary] = []
 ## Ground left burning: {"spot", "from", "until", "next", "field"} (field: its Fire Field, or null).
 var _burning: Array[Dictionary] = []
+## Blasts spreading out from where the Hero stood: {"spot", "began", "struck":
+## {instance id: true}, "node": its art or null}.
+var _spreading: Array[Dictionary] = []
 
 
 static func needs(_data: Dictionary) -> Array[String]:
 	return ["damage", "count", "area", "range", "delay"]
 
 
-# A creature within range to drop it on.
+# A creature within range to drop it on, or within what a blast from the Hero reaches.
 func has_target() -> bool:
-	return not SpatialGrid.in_radius(hero.position, stat("range")).is_empty()
+	var reach := spread_reach() if stat("from_hero") > 0.0 else stat("range")
+	return not SpatialGrid.in_radius(hero.position, reach).is_empty()
+
+
+## How far a blast from the Hero spreads.
+func spread_reach() -> float:
+	return stat("area") * (1.0 + stat("ring_spread"))
 
 
 # Picks the spots, marks them when shown, and lets them land after delay.
 func fire() -> bool:
+	if stat("from_hero") > 0.0:
+		_start_spreading()
+		return true
 	var targets := SpatialGrid.in_radius(hero.position, stat("range"))
 	for i in int(stat("count")):
 		var spot: Vector2
@@ -60,10 +75,44 @@ func _aim(targets: Array[Creature]) -> Vector2:
 	return best
 
 
+# A blast begins at the Hero, its art small at first.
+func _start_spreading() -> void:
+	var width: String = "ring_width" if stat("hole") > 0.0 else "blast_width"
+	var shown := manager.animate(art("effect"), hero.position, Vector2(spread_reach() * JsonFile.feel("spells")[width], 0.0))
+	if shown == null:
+		manager.flash(art("effect"), hero.position, Vector2(spread_reach() * JsonFile.feel("spells")[width], 0.0),
+				JsonFile.feel("spells")["blast_seconds"])
+	_spreading.append({"spot": hero.position, "began": GameClock.now(), "struck": {}, "node": shown,
+			"width": spread_reach() * float(JsonFile.feel("spells")[width])})
+	play_cast_sound()
+	_spread()
+
+
+# Blasts from the Hero spread on, striking each enemy once as they reach it.
+func _spread() -> void:
+	var now := GameClock.now()
+	var most := spread_reach()
+	for i in range(_spreading.size() - 1, -1, -1):
+		var blast := _spreading[i]
+		var share := clampf((now - float(blast["began"])) / maxf(stat("ring_spread_seconds"), 0.001), 0.0, 1.0)
+		var reach := most * share
+		for creature in SpatialGrid.overlap_circle(blast["spot"], reach):
+			var key := creature.get_instance_id()
+			if not blast["struck"].has(key):
+				blast["struck"][key] = true
+				hit(creature)
+		var node: Variant = blast["node"]
+		if node != null and is_instance_valid(node) and (node as SpellEffect).is_inside_tree():
+			(node as SpellEffect).fit_width(maxf(float(blast["width"]) * share, 1.0))
+		if share >= 1.0:
+			_spreading.remove_at(i)
+
+
 # Burning ground hurts; each blast due lands, hitting what stands in its area
 # (or ring), plays its art and sound, and may leave fire or an echo.
 func update(_delta: float) -> void:
 	_burn()
+	_spread()
 	for i in range(_pending.size() - 1, -1, -1):
 		var blast := _pending[i]
 		if GameClock.now() < blast["at"]:
@@ -138,3 +187,4 @@ func clear() -> void:
 		if fire["field"] != null:
 			manager.release_effect(fire["field"])
 	_burning.clear()
+	_spreading.clear()

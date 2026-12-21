@@ -427,6 +427,9 @@ static func afflict(hero: Hero, ability: String) -> void:
 	var data := entry(ability)
 	if data.is_empty() or not hero.is_alive():
 		return
+	# Fear is the army's, not the Hero's own: Ultimate Resistance lets it by.
+	if ability != "fear" and hero.resists_effects():
+		return
 	var changes: Array = []
 	var most := 1
 	var id := HOLD_EFFECT if holds(ability) else ability
@@ -722,7 +725,7 @@ static func _group_spell(creature: Creature, data: Dictionary, duration: float, 
 	if pick >= 3:
 		if creature.position.distance_to(hero.position) > radius:
 			return false
-		if not hero.resists():
+		if not hero.resists() and not (pick != 3 and hero.resists_effects()):
 			if pick == 3:
 				afflict(hero, "group_spells")
 			else:

@@ -6,6 +6,8 @@ const GROUP := &"homm_status_bar"
 
 var _label := Label.new()
 var _source: Object
+## The hint as given, before any breaking into lines.
+var _said := ""
 
 
 func _init() -> void:
@@ -18,6 +20,25 @@ func _init() -> void:
 	_label.clip_text = true
 	add_child(_label)
 	add_to_group(GROUP)
+
+
+## Whether a status bar is there to show a hint.
+static func on_screen(tree: SceneTree) -> bool:
+	return tree.get_nodes_in_group(GROUP).any(func(bar: Control) -> bool: return bar.is_visible_in_tree())
+
+
+## The status bars a control's hint shows in: the nearest to it in the tree, so
+## a window's own bar and not also the screen's behind it.
+static func nearest(source: Node) -> Array:
+	var bars: Array = source.get_tree().get_nodes_in_group(GROUP).filter(
+			func(bar: Control) -> bool: return bar.is_visible_in_tree())
+	var at := source.get_parent()
+	while at != null and bars.size() > 1:
+		var under: Array = bars.filter(func(bar: Control) -> bool: return at.is_ancestor_of(bar))
+		if not under.is_empty():
+			return under
+		at = at.get_parent()
+	return bars
 
 
 ## Sits on a strip of a window's art, with small text and nothing behind it.
@@ -45,8 +66,12 @@ func wrap_lines() -> void:
 ## Shows a hint; source is what showed it, so only that can clear it.
 func show_hint(text: String, source: Object = null) -> void:
 	# One line only, unless it wraps: a text's line breaks become pauses.
-	_label.text = text.replace(":\n", ": ").replace(",\n", ", ").replace(".\n", ". ").replace("\n", "; ") \
+	_said = text.replace(":\n", ": ").replace(",\n", ", ").replace(".\n", ". ").replace("\n", "; ") \
 			if _label.clip_text else text
+	# A hint that wraps is broken into even lines.
+	# (Before the first layout the label has no width yet: the bar's own serves.)
+	var width := _label.size.x if _label.size.x > 1.0 else size.x
+	_label.text = _said if _label.clip_text or width <= 1.0 else UIKit.balanced(_said, width, _label.theme_type_variation)
 	_source = source
 	GoldWords.check(_label)
 
@@ -55,9 +80,10 @@ func show_hint(text: String, source: Object = null) -> void:
 func clear_hint(source: Object = null) -> void:
 	if source == _source:
 		_label.text = ""
+		_said = ""
 		_source = null
 
 
 ## The hint shown now.
 func get_hint() -> String:
-	return _label.text
+	return _said

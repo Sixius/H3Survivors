@@ -112,7 +112,7 @@ func _test_spells() -> void:
 	for node in stilled:
 		node.set_process(true)
 	_check(is_equal_approx(target.damage_dealt(), 4.0 * 0.91), "Curse: the lowest damage; Weakness: 9% less")
-	_check(target.defense_now() == 7.0, "Disrupting Ray: -3 Defense")
+	_check(target.defense_now() == 4.0, "Disrupting Ray: -6 Defense")
 	_check(blinded, "Blind freezes the nearest enemy")
 	target.take_damage(1.0)
 	_check(not target.is_blind(), "a blow wakes a blinded enemy")
@@ -136,8 +136,8 @@ func _test_spells() -> void:
 	foe.creature_id = "red_dragon"
 	var angel: Node2D = load("res://scenes/creature.tscn").instantiate()
 	angel.creature_id = "angel"
-	_check(stack.added_against(foe, "attack") == 8.0 and stack.added_against(angel, "attack") == 0.0,
-			"Basic Slayer: +8 Attack against Dragons, not yet Angels")
+	_check(stack.added_against(foe, "attack") == 12.0 and stack.added_against(angel, "attack") == 0.0,
+			"Basic Slayer: +12 Attack against Dragons, not yet Angels")
 	book.remove("slayer")
 	_check(stack.added_against(foe, "attack") == 0.0, "removing Slayer takes it back")
 	foe.free()

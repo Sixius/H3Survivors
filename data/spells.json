@@ -1,8 +1,8 @@
 {
   "_meta": {
     "sources": "Chain Lightning's first strike, HoMM3's reach: anywhere on the battlefield, at every level (15 hexes across, 528 px at our creature scale 0.8; VCMI's chain targeting). Names, schools, levels, mana costs, chances, per_power and each level's damage: SPTRAITS.TXT. Effect sizes from SPTRAITS.TXT: Shield 15/30%, Air Shield 25/50%, Bloodlust, Precision and Weakness 3/6, Disrupting Ray 3/4/5, Prayer 2/4, Slayer +8, Misfortune and Sorrow -1/-2, Fortune and Mirth +1/+2, Hypnotize 25 x Spell Power + 10/20/50, Clone's levels 5/6/7, Teleport's mana 12/6/3, Stone Skin +3/+6. VCMI's spell settings (a reference): Quicksand's 4/6/8 patches, Force Field's 2/3/3 hexes, Fire Wall's 2/3/3, Land Mine's 4/6/8, Chain Lightning's halving; Slayer's lists: VCMI's KING_1/2/3. Inferno's, Meteor Shower's, Armageddon's and Implosion's damage, Resurrection's and Animate Dead's Hit Points (50 x Spell Power + 40/80/160 and 30/60/160), Sacrifice's formula and its 3/6/10, Frenzy's 100/150/200% of Defense, Counterstrike's 1/2/2 and the Elementals' 2/3/4 for each point of Spell Power: SPTRAITS.TXT. Titan's Lightning Bolt's 600 damage and only one kind of elemental at a time: HoMM3's rules.",
-    "design": "Ultimate Teleport (Dimension Door only) costing 72 Spell Points as shown; Chain Lightning's targets 4/5/7, at Ultimate two chains of 7 from the first enemy struck; Quicksand's patches a tenth larger (area 18.48, drawn at 11/8 of the art's width with feel.json's sand_width) and its longest leap about half the screen (640 px of 1280); Effect spells: Basic one stack, Advanced every stack, Expert HoMM3's stronger number; 'All targets at: Expert' (HoMM3's order) by default; circles laid where most enemies stand; Town Portal ends the run (at Ultimate a Tactical retreat); Magic Arrow's, Ice Bolt's, Destroy Undead's and Chain Lightning's per_power a fifth higher (12, 24, 12, 48) and potency x1.05 for every damage spell but Death Ripple; Cure heals Spell Power + 1/2/3/5 by level, its Spell Power with diminishing returns (half counted at power_half); Misfortune and Sorrow give enemies luck and morale; Berserk's circle growing each level; blast_mult 0.25. Resurrection and Animate Dead add creatures to a stack, since none are ever lost; Frenzy as a plain Attack spell, Counterstrike answering hits on the Hero, Sacrifice giving up the lowest stack for the highest; the Protection spells, Magic Mirror and Remove Obstacle have no use here (no_use); the Elementals fight as guests for a while; Armageddon held back from runs for now (not_offered). at Ultimate: Slayer's +8 Attack and +8 damage against level 7 creatures, Ice Bolt's 5 shards, Force Field's 2 walls (from Expert), Forgetfulness for good.",
-    "made_up": "Every other number: Meteor Shower's area growing with each level and its aim_picks, Land Mine's arm_gap and chain_delay, Quicksand's most_patches 12, Fire Wall's and Force Field's most_walls 4, Chain Lightning's jump_falloff, sizes, ranges, durations, timings, Cure's power_half 15. Damage is scaled by balance.json's spell_damage (made up); one point of Spell Power comes to a whole number; level texts show it after that scaling. Titan's Lightning Bolt's mana cost 25 (HoMM3: none); raised creatures staying only for the spell's duration and never more than the stack's own number; Counterstrike counted by the second; every new spell's Ultimate level. At Ultimate: attack_speed 0.5, Disrupting Ray's cone and time, Destroy Undead's 2 seconds and its smaller circle, Death Ripple's reach and the waves' times, Inferno's repeat and its delay, Force Field's throw_seconds.",
+    "design": "Ultimate Teleport (Dimension Door only) costing 72 Spell Points as shown; Chain Lightning's targets 4/5/7, at Ultimate two chains of 7 from the first enemy struck; Quicksand's patches a tenth larger (area 18.48, drawn at the art's own width with feel.json's sand_width, since 2026-12-20; 11/8 of it before) and its longest leap about half the screen (640 px of 1280); Effect spells: Basic one stack, Advanced every stack, Expert HoMM3's stronger number; 'All targets at: Expert' (HoMM3's order) by default; circles laid where most enemies stand; Town Portal ends the run (at Ultimate a Tactical retreat); Magic Arrow's, Ice Bolt's and Chain Lightning's per_power a fifth higher (12, 24, 48) and potency x1.05 for every damage spell but Death Ripple; Cure heals Spell Power + 1/2/3/5 by level, its Spell Power with diminishing returns (half counted at power_half); Misfortune and Sorrow give enemies luck and morale; Berserk's circle growing each level; blast_mult 0.25. Resurrection and Animate Dead add creatures to a stack, since none are ever lost; Frenzy as a plain Attack spell, Counterstrike answering hits on the Hero, Sacrifice giving up the lowest stack for the highest; the Protection spells, Magic Mirror and Remove Obstacle have no use here (no_use); the Elementals fight as guests for a while; Armageddon held back from runs for now (not_offered). at Ultimate: Slayer's Attack and +8 damage against level 7 creatures, Ice Bolt's 5 shards, Force Field's 2 walls (from Expert), Forgetfulness for good. at Ultimate, each with Expert's own numbers: Slow's blows half as often, Curse jumping to the 2 nearest, Weakness keeping enemies from slowing the Hero, Misfortune's luck +2 for the Hero's creatures, Sorrow's 1 second frozen, Fortune's lucky blow on those touching its target, Mirth's 1 second for each enemy defeated, Stone Skin's blows of 3 or less, Shield's first 3 blows, Air Shield's flyers 50% slower, Counterstrike on every enemy touching the Hero, Frost Ring from the Hero to twice its size, Resurrection's 1 creature staying, Animate Dead growing with the newly dead. the buffs and debuffs made stronger: Bless 10 seconds and +10% at Expert, +20% at Ultimate; Precision 12 seconds and +4/+8 Attack; Prayer 20 seconds and +4/+8 Attack and Defense; Slayer 20 seconds, +12 Attack, 12 Spell Points; Disrupting Ray -6/-8/-10 Defense; Blind 5/8 seconds on a wider group; Forgetfulness 12 seconds; Destroy Undead strong at every level, 20 Spell Points, and at Ultimate destroying every undead that is no boss, guard or stack; Cure taking enemy spells and abilities off only at Ultimate; Resurrection's creature staying once a Week.",
+    "made_up": "Every other number: Meteor Shower's area growing with each level and its aim_picks, Land Mine's arm_gap and chain_delay, Quicksand's most_patches 12, Fire Wall's and Force Field's most_walls 4, Chain Lightning's jump_falloff, sizes, ranges, durations, timings, Cure's power_half 15. Damage is scaled by balance.json's spell_damage (made up); one point of Spell Power comes to a whole number; level texts show it after that scaling. Titan's Lightning Bolt's mana cost 25 (HoMM3: none); raised creatures staying only for the spell's duration and never more than the stack's own number; Counterstrike counted by the second; every new spell's Ultimate level. At Ultimate: attack_speed 0.5, Disrupting Ray's cone and time, Destroy Undead's 2 seconds and its smaller circle, Death Ripple's reach and the waves' times, Inferno's repeat and its delay, Force Field's throw_seconds, Curse's jump_range, Fortune's luck_splash, Mirth's kill_seconds_most, Air Shield's slow_flyers_range, Counterstrike's counter_splash, Frost Ring's ring_spread_seconds, Animate Dead's death_raise, death_seconds and death_range; Destroy Undead's damage 40/80/160, per_power 20 and area 400, Blind's area 110.",
     "history": "Why a number is what it is: git log of this file."
   },
   "spells": [
@@ -185,7 +185,7 @@
       "id": "slow",
       "name": "Slow",
       "description": "Enemies near you move slower.",
-      "level_descriptions": ["The nearest enemy moves 25% slower\nfor 4 seconds", "Enemies in the biggest group near you\nmove 25% slower for 4 seconds", "Enemies in the biggest group near you\nmove 50% slower for 4 seconds", "Enemies in the two biggest groups near you\nmove 50% slower for 4 seconds"],
+      "level_descriptions": ["The nearest enemy moves 25% slower\nfor 4 seconds", "Enemies in the biggest group near you\nmove 25% slower for 4 seconds", "Enemies in the biggest group near you\nmove 50% slower for 4 seconds", "Enemies in the biggest group near you\nmove 50% slower and strike half as often\nfor 4 seconds"],
       "advanced_one_target": "The nearest enemy moves 50% slower\nfor 4 seconds",
       "status": "enabled",
       "school": "earth",
@@ -208,14 +208,14 @@
         "basic": {},
         "advanced": { "all": 1 },
         "expert": { "effect": -0.25 },
-        "ultimate": { "groups": 1 }
+        "ultimate": { "blow_gap": 2 }
       }
     },
     {
       "id": "frost_ring",
       "name": "Frost Ring",
       "description": "A ring of frost that spares its middle.",
-      "level_descriptions": ["1 ring:\n7 x Spell Power + 11 damage", "Larger ring:\n7 x Spell Power + 22 damage", "Larger still:\n7 x Spell Power + 44 damage", "Larger still, and a second ring closes in on the same spot:\n7 x Spell Power + 44 damage each"],
+      "level_descriptions": ["1 ring:\n7 x Spell Power + 11 damage", "Larger ring:\n7 x Spell Power + 22 damage", "Larger still:\n7 x Spell Power + 44 damage", "Spreads from you to twice its size:\n7 x Spell Power + 44 damage"],
       "status": "enabled",
       "school": "water",
       "spell_level": 3,
@@ -238,14 +238,14 @@
         "basic": {},
         "advanced": { "area": 8, "damage": 15 },
         "expert": { "area": 8, "damage": 30 },
-        "ultimate": { "echo": 1, "echo_delay": 0.5 }
+        "ultimate": { "from_hero": 1, "ring_spread": 1, "ring_spread_seconds": 0.6 }
       }
     },
     {
       "id": "stone_skin",
       "name": "Stone Skin",
       "description": "Your skin turns hard as stone for a while.",
-      "level_descriptions": ["You take 9% less damage for 6 seconds", "You take 18% less damage for 6 seconds", "You take 18% less damage for 9 seconds", "You take 27% less damage for 9 seconds"],
+      "level_descriptions": ["You take 9% less damage for 6 seconds", "You take 18% less damage for 6 seconds", "You take 18% less damage for 9 seconds", "You take 18% less damage for 9 seconds\nIgnores blows of 3 damage or less"],
       "status": "enabled",
       "school": "earth",
       "spell_level": 1,
@@ -281,14 +281,14 @@
         "basic": {},
         "advanced": { "effect": 0.09 },
         "expert": { "duration": 3.0 },
-        "ultimate": { "effect": 0.09 }
+        "ultimate": { "blow_floor": 3 }
       }
     },
     {
       "id": "shield",
       "name": "Shield",
       "description": "A shield of earth softens blows from enemies next to you.",
-      "level_descriptions": ["Blows from creatures touching you:\n15% less damage for 6 seconds", "Blows from creatures touching you:\n30% less damage for 6 seconds", "Blows from creatures touching you:\n30% less damage for 9 seconds", "Blows from creatures touching you:\n30% less damage for 9 seconds,\nand 3 in 10 are thrown back at them"],
+      "level_descriptions": ["Blows from creatures touching you:\n15% less damage for 6 seconds", "Blows from creatures touching you:\n30% less damage for 6 seconds", "Blows from creatures touching you:\n30% less damage for 9 seconds", "Blows from creatures touching you:\n30% less damage for 9 seconds\nBlocks the first 3 blows"],
       "status": "enabled",
       "school": "earth",
       "spell_level": 1,
@@ -324,14 +324,14 @@
         "basic": {},
         "advanced": { "effect": 0.15 },
         "expert": { "duration": 3.0 },
-        "ultimate": { "reflect": 0.3 }
+        "ultimate": { "blocks": 3 }
       }
     },
     {
       "id": "air_shield",
       "name": "Air Shield",
       "description": "A wall of wind takes the force out of enemy shots.",
-      "level_descriptions": ["Enemy shots:\n25% less damage for 8 seconds", "Enemy shots:\n50% less damage for 8 seconds", "Enemy shots:\n50% less damage for 12 seconds", "Enemy shots:\n50% less damage for 12 seconds,\nand half of them are thrown back at the shooter"],
+      "level_descriptions": ["Enemy shots:\n25% less damage for 8 seconds", "Enemy shots:\n50% less damage for 8 seconds", "Enemy shots:\n50% less damage for 12 seconds", "Enemy shots:\n50% less damage for 12 seconds\nFlying enemies near you: 50% slower"],
       "status": "enabled",
       "school": "air",
       "spell_level": 3,
@@ -367,15 +367,15 @@
         "basic": {},
         "advanced": { "effect": 0.25 },
         "expert": { "duration": 4.0 },
-        "ultimate": { "reflect": 0.5 }
+        "ultimate": { "slow_flyers": 0.5, "slow_flyers_range": 200 }
       }
     },
     {
       "id": "bless",
       "name": "Bless",
       "description": "Your creatures strike with all their might.",
-      "level_descriptions": ["One stack always deals its highest damage\nfor 6 seconds", "All your stacks always deal their highest damage\nfor 6 seconds", "All your stacks deal their highest damage +3%\nfor 6 seconds", "All your stacks deal their highest damage +6%\nfor 6 seconds"],
-      "advanced_one_target": "One stack deals its highest damage +3%\nfor 6 seconds",
+      "level_descriptions": ["One stack always deals its highest damage\nfor 10 seconds", "All your stacks always deal their highest damage\nfor 10 seconds", "All your stacks deal their highest damage +10%\nfor 10 seconds", "All your stacks deal their highest damage +20%\nfor 10 seconds"],
+      "advanced_one_target": "One stack deals its highest damage +10%\nfor 10 seconds",
       "status": "enabled",
       "school": "water",
       "spell_level": 1,
@@ -386,22 +386,22 @@
       "ignores_flags": [],
       "chance": { "castle": 10, "rampart": 5, "tower": 5, "inferno": 0, "necropolis": 0, "dungeon": 3, "stronghold": 3, "fortress": 5, "conflux": 5 },
       "base": {
-        "duration": 6.0,
+        "duration": 10.0,
         "all": 0,
         "max_damage": 1
       },
       "levels": {
         "basic": {},
         "advanced": { "all": 1 },
-        "expert": { "damage_bonus": 0.03 },
-        "ultimate": { "damage_bonus": 0.03 }
+        "expert": { "damage_bonus": 0.1 },
+        "ultimate": { "damage_bonus": 0.1 }
       }
     },
     {
       "id": "curse",
       "name": "Curse",
       "description": "Enemies near you strike feebly.",
-      "level_descriptions": ["The nearest enemy deals only its lowest damage\nfor 4 seconds", "Enemies in the biggest group near you\ndeal only their lowest damage\nfor 4 seconds", "Enemies in the biggest group near you\ndeal 20% less than their lowest damage\nfor 4 seconds", "Enemies in the two biggest groups near you\ndeal 20% less than their lowest damage\nfor 4 seconds"],
+      "level_descriptions": ["The nearest enemy deals only its lowest damage\nfor 4 seconds", "Enemies in the biggest group near you\ndeal only their lowest damage\nfor 4 seconds", "Enemies in the biggest group near you\ndeal 20% less than their lowest damage\nfor 4 seconds", "Enemies in the biggest group near you\ndeal 20% less than their lowest damage\nfor 4 seconds\nWhen one dies, the curse jumps to 2 nearby enemies"],
       "advanced_one_target": "The nearest enemy deals 20% less than its lowest damage\nfor 4 seconds",
       "status": "enabled",
       "school": "fire",
@@ -424,7 +424,7 @@
         "basic": {},
         "advanced": { "all": 1 },
         "expert": { "effect": 0.2 },
-        "ultimate": { "groups": 1 }
+        "ultimate": { "jumps": 2, "jump_range": 120 }
       }
     },
     {
@@ -459,8 +459,8 @@
       "id": "precision",
       "name": "Precision",
       "description": "Your shooters' aim grows true.",
-      "level_descriptions": ["One shooting stack:\n+3 Attack for 6 seconds", "All shooting stacks:\n+3 Attack for 6 seconds", "All shooting stacks:\n+6 Attack for 6 seconds", "All shooting stacks for 6 seconds:\n+6 Attack and your own Attack,\nand their shots {pierce}"],
-      "advanced_one_target": "One shooting stack:\n+6 Attack for 6 seconds",
+      "level_descriptions": ["One shooting stack:\n+4 Attack for 12 seconds", "All shooting stacks:\n+4 Attack for 12 seconds", "All shooting stacks:\n+8 Attack for 12 seconds", "All shooting stacks for 12 seconds:\n+8 Attack and your own Attack,\nand their shots {pierce}"],
+      "advanced_one_target": "One shooting stack:\n+8 Attack for 12 seconds",
       "status": "enabled",
       "school": "air",
       "spell_level": 2,
@@ -472,14 +472,14 @@
       "ignores_flags": [],
       "chance": { "castle": 6, "rampart": 6, "tower": 4, "inferno": 8, "necropolis": 2, "dungeon": 6, "stronghold": 4, "fortress": 4, "conflux": 2 },
       "base": {
-        "duration": 6.0,
+        "duration": 12.0,
         "all": 0,
-        "attack": 3
+        "attack": 4
       },
       "levels": {
         "basic": {},
         "advanced": { "all": 1 },
-        "expert": { "attack": 3 },
+        "expert": { "attack": 4 },
         "ultimate": { "hero_attack": 1, "pierce_shots": 1 }
       }
     },
@@ -487,7 +487,7 @@
       "id": "weakness",
       "name": "Weakness",
       "description": "Enemies near you lose their strength.",
-      "level_descriptions": ["The nearest enemy:\n-3 Attack, 9% less damage to you,\nfor 6 seconds", "Enemies in the biggest group near you:\n-3 Attack, 9% less damage to you,\nfor 6 seconds", "Enemies in the biggest group near you:\n-6 Attack, 18% less damage to you,\nfor 6 seconds", "Enemies in the two biggest groups near you:\n-6 Attack, 18% less damage to you,\nfor 6 seconds"],
+      "level_descriptions": ["The nearest enemy:\n-3 Attack, 9% less damage to you,\nfor 6 seconds", "Enemies in the biggest group near you:\n-3 Attack, 9% less damage to you,\nfor 6 seconds", "Enemies in the biggest group near you:\n-6 Attack, 18% less damage to you,\nfor 6 seconds", "Enemies in the biggest group near you:\n-6 Attack, 18% less damage to you,\nfor 6 seconds\nThey can't slow you"],
       "advanced_one_target": "The nearest enemy:\n-6 Attack, 18% less damage to you,\nfor 6 seconds",
       "status": "enabled",
       "school": "water",
@@ -510,14 +510,14 @@
         "basic": {},
         "advanced": { "all": 1 },
         "expert": { "effect": 0.09 },
-        "ultimate": { "groups": 1 }
+        "ultimate": { "light": 1 }
       }
     },
     {
       "id": "disrupting_ray",
       "name": "Disrupting Ray",
       "description": "A ray strips the armor from the toughest enemy near you.",
-      "level_descriptions": ["The toughest enemy near you:\n-3 Defense for good,\nadding up with each cast", "The toughest enemy near you:\n-4 Defense for good,\nadding up with each cast", "The toughest enemy near you:\n-5 Defense for good,\nadding up with each cast", "The ray sweeps across a wide cone.\nEvery enemy it passes:\n-5 Defense for good,\nadding up with each cast"],
+      "level_descriptions": ["The toughest enemy near you:\n-6 Defense for good,\nadding up with each cast", "The toughest enemy near you:\n-8 Defense for good,\nadding up with each cast", "The toughest enemy near you:\n-10 Defense for good,\nadding up with each cast", "The ray sweeps across a wide cone.\nEvery enemy it passes:\n-10 Defense for good,\nadding up with each cast"],
       "status": "enabled",
       "school": "air",
       "spell_level": 2,
@@ -531,13 +531,13 @@
       "chance": { "castle": 6, "rampart": 4, "tower": 6, "inferno": 12, "necropolis": 4, "dungeon": 6, "stronghold": 6, "fortress": 6, "conflux": 8 },
       "base": {
         "range": 200,
-        "effect": 3,
+        "effect": 6,
         "all": 0
       },
       "levels": {
         "basic": {},
-        "advanced": { "effect": 1 },
-        "expert": { "effect": 1 },
+        "advanced": { "effect": 2 },
+        "expert": { "effect": 2 },
         "ultimate": { "sweep": 80, "sweep_seconds": 0.6 }
       }
     },
@@ -545,8 +545,8 @@
       "id": "prayer",
       "name": "Prayer",
       "description": "Your creatures fight with a blessing from on high.",
-      "level_descriptions": ["One stack:\n+2 Attack, +2 Defense and 20% faster\nfor 10 seconds", "All your stacks:\n+2 Attack, +2 Defense and 20% faster\nfor 10 seconds", "All your stacks:\n+4 Attack, +4 Defense and 40% faster\nfor 10 seconds", "All your stacks:\n+4 Attack and your own Attack,\n+4 Defense and your own Defense,\nand 40% faster for 10 seconds"],
-      "advanced_one_target": "One stack:\n+4 Attack, +4 Defense and 40% faster\nfor 10 seconds",
+      "level_descriptions": ["One stack:\n+4 Attack, +4 Defense and 20% faster\nfor 20 seconds", "All your stacks:\n+4 Attack, +4 Defense and 20% faster\nfor 20 seconds", "All your stacks:\n+8 Attack, +8 Defense and 40% faster\nfor 20 seconds", "All your stacks:\n+8 Attack and your own Attack,\n+8 Defense and your own Defense,\nand 40% faster for 20 seconds"],
+      "advanced_one_target": "One stack:\n+8 Attack, +8 Defense and 40% faster\nfor 20 seconds",
       "status": "enabled",
       "school": "water",
       "spell_level": 4,
@@ -557,16 +557,16 @@
       "ignores_flags": [],
       "chance": { "castle": 10, "rampart": 5, "tower": 5, "inferno": 0, "necropolis": 0, "dungeon": 0, "stronghold": 0, "fortress": 0, "conflux": 5 },
       "base": {
-        "duration": 10.0,
+        "duration": 20.0,
         "all": 0,
-        "attack": 2,
-        "defense": 2,
+        "attack": 4,
+        "defense": 4,
         "speed": 0.2
       },
       "levels": {
         "basic": {},
         "advanced": { "all": 1 },
-        "expert": { "attack": 2, "defense": 2, "speed": 0.2 },
+        "expert": { "attack": 4, "defense": 4, "speed": 0.2 },
         "ultimate": { "hero_attack": 1, "hero_defense": 1 }
       }
     },
@@ -574,8 +574,8 @@
       "id": "blind",
       "name": "Blind",
       "description": "Enemies near you are struck blind.",
-      "level_descriptions": ["The nearest enemy\nstands still and does nothing\nfor 3 seconds,\nor until hurt", "Enemies in the biggest group near you\nstand still and do nothing for 3 seconds,\nor until hurt", "Enemies in the biggest group near you\nstand still and do nothing for 5 seconds,\nor until hurt", "Enemies in the two biggest groups near you\nstand still and do nothing for 5 seconds,\nor until hurt"],
-      "advanced_one_target": "The nearest enemy\nstands still and does nothing\nfor 5 seconds,\nor until hurt",
+      "level_descriptions": ["The nearest enemy\nstands still and does nothing\nfor 5 seconds,\nor until hurt", "Enemies in the biggest group near you\nstand still and do nothing for 5 seconds,\nor until hurt", "Enemies in the biggest group near you\nstand still and do nothing for 8 seconds,\nor until hurt", "Enemies in the two biggest groups\nnear you stand still and do nothing\nfor 8 seconds, or until hurt"],
+      "advanced_one_target": "The nearest enemy\nstands still and does nothing\nfor 8 seconds,\nor until hurt",
       "status": "enabled",
       "school": "fire",
       "spell_level": 2,
@@ -588,14 +588,14 @@
       "chance": { "castle": 4, "rampart": 6, "tower": 2, "inferno": 12, "necropolis": 4, "dungeon": 4, "stronghold": 4, "fortress": 6, "conflux": 8 },
       "base": {
         "range": 200,
-        "area": 70,
-        "duration": 3.0,
+        "area": 110,
+        "duration": 5.0,
         "all": 0
       },
       "levels": {
         "basic": {},
         "advanced": { "all": 1 },
-        "expert": { "duration": 2.0 },
+        "expert": { "duration": 3.0 },
         "ultimate": { "groups": 1 }
       }
     },
@@ -603,8 +603,8 @@
       "id": "forgetfulness",
       "name": "Forgetfulness",
       "description": "Enemy shooters forget how to aim.",
-      "level_descriptions": ["The nearest enemy shooter:\nits shots do 50% less damage for 6 seconds", "Enemy shooters in the biggest group near you:\ntheir shots do 50% less damage\nfor 6 seconds", "Enemy shooters in the biggest group near you\nforget to shoot and come to fight hand to hand,\nfor 6 seconds", "Enemy shooters in the two biggest groups near you\nforget for good how to shoot\nand come to fight hand to hand"],
-      "advanced_one_target": "The nearest enemy shooter\nforgets to shoot and comes to fight hand to hand,\nfor 6 seconds",
+      "level_descriptions": ["The nearest enemy shooter:\nits shots do 50% less damage for 12 seconds", "Enemy shooters in the biggest group near you:\ntheir shots do 50% less damage\nfor 12 seconds", "Enemy shooters in the biggest group near you\nforget to shoot and come to fight hand to hand,\nfor 12 seconds", "Enemy shooters in the two biggest groups near you\nforget for good how to shoot\nand come to fight hand to hand"],
+      "advanced_one_target": "The nearest enemy shooter\nforgets to shoot and comes to fight hand to hand,\nfor 12 seconds",
       "status": "enabled",
       "school": "water",
       "spell_level": 3,
@@ -618,7 +618,7 @@
       "base": {
         "range": 320,
         "area": 120,
-        "duration": 6.0,
+        "duration": 12.0,
         "effect": 0.5,
         "all": 0
       },
@@ -633,7 +633,7 @@
       "id": "cure",
       "name": "Cure",
       "description": "Heals your wounds. Only cast when you are hurt.",
-      "level_descriptions": ["Heals you 1 Hit Point + Spell Power.\nSpell Power counts for less the higher it is", "Heals you 2 Hit Points + Spell Power.\nSpell Power counts for less the higher it is", "Heals you 3 Hit Points + Spell Power.\nSpell Power counts for less the higher it is", "Heals you 5 Hit Points + Spell Power,\nand as much again over 3 seconds.\nSpell Power counts for less the higher it is"],
+      "level_descriptions": ["Heals you 1 Hit Point + Spell Power.\nSpell Power counts for less the higher it is", "Heals you 2 Hit Points + Spell Power.\nSpell Power counts for less the higher it is", "Heals you 3 Hit Points + Spell Power.\nSpell Power counts for less the higher it is", "Heals you 5 Hit Points + Spell Power.\nSpell Power counts for less\nthe higher it is\nTakes enemy spells and abilities off\nyou and your creatures"],
       "status": "enabled",
       "school": "water",
       "spell_level": 1,
@@ -652,19 +652,19 @@
         "basic": {},
         "advanced": { "heal": 1 },
         "expert": { "heal": 1 },
-        "ultimate": { "heal": 2, "linger": 3.0 }
+        "ultimate": { "heal": 2, "dispel": 1 }
       }
     },
     {
       "id": "slayer",
       "name": "Slayer",
       "description": "Your creatures strike hardest at the mightiest foes.",
-      "level_descriptions": ["One stack:\n+8 Attack against Dragons, Behemoths, Hydras and Firebirds\nfor 10 seconds", "All your stacks:\n+8 Attack against Dragons, Behemoths, Hydras and Firebirds\nfor 10 seconds", "All your stacks:\n+8 Attack against those, Angels, Devils, Giants and Titans\nfor 10 seconds", "All your stacks:\n+8 Attack and +8 damage\nagainst every level 7 creature\nfor 10 seconds"],
-      "advanced_one_target": "One stack:\n+8 Attack against Dragons, Behemoths, Hydras, Firebirds, Angels, Devils, Giants and Titans\nfor 10 seconds",
+      "level_descriptions": ["One stack:\n+12 Attack against Dragons, Behemoths, Hydras and Firebirds\nfor 20 seconds", "All your stacks:\n+12 Attack against Dragons, Behemoths, Hydras and Firebirds\nfor 20 seconds", "All your stacks:\n+12 Attack against those, Angels, Devils, Giants and Titans\nfor 20 seconds", "All your stacks:\n+12 Attack and +8 damage\nagainst every level 7 creature\nfor 20 seconds"],
+      "advanced_one_target": "One stack:\n+12 Attack against Dragons, Behemoths, Hydras, Firebirds, Angels, Devils, Giants and Titans\nfor 20 seconds",
       "status": "enabled",
       "school": "fire",
       "spell_level": 4,
-      "mana_cost": 16,
+      "mana_cost": 12,
       "max_level": 4,
       "behavior": "effect",
       "target": "allies",
@@ -672,9 +672,9 @@
       "ignores_flags": [],
       "chance": { "castle": 5, "rampart": 5, "tower": 5, "inferno": 5, "necropolis": 5, "dungeon": 5, "stronghold": 0, "fortress": 0, "conflux": 5 },
       "base": {
-        "duration": 10.0,
+        "duration": 20.0,
         "all": 0,
-        "slayer_attack": 8,
+        "slayer_attack": 12,
         "slayer_kinds": 1
       },
       "levels": {
@@ -782,26 +782,26 @@
       "id": "destroy_undead",
       "name": "Destroy Undead",
       "description": "Strikes every undead enemy near you. Only cast when undead are near.",
-      "level_descriptions": ["Every undead enemy near you:\n9 x Spell Power + 7 damage", "Every undead enemy near you:\n9 x Spell Power + 15 damage", "Every undead enemy near you:\n9 x Spell Power + 37 damage", "A constant aura strikes every undead enemy near you\nevery 2 seconds:\n9 x Spell Power + 37 damage"],
+      "level_descriptions": ["Every undead enemy near you:\n15 x Spell Power + 29 damage", "Every undead enemy near you:\n15 x Spell Power + 59 damage", "Every undead enemy near you:\n15 x Spell Power + 118 damage", "A constant aura destroys\nevery undead enemy near you.\nBosses and stacks take\n15 x Spell Power + 118 damage"],
       "status": "enabled",
       "school": "air",
       "spell_level": 3,
-      "mana_cost": 15,
+      "mana_cost": 20,
       "max_level": 4,
       "behavior": "aura",
       "ignores_flags": [],
       "only_flags": ["undead"],
       "chance": { "castle": 12, "rampart": 8, "tower": 8, "inferno": 2, "necropolis": 0, "dungeon": 4, "stronghold": 4, "fortress": 2, "conflux": 4 },
       "base": {
-        "area": 320,
-        "damage": 10,
-        "potency": 1.05, "per_power": 12
+        "area": 400,
+        "damage": 40,
+        "potency": 1.05, "per_power": 20
       },
       "levels": {
         "basic": {},
-        "advanced": { "damage": 10 },
-        "expert": { "damage": 30 },
-        "ultimate": { "area": -120, "constant": 2.0, "radiate": 1.2 }
+        "advanced": { "damage": 40 },
+        "expert": { "damage": 80 },
+        "ultimate": { "area": -120, "constant": 2.0, "radiate": 1.2, "destroy": 1 }
       }
     },
     {
@@ -839,7 +839,7 @@
       "id": "fortune",
       "name": "Fortune",
       "description": "Luck smiles on your creatures.",
-      "level_descriptions": ["One stack:\nluck +1 for 10 seconds", "All your stacks:\nluck +1 for 10 seconds", "All your stacks:\nluck +2 for 10 seconds", "All your stacks:\nluck +3 for 10 seconds"],
+      "level_descriptions": ["One stack:\nluck +1 for 10 seconds", "All your stacks:\nluck +1 for 10 seconds", "All your stacks:\nluck +2 for 10 seconds", "All your stacks:\nluck +2 for 10 seconds\nLucky blows also hit nearby enemies"],
       "advanced_one_target": "One stack:\nluck +2 for 10 seconds",
       "status": "enabled",
       "school": "air",
@@ -859,14 +859,14 @@
         "basic": {},
         "advanced": { "all": 1 },
         "expert": { "luck": 1 },
-        "ultimate": { "luck": 1 }
+        "ultimate": { "luck_splash": 24 }
       }
     },
     {
       "id": "mirth",
       "name": "Mirth",
       "description": "Your creatures fight in high spirits.",
-      "level_descriptions": ["One stack:\nmorale +1 for 10 seconds", "All your stacks:\nmorale +1 for 10 seconds", "All your stacks:\nmorale +2 for 10 seconds", "All your stacks:\nmorale +3 for 10 seconds"],
+      "level_descriptions": ["One stack:\nmorale +1 for 10 seconds", "All your stacks:\nmorale +1 for 10 seconds", "All your stacks:\nmorale +2 for 10 seconds", "All your stacks:\nmorale +2 for 10 seconds\nEach enemy defeated: +1 second, up to 30"],
       "advanced_one_target": "One stack:\nmorale +2 for 10 seconds",
       "status": "enabled",
       "school": "water",
@@ -886,7 +886,7 @@
         "basic": {},
         "advanced": { "all": 1 },
         "expert": { "morale": 1 },
-        "ultimate": { "morale": 1 }
+        "ultimate": { "kill_seconds": 1, "kill_seconds_most": 30 }
       }
     },
     {
@@ -952,7 +952,7 @@
       "id": "misfortune",
       "name": "Misfortune",
       "description": "Enemies near you lose luck, so their attacks sometimes do half damage.",
-      "level_descriptions": ["The nearest enemy:\nluck -1 for 6 seconds\nChance of half damage: 4%", "Enemies in the biggest group near you:\nluck -1 for 6 seconds\nChance of half damage: 4%", "Enemies in the biggest group near you:\nluck -2 for 6 seconds\nChance of half damage: 8%", "Enemies in the two biggest groups near you:\nluck -2 for 6 seconds\nChance of half damage: 8%"],
+      "level_descriptions": ["The nearest enemy:\nluck -1 for 6 seconds\nChance of half damage: 4%", "Enemies in the biggest group near you:\nluck -1 for 6 seconds\nChance of half damage: 4%", "Enemies in the biggest group near you:\nluck -2 for 6 seconds\nChance of half damage: 8%", "Enemies in the biggest group near you:\nluck -2 for 6 seconds\nChance of half damage: 8%\nYour creatures: luck +2 against them"],
       "advanced_one_target": "The nearest enemy:\nluck -2 for 6 seconds\nChance of half damage: 8%",
       "status": "enabled",
       "school": "fire",
@@ -975,14 +975,14 @@
         "basic": {},
         "advanced": { "all": 1 },
         "expert": { "effect": 1 },
-        "ultimate": { "groups": 1 }
+        "ultimate": { "foe_luck": 2 }
       }
     },
     {
       "id": "sorrow",
       "name": "Sorrow",
       "description": "Enemies near you lose morale, so they sometimes skip an attack.",
-      "level_descriptions": ["The nearest enemy:\nmorale -1 for 6 seconds\nChance of no attack: 8%", "Enemies in the biggest group near you:\nmorale -1 for 6 seconds\nChance of no attack: 8%", "Enemies in the biggest group near you:\nmorale -2 for 6 seconds\nChance of no attack: 17%", "Enemies in the two biggest groups near you:\nmorale -2 for 6 seconds\nChance of no attack: 17%"],
+      "level_descriptions": ["The nearest enemy:\nmorale -1 for 6 seconds\nChance of no attack: 8%", "Enemies in the biggest group near you:\nmorale -1 for 6 seconds\nChance of no attack: 8%", "Enemies in the biggest group near you:\nmorale -2 for 6 seconds\nChance of no attack: 17%", "Enemies in the biggest group near you:\nmorale -2 for 6 seconds\nChance of no attack: 17%\nSkipping an attack freezes them for 1 second"],
       "advanced_one_target": "The nearest enemy:\nmorale -2 for 6 seconds\nChance of no attack: 17%",
       "status": "enabled",
       "school": "earth",
@@ -1005,7 +1005,7 @@
         "basic": {},
         "advanced": { "all": 1 },
         "expert": { "effect": 1 },
-        "ultimate": { "groups": 1 }
+        "ultimate": { "freeze": 1.0 }
       }
     },
     {
@@ -1271,7 +1271,7 @@
       "id": "resurrection",
       "name": "Resurrection",
       "description": "One of your living stacks grows for a while.",
-      "level_descriptions": ["One living stack grows for 10 seconds\nby 50 x Spell Power + 40 Hit Points of creatures,\nup to twice its size", "One living stack grows for 10 seconds\nby 50 x Spell Power + 80 Hit Points of creatures,\nup to twice its size", "One living stack grows for 10 seconds\nby 50 x Spell Power + 160 Hit Points of creatures,\nup to twice its size", "All your living stacks grow for 10 seconds\nby 50 x Spell Power + 160 Hit Points of creatures each,\nup to twice their size"],
+      "level_descriptions": ["One living stack grows for 10 seconds\nby 50 x Spell Power + 40 Hit Points of creatures,\nup to twice its size", "One living stack grows for 10 seconds\nby 50 x Spell Power + 80 Hit Points of creatures,\nup to twice its size", "One living stack grows for 10 seconds\nby 50 x Spell Power + 160 Hit Points of creatures,\nup to twice its size", "One living stack grows for 10 seconds\nby 50 x Spell Power + 160 Hit Points\nof creatures, up to twice its size\n1 creature stays for good,\nonce a Week"],
       "status": "enabled",
       "school": "earth",
       "spell_level": 4,
@@ -1292,14 +1292,14 @@
         "basic": {},
         "advanced": { "raise": 40 },
         "expert": { "raise": 80 },
-        "ultimate": { "all": 1 }
+        "ultimate": { "keeps": 1, "keep_every_days": 7 }
       }
     },
     {
       "id": "animate_dead",
       "name": "Animate Dead",
       "description": "One of your undead stacks grows for a while.",
-      "level_descriptions": ["One undead stack grows for 10 seconds\nby 50 x Spell Power + 30 Hit Points of creatures,\nup to twice its size", "One undead stack grows for 10 seconds\nby 50 x Spell Power + 60 Hit Points of creatures,\nup to twice its size", "One undead stack grows for 10 seconds\nby 50 x Spell Power + 160 Hit Points of creatures,\nup to twice its size", "All your undead stacks grow for 10 seconds\nby 50 x Spell Power + 160 Hit Points of creatures each,\nup to twice their size"],
+      "level_descriptions": ["One undead stack grows for 10 seconds\nby 50 x Spell Power + 30 Hit Points of creatures,\nup to twice its size", "One undead stack grows for 10 seconds\nby 50 x Spell Power + 60 Hit Points of creatures,\nup to twice its size", "One undead stack grows for 10 seconds\nby 50 x Spell Power + 160 Hit Points of creatures,\nup to twice its size", "One undead stack grows for 10 seconds\nby 50 x Spell Power + 160 Hit Points of creatures,\nup to twice its size\n+20 Hit Points per enemy that died nearby in the last 10 seconds"],
       "status": "enabled",
       "school": "earth",
       "spell_level": 3,
@@ -1320,7 +1320,7 @@
         "basic": {},
         "advanced": { "raise": 30 },
         "expert": { "raise": 100 },
-        "ultimate": { "all": 1 }
+        "ultimate": { "death_raise": 20, "death_seconds": 10, "death_range": 250 }
       }
     },
     {
@@ -1405,7 +1405,7 @@
       "id": "counterstrike",
       "name": "Counterstrike",
       "description": "Your creatures strike back at whoever hits you.",
-      "level_descriptions": ["One stack strikes back at whoever hits you,\nonce a second, for 8 seconds", "All your stacks strike back at whoever hits you,\nonce a second, for 8 seconds", "All your stacks strike back at whoever hits you,\ntwice a second, for 8 seconds", "All your stacks strike back at whoever hits you,\nevery time, for 8 seconds"],
+      "level_descriptions": ["One stack strikes back at whoever hits you,\nonce a second, for 8 seconds", "All your stacks strike back at whoever hits you,\nonce a second, for 8 seconds", "All your stacks strike back at whoever hits you,\ntwice a second, for 8 seconds", "All your stacks strike back at whoever hits you,\ntwice a second, for 8 seconds\nStrikes back at every enemy touching you"],
       "advanced_one_target": "One stack strikes back at whoever hits you,\ntwice a second, for 8 seconds",
       "status": "enabled",
       "school": "air",
@@ -1425,7 +1425,7 @@
         "basic": {},
         "advanced": { "all": 1 },
         "expert": { "counter": 1 },
-        "ultimate": { "counter": 98 }
+        "ultimate": { "counter_splash": 6 }
       }
     },
     { "id": "remove_obstacle",         "name": "Remove Obstacle",             "status": "no_use",   "school": "water", "spell_level": 2,  "mana_cost": 7,   "max_level": 3, "ignores_flags": [],

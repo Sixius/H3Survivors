@@ -385,7 +385,8 @@
             "max_at_once": { "type": "integer", "minimum": 0 },
             "reach": { "type": "number", "minimum": 0, "description": "Pixels between an enemy's edge and the Hero, body to body, at which it rolls to join; a flyer in the air rolls from fly_height and landing_distance further off." },
             "leave_seconds": { "type": "number", "minimum": 0 },
-            "days": { "type": "integer", "minimum": 1, "description": "A creature won over stays this many Days, the one it joined on counting as the first." }
+            "days": { "type": "integer", "minimum": 1, "description": "A creature won over stays this many Days, the one it joined on counting as the first." },
+            "flee_seconds": { "type": "number", "minimum": 0, "description": "Ultimate Diplomacy: how long a creature that fled runs from the Hero." }
           }
         },
         "necromancy": {
@@ -638,6 +639,36 @@
               "type": "number",
               "minimum": 0,
               "description": "What the pace of the Hero's creatures is multiplied by (Logistics)."
+            },
+            "spell_crit_per_power": {
+              "type": "number",
+              "minimum": 0,
+              "description": "Ultimate Sorcery: the chance, for each point of the Hero's Spell Power, that a spell's hit on a creature deals double damage."
+            },
+            "resist_effects": {
+              "type": "number",
+              "minimum": 0,
+              "description": "Ultimate Resistance: 1 keeps what enemies' abilities and spells would leave on the Hero (Slow, Weakness, Poison, Disease, holds) from landing."
+            },
+            "road_bonus_mult": {
+              "type": "number",
+              "minimum": 0,
+              "description": "What a road's speed bonus is multiplied by for the Hero; above 1 (Ultimate Pathfinding) the Hero's creatures get the road's bonus too."
+            },
+            "join_upgraded": {
+              "type": "number",
+              "minimum": 0,
+              "description": "Ultimate Diplomacy: 1 has a creature that joins fight as its upgraded kind, where it has one."
+            },
+            "refuse_flee_chance": {
+              "type": "number",
+              "minimum": 0,
+              "description": "Ultimate Diplomacy: the chance that a creature that could have joined and didn't runs from the Hero for skills.diplomacy.flee_seconds."
+            },
+            "blow_floor": {
+              "type": "number",
+              "minimum": 0,
+              "description": "Ultimate Stone Skin: a blow that would take this many of the Hero's Hit Points or fewer does nothing."
             },
             "join_own_level": {
               "type": "number",

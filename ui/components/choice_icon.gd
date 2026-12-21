@@ -54,6 +54,17 @@ func raise_around(parts: Array[Control], padding := RAISED_PADDING) -> void:
 	fit.call()
 
 
+## The golden frame goes round the picture, margin pixels out, not round the
+## whole box; the box still takes the clicks.
+func frame_picture(picture_size: Vector2, margin := 3.0) -> void:
+	var half := (picture_size / 2.0).ceil() + Vector2.ONE * margin
+	_frame.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_frame.offset_left = -half.x
+	_frame.offset_top = -half.y
+	_frame.offset_right = half.x
+	_frame.offset_bottom = half.y
+
+
 ## Shows or hides the golden frame.
 func set_chosen(chosen: bool) -> void:
 	_frame.visible = chosen

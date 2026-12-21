@@ -58,7 +58,7 @@
   "grail_dig": {"ring_radius": 20, "ring_lift": 12, "ring_color": "ffd95a", "ring_back": "00000080", "hole_color": "2a1e14c0", "stillness": 1.0,
     "hop_seconds": 0.55, "hop_height": 36, "hop_distance": [2.2, 3.2], "hop_bounces": 2, "hop_spread": 0.15,
     "pile_distance": [1.8, 3.4], "pile_spread": 0.06, "hop_rest": 0.3},
-  "level_up": {"arm_seconds": 0.35, "reroll_seconds": 0.3, "banish_seconds": 0.5, "banish_scale": 0.3, "banish_turn": 0.6, "banish_rise": 14, "ultimate_pulse_seconds": 1.2, "ultimate_dim": 0.35},
+  "level_up": {"arm_seconds": 0.35, "reroll_seconds": 0.3, "banish_seconds": 0.5, "banish_scale": 0.3, "banish_turn": 0.6, "banish_rise": 14, "ultimate_pulse_seconds": 1.2, "ultimate_dim": 0.35, "side_cards": true},
   "slowed": {"color": "8cb3ff"},
   "skill_effects": {
     "resist": {"seconds": 0.25, "color": "b8e4ffd0"},
@@ -248,7 +248,7 @@
     "burn_fade": 0.35,
     "ring_width": 2.2,
     "beam_width": 4.0,
-    "patch_width": 2.2, "field_lean": 19, "field_lean_long": 1.1, "sand_width": 3.2,
+    "patch_width": 2.2, "field_lean": 19, "field_lean_long": 1.1, "sand_width": 2.327,
     "chain_ray": { "outer": "#6fa8ff", "core": "#ffffff", "width": 3.0, "first_scale": 0.7, "jag": 9, "flicker": 0.05,
       "sparks": 3, "spark_length": 26, "leap_gap": 0.32 },
     "sweep_ray": { "piece": 58, "gap": 18 },

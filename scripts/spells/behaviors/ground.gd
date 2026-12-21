@@ -355,7 +355,7 @@ func _make_wall_room(coming: int) -> void:
 		_groups.remove_at(0)
 
 
-# How wide a patch is drawn: Quicksand's wider, by about a body (sand_width).
+# How wide a patch is drawn: Quicksand's by its own sand_width.
 func _patch_width() -> float:
 	var feel: Dictionary = JsonFile.feel("spells")
 	var times: float = feel.get("sand_width", feel["patch_width"]) if _kind() == "sand" else feel["patch_width"]

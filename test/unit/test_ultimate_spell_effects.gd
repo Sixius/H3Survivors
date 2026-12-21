@@ -88,20 +88,23 @@ func test_ultimate_death_ripple_runs_out_and_strikes_each_enemy_once() -> void:
 func test_ultimate_destroy_undead_is_a_constant_aura_for_the_undead_only() -> void:
 	var spell := _learn("destroy_undead")
 	var undead := _enemy(Vector2(60, 0), "zombie")
+	var boss := _enemy(Vector2(-60, 0), "zombie")
+	boss.is_boss = true
 	var living := _enemy(Vector2(0, 60))
 	assert_true(spell.fire())
 	_go_on(spell, 1.5)
-	var once := undead.hp
-	assert_true(_hurt(undead))
+	assert_false(undead.is_alive(), "a plain undead is destroyed, whatever its Hit Points")
+	var once := boss.hp
+	assert_true(_hurt(boss) and boss.is_alive(), "a boss takes the damage")
 	assert_true(spell.holds_back(), "one cast lasts")
 	_go_on(spell, spell.stat("constant"))
-	assert_lt(undead.hp, once, "struck again without another cast")
+	assert_lt(boss.hp, once, "struck again without another cast")
 	assert_false(_hurt(living))
 	# It follows the Hero.
 	var other := _enemy(Vector2(900, 0), "zombie")
 	hero.position += Vector2(860, 0)
 	_go_on(spell, spell.stat("constant") + spell.stat("radiate"))
-	assert_true(_hurt(other))
+	assert_false(other.is_alive())
 	spell.clear()
 	assert_false(spell.holds_back())
 
@@ -122,7 +125,7 @@ func test_ultimate_disrupting_ray_sweeps_its_cone_one_side_to_the_other() -> voi
 	assert_eq(last.defense_now(), defense, "not there yet")
 	_go_on(spell, spell.stat("sweep_seconds"))
 	for enemy: Creature in [first, middle, last]:
-		assert_almost_eq(enemy.defense_now(), defense - spell.stat("effect"), 0.001, "once each")
+		assert_almost_eq(enemy.defense_now(), maxf(defense - spell.stat("effect"), 0.0), 0.001, "once each")
 	assert_eq(outside.defense_now(), defense)
 	assert_false(spell.is_busy())
 
@@ -203,7 +206,7 @@ func test_ultimate_slayer_is_against_every_level_7_creature() -> void:
 	var giant := _enemy(Vector2(90, 0), "ghost_dragon")
 	var small := _enemy(Vector2(0, 90))
 	for level_7: String in ["archangel", "bone_dragon"]:
-		assert_almost_eq(stack.added_against(_enemy(Vector2(0, -90), level_7), "attack"), 8.0, 0.001, level_7)
+		assert_almost_eq(stack.added_against(_enemy(Vector2(0, -90), level_7), "attack"), 12.0, 0.001, level_7)
 	assert_almost_eq(stack.added_against(giant, "damage"), 8.0, 0.001)
 	assert_eq(stack.added_against(small, "attack"), 0.0)
 	assert_gt(stack.damage_against(0.0, 2, giant), stack.damage_against(0.0, 2, small) * 4.0)
@@ -274,3 +277,259 @@ func test_titans_bolt_fades_out() -> void:
 	GameClock._elapsed += 0.4
 	hero.spellbook.update_effects()
 	assert_eq(hero.spellbook.effects_in_use(), showing - 1)
+
+
+func test_ultimate_slow_also_slows_the_blows() -> void:
+	var enemy := _enemy(Vector2(50, 0))
+	var spell := _learn("slow", 3)
+	assert_true(spell.fire())
+	assert_eq(enemy.blow_gap_mult(), 1.0, "not at Expert")
+	hero.spellbook.level_up("slow")
+	assert_true(spell.fire())
+	assert_eq(enemy.blow_gap_mult(), 2.0, "half as often")
+	GameClock._elapsed += spell.stat("duration") + 0.1
+	assert_eq(enemy.blow_gap_mult(), 1.0)
+
+
+func test_ultimate_curse_jumps_from_the_fallen_to_the_nearest() -> void:
+	var first := _enemy(Vector2(50, 0))
+	var spell := _learn("curse")
+	assert_true(spell.fire())
+	assert_gt(first.effect_left(Creature.CURSED), 0.0)
+	var near := [_enemy(Vector2(70, 0)), _enemy(Vector2(50, 30))]
+	var further := _enemy(Vector2(50, 60))
+	var far := _enemy(Vector2(50, 400))
+	GameClock._elapsed += 3.0
+	first.take_damage(first.hp, true)
+	for enemy: Creature in near:
+		assert_almost_eq(enemy.effect_left(Creature.CURSED), spell.stat("duration"), 0.01, "its time starts over")
+	assert_eq(further.effect_left(Creature.CURSED), 0.0, "the 2 nearest only")
+	assert_eq(far.effect_left(Creature.CURSED), 0.0)
+	(near[0] as Creature).take_damage(1e7, true)
+	assert_gt(further.effect_left(Creature.CURSED), 0.0, "and on from those")
+
+
+func test_ultimate_weakness_misfortune_and_sorrow() -> void:
+	var enemy := _enemy(Vector2(50, 0))
+	assert_true(enemy.slows_hero())
+	assert_true(_learn("weakness").fire())
+	assert_false(enemy.slows_hero(), "a weakened enemy doesn't slow the Hero")
+	assert_eq(enemy.luck_against(), 0)
+	assert_true(_learn("misfortune").fire())
+	assert_eq(enemy.luck_against(), 2)
+	assert_true(_learn("sorrow").fire())
+	assert_false(enemy.is_stunned())
+	var let_go := false
+	for i in 400:
+		if enemy.morale_roll() < 0:
+			let_go = true
+			break
+	assert_true(let_go, "low morale lets a blow go by sooner or later")
+	assert_true(enemy.is_stunned(), "and then it stands frozen")
+	GameClock._elapsed += 1.1
+	assert_false(enemy.is_stunned(), "for a second")
+
+
+func test_ultimate_misfortune_makes_the_heros_creatures_luckier_against_them() -> void:
+	assert_eq(allies.add("skeleton"), "")
+	var stack := allies.army_ally("skeleton")
+	stack.set_process(false)
+	var enemy := _enemy(Vector2(50, 0))
+	var other := _enemy(Vector2(50, 500))
+	assert_true(_learn("misfortune").fire())
+	assert_eq(stack.luck_against(enemy), stack.luck() + 2)
+	assert_eq(stack.luck_against(other), stack.luck())
+
+
+func test_ultimate_fortune_splashes_a_lucky_blow() -> void:
+	assert_eq(allies.add("skeleton"), "")
+	var stack := allies.army_ally("skeleton")
+	stack.set_process(false)
+	var spell := _learn("fortune")
+	assert_true(spell.fire())
+	assert_eq(stack.buff("luck"), 2.0, "Expert's luck")
+	assert_eq(stack.buff("luck_splash"), 24.0)
+	var struck := _enemy(Vector2(100, 0))
+	var beside := _enemy(Vector2(100, 0) + Vector2(struck.radius * 2.0 + 10.0, 0))
+	var apart := _enemy(Vector2(100, 200))
+	stack.splash(struck, 50.0, stack.buff("luck_splash"))
+	assert_false(_hurt(struck), "the blow itself is its own")
+	assert_true(_hurt(beside))
+	assert_false(_hurt(apart))
+
+
+func test_ultimate_mirth_lasts_longer_with_each_enemy_defeated() -> void:
+	assert_eq(allies.add("skeleton"), "")
+	var stack := allies.army_ally("skeleton")
+	stack.set_process(false)
+	var spell := _learn("mirth")
+	assert_true(spell.fire())
+	assert_eq(stack.buff("morale"), 2.0, "Expert's morale")
+	var enemy := _enemy(Vector2(50, 0))
+	var until: float = spell._lasts_until
+	allies.felled.emit(stack, enemy)
+	assert_almost_eq(spell._lasts_until, until + 1.0, 0.001)
+	GameClock._elapsed += spell.stat("duration") + 0.5
+	assert_eq(stack.buff("morale"), 2.0, "the stack keeps it that second longer")
+	for i in 100:
+		allies.felled.emit(stack, enemy)
+	assert_almost_eq(spell._lasts_until, GameClock.now() + 30.0, 0.001, "never more than 30 seconds left")
+	GameClock._elapsed += 31.0
+	allies.felled.emit(stack, enemy)
+	assert_eq(stack.buff("morale"), 0.0, "once over, a defeat brings nothing back")
+
+
+func test_ultimate_stone_skin_shrugs_off_small_blows() -> void:
+	var was: bool = Settings.protection_on_creatures
+	Settings.protection_on_creatures = false
+	hero.take_damage(2.0)
+	assert_lt(hero.hp, hero.max_hp(), "a small blow hurts without it")
+	hero.hp = hero.max_hp()
+	GameClock._elapsed += 2.0
+	var spell := _learn("stone_skin")
+	assert_true(spell.fire())
+	assert_almost_eq(hero.stats.get_stat("damage_reduction"), 0.18, 0.0001, "Expert's share")
+	assert_eq(hero.take_damage(3.0), 0.0)
+	assert_eq(hero.hp, hero.max_hp())
+	GameClock._elapsed += 2.0
+	assert_gt(hero.take_damage(30.0), 0.0, "a great one still lands")
+	hero.spellbook.remove("stone_skin")
+	assert_eq(hero.stats.get_stat("blow_floor"), 0.0, "gone with the spell")
+	Settings.protection_on_creatures = was
+
+
+func test_ultimate_shield_stops_three_blows_a_cast() -> void:
+	var was: bool = Settings.protection_on_creatures
+	Settings.protection_on_creatures = false
+	var enemy := _enemy(Vector2(20, 0))
+	var spell := _learn("shield")
+	assert_true(spell.fire())
+	for i in 3:
+		GameClock._elapsed += 1.0
+		assert_eq(hero.take_damage(10.0, true, false, "test", enemy), 0.0, "blow %d" % (i + 1))
+	assert_eq(hero.hp, hero.max_hp())
+	GameClock._elapsed += 1.0
+	assert_gt(hero.take_damage(10.0, true, false, "test", enemy), 0.0, "the fourth lands")
+	Settings.protection_on_creatures = was
+
+
+func test_ultimate_air_shield_slows_the_flyers_near_the_hero() -> void:
+	var was: bool = Settings.protection_on_creatures
+	Settings.protection_on_creatures = false
+	var griffin := _enemy(Vector2(100, 0), "griffin")
+	var walker := _enemy(Vector2(0, 100))
+	var far := _enemy(Vector2(900, 0), "griffin")
+	var spell := _learn("air_shield")
+	assert_true(spell.fire())
+	spell.update(FRAME)
+	assert_lt(griffin.speed_mult(), 1.0)
+	assert_eq(walker.speed_mult(), 1.0, "those on foot are left alone")
+	assert_eq(far.speed_mult(), 1.0)
+	hero.spellbook.remove("air_shield")
+	GameClock._elapsed += 1.0
+	griffin.tick(FRAME)
+	assert_eq(griffin.speed_mult(), 1.0, "it ends with the spell")
+	Settings.protection_on_creatures = was
+
+
+func test_ultimate_counterstrike_answers_everyone_touching_the_hero() -> void:
+	assert_eq(allies.add("skeleton"), "")
+	var stack := allies.army_ally("skeleton")
+	stack.set_process(false)
+	var spell := _learn("counterstrike")
+	assert_true(spell.fire())
+	assert_eq(stack.buff("counter"), 2.0, "Expert's twice a second")
+	var attacker := _enemy(Vector2.ZERO)
+	var touching := _enemy(Vector2.ZERO)
+	for enemy: Creature in [attacker, touching]:
+		enemy.move_to(enemy.contact_spot(hero) + Vector2(1.0 if enemy == attacker else -1.0, 0.0) * enemy.radius)
+	var apart := _enemy(Vector2(300, 0))
+	assert_has(hero.pressing(stack.buff("counter_splash"), 32), touching)
+	stack.answer(attacker)
+	assert_true(_hurt(attacker))
+	assert_true(_hurt(touching))
+	assert_false(_hurt(apart))
+
+
+func test_ultimate_frost_ring_spreads_out_from_the_hero() -> void:
+	var spell := _learn("frost_ring")
+	var reach: float = spell.spread_reach()
+	assert_almost_eq(reach, spell.stat("area") * 2.0, 0.001, "twice its size")
+	var near := _enemy(Vector2(reach * 0.2, 0))
+	var far := _enemy(Vector2(0, reach * 0.85))
+	var beyond := _enemy(Vector2(reach + 60.0, 0))
+	assert_true(spell.fire())
+	_go_on(spell, spell.stat("ring_spread_seconds") * 0.5)
+	assert_true(_hurt(near), "the ring starts at the Hero")
+	assert_false(_hurt(far), "and has not come that far yet")
+	_go_on(spell, spell.stat("ring_spread_seconds"))
+	assert_true(_hurt(far))
+	assert_false(_hurt(beyond))
+	assert_almost_eq(near.max_hp - near.hp, far.max_hp - far.hp, 0.01, "each enemy once")
+	assert_true(spell._spreading.is_empty())
+
+
+func test_ultimate_resurrection_leaves_one_creature_once_a_week() -> void:
+	hero.town = "castle"
+	assert_eq(allies.add("pikeman"), "")
+	var stack := allies.army_ally("pikeman")
+	stack.set_process(false)
+	hero.stats.add_modifier("test", "spell_power", "flat", 5.0)
+	var spell := _learn("resurrection")
+	var had := allies.stack(1)
+	assert_true(spell.fire())
+	assert_eq(allies.stack(1), had, "not while it lasts")
+	_go_on(spell, spell.stat("duration") + 0.2)
+	assert_almost_eq(allies.stack(1), had + 1.0, 0.0001)
+	assert_true(spell.fire())
+	_go_on(spell, spell.stat("duration") + 0.2)
+	assert_almost_eq(allies.stack(1), had + 1.0, 0.0001, "once a Week")
+
+
+func test_destroy_undead_below_ultimate_only_hurts() -> void:
+	var spell := _learn("destroy_undead", 3)
+	var undead := _enemy(Vector2(60, 0), "zombie")
+	assert_true(spell.fire())
+	assert_true(_hurt(undead) and undead.is_alive())
+
+
+func test_cure_takes_enemy_abilities_off_only_at_ultimate() -> void:
+	var spell := _learn("cure", 3)
+	hero.hp = hero.max_hp()
+	EnemyAbilities.afflict(hero, "disease")
+	assert_true(EnemyAbilities.afflicted(hero))
+	assert_false(spell.has_target(), "below Ultimate it is only for wounds")
+	hero.hp = hero.max_hp() - 1.0
+	assert_true(spell.fire())
+	assert_true(EnemyAbilities.afflicted(hero), "the disease stays")
+	hero.hp = hero.max_hp()
+	hero.spellbook.level_up("cure")
+	assert_true(spell.has_target(), "cast for the disease alone")
+	assert_true(spell.fire())
+	assert_false(EnemyAbilities.afflicted(hero))
+
+
+func test_ultimate_animate_dead_raises_more_for_the_newly_dead() -> void:
+	assert_eq(allies.add("skeleton"), "")
+	var spell := _learn("animate_dead")
+	var plain: float = spell._raise_points()
+	assert_eq(spell.deaths_near(), 0)
+	for away: Vector2 in [Vector2(60, 0), Vector2(0, 80), Vector2(2000, 0)]:
+		var enemy := _enemy(away)
+		enemy.take_damage(enemy.hp, true)
+	assert_eq(spell.deaths_near(), 2, "those that died near the Hero")
+	assert_almost_eq(spell._raise_points(), plain + 2.0 * spell.stat("death_raise"), 0.01)
+	GameClock._elapsed += spell.stat("death_seconds") + 0.1
+	assert_eq(spell.deaths_near(), 0, "for 10 seconds")
+
+
+func test_an_enemy_stuck_in_quicksand_stands_in_its_defend_pose() -> void:
+	var enemy := _enemy(Vector2(200, 0))
+	enemy.tick(FRAME)
+	assert_ne(enemy.sprite.current_group(), "defend")
+	enemy.stick(2.0)
+	enemy.tick(FRAME)
+	assert_eq(enemy.sprite.current_group(), "defend")
+	GameClock._elapsed += 2.1
+	enemy.tick(FRAME)
+	assert_false(enemy.is_stuck())

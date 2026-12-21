@@ -54,11 +54,11 @@ func _ready() -> void:
 	add_child(border)
 	_build_stage()
 
-	_add_button("new_game", UIText.t("New Game"), UIText.t("Start a new run"), func() -> void: new_game_requested.emit())
-	_add_button("towns", "Towns", UIText.t("Build and upgrade your towns"), _show_overlay.bind(TOWNS, "towns"))
-	_add_button("high_score", UIText.t("High Scores"), UIText.t("See your best runs"), _show_overlay.bind(HIGH_SCORES, "high_score"))
-	_add_button("options", "Options", UIText.t("Sound and camera settings"), _show_overlay.bind(OPTIONS, "options"))
-	_add_button("quit", "Quit", UIText.t("Leave the game"), _ask_quit)
+	_add_button("new_game", UIText.t("New Game"), "", func() -> void: new_game_requested.emit())
+	_add_button("towns", "Towns", UIText.t("Build and upgrade your Towns"), _show_overlay.bind(TOWNS, "towns"))
+	_add_button("high_score", UIText.t("High Scores"), "", _show_overlay.bind(HIGH_SCORES, "high_score"))
+	_add_button("options", "Options", UIText.t("Game, sound and video settings"), _show_overlay.bind(OPTIONS, "options"))
+	_add_button("quit", "Quit", "", _ask_quit)
 	_check_towns()
 	_show_prestige()
 	if importing:

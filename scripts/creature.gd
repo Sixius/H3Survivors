@@ -27,6 +27,8 @@ const MORALE := &"morale"
 const BERSERK := &"berserk"
 const BOOSTED := &"boosted"
 const GUARDED := &"guarded"
+const STUNNED := &"stunned"
+const SLOW_BLOWS := &"slow_blows"
 
 var creature_id := ""
 ## Which creature of the run this is, counted from 0 as they arrive. Stands in
@@ -148,6 +150,8 @@ var _hold_breaks := 0.0
 var _hold_free_until := 0.0
 ## While thrown back: {"from", "to": Vector2, "seconds", "gone"}; else empty.
 var _throw: Dictionary = {}
+## Running from the Hero until then (flee()).
+var _flee_until := 0.0
 
 @onready var sprite: UnitSprite = $UnitSprite
 
@@ -196,6 +200,7 @@ func setup(id: String, hit_points: float, body_radius: float, experience := 0) -
 	_hold_breaks = 0.0
 	_hold_free_until = 0.0
 	_throw = {}
+	_flee_until = 0.0
 	stack_tier = ""
 	if _count_box != null:
 		_count_box.visible = false
@@ -465,6 +470,7 @@ func take_damage(amount: float, whole := false) -> void:
 	_held = false
 	_frost(false)
 	sprite.hold(false)
+	_pass_curse()
 	_clear_effects()
 	EnemyAbilities.left(self)
 	if _count_box != null:
@@ -553,14 +559,60 @@ func sicken(damage_mult: float, defense_loss: float, duration: float) -> void:
 
 
 ## Only the bottom of the damage range for a while.
-## cut: a fraction taken off that bottom too.
-func curse(duration: float, cut := 0.0) -> void:
-	_effects[CURSED] = {"until": GameClock.now() + duration, "cut": cut}
+## cut: a fraction taken off that bottom too. Ultimate Curse: should it die
+## cursed, pass_on(other: Creature) -> bool is asked for the nearest others
+## within reach until jumps of them have taken the curse.
+func curse(duration: float, cut := 0.0, jumps := 0, reach := 0.0, pass_on := Callable()) -> void:
+	_effects[CURSED] = {"until": GameClock.now() + duration, "cut": cut, "jumps": jumps, "reach": reach,
+			"pass_on": pass_on}
 
 
-## Blows do cut (a fraction) less for a while.
-func weaken(cut: float, duration: float) -> void:
-	_effects[WEAK] = {"until": GameClock.now() + duration, "cut": cut}
+# A cursed creature that falls hands its curse on (Ultimate Curse).
+func _pass_curse() -> void:
+	if not _has(CURSED) or int(_effects[CURSED]["jumps"]) <= 0:
+		return
+	var entry := _effects[CURSED]
+	var pass_on: Callable = entry["pass_on"]
+	if not pass_on.is_valid():
+		return
+	var near: Array[Creature] = []
+	for other in SpatialGrid.in_radius(position, float(entry["reach"])):
+		if other != self and other.is_alive() and other.effect_left(CURSED) <= 0.0:
+			near.append(other)
+	near.sort_custom(func(a: Creature, b: Creature) -> bool:
+		return position.distance_squared_to(a.position) < position.distance_squared_to(b.position))
+	var left := int(entry["jumps"])
+	for other in near:
+		if left <= 0:
+			break
+		if pass_on.call(other):
+			left -= 1
+
+
+## Blows do cut (a fraction) less for a while. light (Ultimate Weakness): it
+## doesn't slow the Hero as it presses meanwhile.
+func weaken(cut: float, duration: float, light := false) -> void:
+	_effects[WEAK] = {"until": GameClock.now() + duration, "cut": cut, "light": light}
+
+
+## Whether it slows the Hero as it presses on them: not while Ultimate Weakness is on it.
+func slows_hero() -> bool:
+	return not (_has(WEAK) and _effects[WEAK]["light"])
+
+
+## The time between its blows or shots is multiplied by mult for a while (Ultimate Slow).
+func slow_blows(mult: float, duration: float) -> void:
+	_effects[SLOW_BLOWS] = {"until": GameClock.now() + duration, "mult": mult}
+
+
+## What the time to its next blow or shot is multiplied by now.
+func blow_gap_mult() -> float:
+	return maxf(float(_effects[SLOW_BLOWS]["mult"]), 1.0) if _has(SLOW_BLOWS) else 1.0
+
+
+## True while it stands frozen after letting a blow go by (Ultimate Sorrow).
+func is_stunned() -> bool:
+	return _has(STUNNED)
 
 
 ## Stands still and does nothing for a while, or until something hurts it.
@@ -606,14 +658,21 @@ func is_stuck() -> bool:
 
 ## Luck changed by points for a while: below 0 (Misfortune) its blows may land
 ## weak, above 0 lucky ones land double. The latest change replaces the last.
-func change_luck(points: int, duration: float) -> void:
-	_effects[LUCK] = {"until": GameClock.now() + duration, "points": points}
+## foe_luck (Ultimate Misfortune): luck the Hero's creatures gain against it meanwhile.
+func change_luck(points: int, duration: float, foe_luck := 0) -> void:
+	_effects[LUCK] = {"until": GameClock.now() + duration, "points": points, "foe_luck": foe_luck}
+
+
+## The luck one of the Hero's creatures gains for a blow or shot at it.
+func luck_against() -> int:
+	return int(_effects[LUCK]["foe_luck"]) if _has(LUCK) else 0
 
 
 ## Morale changed by points for a while: below 0 (Sorrow) it may let a blow go
-## by, above 0 it may win a quick extra one.
-func change_morale(points: int, duration: float) -> void:
-	_effects[MORALE] = {"until": GameClock.now() + duration, "points": points}
+## by, above 0 it may win a quick extra one. freeze (Ultimate Sorrow): seconds
+## it stands frozen after letting one go by.
+func change_morale(points: int, duration: float, freeze := 0.0) -> void:
+	_effects[MORALE] = {"until": GameClock.now() + duration, "points": points, "freeze": freeze}
 
 
 ## Its luck now, from -3 up to MoraleLuck.enemy_most() (0 unless the option
@@ -643,7 +702,12 @@ func blow() -> float:
 ## Its morale's roll for a blow or shot: 1 for a quick extra one, -1 to let it
 ## go by, 0 for neither. Rng is drawn on only while it has morale.
 func morale_roll() -> int:
-	return MoraleLuck.morale_roll(morale(), Rng.randf()) if morale() != 0 else 0
+	if morale() == 0:
+		return 0
+	var roll := MoraleLuck.morale_roll(morale(), Rng.randf())
+	if roll < 0 and _has(MORALE) and float(_effects[MORALE]["freeze"]) > 0.0:
+		_effects[STUNNED] = {"until": GameClock.now() + float(_effects[MORALE]["freeze"])}
+	return roll
 
 
 ## Turns on the other creatures for a while (Berserk): it goes for the nearest
@@ -845,6 +909,16 @@ func _process(delta: float) -> void:
 	tick(delta)
 
 
+## Runs from the Hero for that many seconds (Ultimate Diplomacy).
+func flee(seconds: float) -> void:
+	_flee_until = maxf(_flee_until, GameClock.now() + seconds)
+
+
+## Whether it is running from the Hero now.
+func is_fleeing() -> bool:
+	return GameClock.now() < _flee_until
+
+
 ## One update: its effects running out, its tint and its behavior. Each frame,
 ## or with the seconds since the last one (CreatureDriver).
 func tick(delta: float) -> void:
@@ -858,7 +932,7 @@ func tick(delta: float) -> void:
 		# tints as one starts); tinting every frame parsed a colour each time.
 		if ended:
 			_tint()
-	var frozen: bool = behavior != null and (Tactics.frozen() or is_blind())
+	var frozen: bool = behavior != null and (Tactics.frozen() or is_blind() or is_stunned())
 	if is_berserk() != _berserk_shown:
 		_berserk_shown = is_berserk()
 		_tint()
@@ -868,13 +942,15 @@ func tick(delta: float) -> void:
 		_tint()
 		_frost(frozen)
 	# Stopped by a stack's Defend, it shows HoMM3's defending pose.
-	# So does one sliding back from a throw.
-	sprite.brace(behavior != null and not frozen and (held_by_allies() or is_thrown()))
+	# So does one sliding back from a throw, and one stuck in Quicksand.
+	sprite.brace(behavior != null and not frozen and (held_by_allies() or is_thrown() or is_stuck()))
 	if behavior != null and not frozen and is_thrown():
 		_slide(delta)
 	elif behavior != null and not frozen:
 		if is_berserk():
 			behavior.rampage(self, delta)
+		elif is_fleeing():
+			behavior.flee(self, delta)
 		else:
 			behavior.update(self, delta)
 			if not abilities.is_empty():

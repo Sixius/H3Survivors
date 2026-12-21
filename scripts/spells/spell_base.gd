@@ -189,12 +189,21 @@ func hit(creature: Creature, mult := 1.0, art_scale := 1.0) -> void:
 			var strike := manager.impact(art("impact"), creature.position, creature)
 			if strike != null and art_scale != 1.0:
 				strike.scale_by(art_scale)
-		var damage := stat("damage") * hero.skills.spell_mult(id, creature.level) * mult
+		var damage := stat("damage") * hero.skills.spell_mult(id, creature.level) * mult * _crit()
 		if not creature.abilities.is_empty():
 			EnemyAbilities.count_spell_damage(creature, data, damage)
 		damage *= EnemyAbilities.spell_damage_mult(creature, data)
 		DamageTally.add("spell/" + id, creature, damage)
 		creature.take_damage(damage)
+
+
+# Ultimate Sorcery: 2 when this hit deals double damage, a chance of
+# spell_crit_per_power for each point of the Hero's Spell Power; else 1.
+func _crit() -> float:
+	var chance := hero.stats.get_stat("spell_crit_per_power")
+	if chance <= 0.0:
+		return 1.0
+	return 2.0 if Rng.randf() < chance * hero.stats.get_stat("spell_power", filter()) else 1.0
 
 
 ## True for a creature the spell passes by: one with a flag it ignores, one

@@ -280,7 +280,7 @@ static func _too_tall(text: String, rect: Rect2, font: Font, font_size: int) -> 
 
 # Wrapped in its box; too long for it, in HoMM3's small font.
 func _wrapped(window: ArtWindow, rect: Rect2, text: String, variation: StringName) -> Label:
-	var line := window.label(rect, text, variation)
+	var line := window.label(rect, UIKit.balanced(text, rect.size.x, variation), variation)
 	line.clip_text = false
 	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	if _too_tall(line.text, rect, line.get_theme_font("font"), line.get_theme_font_size("font_size")) \

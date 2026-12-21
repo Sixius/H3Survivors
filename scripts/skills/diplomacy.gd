@@ -14,6 +14,8 @@ const SPOT_ROOM := 80.0
 
 ## Creatures won over this run, for the end screen.
 var won_over := 0
+## Creatures that ran from the Hero this run (Ultimate).
+var fled := 0
 ## Takes a creature off the field without it dying, such as Run.dismiss_creature.
 var dismiss: Callable = func(_creature: Creature) -> void: pass
 
@@ -33,6 +35,7 @@ func setup(hero: Hero, allies: AllyManager) -> void:
 	_hero = hero
 	_allies = allies
 	won_over = 0
+	fled = 0
 	_rolled.clear()
 	_leaves.clear()
 	_entries.clear()
@@ -82,9 +85,21 @@ func _process(_delta: float) -> void:
 		if _rolled.has(creature.serial) or not in_reach(creature, reach):
 			continue
 		_rolled[creature.serial] = true
-		if may_join(creature, level_limit(creature)) and _allies.guests().size() < int(_rules["max_at_once"]) \
-				and Rng.randf() < chance_for(creature):
+		if not may_join(creature, level_limit(creature)):
+			continue
+		if _allies.guests().size() < int(_rules["max_at_once"]) and Rng.randf() < chance_for(creature):
 			join(creature)
+		else:
+			_may_flee(creature)
+
+
+# Ultimate Diplomacy: one that could have joined and didn't may run from the
+# Hero instead (refuse_flee_chance), for flee_seconds.
+func _may_flee(creature: Creature) -> void:
+	var chance := _hero.stats.get_stat("refuse_flee_chance")
+	if chance > 0.0 and Rng.randf() < chance:
+		creature.flee(float(_rules.get("flee_seconds", 0.0)))
+		fled += 1
 
 
 ## Whether a creature has come up to the Hero: its edge within reach pixels,
@@ -101,13 +116,23 @@ func _air_room() -> float:
 	return float(rules["fly_height"]) + float(rules["landing_distance"])
 
 
+## The kind a creature fights as once it has joined: its upgrade with Ultimate
+## Diplomacy (join_upgraded) where it has one, else itself.
+func joins_as(creature_id: String) -> Dictionary:
+	var entry: Dictionary = _entries[creature_id]
+	if _hero.stats.get_stat("join_upgraded") <= 0.0:
+		return entry
+	var better := _allies.upgrade_of(entry)
+	return entry if better.is_empty() else better
+
+
 ## The creature changes sides now. False if it can't.
 func join(creature: Creature) -> bool:
 	if not _entries.has(creature.creature_id) or not creature.is_alive():
 		return false
 	var at := creature.position
 	dismiss.call(creature)
-	var guest := _allies.add_guest(_entries[creature.creature_id], at)
+	var guest := _allies.add_guest(joins_as(creature.creature_id), at)
 	_leaves[guest] = Calendar.day + maxi(int(_rules.get("days", 1)), 1)
 	won_over += 1
 	return true

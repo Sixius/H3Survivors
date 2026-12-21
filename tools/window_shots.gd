@@ -20,6 +20,20 @@ func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	_out = args[0] if not args.is_empty() else OS.get_user_data_dir().path_join("window_shots")
 	DirAccess.make_dir_recursive_absolute(_out)
+	await _prepare()
+	await _windows()
+
+	var file := FileAccess.open(_out.path_join("labels.txt"), FileAccess.WRITE)
+	file.store_string("\n".join(_report) + "\n")
+	file.close()
+	print("window_shots: %d windows, %d labels in %s" % [
+			DirAccess.get_files_at(_out).size() - 1, _report.size(), _out])
+	_remove_files()
+	quit()
+
+
+# Its own save and settings, with a Town built far enough to open every Town window.
+func _prepare() -> void:
 	await process_frame
 	var save := root.get_node("SaveData")
 	save.path = SAVE_PATH
@@ -36,19 +50,14 @@ func _initialize() -> void:
 	for building: String in ["dwelling_2", "dwelling_3", "citadel", "marketplace", "blacksmith"]:
 		rules.build(town, building)
 
+
+# Opens each window in turn and captures it (tools/text_check.gd opens the same ones).
+func _windows() -> void:
 	for scene: String in ["main_menu", "hero_select", "high_scores", "options", "system_options"]:
 		await _show(scene, load("res://ui/%s.tscn" % scene).instantiate())
 	await _towns()
 	await _show("creature_window", load("res://ui/creature_window.gd").new("necropolis", "lich"))
 	await _runs()
-
-	var file := FileAccess.open(_out.path_join("labels.txt"), FileAccess.WRITE)
-	file.store_string("\n".join(_report) + "\n")
-	file.close()
-	print("window_shots: %d windows, %d labels in %s" % [
-			DirAccess.get_files_at(_out).size() - 1, _report.size(), _out])
-	_remove_files()
-	quit()
 
 
 func _towns() -> void:

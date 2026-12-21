@@ -1157,3 +1157,81 @@ func test_ultimate_archery_chains_a_shot_once_without_its_cloud() -> void:
 	assert_lt(enemies[0].hp, 100000.0, "the shot hits")
 	assert_lt(enemies[1].hp, 100000.0, "and flies on to the nearest other enemy")
 	assert_eq(enemies[2].hp, 100000.0, "once only, and the second hit has no cloud")
+
+
+func test_ultimate_sorcery_doubles_a_spells_hit_by_spell_power() -> void:
+	hero.spellbook.acquire("magic_arrow")
+	var spell := hero.spellbook.get_spell("magic_arrow")
+	var enemy: Creature = add_child_autofree(CREATURE.instantiate())
+	enemy.setup("pikeman", 1000000.0, 10.0)
+	enemy.set_process(false)
+	spell.hit(enemy, 1.0, 0.0)
+	assert_almost_eq(1000000.0 - enemy.hp, spell.stat("damage"), 0.01, "no chance without the skill")
+	_give("sorcery", 4)
+	assert_gt(hero.stats.get_stat("spell_crit_per_power"), 0.0)
+	# Spell Power enough for a sure thing.
+	hero.stats.add_modifier("test", "spell_power", "flat", 200.0)
+	enemy.hp = enemy.max_hp
+	spell.hit(enemy, 1.0, 0.0)
+	assert_almost_eq(1000000.0 - enemy.hp, spell.stat("damage") * 2.0, 0.01)
+
+
+func test_ultimate_resistance_keeps_enemy_effects_off_at_experts_chance() -> void:
+	EnemyAbilities.afflict(hero, "weakness")
+	assert_true(hero.effects.has("weakness"), "it lands without the skill")
+	hero.effects.clear()
+	_give("resistance", 4)
+	assert_almost_eq(hero.stats.get_stat("resist_chance"), 0.2, 0.0001)
+	for ability: String in ["weakness", "disease", "poison"]:
+		EnemyAbilities.afflict(hero, ability)
+		assert_false(hero.effects.has(ability), ability)
+	EnemyAbilities.afflict(hero, "fear")
+	assert_true(hero.effects.has("fear"), "Fear is the army's")
+
+
+func test_ultimate_pathfinding_doubles_the_roads_bonus() -> void:
+	var map := WorldMap.new()
+	map.generate(3, "dirt")
+	var road := Vector2.INF
+	var kind := ""
+	for y in map.size:
+		for x in map.size:
+			if road == Vector2.INF and not map.road_of(Vector2i(x, y)).is_empty():
+				kind = map.road_of(Vector2i(x, y))
+				road = map.middle_of(Vector2i(x, y))
+	assert_ne(road, Vector2.INF, "seed 3 has a road")
+	var bonus := float(JsonFile.load_field("res://data/balance.json", "map")["roads"]["speed"][kind]) - 1.0
+	assert_almost_eq(map.speed_factor(road, 0.0, hero.stats.get_stat("road_bonus_mult")), 1.0 + bonus, 0.001)
+	assert_eq(map.road_factor(_cell_with(map, ""), 2.0), 1.0, "nothing off the road")
+	_give("pathfinding", 4)
+	assert_almost_eq(hero.stats.get_stat("scenery_cut"), 0.75, 0.0001, "Expert's share")
+	assert_almost_eq(map.speed_factor(road, 0.0, hero.stats.get_stat("road_bonus_mult")), 1.0 + bonus * 2.0, 0.001)
+	assert_almost_eq(map.road_factor(road, hero.stats.get_stat("road_bonus_mult")), 1.0 + bonus * 2.0, 0.001)
+
+
+func test_ultimate_diplomacy_wins_them_upgraded_and_frightens_the_rest() -> void:
+	var allies: AllyManager = add_child_autofree(AllyManager.new())
+	allies.setup(hero, add_child_autofree(Node2D.new()))
+	var diplomacy: Diplomacy = add_child_autofree(Diplomacy.new())
+	diplomacy.setup(hero, allies)
+	diplomacy.set_process(false)
+	assert_eq(diplomacy.joins_as("pikeman")["id"], "pikeman")
+	var pikeman: Creature = add_child_autofree(CREATURE.instantiate())
+	pikeman.launch(EnemyFactory.create(_castle(1)), hero, null)
+	pikeman.set_process(false)
+	pikeman.move_to(hero.position + Vector2(60, 0))
+	diplomacy._may_flee(pikeman)
+	assert_false(pikeman.is_fleeing(), "not without the skill")
+	_give("diplomacy", 4)
+	assert_eq(diplomacy.joins_as("pikeman")["id"], "halberdier")
+	assert_eq(diplomacy.joins_as("halberdier")["id"], "halberdier", "one already upgraded joins as it is")
+	hero.stats.add_modifier("test", "refuse_flee_chance", "flat", 1.0)
+	diplomacy._may_flee(pikeman)
+	assert_true(pikeman.is_fleeing())
+	var from := pikeman.position.distance_to(hero.position)
+	for i in 10:
+		pikeman.tick(0.05)
+	assert_gt(pikeman.position.distance_to(hero.position), from, "it runs from the Hero")
+	GameClock._elapsed += 6.0
+	assert_false(pikeman.is_fleeing(), "for 5 seconds")
+	GameClock._elapsed -= 6.0

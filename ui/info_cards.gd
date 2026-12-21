@@ -206,10 +206,12 @@ static func table(rows: Array) -> GridContainer:
 # A centred label that wraps at the card's width.
 static func _text(content: String, width := 0) -> Label:
 	var text := Label.new()
-	text.text = content
+	var room := width if width > 0 else UIKit.size("info_width")
+	# Lines that wrap are made even, so none ends in a word alone.
+	text.text = UIKit.balanced(content, room)
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	text.custom_minimum_size.x = width if width > 0 else UIKit.size("info_width")
+	text.custom_minimum_size.x = room
 	return text
 
 
@@ -407,9 +409,13 @@ static func skill(id: String, level: int) -> HommWindow:
 	if data.is_empty():
 		return null
 	level = clampi(level, 1, LevelUpPool.LEVEL_NAMES.size())
+	var text := SkillManager.level_text(data, level)
+	# Ultimate: what it adds to Expert is marked, as on a spell's card.
+	if level > Ultimate.BASE_LEVELS:
+		text = ultimate_marked(SkillManager.level_text(data, Ultimate.BASE_LEVELS), text)
 	return card("%s %s" % [LevelUpPool.LEVEL_NAMES[level - 1], data["name"]],
 			AssetDB.get_texture("skill/" + id + LevelUpPool.SKILL_ICON_SUFFIXES[level - 1]),
-			[SkillManager.level_text(data, level),
+			[text,
 			"" if data["status"] == "enabled" else UIText.t("Not in the game yet: it does nothing for now.")])
 
 

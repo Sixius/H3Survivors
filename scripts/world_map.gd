@@ -259,18 +259,25 @@ func cover_of(cell: Vector2i) -> String:
 
 ## What movement speed on the ground at a point is multiplied by. Every terrain
 ## rides alike; roads are faster and scenery slower. scenery_cut (the Hero's
-## Pathfinding) takes that share off scenery's slowing.
-func speed_factor(pos: Vector2, scenery_cut := 0.0) -> float:
+## Pathfinding) takes that share off scenery's slowing; road_mult (Ultimate
+## Pathfinding's road_bonus_mult) multiplies what a road adds.
+func speed_factor(pos: Vector2, scenery_cut := 0.0, road_mult := 1.0) -> float:
 	var cell := cell_at(pos)
 	if not has_cell(cell):
 		return _rules["edge"]["speed"]
 	var road := road_of(cell)
 	if not road.is_empty():
-		return _rules["roads"]["speed"][road]
+		return 1.0 + (float(_rules["roads"]["speed"][road]) - 1.0) * road_mult
 	var cover := cover_of(cell)
 	if cover.is_empty():
 		return 1.0
 	return 1.0 - (1.0 - float(_rules["scenery"]["speed"][cover])) * (1.0 - clampf(scenery_cut, 0.0, 1.0))
+
+
+## What a road at a point multiplies speed by, with road_mult times its bonus; 1 off roads.
+func road_factor(pos: Vector2, road_mult := 1.0) -> float:
+	var road := road_of(cell_at(pos))
+	return 1.0 if road.is_empty() else 1.0 + (float(_rules["roads"]["speed"][road]) - 1.0) * road_mult
 
 
 ## The share of scenery's slowing enemy creatures feel.

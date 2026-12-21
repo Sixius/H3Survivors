@@ -6,7 +6,8 @@ extends SpellBase
 ## many seconds, striking each creature once as it reaches it, its art under the
 ## creatures' feet (feel.json spells.waves; Death Ripple). With constant, one
 ## cast lasts for good: a pulse every that many seconds, round the Hero wherever
-## they ride (Destroy Undead).
+## they ride (Destroy Undead). With destroy, a creature that is no boss, guard
+## or stack is destroyed outright, whatever its Hit Points.
 ## A spell with "effect" art plays it once over the whole area: stretched over
 ## it, or with effect_tile laid side by side in squares that wide (Armageddon's
 ## rain of fire).
@@ -76,7 +77,7 @@ func _pulse() -> bool:
 		return true
 	for creature in SpatialGrid.overlap_circle(hero.position, stat("area")):
 		if _touches(creature):
-			hit(creature)
+			_strike(creature)
 	# Without ring art the stand-in would be a flat coloured square.
 	if Settings.spell_circles and AssetDB.has_texture(art("area")):
 		manager.flash(art("area"), hero.position, Vector2.ONE * stat("area") * 2.0, JsonFile.feel("spells")["aura_ring_seconds"], true)
@@ -90,6 +91,17 @@ func _pulse() -> bool:
 func _touches(creature: Creature) -> bool:
 	var only: Array = data.get("only_flags", [])
 	return only.is_empty() or only.any(func(flag: String) -> bool: return flag in creature.flags)
+
+
+# Its blow on one creature: the spell's damage, or with destroy the end of any
+# it may hurt that isn't guarded (Creature.is_guarded).
+func _strike(creature: Creature) -> void:
+	if stat("destroy") <= 0.0 or ignores(creature) or creature.is_guarded():
+		hit(creature)
+		return
+	manager.impact(art("hit"), creature.position, creature)
+	DamageTally.add("spell/" + id, creature, creature.hp)
+	creature.take_damage(creature.hp, true)
 
 
 # A wave setting off from the Hero. A constant aura makes its sound only while
@@ -117,7 +129,7 @@ func _run_waves() -> void:
 			var key := creature.get_instance_id()
 			if not wave["struck"].has(key) and creature.is_alive() and _touches(creature):
 				wave["struck"][key] = true
-				hit(creature)
+				_strike(creature)
 		if share >= 1.0:
 			_release(wave)
 			_waves.remove_at(i)

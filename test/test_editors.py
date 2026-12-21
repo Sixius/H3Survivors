@@ -125,7 +125,7 @@ class WindowTexts(unittest.TestCase):
     def test_every_sentence_is_found_and_patterns_are_kept(self):
         import ui_texts_page
         found = ui_texts_page.scan()
-        self.assertIn("Return to the town", found)
+        self.assertIn("Return to the Town", found)
         self.assertGreater(len(found), 300)
         self.assertFalse(any(text.startswith(("town/", "ui/", "res://")) for text in found), "ids aren't texts")
         self.assertEqual(ui_texts_page.placeholders("Bought so far: +%d. {Gold}"), ["%d"])

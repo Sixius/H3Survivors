@@ -249,6 +249,10 @@ func walk(goal: Vector2, delta: float, look_at_creature: Creature, catch_up := f
 				goal = at + way * at.distance_to(goal)
 		if ground_now.is_moat(at):
 			pace *= float(ground_now.rules["moat_speed"])
+	# Ultimate Pathfinding: the Hero's creatures ride the roads' bonus too.
+	var roads := _hero.stats.get_stat("road_bonus_mult")
+	if roads > 1.0 and _hero.map != null:
+		pace *= _hero.map.road_factor(at, roads)
 	var velocity := Vector2.ZERO
 	if at.distance_to(goal) > rules["arrive_distance"]:
 		velocity = at.direction_to(goal) * minf(pace, at.distance_to(goal) / maxf(delta, 0.001))

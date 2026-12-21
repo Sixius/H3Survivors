@@ -146,7 +146,7 @@ const RANDOM_SECONDARY := "Random"
 const RANDOM := "Random"
 const RANDOM_ART := "ui/lobby/random_hero"
 const RANDOM_SECONDARY_INFO := "A Hero of the other kind from the drawn Hero's Town joins, drawn when the run begins."
-const JOINS_LINE := "This hero joins the run (cosmetic choice)"
+const JOINS_LINE := "This Hero joins the run (cosmetic choice)"
 const JOINS_INFO := "Ticked, the Secondary Hero rides beside your Hero through the run. Only for show: they never fight and are never hit."
 const BACK := Rect2(581, 529, 166, 40)
 ## The war machines ticked "Show in New Run menu" at a Blacksmith: a heading,
@@ -675,7 +675,7 @@ static func add_backdrop(screen: Control) -> void:
 # The left page: the one player's row, and the bonus and timer we don't have.
 func _build_options() -> void:
 	_window.label(TITLE, UIText.t("Advanced Options"), &"HommTitle")
-	_wrapped(_window.label(SUBTITLE, UIText.t("Select your starting town and hero.")))
+	_wrapped(_window.label(SUBTITLE, UIText.t("Select your starting Town and Hero.")))
 	_heading(TOWN_HEADING, "Starting\nTown")
 	_heading(HERO_HEADING, "Starting\nHero")
 	_window.picture(ART + "/player_row", ROW_AT)
@@ -779,13 +779,13 @@ func _show_war_machines() -> void:
 		var entry := WarMachines.find(id)
 		var cost := _cost_text(entry["cost"])
 		if not has_shop:
-			spot.hint = UIText.t("%s: bought for the next run. Press to undo and get back %s") % [entry["name"], cost]
+			spot.hint = UIText.t("%s: bought. Click to undo and get back %s") % [entry["name"], cost]
 		elif id in bought:
-			spot.hint = UIText.t("%s: bought for the next run. Press to open the Blacksmith, where Undo gives back %s") % [entry["name"], cost]
+			spot.hint = UIText.t("%s: bought. Undo in the Blacksmith gives back %s") % [entry["name"], cost]
 		elif WarMachines.status(id) == "unaffordable":
-			spot.hint = UIText.t("%s: not enough resources (%s). Press to open the Blacksmith") % [entry["name"], cost]
+			spot.hint = UIText.t("%s: costs %s, more than you have. Click for the Blacksmith") % [entry["name"], cost]
 		else:
-			spot.hint = UIText.t("%s: press to open the Blacksmith and buy it for the next run for %s") % [entry["name"], cost]
+			spot.hint = UIText.t("%s: buy it in the Blacksmith for %s") % [entry["name"], cost]
 
 
 # "2500 Gold", then other resources' amounts and names.
@@ -995,13 +995,15 @@ static func difficulty_lines(id: String) -> Array[String]:
 			block[key] = float(block[key]) + tier * float(plus.get(key, 0.0))
 		block["heads"] = float(block["heads"]) * pow(float(plus.get("heads_mult", 1.0)), tier)
 	var normal: float = float(blocks.get("normal", block).get("heads", 1.0))
-	lines.append(UIText.t("Creatures: %d%% of Normal") % roundi(100.0 * float(block["heads"]) / maxf(normal, 0.001)))
+	# Normal is the measure: only the others are "of Normal".
+	lines.append(UIText.t("Creatures: 100%") if id == "normal"
+			else UIText.t("Creatures: %d%% of Normal") % roundi(100.0 * float(block["heads"]) / maxf(normal, 0.001)))
 	var per_week := float(block.get("heads_per_week", 0.0))
 	if per_week > 0.0:
 		lines.append(UIText.t("Each Week: %d%% more") % roundi(100.0 * per_week))
 	lines.append("Gold: %d%%" % roundi(100.0 * float(block["gold_mult"])))
 	var mana := float(block["mana_regen"])
-	lines.append(UIText.t("Spell Points: unchanged") if is_zero_approx(mana) else UIText.t("Spell Points: %+.1f a second") % mana)
+	lines.append(UIText.t("Spell Points: unchanged") if is_zero_approx(mana) else UIText.t("Spell Points: %+.1f / second") % mana)
 	return lines
 
 
@@ -1035,7 +1037,7 @@ func _build_buttons() -> void:
 	mage_guild_button.pressed.connect(open_mage_guild)
 	# The original's advanced options button opens the artifacts instead.
 	artifacts_button = _captioned("wide", ARTIFACTS_CAPTION, ADVANCED,
-			UIText.t("Choose the artifacts the Hero starts the run wearing. Each Town keeps its own"))
+			UIText.t("The artifacts the Hero starts with. Each Town keeps its own"))
 	_fit(artifacts_button, ADVANCED, ARROW_WIDTH)
 	artifacts_button.pressed.connect(open_artifacts)
 	favored_button = _captioned("short", UIText.t("Favored Skill"), MORE, "")
@@ -1203,7 +1205,7 @@ func _show_town_buttons() -> void:
 	tavern.offset_bottom = over + float(moved.get("y", 0))
 	tavern_mark.built = tavern_built
 	tavern_spot.hint = (UIText.t("Tavern built in %s: pick a victory goal for the next run") % town_name) if tavern_built \
-			else (UIText.t("No Tavern in %s: build one in the Town for victory goals") % town_name)
+			else (UIText.t("No Tavern in %s: build one for victory goals") % town_name)
 	_show_town_button(blacksmith_button, not town_id.is_empty() and WarMachines.opens_shop(town_id, BLACKSMITH_ID),
 			UIText.t("Buy war machines for the next run"), UIText.t("Build a Blacksmith in %s first") % town_name)
 	_show_town_button(mage_guild_button, not town_id.is_empty() and MageGuild.level(town_id) > 0,

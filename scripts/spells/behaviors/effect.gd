@@ -31,7 +31,12 @@ extends SpellBase
 
 ## What a stack can be given; a value left out is 0.
 const ALLY_VALUES: Array[String] = ["attack", "defense", "speed", "max_damage", "damage_bonus",
-		"slow_bonus", "flyer_slow", "luck", "morale", "counter", "attack_speed", "pierce_shots"]
+		"slow_bonus", "flyer_slow", "luck", "morale", "counter", "attack_speed", "pierce_shots",
+		"luck_splash", "counter_splash"]
+## Ultimate Air Shield: how often the wind slows the flying enemies near the Hero,
+## and how long each slowing lasts.
+const GUST_EVERY := 0.25
+const GUST_SECONDS := 0.5
 ## How many enemies are tried as the circle's middle, nearest first. Caps the
 ## cost in a crowd.
 const CROWD_CANDIDATES := 24
@@ -58,12 +63,26 @@ var _lasts_until := 0.0
 var _on_hero: SpellEffect
 ## Stacks given the spell, so removing it can take it back.
 var _stacks: Array[Ally] = []
-## Ultimate Cure: Hit Points still to come each second, until that time.
-var _linger_rate := 0.0
-var _linger_until := 0.0
+## Ultimate Air Shield: when the wind next slows the flyers near the Hero.
+var _next_gust := 0.0
+## Ultimate Resurrection: when the last cast's creature stays for good (0: none
+## waits), the stack it stays in, and the Day one last stayed.
+var _keep_at := 0.0
+var _keep_in: Ally
+var _kept_day := -1000
+## Ultimate Animate Dead: where and when enemies died lately ({"at", "time"}).
+var _deaths: Array[Dictionary] = []
 ## The ray sweeping now: {"from", "to", "at": radians, "began", "struck":
 ## {instance id: true}, "nodes"}; else empty.
 var _ray: Dictionary = {}
+
+
+# A spell that counts the deaths near the Hero listens for them from the start.
+func setup(spell_data: Dictionary, spell_manager: SpellManager, owner_hero: Hero) -> void:
+	super.setup(spell_data, spell_manager, owner_hero)
+	if spell_data.get("levels", {}).get("ultimate", {}).has("death_raise") \
+			and not Events.creature_died.is_connected(_on_creature_died):
+		Events.creature_died.connect(_on_creature_died)
 
 
 ## block is a spell entry or its on_creatures block.
@@ -90,7 +109,8 @@ static func needs(block: Dictionary) -> Array[String]:
 func has_target() -> bool:
 	match rules().get("target"):
 		"hero":
-			return not _heals() or hero.hp < hero.max_hp()
+			return not _heals() or hero.hp < hero.max_hp() \
+					or (stat("dispel") > 0.0 and EnemyAbilities.afflicted(hero))
 		"allies":
 			return _eligible().size() >= (2 if _sacrifices() else 1)
 	return not _enemies().is_empty()
@@ -136,15 +156,10 @@ func fire() -> bool:
 	return true
 
 
-# Each frame: Ultimate Cure's slow healing, the animation following the Hero,
+# Each frame: the animation following the Hero,
 # the Hero's effect running out, and a permanent spell reaching new stacks.
-func update(delta: float) -> void:
+func update(_delta: float) -> void:
 	_sweep()
-	if _linger_rate > 0.0:
-		if GameClock.now() >= _linger_until or not hero.is_alive():
-			_linger_rate = 0.0
-		else:
-			hero.heal(_linger_rate * delta, "spell/" + id)
 	if _on_hero != null:
 		# The pool takes the node back when the animation ends.
 		if _on_hero.is_inside_tree():
@@ -153,6 +168,8 @@ func update(delta: float) -> void:
 			_on_hero = null
 	if _hero_until > 0.0 and GameClock.now() >= _hero_until:
 		_end_on_hero()
+	_slow_flyers()
+	_keep_raised()
 	_keep_on_stacks()
 
 
@@ -160,6 +177,8 @@ func update(delta: float) -> void:
 func clear() -> void:
 	_end_on_hero()
 	_end_sweep()
+	_keep_at = 0.0
+	_keep_in = null
 	for ally in _stacks:
 		if is_instance_valid(ally):
 			ally.remove_buff(_source())
@@ -171,18 +190,14 @@ func clear() -> void:
 func _on_the_hero() -> bool:
 	var feel := JsonFile.feel("spells")
 	if _heals():
-		# Cure also takes off what enemies' abilities left on the Hero and their
-		# creatures, as in HoMM3.
-		var cures: bool = id == "cure" and EnemyAbilities.afflicted(hero)
+		# With dispel (Ultimate Cure) it also takes off what enemies' abilities
+		# left on the Hero and their creatures.
+		var cures: bool = stat("dispel") > 0.0 and EnemyAbilities.afflicted(hero)
 		if hero.hp >= hero.max_hp() and not cures:
 			return false
 		if cures:
 			EnemyAbilities.cure(hero)
 		hero.heal(_heal_amount(), "spell/" + id)
-		# Ultimate: as much again, spread over linger seconds.
-		if stat("linger") > 0.0:
-			_linger_rate = _heal_amount() / stat("linger")
-			_linger_until = GameClock.now() + stat("linger")
 		var healing := manager.animate(art("effect"), hero.position, Vector2.ZERO, 0.0, hero)
 		if healing == null:
 			_ring_on_hero(feel)
@@ -203,7 +218,14 @@ func _on_the_hero() -> bool:
 	# thrown back at whoever dealt it.
 	if stat("reflect") > 0.0 and rules().has("reflect_stat"):
 		hero.stats.add_modifier(_source(), rules()["reflect_stat"], "flat", stat("reflect"))
+	# Ultimate Stone Skin: small blows do nothing.
+	if stat("blow_floor") > 0.0:
+		hero.stats.add_modifier(_source(), "blow_floor", "flat", stat("blow_floor"))
 	_hero_until = GameClock.now() + stat("duration")
+	# Ultimate Shield: the first blows after the cast do nothing.
+	if stat("blocks") > 0.0:
+		hero.block_blows(int(stat("blocks")), _hero_until)
+	_next_gust = 0.0
 	_on_hero = manager.animate(art("effect"), hero.position, Vector2.ZERO, 0.0, hero)
 	if _on_hero == null:
 		_ring_on_hero(feel)
@@ -247,6 +269,13 @@ func _on_stacks() -> bool:
 			hit.modulate.a = alpha
 		if not ally in _stacks:
 			_stacks.append(ally)
+		# Ultimate Resurrection: of those raised, some stay when the time is up.
+		if stat("keeps") > 0.0 and not ally.guest:
+			_keep_at = GameClock.now() + stat("duration")
+			_keep_in = ally
+	# Ultimate Mirth: each enemy the Hero's creatures defeat makes it last longer.
+	if stat("kill_seconds") > 0.0 and not manager.allies.felled.is_connected(_on_felled):
+		manager.allies.felled.connect(_on_felled)
 	# Untyped: a stack that has gone can't be passed as an Ally, and the filter would stop there.
 	_stacks.assign(_stacks.filter(func(ally: Variant) -> bool: return is_instance_valid(ally)))
 	return true
@@ -277,6 +306,70 @@ func _stack_values() -> Dictionary:
 	elif own_attack > 0.0:
 		values["attack"] = float(values.get("attack", 0.0)) + own_attack
 	return values
+
+
+# Ultimate Mirth: an enemy fell to the Hero's creatures while the spell is on.
+func _on_felled(_ally: Ally, _enemy: Creature) -> void:
+	var now := GameClock.now()
+	var more := stat("kill_seconds")
+	if more <= 0.0 or now >= _lasts_until or rules().get("target") != "allies":
+		return
+	var until := minf(_lasts_until + more, maxf(now + stat("kill_seconds_most"), _lasts_until))
+	_lasts_until = until
+	for ally in _stacks:
+		if is_instance_valid(ally):
+			ally.extend_buff(_source(), until)
+
+
+# Ultimate Resurrection: when the last cast's time is up, keeps of the raised
+# creatures stay in their stack for good, at most once in keep_every_days Days.
+func _keep_raised() -> void:
+	if _keep_at <= 0.0 or GameClock.now() < _keep_at:
+		return
+	_keep_at = 0.0
+	var stack := _keep_in
+	_keep_in = null
+	if not is_instance_valid(stack) or manager.allies == null or stat("keeps") <= 0.0 \
+			or Calendar.day - _kept_day < int(stat("keep_every_days")):
+		return
+	_kept_day = Calendar.day
+	manager.allies.add_creatures(int(stack.raw["level"]), stat("keeps"))
+	manager.impact(art("hit"), stack.position, stack)
+
+
+# Ultimate Air Shield: while it is on the Hero, flying enemies near them are slowed.
+func _slow_flyers() -> void:
+	var slow := stat("slow_flyers")
+	if slow <= 0.0 or _hero_until <= 0.0 or GameClock.now() < _next_gust:
+		return
+	_next_gust = GameClock.now() + GUST_EVERY
+	for creature in SpatialGrid.in_radius(hero.position, stat("slow_flyers_range")):
+		if creature.flies and creature.is_alive() and not ignores(creature):
+			creature.apply_speed_effect(_source(), -slow, GUST_SECONDS)
+
+
+# Ultimate Animate Dead: notes each enemy's death for death_seconds.
+func _on_creature_died(_creature_id: String, at: Vector2, _xp: int) -> void:
+	var seconds := stat("death_seconds")
+	if seconds <= 0.0:
+		return
+	var now := GameClock.now()
+	while not _deaths.is_empty() and now - float(_deaths[0]["time"]) > seconds:
+		_deaths.pop_front()
+	_deaths.append({"at": at, "time": now})
+
+
+## Ultimate Animate Dead: the enemies that died within death_range of the Hero
+## in the last death_seconds.
+func deaths_near() -> int:
+	var seconds := stat("death_seconds")
+	var reach := stat("death_range")
+	var now := GameClock.now()
+	var found := 0
+	for death in _deaths:
+		if now - float(death["time"]) <= seconds and hero.position.distance_to(death["at"]) <= reach:
+			found += 1
+	return found
 
 
 # How long a stack keeps it: for good once permanent (Ultimate Haste).
@@ -334,9 +427,11 @@ func _own_values(values: Dictionary, ally: Ally) -> Dictionary:
 
 
 # Hit Points a cast raises: per_power x Spell Power + the level's raise, more
-# with a specialty in the spell (the Hero counting as level 1).
+# with a specialty in the spell (the Hero counting as level 1). Ultimate
+# Animate Dead: death_raise more for each enemy that died near the Hero lately.
 func _raise_points() -> float:
-	return (stat("per_power") * hero.stats.get_stat("spell_power", filter()) + stat("raise")) \
+	var fallen := stat("death_raise") * deaths_near() if stat("death_raise") > 0.0 else 0.0
+	return (stat("per_power") * hero.stats.get_stat("spell_power", filter()) + stat("raise") + fallen) \
 			* hero.skills.spell_mult(id, 1)
 
 
@@ -494,10 +589,12 @@ func _affect(creature: Creature) -> void:
 	match _kind():
 		"slow":
 			creature.apply_speed_effect(_source(), effect, stat("duration"))
+			if stat("blow_gap") > 1.0:
+				creature.slow_blows(stat("blow_gap"), stat("duration"))
 		"curse":
-			creature.curse(stat("duration"), effect)
+			creature.curse(stat("duration"), effect, int(stat("jumps")), stat("jump_range"), _pass_curse)
 		"weakness":
-			creature.weaken(effect, stat("duration"))
+			creature.weaken(effect, stat("duration"), stat("light") > 0.0)
 		"blind":
 			creature.blind(stat("duration"), _resist_cut())
 		"disrupt":
@@ -505,11 +602,21 @@ func _affect(creature: Creature) -> void:
 		"forget":
 			creature.forget(minf(effect, 1.0), PERMANENT_SECONDS if stat("permanent") > 0.0 else stat("duration"))
 		"misfortune":
-			creature.change_luck(-roundi(effect), stat("duration"))
+			creature.change_luck(-roundi(effect), stat("duration"), int(stat("foe_luck")))
 		"sorrow":
-			creature.change_morale(-roundi(effect), stat("duration"))
+			creature.change_morale(-roundi(effect), stat("duration"), stat("freeze"))
 		"berserk":
 			creature.go_berserk(stat("duration"), stat("seek"), stat("spreads") > 0.0, _resist_cut())
+
+
+# Ultimate Curse: a cursed creature that fell hands the curse to this one, if
+# the spell can work on it. Its time starts over.
+func _pass_curse(creature: Creature) -> bool:
+	if ignores(creature):
+		return false
+	_affect(creature)
+	manager.impact(art("hit"), creature.position, creature)
+	return true
 
 
 # The share of a bordered creature's resistance the Hero's Spell Power takes off.
@@ -629,6 +736,8 @@ func _kind() -> String:
 # Takes the spell's stat change off the Hero.
 func _end_on_hero() -> void:
 	hero.stats.remove_modifiers(_source())
+	if _hero_until > 0.0 and stat("blocks") > 0.0:
+		hero.block_blows(0, 0.0)
 	_hero_until = 0.0
 
 
