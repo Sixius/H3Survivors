@@ -57,6 +57,7 @@
   "hero_death": {"seconds": 2.05, "time_scale": 0.2, "zoom": 1.8, "tint": [1.0, 0.4, 0.4]},
   "hero_victory": {"seconds": 1.85, "time_scale": 0.3, "zoom": 1.6, "tint": [1.0, 0.92, 0.55], "sweep_seconds": 0.9, "sweep_hold": 0.9, "sweep_margin": 0},
   "popup_input_guard": {"seconds": 0.25},
+  "pad_pointer": {"speed": 900},
   "cursor_scale": {"normal": 1.0, "large": 1.5, "huge": 2.0},
   "all_around_ring": {"creatures": ["psychic_elemental", "magic_elemental"], "seconds": 0.3, "color": "d8c4ffc0", "count": 18, "dot": 3, "height": 6, "max": 12},
   "attack_spin": {"creatures": ["master_gremlin"], "groups": ["shoot"], "seconds": 0.3, "turns": 1, "chance": 0.2},

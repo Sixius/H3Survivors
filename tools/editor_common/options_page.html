@@ -123,6 +123,7 @@ const held = id => ('value' in S()[id] ? S()[id].value : def(id));
 const word = (id, value) => {
   const e = S()[id];
   if (e.kind === 'switch') return value ? 'on' : 'off';
+  if (e.kind === 'keys') return 'the game\'s own keys';
   const c = (e.choices || []).find(c => c.value === value);
   return c ? c.word : String(value);
 };
@@ -130,7 +131,7 @@ function visible(id) {
   const e = S()[id], f = $('filter').value, words = $('find').value.toLowerCase();
   if (f === 'debug' ? !e.debug_only : f === 'changed' ? e.state === 'shown' : f && e.state !== f) return false;
   if (!words) return true;
-  const all = [id, e.title, ...(e.info || []), ...(e.choices || []).flatMap(c => [c.word, c.hint])].join(' ').toLowerCase();
+  const all = [id, e.title, ...(e.info || []), ...(e.choices || []).flatMap(c => [c.word, c.hint]), ...(e.actions || []).map(a => a.title)].join(' ').toLowerCase();
   return all.includes(words);
 }
 function count() {
@@ -244,8 +245,8 @@ function draw() {
     card.append(rows, el('div', {className: 'adds'}, addGroup));
     board.append(card);
   });
-  if (D.data.tabs.length < 4) {
-    const add = el('button', {textContent: '+ tab', title: 'The window has room for four'});
+  if (D.data.tabs.length < 5) {
+    const add = el('button', {textContent: '+ tab', title: 'The window has room for five'});
     add.onclick = () => {
       let n = 1; while (D.data.tabs.some(t => t.id === `tab_${n}`)) n++;
       D.data.tabs.push({id: `tab_${n}`, title: 'New tab', hint: '', rows: []}); touched();
@@ -329,6 +330,12 @@ function detail() {
     };
     drawInfo();
     field('Right-click card', list);
+  } else if (e.kind === 'keys') {
+    field('Actions', ...(e.actions || []).map(a => {
+      const words = el('input', {value: a.title, title: a.action});
+      words.oninput = () => { a.title = words.value; touched(false); };
+      return words;
+    }), el('div', {className: 'why', textContent: 'The words of each row. The keys themselves are in project.godot.'}));
   } else {
     e.choices = e.choices || [];
     const list = el('div');

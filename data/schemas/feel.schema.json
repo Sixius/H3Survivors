@@ -237,6 +237,15 @@
         "above": { "type": "number", "description": "Pixels on the screen from the Hero's feet up to the box's bottom." }
       }
     },
+    "pad_pointer": {
+      "type": "object",
+      "description": "The mouse pointer moved with a gamepad's right stick (PadPointer).",
+      "required": ["speed"],
+      "additionalProperties": false,
+      "properties": {
+        "speed": {"type": "number", "minimum": 100, "description": "Pixels a second with the stick pushed all the way; half way is a quarter of it."}
+      }
+    },
     "cursor_scale": {
       "type": "object",
       "description": "How many times the mouse pointer's art is enlarged, with hard edges, by Settings.cursor_size (normal, large, huge); at most 256 pixels across.",

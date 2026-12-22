@@ -319,24 +319,11 @@ func _add_lock(spot: ChoiceIcon) -> void:
 # Keyboard and gamepad stay on what can be picked here: each direction goes to
 # the nearest such place that way, or nowhere.
 func _link_focus() -> void:
-	var open: Array = (town_spots.values() + hero_spots.values()).filter(
-			func(spot: ChoiceIcon) -> bool: return not spot.disabled)
+	# The Random and None places too.
+	var open: Array = find_children("*", "BaseButton", true, false).filter(
+			func(spot: Node) -> bool: return spot is ChoiceIcon and not (spot as ChoiceIcon).disabled)
+	UIKit.link_focus(open, true)
 	for spot: ChoiceIcon in open:
-		for side: Array in [["left", Vector2.LEFT], ["right", Vector2.RIGHT], ["top", Vector2.UP],
-				["bottom", Vector2.DOWN]]:
-			var direction: Vector2 = side[1]
-			var best: ChoiceIcon = spot
-			var best_distance := INF
-			for other: ChoiceIcon in open:
-				var offset := other.global_position - spot.global_position
-				var ahead := offset.dot(direction)
-				if ahead <= 0.0:
-					continue
-				var distance := ahead + absf(offset.cross(direction)) * 2.0
-				if distance < best_distance:
-					best = other
-					best_distance = distance
-			spot.set("focus_neighbor_" + side[0], spot.get_path_to(best))
 		var at := open.find(spot)
 		spot.focus_next = spot.get_path_to(open[(at + 1) % open.size()])
 		spot.focus_previous = spot.get_path_to(open[at - 1])

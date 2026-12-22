@@ -101,7 +101,7 @@ const REVEAL_PUZZLE := preload("res://scripts/map_objects/behaviors/reveal_puzzl
 ## The hunt line per REVEAL_PUZZLE.hunt_kind, and its hint.
 const HUNT_LINES := {
 	"grail": ["Grail hunt: Obelisks lead to the buried Grail",
-			"Visit Obelisks, read the puzzle map and dig (Space) for the Grail. Win the run to take it home"],
+			"Visit Obelisks, read the puzzle map and dig ({dig}) for the Grail. Win the run to take it home"],
 	"artifacts": ["Artifact hunt: Obelisks lead to buried artifacts",
 			"This Town has its Grail building, so its Heroes hunt for a hoard of artifacts, one rare at least, buried where the Grail would lie"],
 	"": ["No hunt: a Grail waits to be built in the Town",
@@ -1571,7 +1571,7 @@ func _show_random_detail(town_id: String) -> void:
 func _show_hunt(town_id: String) -> void:
 	var hunt: Array = HUNT_LINES[REVEAL_PUZZLE.hunt_kind(town_id)] if Settings.grail_hunt else HUNT_OFF
 	hunt_label = _detail.label(HUNT_TEXT, hunt[0])
-	hunt_label.tooltip_text = hunt[1]
+	hunt_label.tooltip_text = InputBindings.fill(UIText.t(hunt[1]))
 	hunt_label.mouse_filter = Control.MOUSE_FILTER_STOP
 
 

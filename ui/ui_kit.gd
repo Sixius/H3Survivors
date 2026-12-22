@@ -13,6 +13,9 @@ const FONTS := {
 	"HommStackCount": "tiny",
 }
 
+## How far two controls may overlap and still be one after the other (link_focus).
+const FOCUS_OVERLAP := 4.0
+
 static var _theme: Theme
 ## Enlarged pointers by art id and size (cursor_picture).
 static var _cursors: Dictionary = {}
@@ -138,6 +141,35 @@ static func refocus(screen: Control, to: Array) -> void:
 		if control != null and control.focus_mode == Control.FOCUS_ALL and control.is_visible_in_tree():
 			control.grab_focus()
 			return
+
+
+## Joins controls for keyboard and gamepad: each direction goes to the nearest of
+## them that way that can be picked now. Godot by itself passes over the next one
+## in a row for a wide one below. Where none lies that way Godot looks on by
+## itself, or, closed, the focus stays. Call it again when they change.
+static func link_focus(controls: Array, closed := false) -> void:
+	var open := controls.filter(func(control: Control) -> bool:
+		return control.visible and control.focus_mode == Control.FOCUS_ALL and not (control is BaseButton and control.disabled))
+	for control: Control in open:
+		var from := control.get_global_rect()
+		for side: Side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+			var along := 0 if side in [SIDE_LEFT, SIDE_RIGHT] else 1
+			var best: Control = control if closed else null
+			var least := INF
+			for other: Control in open:
+				var to := other.get_global_rect()
+				var ahead := to.position[along] - from.end[along] if side in [SIDE_RIGHT, SIDE_BOTTOM] \
+						else from.position[along] - to.end[along]
+				# Neighbours may touch, or overlap by their edges.
+				if other == control or ahead < -FOCUS_OVERLAP:
+					continue
+				var aside := maxf(maxf(to.position[1 - along] - from.end[1 - along], from.position[1 - along] - to.end[1 - along]), 0.0)
+				var off := absf(to.get_center()[1 - along] - from.get_center()[1 - along])
+				var distance := ahead + aside * 2.0 + off * 0.1
+				if distance < least:
+					best = other
+					least = distance
+			control.set_focus_neighbor(side, control.get_path_to(best) if best != null else NodePath())
 
 
 ## Uses the game's pointer, for the arrow and the pointing hand alike, at

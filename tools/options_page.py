@@ -39,7 +39,7 @@ STATES = ["shown", "hidden", "disabled", "deleted"]
 # colour, screens already seen): not offered as new options.
 NOT_OPTIONS = {"faction", "difficulty", "impossible_plus", "fullscreen", "last_hero", "last_hero_random", "player_color",
                "forge_combinations_shown", "master_volume", "music_volume", "effects_volume", "muted"}
-VAR = re.compile(r"^var (\w+): (bool|int|float|String) = (.+?):?\s*$")
+VAR = re.compile(r"^var (\w+): (bool|int|float|String|Dictionary) = (.+?):?\s*$")
 
 
 def defaults() -> dict:
@@ -106,6 +106,8 @@ def problems(data: dict) -> list:
             return type(value) is type(default)
         if entry.get("kind") == "switch" and not isinstance(default, bool):
             errors.append(f"{name}: a switch is for an on/off setting.")
+        if (entry.get("kind") == "keys") != isinstance(default, dict):
+            errors.append(f"{name}: only the player's keys (key_bindings) are of the kind keys.")
         if entry.get("kind") == "choice" and len(entry.get("choices", [])) != 2:
             errors.append(f"{name}: a choice has two boxes, so two choices.")
         if entry.get("kind") in ("choice", "cycle") and len(entry.get("choices", [])) < 2:
@@ -174,7 +176,7 @@ def save(body: dict):
             entry.pop("debug_only", None)
         if entry.get("kind") != "switch":
             entry.pop("info", None)
-        if entry.get("kind") == "switch":
+        if entry.get("kind") in ("switch", "keys"):
             entry.pop("choices", None)
     errors = check(read(SCHEMA), data) or problems(data)
     if errors:

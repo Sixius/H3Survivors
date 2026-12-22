@@ -104,6 +104,18 @@ static func _register_settings() -> void:
 			return "cursor_size: one of %s" % ", ".join(Settings.CURSOR_SIZES)
 		Settings.cursor_size = size
 		return "mouse pointer %s" % size)
+	# "bind_key dig E", "bind_key dig pad 9", or "bind_key" for the game's own keys again.
+	DebugConsole.register_command("bind_key", func(action := "", key := "", button := "") -> String:
+		if action.is_empty():
+			Settings.key_bindings = {}
+			return "every key as the game has it"
+		if InputBindings.entry(action).is_empty() or key.is_empty():
+			return "usage: bind_key <action> <key>, or <action> pad <button number>; actions: %s" % ", ".join(
+					InputBindings.actions().map(func(each: Dictionary) -> String: return each["action"]))
+		var kind := InputBindings.PAD if key == "pad" else InputBindings.KEYS
+		InputBindings.bind(action, kind, button if key == "pad" else key)
+		return "%s: %s, gamepad %s" % [action, InputBindings.label(action, InputBindings.KEYS),
+				InputBindings.label(action, InputBindings.PAD)])
 	DebugConsole.register_command("screen", func(mode: String) -> String:
 		if not mode in Settings.SCREEN_MODES:
 			return "choose one of: " + ", ".join(Settings.SCREEN_MODES)

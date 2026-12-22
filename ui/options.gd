@@ -21,6 +21,7 @@ signal update_check_requested
 const CREDITS := preload("res://ui/credits.gd")
 const SPELL_BROWSER := preload("res://ui/spell_browser.gd")
 const SKILL_BROWSER := preload("res://ui/skill_browser.gd")
+const KEYS_PAGE := preload("res://ui/key_bindings_page.gd")
 ## HoMM3's System Options: its buttons, boxes and two-box row are taken from it.
 const ART := "ui/system_options"
 ## The game's dialog frame around VCMI's 600 wide settings window, made taller
@@ -28,8 +29,8 @@ const ART := "ui/system_options"
 ## are from there, as in VCMI's settings files.
 const SIZE := Vector2(640, 564)
 const INSIDE := Vector2(20, 20)
-const TAB := Rect2(10, 6, 142, 36)
-const TAB_STEP := 146.0
+const TAB := Rect2(10, 6, 112, 36)
+const TAB_STEP := 117.0
 ## VCMI's lines: under the tabs, between the columns, and over the buttons.
 const LINE_TABS := Rect2(10, 45, 580, 2)
 const LINE_COLUMNS := Rect2(370, 50, 2, 464)
@@ -166,6 +167,8 @@ var choice_spots: Dictionary[String, Array] = {}
 var buttons: Dictionary[String, HommButton] = {}
 ## Tab id -> its button along the top.
 var tab_buttons: Dictionary[String, HommButton] = {}
+## The Keys tab's table; null when it isn't drawn.
+var keys_page: Control
 ## The spell or skill browser while it is up.
 var browser: Control
 ## "Version 0.3.6" under the settings; null when the project names no version.
@@ -320,7 +323,9 @@ func _build_settings() -> void:
 			holder.remove_child(child)
 			child.queue_free()
 	for entry: Dictionary in OptionsData.tabs():
-		_build_page(_pages[String(entry["id"])], _drawn_rows(entry["rows"]))
+		var page := _pages[String(entry["id"])]
+		_build_page(page, _drawn_rows(entry["rows"]))
+		UIKit.link_focus(page.find_children("*", "BaseButton", true, false))
 	if is_drawn("sound"):
 		_switch(_mute, Vector2(RIGHT, SOUND_TOP), SOUND_WIDTH, "sound")
 
@@ -362,7 +367,7 @@ func _drawn_rows(rows: Array) -> Array:
 	return drawn
 
 
-# A tab's settings down the left column: group titles, switches, cycles, choices.
+# A tab's settings down the left column: group titles, switches, cycles, choices, the keys.
 func _build_page(page: Control, rows: Array) -> void:
 	var y := TOP
 	for row: Array in rows:
@@ -390,6 +395,11 @@ func _build_page(page: Control, rows: Array) -> void:
 			"choice":
 				_choice(page, y, id)
 				y += CHOICE_HEIGHT
+			"keys":
+				keys_page = KEYS_PAGE.new()
+				keys_page.position = Vector2(LEFT, y)
+				page.add_child(keys_page)
+				y += keys_page.size.y
 
 
 # Check Now, level with the switch it belongs to.
@@ -442,7 +452,7 @@ func _switch(parent: Control, at: Vector2, width: float, id: String) -> void:
 ## The right-click window about a switch: what on and off do.
 func switch_card(id: String) -> Control:
 	var info: Array = OptionsData.setting(id).get("info", [])
-	return InfoCards.card(_title(id), null, ["\n\n".join(info)])
+	return InfoCards.card(_title(id), null, [InputBindings.fill("\n\n".join(info))])
 
 
 # A setting's title from options.json.

@@ -81,22 +81,20 @@ const GRAIL_ART := "artifact/the_grail"
 ## A piece of the Grail puzzle, shrunk, before the Obelisk and their count.
 const PUZZLE_PIECE_ART := "ui/puzzle/castle/24"
 const PUZZLE_PIECE := Vector2(18, 18)
-## The "dig" action's key in project.godot, shown inside the button and in its hint.
-const DIG_KEY := "Space"
-## The keys as the hints name them.
-const DIG_KEYS := "Space"
-const DIG_HINT := "Dig for the Grail (" + DIG_KEYS + "): stand still a moment. One dig a Day"
+## {dig}, {puzzle} and {hero_screen} in a hint are what to press for it (InputBindings.fill).
+const DIG_HINT := "Dig for the Grail ({dig}): stand still a moment. One dig a Day"
 const DUG_HINT := "You have dug today. Dig again tomorrow"
 ## The Artifact hunt's hints, in a Town with its Grail building.
-const ARTIFACT_DIG_HINT := "Dig for the buried artifacts (" + DIG_KEYS + "): stand still a moment. One dig a Day"
-const ARTIFACT_PUZZLE_HINT := "Puzzle Map (G): the Artifact hunt. The land around the buried artifacts"
+const ARTIFACT_DIG_HINT := "Dig for the buried artifacts ({dig}): stand still a moment. One dig a Day"
+const PUZZLE_HINT := "Puzzle Map ({puzzle}): the land around the buried Grail"
+const ARTIFACT_PUZZLE_HINT := "Puzzle Map ({puzzle}): the Artifact hunt. The land around the buried artifacts"
 ## While a Seer's treasure is buried: the Seer's Hut's picture, shrunk, opens
 ## its map again, and the dig button digs for it.
 const SEER_ART := "ui/map_object/seers_hut"
 const SEER_HINT := "Seer's map: where the Seer's treasure is buried"
-const SEER_DIG_HINT := "Dig for the Seer's treasure (" + DIG_KEYS + "): stand on the X and stand still a moment"
+const SEER_DIG_HINT := "Dig for the Seer's treasure ({dig}): stand on the X and stand still a moment"
 ## The portrait's hint, with the "hero_screen" action's key.
-const HERO_HINT := "Hero screen (H)"
+const HERO_HINT := "Hero screen ({hero_screen})"
 const MINIMAP_FRAME := Vector2(194, 194)
 ## Where the list of what enemy creatures' abilities have left on the Hero and
 ## their creatures starts, in the map's top left corner.
@@ -122,10 +120,17 @@ var obelisk_label := Label.new()
 ## Shown in runs with Obelisks until the Grail is found.
 var dig_button: ChoiceIcon
 var grail_icon: TextureRect
-## The dig key inside the dig button (DIG_KEY).
+## What to press to dig, inside the dig button.
 var dig_key_label := Label.new()
 var _dig_picture: TextureRect
 var _dig_hint := DIG_HINT
+## What the dig button says now, and the puzzle button, before their keys are filled in.
+var _dig_words := DIG_HINT
+var _puzzle_words := PUZZLE_HINT
+## The portrait's button, over the art.
+var _open_hero: ChoiceIcon
+## InputBindings.revision when the keys were last filled in.
+var _shown_keys := -1
 ## Shown while a Seer's treasure is buried.
 var seer_button: ChoiceIcon
 var minimap := Minimap.new()
@@ -244,6 +249,8 @@ func _process(_delta: float) -> void:
 func _refresh() -> void:
 	if _hero == null:
 		return
+	if _shown_keys != InputBindings.revision:
+		_name_keys()
 	# The bars, date and primary skills are set only when what their texts are
 	# made from changed; the bars and labels are set from nowhere else.
 	var level := _experience.level
@@ -633,11 +640,10 @@ func _build_puzzle_button() -> void:
 		label.theme_type_variation = &"HommOutlinedLabel"
 		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	puzzle_button = _row_button(UIText.t("Puzzle Map (G): the land around the buried Grail"), puzzle_requested,
+	puzzle_button = _row_button("", puzzle_requested,
 			[_puzzle_piece, _row_picture(_place_picture(PUZZLE_ART), PUZZLE_PICTURE), obelisk_label])
 	_dig_picture = _row_picture(null, DIG_PICTURE)
-	dig_key_label.text = DIG_KEY
-	dig_button = _row_button(DIG_HINT, dig_requested, [_dig_picture, dig_key_label])
+	dig_button = _row_button("", dig_requested, [_dig_picture, dig_key_label])
 	grail_icon = _row_picture(AssetDB.get_texture(GRAIL_ART), PUZZLE_BUTTON)
 	grail_icon.mouse_filter = Control.MOUSE_FILTER_STOP
 	grail_icon.tooltip_text = UIText.t("The Grail: win the run to take it home")
@@ -719,10 +725,10 @@ func show_grail(hunt: bool, can_dig: bool, carried: bool, seer := false) -> void
 	shovel.region = DIG_ART_INSIDE
 	_dig_picture.texture = shovel
 	if for_grail and can_dig:
-		dig_button.hint = _dig_hint
+		_dig_words = _dig_hint
 	else:
-		dig_button.hint = SEER_DIG_HINT if seer else UIText.t(DUG_HINT)
-	dig_button.tooltip_text = dig_button.hint
+		_dig_words = SEER_DIG_HINT if seer else DUG_HINT
+	_name_keys()
 	grail_icon.visible = carried
 
 
@@ -731,11 +737,25 @@ func name_artifact_hunt() -> void:
 	if puzzle_button == null:
 		return
 	_dig_hint = ARTIFACT_DIG_HINT
-	puzzle_button.hint = UIText.t(ARTIFACT_PUZZLE_HINT)
-	puzzle_button.tooltip_text = puzzle_button.hint
-	if dig_button.hint == DIG_HINT:
-		dig_button.hint = _dig_hint
-		dig_button.tooltip_text = _dig_hint
+	_puzzle_words = ARTIFACT_PUZZLE_HINT
+	if _dig_words == DIG_HINT:
+		_dig_words = _dig_hint
+	_name_keys()
+
+
+# Fills what to press into the hints and the dig button, as the player has the
+# keys now and for the gamepad while it is in use.
+func _name_keys() -> void:
+	_shown_keys = InputBindings.revision
+	if _open_hero != null:
+		_open_hero.tooltip_text = InputBindings.fill(UIText.t(HERO_HINT))
+	if puzzle_button == null:
+		return
+	dig_key_label.text = InputBindings.hint("dig")
+	for words: Array in [[puzzle_button, _puzzle_words], [dig_button, _dig_words]]:
+		var button: ChoiceIcon = words[0]
+		button.hint = InputBindings.fill(UIText.t(words[1]))
+		button.tooltip_text = button.hint
 
 
 # The Hero's box: portrait, name, primary skills, morale, luck, mana and the army.
@@ -757,12 +777,11 @@ func _hero_box() -> Control:
 	portrait.size = PORTRAIT.size
 	box.add_child(portrait)
 	# Clicking the portrait opens the hero screen; the "hero_screen" action does too.
-	var open_hero := ChoiceIcon.new(null, PORTRAIT.size)
-	open_hero.position = PORTRAIT.position
-	open_hero.focus_mode = Control.FOCUS_NONE
-	open_hero.tooltip_text = UIText.t(HERO_HINT)
-	open_hero.pressed.connect(func() -> void: hero_requested.emit())
-	box.add_child(open_hero)
+	_open_hero = ChoiceIcon.new(null, PORTRAIT.size)
+	_open_hero.position = PORTRAIT.position
+	_open_hero.focus_mode = Control.FOCUS_NONE
+	_open_hero.pressed.connect(func() -> void: hero_requested.emit())
+	box.add_child(_open_hero)
 	_placed_label(box, NAME, Label.new()).text = data.get("name", "")
 	for i in PRIMARY.size():
 		var value := Label.new()

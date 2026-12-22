@@ -123,6 +123,8 @@ static var STATUS: Rect2:
 ## For tests: the hotspots, in the order of what they show.
 var primary_spots: Array[ChoiceIcon] = []
 var skill_spots: Array[ChoiceIcon] = []
+## Morale and Luck.
+var mood_spots: Array[ChoiceIcon] = []
 var army_spots: Array[ChoiceIcon] = []
 var artifact_spots: Array[ChoiceIcon] = []
 var backpack_spots: Array[ChoiceIcon] = []
@@ -172,6 +174,7 @@ func rebuild() -> void:
 func _build_window() -> void:
 	primary_spots.clear()
 	skill_spots.clear()
+	mood_spots.clear()
 	army_spots.clear()
 	artifact_spots.clear()
 	backpack_spots.clear()
@@ -184,6 +187,9 @@ func _build_window() -> void:
 	_build_values()
 	_build_morale_luck()
 	_build_skills()
+	# Along the primary skills, and down to what stands under them.
+	var beside: Array = [specialty_spot] if is_instance_valid(specialty_spot) else []
+	UIKit.link_focus(primary_spots + beside + mood_spots)
 	_build_book()
 	_build_artifacts()
 	_backpack = Control.new()
@@ -415,7 +421,7 @@ func _build_morale_luck() -> void:
 		if past:
 			_window.label(Rect2(box.position + Vector2(0.0, box.size.y - 17.0), Vector2(box.size.x - 3.0, 15.0)),
 					"%+d" % value, &"HommOutlinedLabel", HORIZONTAL_ALIGNMENT_RIGHT)
-		_spot(box, "%s %+d" % [kind.capitalize(), value], InfoCards.morale_luck.bind(kind, _hero, _allies))
+		mood_spots.append(_spot(box, "%s %+d" % [kind.capitalize(), value], InfoCards.morale_luck.bind(kind, _hero, _allies)))
 
 
 # The secondary skills, two to a row.

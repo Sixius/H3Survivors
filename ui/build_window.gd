@@ -171,6 +171,7 @@ func add_prestige(action: Callable) -> HommButton:
 	prestige_button.pressed.connect(func() -> void:
 		_answer(cancelled)
 		action.call())
+	UIKit.link_focus([prestige_button, cancel_button], true)
 	return prestige_button
 
 

@@ -200,6 +200,7 @@ func _set_hud() -> void:
 	await _hud_hovers(run)
 	await _wear_ironfist()
 	await _hud_shot("ten_spells")
+	await _hud_gamepad(run)
 	await _free(run)
 
 	_do("research castle all")
@@ -221,6 +222,19 @@ func _set_hud() -> void:
 	await _free(run)
 	await _hud_late()
 	await _hud_windows()
+
+
+# The keys the panel names while a gamepad is in use.
+func _hud_gamepad(run: Node) -> void:
+	if not ResourceLoader.exists("res://scripts/input_bindings.gd"):
+		return
+	var bindings: Script = load("res://scripts/input_bindings.gd")
+	bindings.pad_in_use = true
+	bindings.revision += 1
+	await _hud_shot("gamepad")
+	await _hover(run._hud.dig_button, "gamepad_hover_dig")
+	bindings.pad_in_use = false
+	bindings.revision += 1
 
 
 # Far into a run: full stacks of thousands, a full purse, a boss and its mini
@@ -289,7 +303,7 @@ func _hud_late() -> void:
 	await _hud_shot("low_life")
 	_do("death_scene")
 	await _frames(40)
-	_save(root.get_texture().get_image(), "falls")
+	_save(_view(), "falls")
 	await _free(run)
 
 
@@ -341,7 +355,7 @@ func _wear_ironfist() -> void:
 # The whole view, and the HUD's panel alone at twice its size.
 func _hud_shot(name: String) -> void:
 	await _frames(12)
-	var image := root.get_texture().get_image()
+	var image := _view()
 	_save(image, name)
 	var panel := image.get_region(Rect2i(image.get_width() - PANEL_WIDTH, 0, PANEL_WIDTH, image.get_height()))
 	panel.resize(panel.get_width() * 2, panel.get_height() * 2, Image.INTERPOLATE_NEAREST)
@@ -475,11 +489,11 @@ func _level_ups(name: String, hero: String, times: int, skills: Array, ironfist 
 		var window: Control = screen._window_art
 		var wide := Rect2i(0, int(window.get_global_rect().position.y) - 26, VIEW.size.x,
 				int(window.get_global_rect().size.y) + 52).intersection(VIEW)
-		_save(root.get_texture().get_image().get_region(wide), "%s_%d" % [name, time])
+		_save(_view().get_region(wide), "%s_%d" % [name, time])
 		if screen._cards.size() > 1:
 			screen._cards[1].pressed.emit()
 			await _frames(6)
-			_save(root.get_texture().get_image().get_region(wide), "%s_%d_second" % [name, time])
+			_save(_view().get_region(wide), "%s_%d_second" % [name, time])
 			screen._cards[0].pressed.emit()
 			await _frames(4)
 		for i in screen._cards.size():
@@ -616,7 +630,7 @@ func _set_end() -> void:
 				tab.button_pressed = true
 				tab.pressed.emit()
 				await _frames(4)
-				_save(root.get_texture().get_image(), "%s_tab_%d" % [length, i])
+				_save(_view(), "%s_tab_%d" % [length, i])
 		screen.show_statistics()
 		await _shot(length + "_statistics")
 		await _free(screen)
@@ -758,7 +772,7 @@ func _end_pages(screen: Node, name: String) -> void:
 			tab.button_pressed = true
 			tab.pressed.emit()
 			await _frames(4)
-			_save(root.get_texture().get_image(), "%s_tab_%d" % [name, i])
+			_save(_view(), "%s_tab_%d" % [name, i])
 
 
 # New Game with two Towns' Heroes free, and each of its longer hints in the status bar.
@@ -812,7 +826,7 @@ func _set_new_game() -> void:
 		if (control as Control).is_visible_in_tree() and hint.length() > 38:
 			control._show_hint()
 			await _frames(2)
-			_save(root.get_texture().get_image(), "hint_%02d" % count)
+			_save(_view(), "hint_%02d" % count)
 			count += 1
 	await _free(screen)
 	await _new_game_chosen()
@@ -946,14 +960,14 @@ func _set_town() -> void:
 				if spot.get("hint") in ["Give Wood", "Get Gold"]:
 					spot.pressed.emit()
 			await _frames(4)
-			_save(root.get_texture().get_image(), "market_picked")
+			_save(_view(), "market_picked")
 			screen._market.slider.set_value(2)
 			screen._market.make_trade()
 			await _frames(4)
-			_save(root.get_texture().get_image(), "market_traded")
+			_save(_view(), "market_traded")
 			screen._market.slider.set_value(1)
 			await _frames(4)
-			_save(root.get_texture().get_image(), "market_moved")
+			_save(_view(), "market_moved")
 		screen.call("close_" + window)
 		await _frames(3)
 	await _free(screen)
@@ -1399,6 +1413,8 @@ func _set_options() -> void:
 					await _hover(options.choice_spots[id][j], "hover_%s_%d" % [id, j], 420)
 		await _hover(options.tab_buttons[tab], "hover_tab_" + tab, 420)
 	await _card(options, options.switch_spots["sound"], "card_sound")
+	if options.get("keys_page") != null:
+		await _keys(options)
 	options.show_tab("general")
 	for id: String in options.buttons:
 		await _hover(options.buttons[id], "hover_button_" + id, 420)
@@ -1435,6 +1451,23 @@ func _set_options() -> void:
 	await _free(run)
 
 
+# The Keys tab: asking for a key, one refused, and one taken from another action.
+func _keys(options: Control) -> void:
+	options.show_tab("keys")
+	var page: Control = options.keys_page
+	page.spots["keys"]["dig"].grab_focus()
+	page.ask("dig", "keys")
+	await _shot("keys_ask")
+	for code: Key in [KEY_ENTER, KEY_I]:
+		var event := InputEventKey.new()
+		event.physical_keycode = code
+		event.keycode = code
+		event.pressed = true
+		root.push_input(event)
+		await _shot("keys_after_" + OS.get_keycode_string(code).to_lower())
+	page.reset_button.pressed.emit()
+
+
 # Every Town's creatures: each one's card as a Town shows it, and each ability's
 # tooltip once (the first card that has it).
 func _set_creatures() -> void:
@@ -1453,7 +1486,7 @@ func _set_creatures() -> void:
 			holder.add_child(card)
 			await _frames(4)
 			var around := Rect2i(card.get_global_rect()).grow(4)
-			_save(root.get_texture().get_image().get_region(around.intersection(VIEW)), "%s_%s" % [town, creature["id"]])
+			_save(_view().get_region(around.intersection(VIEW)), "%s_%s" % [town, creature["id"]])
 			var text: Control = card._text
 			for rect: Rect2 in text.term_rects():
 				var tip: String = text.tip_at(rect.get_center())
@@ -1471,7 +1504,7 @@ func _set_creatures() -> void:
 					print("ui_shots: no tooltip on ", creature["id"])
 					continue
 				var both := Rect2i(Rect2(card.get_global_rect()).merge(shown.get_global_rect())).grow(4)
-				_save(root.get_texture().get_image().get_region(both.intersection(VIEW)), "tip_%03d_%s" % [tips, creature["id"]])
+				_save(_view().get_region(both.intersection(VIEW)), "tip_%03d_%s" % [tips, creature["id"]])
 				tips += 1
 				text.point_at(Vector2.INF)
 				await _frames(1)
@@ -1522,7 +1555,7 @@ func _set_browsers() -> void:
 		spells.add_child(card)
 		card.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 		await _frames(4)
-		_save(root.get_texture().get_image().get_region(Rect2i(card.get_global_rect()).grow(4).intersection(VIEW)), "spell_card_" + id)
+		_save(_view().get_region(Rect2i(card.get_global_rect()).grow(4).intersection(VIEW)), "spell_card_" + id)
 		spells.remove_child(card)
 		card.queue_free()
 	spells.odds_button.pressed.emit()
@@ -1593,7 +1626,7 @@ func _set_menu() -> void:
 			await _frames(2)
 		await create_timer(_hover_wait(), true, false, true).timeout
 		await _frames(2)
-		_save(root.get_texture().get_image(), "hover_" + id)
+		_save(_view(), "hover_" + id)
 	_move_mouse(Vector2(300, 300))
 	await _frames(2)
 	menu._ask_quit()
@@ -1808,7 +1841,7 @@ func _set_scores() -> void:
 			await _frames(2)
 		await create_timer(_hover_wait(), true, false, true).timeout
 		await _frames(2)
-		_save(root.get_texture().get_image(), spot)
+		_save(_view(), spot)
 	_move_mouse(Vector2(300, 300))
 	await _frames(2)
 	recent = screen.open_recent_runs()
@@ -1879,7 +1912,7 @@ func _level_cards(file: String, card: Callable) -> void:
 				continue
 			holder.add_child(window)
 			await _frames(4)
-			levels.append(root.get_texture().get_image().get_region(Rect2i(window.get_global_rect()).intersection(VIEW)))
+			levels.append(_view().get_region(Rect2i(window.get_global_rect()).intersection(VIEW)))
 			holder.remove_child(window)
 			window.queue_free()
 		var row := Image.create_empty(levels.reduce(func(sum: int, image: Image) -> int: return sum + image.get_width() + 6, 6),
@@ -1917,7 +1950,7 @@ func _do(command: String) -> void:
 # The whole view once it has settled.
 func _shot(name: String) -> void:
 	await _frames(SETTLE_FRAMES)
-	_save(root.get_texture().get_image(), name)
+	_save(_view(), name)
 
 
 # How long the pointer rests before a hover box is up: the game's own delay and a second.
@@ -1932,7 +1965,12 @@ func _hall_frames() -> void:
 	DirAccess.make_dir_recursive_absolute(folder)
 	for index in 60:
 		await create_timer(0.05).timeout
-		root.get_texture().get_image().save_png(folder.path_join("town_hall_%02d.png" % index))
+		_view().save_png(folder.path_join("town_hall_%02d.png" % index))
+
+
+# The whole view as it is now.
+func _view() -> Image:
+	return root.get_texture().get_image()
 
 
 # Saves a picture under this set's name.
@@ -1948,7 +1986,7 @@ func _card(under: Node, control: Control, name: String) -> void:
 		return
 	await _frames(6)
 	var content: Control = popup.get_child(0).get_child(0)
-	_save(root.get_texture().get_image().get_region(Rect2i(content.get_global_rect().grow(6)).intersection(VIEW)), name)
+	_save(_view().get_region(Rect2i(content.get_global_rect().grow(6)).intersection(VIEW)), name)
 	popup.close()
 	await _frames(3)
 
@@ -1958,7 +1996,7 @@ func _made_card(over: Control, card: Control, name: String) -> void:
 	over.add_child(card)
 	card.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	await _frames(4)
-	_save(root.get_texture().get_image().get_region(Rect2i(card.get_global_rect()).grow(4).intersection(VIEW)), name)
+	_save(_view().get_region(Rect2i(card.get_global_rect()).grow(4).intersection(VIEW)), name)
 	over.remove_child(card)
 	card.queue_free()
 
@@ -1973,7 +2011,7 @@ func _hover(control: Control, name: String, right := 100) -> void:
 	await create_timer(_hover_wait(), true, false, true).timeout
 	await _frames(2)
 	var near := Rect2i(Rect2(at - Vector2(420, 60), Vector2(420 + right, 130))).intersection(VIEW)
-	_save(root.get_texture().get_image().get_region(near), name)
+	_save(_view().get_region(near), name)
 	_move_mouse(Vector2(300, 300))
 	await _frames(2)
 

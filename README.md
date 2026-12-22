@@ -40,15 +40,23 @@ You need Windows and your own copy of **Heroes of Might and Magic III Complete**
 | Move and navigate menus | WASD or arrows | Left stick or D-pad |
 | Confirm | Enter or Space | A |
 | Cancel | Escape | B |
-| Information on what is pointed at (hold) | Right mouse button or I | Y |
+| Move the pointer | Mouse | Right stick |
+| Click | Left mouse button | Right trigger |
+| Information on what is pointed at (hold) | Right mouse button | Left trigger |
+| Information on what is selected (hold) | I | Y |
 | Hero screen (in a run; or click the portrait) | H | Back |
-| Spell book (in a run) | B | X |
-| Puzzle map (in a run; or click the Obelisk on the panel) | O | |
+| Spell Book (in a run) | B | X |
+| Puzzle map (in a run; or click the Obelisk on the panel) | G | LB |
+| Dig (in a run) | Space | RB |
+| Choose, Reroll, Banish (level-up) | E or F, R, T | A, LB, RB |
+| Buy at once, without the window (hold, in a Town) | Ctrl | LB |
 | System Options (pause) | Escape or P | Start |
 | Fullscreen | F11 | |
 | Hero riding directions on/off | F2 | |
 | Debug overlay | F3 | |
 | Debug console (type `help`) | F4 or the key left of 1 | |
+
+Most keys and gamepad buttons can be changed under Options, Keys.
 
 ## Running from source
 

@@ -1,3 +1,4 @@
 # Exceptions to tools/check_rules.py. One per line: rule glob  # reason
 # Every entry needs a reason and the user's approval. Never add one to silence a violation.
 no-3d addons/gut/*  # GUT 9.7.1, third-party test add-on; its type lists name 3D types.
+raw-input scripts/input_bindings.gd  # Options' Keys tab: changing keys means reading the key pressed. Approved by the author 2026-12-22.

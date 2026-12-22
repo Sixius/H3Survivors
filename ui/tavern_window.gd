@@ -201,6 +201,9 @@ func _fill_cards(keep: String) -> void:
 		_cards_row.add_child(column)
 		cards[id] = card
 	pick(keep if keep in offers else (offers[0] if not offers.is_empty() else ""))
+	# Once the cards have their places.
+	get_tree().process_frame.connect(func() -> void: UIKit.link_focus(find_children("*", "BaseButton", true, false)),
+			CONNECT_ONE_SHOT)
 
 
 # A goal in this Town's words: Find the Grail as the Artifact hunt where the

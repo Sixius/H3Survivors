@@ -84,7 +84,7 @@ const SAVED_SETTINGS: Array[String] = [
 	"grail_hunt", "class_odds_all_levels", "level_up_spells", "town_spell_bans", "enemy_morale_luck", "town_portal_cancel", "forge_combinations_shown",
 	"one_stack_target", "protection_on_creatures", "mass_spells_at", "spell_circles",
 	"rapid_sounds_quieter", "new_week_sound", "hoofbeats", "run_music", "skill_place_windows", "minimap_look", "minimap_look_pauses", "minimap_seer_area",
-	"scaling", "cursor_size", "player_color",
+	"scaling", "cursor_size", "player_color", "key_bindings",
 	"master_volume", "music_volume", "effects_volume", "muted",
 ]
 ## In a run (hold_saves), resources picked up are saved at most this many

@@ -46,6 +46,7 @@ func _ready() -> void:
 	if _save_unusable():
 		return
 	GameLogs.point_here()
+	add_child(PadPointer.new())
 	add_child(_importer)
 	add_child(_installer)
 	_importer.finished.connect(_on_import_finished)

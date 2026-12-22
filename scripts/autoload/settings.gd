@@ -74,6 +74,16 @@ var vsync: bool = true:
 			_apply_frame_pace()
 			changed.emit()
 
+## The keys and gamepad buttons the player changed (InputBindings): action ->
+## {"keys": names, "pad": button numbers}. What isn't here is as project.godot has it.
+var key_bindings: Dictionary = {}:
+	set(value):
+		var kept := InputBindings.clean(value)
+		if kept != key_bindings:
+			key_bindings = kept
+			InputBindings.apply()
+			changed.emit()
+
 ## The game pauses (System Options opens) when its window loses focus during a run.
 var pause_on_focus_loss: bool = true:
 	set(value):
@@ -698,6 +708,11 @@ func default_values() -> Dictionary:
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_fit_window()
+
+
+# Keyboard or gamepad: hints name the keys of the one in use.
+func _input(event: InputEvent) -> void:
+	InputBindings.note(event)
 
 
 # The keys that change a setting from anywhere: full screen and Hero directions.

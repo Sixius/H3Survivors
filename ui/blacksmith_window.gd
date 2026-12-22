@@ -133,6 +133,7 @@ func add_forge_button() -> HommButton:
 		forge_button.position = FORGE.position
 		forge_button.size = FORGE.size
 		add_child(forge_button)
+		_link_focus()
 	return forge_button
 
 
@@ -184,6 +185,16 @@ func toggle_option(option: String) -> void:
 	_update()
 
 
+func _ready() -> void:
+	_link_focus()
+
+
+# Along the war machines, then down their boxes to the buttons.
+func _link_focus() -> void:
+	if is_inside_tree():
+		UIKit.link_focus(find_children("*", "BaseButton", true, false))
+
+
 # Frames the picked one, and the one with the keyboard.
 func _show_picked() -> void:
 	for id in slots:
@@ -231,6 +242,7 @@ func _update() -> void:
 		var art: String = OPTION_ART[on]
 		_option_marks[option].texture = AssetDB.get_texture(art) if AssetDB.has_texture(art) else null
 		option_spots[option].set_enabled(not entry.is_empty())
+	_link_focus()
 
 
 # A tick box at `at` with its words after it, all one place to press.
