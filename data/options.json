@@ -249,18 +249,18 @@
       "debug_only": true,
       "info": [
         "On: enemies far off screen hop over mountains in their way.",
-        "Off: every enemy on foot walks round mountains and lakes.",
-        "Enemies near the Hero always walk round. Only how soon they arrive changes."
+        "Off: every enemy on foot walks around mountains and lakes.",
+        "Enemies near the Hero always walk around. Only how soon they arrive changes."
       ]
     },
     "enemy_morale_luck": {
       "kind": "switch",
-      "title": "Enemy luck and morale",
+      "title": "Enemy Luck and Morale",
       "state": "shown",
       "debug_only": true,
       "info": [
-        "On: enemies' luck and morale can rise above 0. A lucky hit deals double damage, and high morale now and then wins an extra blow or shot.",
-        "Off: enemies' luck and morale never rise above 0.",
+        "On: enemies' Luck and Morale can rise above 0. A lucky hit deals double damage, and high Morale now and then wins an extra blow or shot.",
+        "Off: enemies' Luck and Morale never rise above 0.",
         "Misfortune and Sorrow lower them either way."
       ]
     },
@@ -307,7 +307,7 @@
     },
     "town_portal_cancel": {
       "kind": "switch",
-      "title": "Town Portal can be cancelled",
+      "title": "Town Portal can be canceled",
       "state": "shown",
       "info": [
         "On: the Town Portal's choice of Town has a Cancel button, which stays in the run.",
@@ -321,7 +321,7 @@
       "state": "shown",
       "info": [
         "On: at every level, the primary skill raised follows the Hero class's odds for levels 2 to 9. A Knight keeps leaning to Attack and Defense, a Wizard to Spell Power and Knowledge.",
-        "Off: as in HoMM3, from level 10 the class's later odds take over, which are nearly even."
+        "Off: as in Heroes III, from level 10 the class's later odds take over, which are nearly even."
       ]
     },
     "level_up_spells": {
@@ -456,7 +456,7 @@
     },
     "ultimate_procs_recoloured": {
       "kind": "switch",
-      "title": "Recoloured Ultimate Luck/Morale",
+      "title": "Recolored Ultimate Luck/Morale",
       "state": "shown",
       "info": [
         "On: when a creature deals triple damage or strikes 3 times, its second symbol is blue. With quad damage or 4 strikes, its third is red too. With Stacked Ultimate Luck/Morale off, its one symbol is blue or red.",
@@ -500,7 +500,7 @@
       "title": "Less white snow",
       "state": "shown",
       "info": [
-        "On: snowy ground is drawn greyer, easier on the eyes.",
+        "On: snowy ground is drawn grayer, easier on the eyes.",
         "Off: snow is as white as in the game's art.",
         "Only the look changes."
       ]

@@ -45,7 +45,7 @@ const MISS_USED_UP := "You find no treasure here. You have already dug for the G
 const FOUND := "You take up the Grail!\nLost on Defeat"
 const FOUND_OUT := "You dig up the Grail!"
 const CARRIED := "You already carry the Grail."
-const FOUND_ARTIFACTS := "You dig up a hoard. Artifacts spawn!"
+const FOUND_ARTIFACTS := "You dig up a hoard of artifacts!"
 const HOARD_TAKEN := "You have already dug up this land's artifacts."
 
 ## Shows a line of text over the map: func(text: String).

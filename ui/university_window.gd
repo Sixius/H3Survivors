@@ -41,7 +41,7 @@ static var OK: Rect2:
 static var STATUS: Rect2:
 	get: return WindowLayout.rect(LAYOUT, "status")
 const LEARNED := "Learned"
-const PRICE := "%d gold"
+const PRICE := "%d Gold"
 
 ## By skill id, for tests and the bot.
 var cards: Dictionary[String, ChoiceIcon] = {}

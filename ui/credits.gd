@@ -10,8 +10,8 @@ const OURS := ["{H3 Survivors}", "An unofficial fan project.",
 	"Not affiliated with or endorsed by the owners of Heroes of Might and Magic.", "",
 	"Free software under the GNU General Public License, version 3 or later.",
 	"Source code: github.com/Sixius/H3Survivors", "",
-	"HD scaling: Hyllian's xBR-lv2 shader (MIT licence).",
-	"Icon: \"Crenulated shield\" by Lorc, game-icons.net (CC BY 3.0), recoloured.", "", "{Godot Engine}", "Made with Godot (MIT licence)."]
+	"HD scaling: Hyllian's xBR-lv2 shader (MIT license).",
+	"Icon: \"Crenulated shield\" by Lorc, game-icons.net (CC BY 3.0), recolored.", "", "{Godot Engine}", "Made with Godot (MIT license)."]
 const XBR_LICENSE := """Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
 
 The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
@@ -100,7 +100,7 @@ func _add_godot_notices(width: float) -> void:
 		for piece: Dictionary in part.parts:
 			for holder: String in piece.copyright:
 				_add_line("(c) " + holder, width)
-			_add_line("Licence: " + piece.license, width)
+			_add_line("License: " + piece.license, width)
 	var texts: Dictionary = Engine.get_license_info()
 	for kind: String in texts:
 		_add_line("", width)
@@ -114,17 +114,17 @@ func _add_other_notices(width: float) -> void:
 	_add_line("", width)
 	_add_line("{Hyllian's xBR-lv2 shader}", width)
 	_add_line("Copyright (C) 2011-2016 Hyllian", width)
-	_add_line("Licence: MIT", width)
+	_add_line("License: MIT", width)
 	_add_line("", width)
 	_add_paragraphs(XBR_LICENSE, width)
 	_add_line("{VCMI's data tables}", width)
 	_add_line("Copyright (C) the VCMI team", width)
-	_add_line("Licence: GNU General Public License, version 2 or later; used under version 3.", width)
+	_add_line("License: GNU General Public License, version 2 or later; used under version 3.", width)
 	_add_line("", width)
 	if FileAccess.file_exists(ImporterRunner.BUNDLED_PYTHON):
 		_add_line("{Python}", width)
 		_add_line("Copyright (c) 2001 Python Software Foundation; All Rights Reserved.", width)
-		_add_line("Licence: Python Software Foundation License, in python-embed.zip's LICENSE.txt.", width)
+		_add_line("License: Python Software Foundation License, in python-embed.zip's LICENSE.txt.", width)
 
 
 # Licence text joined into paragraphs, a line each, with a gap between.

@@ -73,10 +73,10 @@ const FLASH := 0.9
 const SETTLE := 1.1
 const DONE := 2.1
 ## Asked on entering a Town that holds a Grail.
-const GRAIL_QUESTION := "Complete the Grail hunt for this town?"
+const GRAIL_QUESTION := "Complete the Grail hunt for this Town?"
 ## Said under it, and once built: the Town's runs change to the Artifact hunt.
-const ARTIFACT_HUNT_NEXT := "Once it is built, this town's Heroes go on the Artifact hunt instead: Obelisks lead to buried artifacts, not to the Grail."
-const ARTIFACT_HUNT_BEGUN := "%s built. This town's Heroes now go on the Artifact hunt"
+const ARTIFACT_HUNT_NEXT := "Once it is built, this Town's Heroes go on the Artifact hunt instead: Obelisks lead to buried artifacts, not to the Grail."
+const ARTIFACT_HUNT_BEGUN := "%s built. This Town's Heroes now go on the Artifact hunt"
 const SCROLL_HINT := "Read the scroll"
 ## How far down a new Grail building its scroll floats, as a part of its height.
 const SCROLL_DOWN := 0.3

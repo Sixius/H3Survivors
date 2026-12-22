@@ -1223,7 +1223,7 @@ func _test_artifact_hunt(run: Node2D, clock: Node, save: Node) -> void:
 	run.hero.position = run.map.middle_of(run.map.grail_spot)
 	_check(_node("DebugConsole").execute("dig") == "dug up the artifacts" and hunt.hoard_found
 			and not hunt.carried and not hunt.can_dig_today(), "the Artifact hunt's dig finds a hoard, not the Grail")
-	_check(run._announcement.text.contains("Artifacts spawn"), "it says artifacts spawn: " + run._announcement.text)
+	_check(run._announcement.text.contains("hoard of artifacts"), "it says artifacts were dug up: " + run._announcement.text)
 	_check(drops.count() >= 2 and drops.count() <= 5 and not drops.landed(), "2 to 5 artifacts hop out of the hole")
 	var until: float = clock.now() + drops.hop_time() + 2.0
 	while clock.now() < until and not drops.landed():

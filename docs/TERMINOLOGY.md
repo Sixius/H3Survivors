@@ -25,7 +25,7 @@ One line a term: the name in bold, its names in the code or data in brackets whe
 ## The run
 
 - **Impossible+** (`plus`): the tiers above Impossible, each harder than the last.
-- **Tavern quest** (`VictoryGoal`, `TavernGoals`): the goal chosen in the Tavern for the next run.
+- **Victory goal** (`VictoryGoal`, `TavernGoals`): the goal chosen in the Tavern for the next run.
 - **Seer's treasure** (`dig_quest`): the buried reward a Seer's Hut sends the Hero to dig up.
 - **Artifact hunt** (`ARTIFACT_HUNT`): the hunt with Obelisks in a Town that has its Grail building, with artifacts in place of the Grail.
 - **Tactical retreat** (`retreat`): riding home with Town Portal. It ends the run as neither Victory nor Defeat.

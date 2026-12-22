@@ -8,8 +8,8 @@ const KEYWORD_OPEN := "{"
 const KEYWORD_CLOSE := "}"
 const PRIMARY := {
 	"attack": ["Attack", "Each point: +1 Attack for your creatures and your Ballista."],
-	"defense": ["Defense", "Foes with less Attack: softer blows\nFoes with more Attack: harder blows\nCrowds: drag you less\nYour creatures: slow enemies more"],
-	"spell_power": ["Spell Power", "Spells: more damage, more ground\nBordered enemies: shrug off less\nof your Blind and Berserk\nPast 12: a point counts 0.6 for damage"],
+	"defense": ["Defense", "Enemies with less Attack: softer blows\nEnemies with more Attack: harder blows\nCrowds: drag you less\nYour creatures: slow enemies more"],
+	"spell_power": ["Spell Power", "Spells: more damage, more ground\nBordered enemies: shrug off less\nof your Blind and Berserk\nPast 12: a point counts 60% for damage"],
 	"knowledge": ["Knowledge", "Spell Points: come in faster\nShared by the spells still filling"],
 }
 ## Heads a worn artifact's card beside the one compared with it.
@@ -795,7 +795,7 @@ static func primary_totals(id: String, stats: StatBlock, town_points := 0) -> Ar
 	# HoMM3's rule against each foe's own Attack (Hero.defense_mult).
 	var rule: Variant = JsonFile.cached_field(StatBlock.BALANCE_PATH, "hero_defense")
 	if rule is Dictionary:
-		rows.append([UIText.t("Each point over a foe's Attack"), UIText.t("-%s%% damage, to -%d%%")
+		rows.append([UIText.t("Each point over an enemy's Attack"), UIText.t("-%s%% damage, to -%d%%")
 				% [short_number(float(rule["above"]) * 100.0), roundi(float(rule["most_cut"]) * 100.0)]])
 		rows.append([UIText.t("Each point under it"), UIText.t("+%s%% damage, to x%s")
 				% [short_number(float(rule["below"]) * 100.0), short_number(Hero.for_difficulty(rule, "most_mult", 1.0))]])
@@ -893,7 +893,7 @@ static func morale_luck(kind: String, hero: Hero, allies: AllyManager) -> HommWi
 	else:
 		lines.append_array(_win_lines(kind, odds, value))
 	if kind == "morale" and MoraleLuck.undead_ignore():
-		lines.append(UIText.t("The undead ignore morale."))
+		lines.append(UIText.t("The undead ignore Morale."))
 	return card("%s %+d" % [kind.capitalize(), value], AssetDB.get_texture(MoraleLuck.icon(kind, value)), lines)
 
 

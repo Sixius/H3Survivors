@@ -274,7 +274,7 @@ func _hud_late() -> void:
 	await _free(run)
 
 
-# The windows opened from the run itself: System Options with a Tavern quest and
+# The windows opened from the run itself: System Options with a Tavern's victory goal and
 # its question, the puzzle map untouched, half and whole, and the Seer's map.
 func _hud_windows() -> void:
 	root.get_node("SaveData").set_tavern_goal("defeat_high_level", "also")
@@ -1340,7 +1340,7 @@ func _artifacts_screen(town: String) -> Control:
 
 
 # Options from the main menu: every tab, each setting's right-click card and hover
-# box, Reset Progress' question; then System Options in a run with a Tavern quest,
+# box, Reset Progress' question; then System Options in a run with a Tavern's victory goal,
 # and its Restart question.
 func _set_options() -> void:
 	var settings := root.get_node("Settings")

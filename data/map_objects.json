@@ -78,20 +78,20 @@
         "nothing_text": "None of your spells can level up"
       }
     },
-    {"id": "witch_hut", "name": "Witch Hut", "art": "ui/map_object/witch_hut", "placement": "map", "count": 1, "distance": [0.2, 0.6], "size": [3, 2], "sound": "sfx/witch_hut", "effect": {"type": "learn_skill", "choices": 1, "ask": true, "text": "The witch offers to teach you {skill}.", "nothing_text": "The witch has nothing to teach you.", "full_text": "No room for skills."}},
+    {"id": "witch_hut", "name": "Witch Hut", "art": "ui/map_object/witch_hut", "placement": "map", "count": 1, "distance": [0.2, 0.6], "size": [3, 2], "sound": "sfx/witch_hut", "effect": {"type": "learn_skill", "choices": 1, "ask": true, "text": "The witch offers to teach you {skill}.", "nothing_text": "The witch has nothing to teach you.", "full_text": "You have no room for another secondary skill."}},
     {"id": "university", "name": "University", "art": "ui/map_object/university", "placement": "map", "count": 1, "distance": [0.4, 0.8], "size": [5, 3], "sound": "sfx/university", "effect": {"type": "learn_skill", "choices": 4, "cost": {"gold": 2000}, "text": "Learn a secondary skill for a fee.", "poor_text": "Not enough Gold: {gold} needed.", "nothing_text": "The University has nothing left to teach you.", "full_text": "You have no room for another secondary skill."}},
-    {"id": "idol_of_fortune", "name": "Idol of Fortune", "art": "ui/map_object/idol_of_fortune", "placement": "map", "count": 1, "distance": [0.2, 0.7], "size": [2, 1], "sound": "sfx/idol_of_fortune", "effect": {"type": "timed_boost", "stats_by_weekday": [["luck"], ["morale"], ["luck"], ["morale"], ["luck"], ["morale"], ["luck", "morale"]], "points": 1, "days": 3, "refresh": "week", "text": "+1 {stats} for %d Days.", "fade_text": "Idol of Fortune ended."}},
-    {"id": "temple", "name": "Temple", "art": "ui/map_object/temple", "placement": "map", "count": 1, "distance": [0.25, 0.8], "size": [3, 2], "sound": "sfx/temple", "ambient": "sfx/ambient/sanc", "effect": {"type": "timed_boost", "stat": "morale", "points_by_weekday": [1, 1, 1, 1, 1, 1, 2], "days": 3, "refresh_weeks": [1, 4], "text": "A prayer at the temple: {points} Morale for %d Days.", "fade_text": "Temple ended."}},
-    {"id": "fountain_of_youth", "name": "Fountain of Youth", "art": "ui/map_object/fountain_of_youth", "placement": "map", "count": 1, "distance": [0.3, 0.85], "size": [3, 2], "sound": "sfx/morale", "ambient": "sfx/ambient/fall", "effect": {"type": "timed_boost", "stat": "morale", "points": 1, "regen": {"per_second": 1, "seconds": 10}, "days": 3, "refresh_weeks": [1, 4], "text": "You feel young again: healing a while, and +1 Morale for %d Days.", "fade_text": "Fountain of Youth ended."}},
-    {"id": "oasis", "name": "Oasis", "art": "ui/map_object/oasis", "placement": "map", "count": 1, "distance": [0.2, 0.75], "size": [3, 2], "sound": "sfx/morale", "effect": {"type": "timed_boost", "stat": "morale", "points": 1, "regen": {"per_second": 1, "seconds": 10}, "days": 3, "refresh_weeks": [1, 4], "text": "A refreshing drink: healing a while, and +1 Morale for %d Days.", "fade_text": "Oasis ended."}},
-    {"id": "faerie_ring", "name": "Faerie Ring", "art": "ui/map_object/faerie_ring", "placement": "map", "count": 1, "distance": [0.2, 0.75], "size": [3, 1], "sound": "sfx/luck", "ambient": "sfx/ambient/faer", "effect": {"type": "timed_boost", "stat": "luck", "points": 1, "days": 3, "refresh_weeks": [1, 4], "text": "You enter a faerie ring: +1 Luck for %d Days.", "fade_text": "Faerie Ring ended."}},
-    {"id": "swan_pond", "name": "Swan Pond", "art": "ui/map_object/swan_pond", "terrain_art": {"dirt": "ui/map_object/swan_pond_dirt"}, "placement": "map", "count": 1, "distance": [0.3, 0.85], "size": [3, 1], "sound": "sfx/luck", "effect": {"type": "timed_boost", "stat": "luck", "points": 2, "slow": {"percent": 0.6, "seconds": 4}, "days": 3, "refresh_weeks": [1, 4], "text": "You rest by the pond a while: +2 Luck for %d Days.", "fade_text": "Swan Pond ended."}},
-    {"id": "fountain_of_fortune", "name": "Fountain of Fortune", "art": "ui/map_object/fountain_of_fortune", "placement": "map", "count": 1, "distance": [0.2, 0.8], "size": [2, 1], "sound": "sfx/luck", "ambient": "sfx/ambient/foun", "effect": {"type": "timed_boost", "stat": "luck", "points_choices": [-1, 1, 2, 3], "days": 3, "refresh_weeks": [1, 4], "text": "You feel your luck changing: {points} Luck for %d Days.", "fade_text": "Fountain of Fortune ended."}},
-    {"id": "rally_flag", "name": "Rally Flag", "art": "ui/map_object/rally_flag", "placement": "map", "count": 1, "distance": [0.35, 0.9], "size": [3, 1], "sound": "sfx/morale", "ambient": "sfx/ambient/flag", "effect": {"type": "timed_boost", "stats": ["morale", "luck"], "points": 1, "regen": {"per_second": 1, "seconds": 10}, "days": 3, "refresh_weeks": [1, 4], "text": "You rally your troops: healing a while, and +1 Morale and Luck for %d Days.", "fade_text": "Rally Flag ended."}},
+    {"id": "idol_of_fortune", "name": "Idol of Fortune", "art": "ui/map_object/idol_of_fortune", "placement": "map", "count": 1, "distance": [0.2, 0.7], "size": [2, 1], "sound": "sfx/idol_of_fortune", "effect": {"type": "timed_boost", "stats_by_weekday": [["luck"], ["morale"], ["luck"], ["morale"], ["luck"], ["morale"], ["luck", "morale"]], "points": 1, "days": 3, "refresh": "week", "text": "+1 {stats} for %d Days.", "fade_text": "The Idol of Fortune's blessing has worn off."}},
+    {"id": "temple", "name": "Temple", "art": "ui/map_object/temple", "placement": "map", "count": 1, "distance": [0.25, 0.8], "size": [3, 2], "sound": "sfx/temple", "ambient": "sfx/ambient/sanc", "effect": {"type": "timed_boost", "stat": "morale", "points_by_weekday": [1, 1, 1, 1, 1, 1, 2], "days": 3, "refresh_weeks": [1, 4], "text": "A prayer at the temple: {points} Morale for %d Days.", "fade_text": "The Temple's Morale has worn off."}},
+    {"id": "fountain_of_youth", "name": "Fountain of Youth", "art": "ui/map_object/fountain_of_youth", "placement": "map", "count": 1, "distance": [0.3, 0.85], "size": [3, 2], "sound": "sfx/morale", "ambient": "sfx/ambient/fall", "effect": {"type": "timed_boost", "stat": "morale", "points": 1, "regen": {"per_second": 1, "seconds": 10}, "days": 3, "refresh_weeks": [1, 4], "text": "You feel young again: healing 10 Hit Points, and +1 Morale for %d Days.", "fade_text": "The Fountain of Youth's Morale has worn off."}},
+    {"id": "oasis", "name": "Oasis", "art": "ui/map_object/oasis", "placement": "map", "count": 1, "distance": [0.2, 0.75], "size": [3, 2], "sound": "sfx/morale", "effect": {"type": "timed_boost", "stat": "morale", "points": 1, "regen": {"per_second": 1, "seconds": 10}, "days": 3, "refresh_weeks": [1, 4], "text": "A refreshing drink: healing 10 Hit Points, and +1 Morale for %d Days.", "fade_text": "The Oasis's Morale has worn off."}},
+    {"id": "faerie_ring", "name": "Faerie Ring", "art": "ui/map_object/faerie_ring", "placement": "map", "count": 1, "distance": [0.2, 0.75], "size": [3, 1], "sound": "sfx/luck", "ambient": "sfx/ambient/faer", "effect": {"type": "timed_boost", "stat": "luck", "points": 1, "days": 3, "refresh_weeks": [1, 4], "text": "You enter a faerie ring: +1 Luck for %d Days.", "fade_text": "The Faerie Ring's Luck has worn off."}},
+    {"id": "swan_pond", "name": "Swan Pond", "art": "ui/map_object/swan_pond", "terrain_art": {"dirt": "ui/map_object/swan_pond_dirt"}, "placement": "map", "count": 1, "distance": [0.3, 0.85], "size": [3, 1], "sound": "sfx/luck", "effect": {"type": "timed_boost", "stat": "luck", "points": 2, "slow": {"percent": 0.6, "seconds": 4}, "days": 3, "refresh_weeks": [1, 4], "text": "You rest by the pond a while: +2 Luck for %d Days.", "fade_text": "The Swan Pond's Luck has worn off."}},
+    {"id": "fountain_of_fortune", "name": "Fountain of Fortune", "art": "ui/map_object/fountain_of_fortune", "placement": "map", "count": 1, "distance": [0.2, 0.8], "size": [2, 1], "sound": "sfx/luck", "ambient": "sfx/ambient/foun", "effect": {"type": "timed_boost", "stat": "luck", "points_choices": [-1, 1, 2, 3], "days": 3, "refresh_weeks": [1, 4], "text": "You feel your Luck changing: {points} Luck for %d Days.", "fade_text": "The Fountain of Fortune's Luck has worn off."}},
+    {"id": "rally_flag", "name": "Rally Flag", "art": "ui/map_object/rally_flag", "placement": "map", "count": 1, "distance": [0.35, 0.9], "size": [3, 1], "sound": "sfx/morale", "ambient": "sfx/ambient/flag", "effect": {"type": "timed_boost", "stats": ["morale", "luck"], "points": 1, "regen": {"per_second": 1, "seconds": 10}, "days": 3, "refresh_weeks": [1, 4], "text": "You rally your troops: healing 10 Hit Points, and +1 Morale and Luck for %d Days.", "fade_text": "The Rally Flag's Morale and Luck have worn off."}},
     {"id": "mystical_garden", "name": "Mystical Garden", "art": "ui/map_object/mystical_garden", "placement": "map", "count": 1, "distance": [0.25, 0.75], "size": [3, 2], "sound": "sfx/mystical_garden", "ambient": "sfx/ambient/lepr", "effect": {"type": "loot", "refresh": "week", "outcomes": [{"chance": 0.5, "resources": ["gems"], "amount": [5, 5]}, {"chance": 0.5, "gold": [500, 500]}], "empty_text": "The garden is empty."}},
     {"id": "campfire", "name": "Campfire", "art": "ui/map_object/campfire", "terrain_art": {"snow": "ui/map_object/campfire_snow", "lava": "ui/map_object/campfire_lava", "sand": "ui/map_object/campfire_sand"}, "placement": "map", "count": 1, "distance": [0.1, 0.5], "size": [1, 1], "leaves": true, "sound": "sfx/campfire", "ambient": "sfx/ambient/camp", "removal_sounds": ["sfx/pickup_1", "sfx/pickup_2", "sfx/pickup_3", "sfx/pickup_4", "sfx/pickup_5", "sfx/pickup_6", "sfx/pickup_7"], "effect": {"type": "loot", "outcomes": [{"chance": 1, "resources": ["wood", "ore", "mercury", "gems", "sulfur", "crystal"], "amount": [4, 6], "gold": [400, 600]}], "empty_text": "The camp is empty."}},
     {"id": "skeleton", "name": "Skeleton", "art": "ui/map_object/skeleton", "placement": "map", "count": 1, "distance": [0.15, 0.8], "size": [2, 1], "sound": "sfx/skeleton", "effect": {"type": "loot", "outcomes": [{"chance": 0.1, "artifact": "treasure"}, {"chance": 0.1, "artifact": "minor"}, {"chance": 0.8}], "empty_text": "You find nothing among the bones."}},
-    {"id": "warriors_tomb", "name": "Warrior's Tomb", "art": "ui/map_object/warriors_tomb", "placement": "map", "count": 1, "distance": [0.5, 0.9], "size": [3, 1], "sound": "sfx/warriors_tomb", "effect": {"type": "loot", "outcomes": [{"chance": 0.3, "artifact": "treasure"}, {"chance": 0.5, "artifact": "minor"}, {"chance": 0.15, "artifact": "major"}, {"chance": 0.05, "artifact": "relic"}], "boost": {"stat": "morale", "amount": -3, "days": 3, "text": "You rob the tomb: -3 Morale for %d Days.", "fade_text": "Warrior's Tomb ended."}, "empty_text": "The tomb is empty."}},
+    {"id": "warriors_tomb", "name": "Warrior's Tomb", "art": "ui/map_object/warriors_tomb", "placement": "map", "count": 1, "distance": [0.5, 0.9], "size": [3, 1], "sound": "sfx/warriors_tomb", "effect": {"type": "loot", "outcomes": [{"chance": 0.3, "artifact": "treasure"}, {"chance": 0.5, "artifact": "minor"}, {"chance": 0.15, "artifact": "major"}, {"chance": 0.05, "artifact": "relic"}], "boost": {"stat": "morale", "amount": -3, "days": 3, "text": "You rob the tomb: -3 Morale for %d Days.", "fade_text": "The Warrior's Tomb's bad Morale has worn off."}, "empty_text": "The tomb is empty."}},
     {
       "id": "hill_fort",
       "name": "Hill Fort",
@@ -638,7 +638,7 @@
         "text": "No damage taken for %d Days.",
         "warn_text": "Sanctuary ends in %d seconds!",
         "warn_seconds": 4,
-        "fade_text": "Sanctuary ended."
+        "fade_text": "The Sanctuary's protection has worn off."
       }
     },
     {
@@ -664,7 +664,7 @@
         "percent": 0.25,
         "days": 3,
         "text": "Spell Points return 25%% faster for %d Days.",
-        "fade_text": "Magic Well ended."
+        "fade_text": "The Magic Well's power has worn off."
       }
     },
     {
@@ -675,7 +675,7 @@
       "count": 1,
       "distance": [0.3, 0.8],
       "size": [5, 3],
-      "effect": {"type": "wish_shop", "return_days": 7, "text": "Wish for a shop, and the market becomes it for the rest of your venture.",
+      "effect": {"type": "wish_shop", "return_days": 7, "text": "Wish for a shop, and the market becomes it for the rest of the run.",
         "empty_text": "You have wished for everything the market has.",
         "around_tiles": [4, 8],
         "wishes": [
@@ -683,11 +683,11 @@
           {"id": "shrine", "becomes": ["shrine_of_magic_incantation", "shrine_of_magic_gesture", "shrine_of_magic_thought", "shrine_of_magic_mastery"], "name": "Shrines of Magic", "icon": "ui/map_object/shrine_2", "description": "One Shrine of Magic of each level, here and around you."},
           {"becomes": "university", "name": "University", "icon": "ui/map_object/university", "description": "Sells secondary skills, a choice of its own."},
           {"becomes": "cartographer", "name": "Cartographer", "icon": "ui/map_object/cartographer", "description": "Draws the whole land and the puzzle map, and points to buried treasure."},
-          {"becomes": "pandoras_box", "name": "Pandora's Box", "icon": "ui/map_object/pandoras_box", "description": "Lets out a horde without end. Each Day you last after counts more in the score."},
+          {"becomes": "pandoras_box", "name": "Pandora's Box", "icon": "ui/map_object/pandoras_box", "description": "Lets out an endless horde. Each Day you last after that counts more in the score."},
           {"becomes": "black_market", "name": "Black Market", "icon": "ui/map_object/black_market", "description": "Sells artifacts for Gold, new stock each Month."},
           {"becomes": "forest_of_knowledge", "name": "Forest of Knowledge", "icon": "ui/map_object/tree_of_knowledge", "description": "Teaches ten Hero levels."},
           {"becomes": "trading_post", "name": "Trading Post", "icon": "ui/map_object/trading_post", "description": "Trades resources at better rates than a Marketplace."},
-          {"becomes": "freelancers_guild", "name": "Freelancer's Guild", "icon": "ui/map_object/freelancers_guild", "description": "Hires out creatures of other Towns for the rest of your venture, stronger later on."}
+          {"becomes": "freelancers_guild", "name": "Freelancer's Guild", "icon": "ui/map_object/freelancers_guild", "description": "Hires out creatures of other Towns for the rest of the run, stronger later on."}
         ]}
     },
     {"id": "cartographer", "name": "Cartographer", "art": "ui/map_object/cartographer", "placement": "map", "count": 0, "distance": [0.3, 0.8], "size": [3, 2], "sound": "sfx/cartographer",
@@ -696,7 +696,7 @@
         "done_text": "The land is drawn. Green arrows lead to buried treasure."}},
     {"id": "pandoras_box", "name": "Pandora's Box", "art": "ui/map_object/pandoras_box", "placement": "map", "count": 0, "distance": [0.3, 0.8], "size": [1, 1], "sound": "sfx/pandoras_box",
       "effect": {"type": "open_pandora", "score_mult": 3, "card_name": "Open the box",
-        "text": "A box sealed with old runes. Open it, and what is inside will hunt you for the rest of your venture, more than the land can hold. Each Day you last from then on counts {mult} times in the score.",
+        "text": "A box sealed with old runes. Open it, and an endless horde hunts you for the rest of the run. Each Day you last from then on counts {mult} times in the score.",
         "open_text": "Pandora's Box is open! Each Day now counts {mult} times."}},
     {"id": "black_market", "name": "Black Market", "art": "ui/map_object/black_market", "placement": "map", "count": 0, "distance": [0.3, 0.8], "size": [3, 2], "sound": "sfx/black_market", "ambient": "sfx/ambient/mark",
       "effect": {"type": "sell_artifacts", "classes": ["treasure", "treasure", "treasure", "minor", "minor", "minor", "major", "relic", "relic"], "price_mult": 2,
@@ -739,7 +739,7 @@
         "percent": 0.1,
         "days": 3,
         "text": "You ride faster for %d Days.",
-        "fade_text": "Stables ended."
+        "fade_text": "The Stables' speed has worn off."
       }
     },
     {
@@ -995,9 +995,9 @@
         "drain": 0.5,
         "resource": "gold",
         "run_bonus": 0.05,
-        "text": "Gold Mine captured! 5% more gold this run",
+        "text": "Gold Mine captured! 5% more Gold this run",
         "ambush": {"creature": "troglodyte", "count": [4, 6], "spread": 80, "hero_gap": 70, "hop_height": 30, "hop_seconds": 0.5,
-          "text": "Gold Mine captured! Its Troglodytes leap out! 5% more gold this run"}
+          "text": "Gold Mine captured! Its Troglodytes leap out! 5% more Gold this run"}
       }
     },
     {

@@ -145,7 +145,7 @@ func _ready() -> void:
 	var clear := _text_button(UIText.t("Take All Off"), CLEAR, UIText.t("Empty this preset"))
 	clear.pressed.connect(take_all_off)
 	clear.set_enabled(not in_run)
-	exit_button = _text_button("OK", EXIT, UIText.t("Return to the hero screen") if in_run else UIText.t("Return to New Game"))
+	exit_button = _text_button("OK", EXIT, UIText.t("Return to the Hero screen") if in_run else UIText.t("Return to New Game"))
 	exit_button.pressed.connect(func() -> void: closed.emit())
 	if not in_run and ForgeWindow.available(town_id):
 		forge_button = _text_button("Forge", FORGE_BUTTON, UIText.t("Open %s's Artifact Forge") % town)

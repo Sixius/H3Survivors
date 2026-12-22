@@ -69,7 +69,7 @@ static func request(hero: Hero) -> Dictionary:
 	return {"title": UIText.t("Scholar"), "text": UIText.t("Choose a spell to raise a level."), "choices": choices,
 			"per_row": COLUMNS, "on_skip": func() -> void: hero.study_by_chance = true,
 			"skip_text": "Choose randomly for me",
-			"skip_hint": "For the rest of this run chance chooses each Monday."}
+			"skip_hint": "For the rest of this run, a random spell each Monday."}
 
 
 # A known spell's own level in HoMM3, 1 to 5.

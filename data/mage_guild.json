@@ -45,6 +45,6 @@
     {"id": "sure_upgrade", "icon": "skill/air_magic_expert", "name": "Steady Study", "tier": 2, "sure_upgrade": 1, "spot": [52, 426],
       "text": "One of the skills offered on level-up is always an existing skill the Hero has."},
     {"id": "scholar_start", "icon": "ui/map_object/scholar", "name": "Extra Scholar", "tier": 1, "day_one_scholar": 1,
-      "text": "An extra Scholar spawns on Day 1 of each run.\nTouching the Scholar raises one random known spell a level."}
+      "text": "An extra Scholar appears on Day 1 of each run.\nVisiting the Scholar raises one random known spell a level."}
   ]
 }

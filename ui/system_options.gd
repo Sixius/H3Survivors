@@ -1,6 +1,6 @@
 extends Control
 ## HoMM3's System Options, opened with Escape during a run. Left of it, in a
-## box taller than wide, the run's Tavern quest and how far along it is, when
+## box taller than wide, the run's Tavern's victory goal and how far along it is, when
 ## one was chosen. Over that, level
 ## with the window's top, the run's difficulty.
 
@@ -60,7 +60,7 @@ func _add_difficulty() -> void:
 	_quest_line(lines, difficulty, &"")
 
 
-# The Tavern quest in a box left of the window, taller than wide: a heading,
+# The Tavern's victory goal in a box left of the window, taller than wide: a heading,
 # the goal's picture and name, how far along it is, what it asks, whether it
 # wins instead of surviving or as well, and its reward.
 func _add_quest() -> void:
@@ -69,7 +69,7 @@ func _add_quest() -> void:
 	quest_box = _side_box(-QUEST_SIZE.y / 2.0, QUEST_SIZE.y)
 	var lines := _side_lines(quest_box)
 	lines.add_theme_constant_override("separation", UIKit.size("separation") * 2)
-	_quest_line(lines, UIText.t("Tavern quest"), &"HommHeading")
+	_quest_line(lines, UIText.t("Victory goal"), &"HommHeading")
 	var icon_id: String = quest.goal.get("icon", "")
 	if AssetDB.has_texture(icon_id):
 		var icon := TextureRect.new()

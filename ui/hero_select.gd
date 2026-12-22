@@ -52,7 +52,7 @@ const ROW_AT := Vector2(54, 122)
 const FLAG_AT := Vector2(11, 124)
 ## The flag's picture, AOFLGBR.DEF's frame.
 const FLAG_SIZE := Vector2(39, 39)
-const FLAG_HINT := "Your colour: click to change it"
+const FLAG_HINT := "Your color: click to change it"
 ## In the player's row: the pictures as VCMI places them (OptionsTab:
 ## SelectedBox at y 2); the names inside the strips painted under them (36 to 44).
 const TOWN_ICON := Rect2(119, 2, 48, 32)

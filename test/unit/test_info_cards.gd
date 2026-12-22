@@ -45,7 +45,7 @@ func test_defense_lists_damage_taken_and_slowing() -> void:
 	var rows := InfoCards.primary_totals("defense", stats)
 	var rule: Dictionary = JsonFile.load_field("res://data/balance.json", "hero_defense")
 	assert_eq(_row(rows, "The Hero's own"), "5")
-	assert_eq(_row(rows, "Each point over a foe's Attack"), "-%s%% damage, to -%d%%"
+	assert_eq(_row(rows, "Each point over an enemy's Attack"), "-%s%% damage, to -%d%%"
 			% [InfoCards.short_number(float(rule["above"]) * 100.0), roundi(float(rule["most_cut"]) * 100.0)])
 	assert_eq(_row(rows, "Each point under it"), "+%s%% damage, to x%s"
 			% [InfoCards.short_number(float(rule["below"]) * 100.0), InfoCards.short_number(Hero.for_difficulty(rule, "most_mult", 1.0))])

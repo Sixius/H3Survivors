@@ -226,7 +226,7 @@ func test_ultimate_armorer_doubles_the_moment_after_a_blow() -> void:
 		GameClock._elapsed = start + safe + 0.02
 		assert_gt(hero.take_damage(5.0, true), 0.0, "struck again")
 	var said := SkillManager.level_text(SkillManager.find("armorer"), 4)
-	assert_string_contains(said, "%s seconds, not %s" % [moment * 2.0, moment])
+	assert_string_contains(said, "%s seconds instead of %s" % [moment * 2.0, moment])
 
 
 func test_logistics_speeds_creatures_by_half_and_ultimate_mysticism_cuts_costs() -> void:

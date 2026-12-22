@@ -17,7 +17,7 @@ const VIEW := Vector2i(400, 300)
 const SETTLE_FRAMES := 8
 const PARTS := ["mustering", "warband", "warhost", "mini_boss", "boss", "escort", "pandora_s_horde",
 		"defend", "guest", "molasses", "pressing", "one_shot_protection",
-		"impossible", "tavern_quest", "seer_s_treasure", "artifact_hunt", "tactical_retreat",
+		"impossible", "victory_goal", "seer_s_treasure", "artifact_hunt", "tactical_retreat",
 		"research", "ultimate", "twinfact", "quarterfact", "secondary_hero", "prestige"]
 
 var _out := ""
@@ -154,10 +154,10 @@ func _impossible(save: Node) -> void:
 	await _window_shot("impossible", lobby, Rect2i(660, 490, 350, 84))
 
 
-func _tavern_quest(_save: Node) -> void:
+func _victory_goal(_save: Node) -> void:
 	var tavern: Control = load("res://ui/tavern_window.gd").new()
 	root.add_child(tavern)
-	await _window_shot("tavern_quest", tavern, Rect2i(290, 100, 700, 330))
+	await _window_shot("victory_goal", tavern, Rect2i(290, 100, 700, 330))
 
 
 func _seer_s_treasure(_save: Node) -> void:
