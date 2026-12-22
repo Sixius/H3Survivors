@@ -108,6 +108,11 @@ var _goal_at := Vector2.INF
 var _goal_site: MapSite = null
 ## When it set out for that place: one it can't get to is given up.
 var _site_since := 0.0
+## How near it has got to what it rides for, and when it last got nearer.
+var _goal_nearest := INF
+var _goal_nearer_at := 0.0
+## Loot and places it couldn't get nearer to and leaves alone for now: {at, until}.
+var _given_up: Array[Dictionary] = []
 ## The way it last rode round a crowd to its goal, ZERO before any.
 var _way := Vector2.ZERO
 ## Experience the defeated enemies dropped in the run.
@@ -654,8 +659,11 @@ func _goal(threats: Array[Creature]) -> Vector2:
 	var need := maxf(_run.experience.threshold(_run.experience.level + 1) - _run.experience.experience, 1.0)
 	var best := Vector2.INF
 	var best_cost := INF
+	_given_up = _given_up.filter(func(entry: Dictionary) -> bool: return GameClock.now() < entry["until"])
 	for i in places.size():
 		var place := places[i]
+		if _is_given_up(place):
+			continue
 		var away := hero_at.distance_to(place)
 		var cost := away
 		if i < worths.size():
@@ -681,13 +689,42 @@ func _goal(threats: Array[Creature]) -> Vector2:
 				or (site == _goal_site and GameClock.now() - _site_since > float(_rules["site_patience"])):
 			_tried[site] = GameClock.now()
 		elif best_cost > float(_rules["pickup_first"]) * (keep if site == _goal_site else 1.0):
+			_watch_progress(_site_at(site), site == _goal_site)
 			_goal_site = site
-			# Its body, where touching counts, not its foot under the shadow's middle.
-			_goal_at = site.position + site.body().get_center()
+			_goal_at = _site_at(site)
 			return _goal_at
+	_watch_progress(best, _goal_site == null and best.distance_to(_goal_at) < float(_rules["goal_same"]))
 	_goal_site = null
 	_goal_at = best
 	return best
+
+
+# Where to ride for a place: its body, where touching counts, not its foot under
+# the shadow's middle.
+func _site_at(site: MapSite) -> Vector2:
+	return site.position + site.body().get_center()
+
+
+# Gives up the loot or place at goal, for goal_retry seconds, once the Hero has got no
+# goal_progress pixels nearer to it for goal_patience seconds: a rock, a wall or
+# a bank it keeps clear of can be worse to ride into than standing still. same:
+# it rode for this at its last think too.
+func _watch_progress(goal: Vector2, same: bool) -> void:
+	var now := GameClock.now()
+	var away := _run.hero.position.distance_to(goal)
+	if not same or away <= _goal_nearest - float(_rules["goal_progress"]):
+		_goal_nearest = away
+		_goal_nearer_at = now
+	elif now - _goal_nearer_at >= float(_rules["goal_patience"]):
+		_given_up.append({"at": goal, "until": now + float(_rules["goal_retry"])})
+
+
+# Whether this is where something was given up a moment ago.
+func _is_given_up(place: Vector2) -> bool:
+	for entry in _given_up:
+		if place.distance_to(entry["at"]) < float(_rules["goal_same"]):
+			return true
+	return false
 
 
 # The nearest place the settings say is worth a visit, not used up and not
@@ -699,7 +736,7 @@ func _site_goal() -> MapSite:
 	for site in _run.map_objects.sites:
 		if site.used or site.waiting or not site.entry["effect"]["type"] in types:
 			continue
-		if GameClock.now() - float(_tried.get(site, -INF)) < float(_rules["retry_seconds"]):
+		if GameClock.now() - float(_tried.get(site, -INF)) < float(_rules["retry_seconds"]) or _is_given_up(_site_at(site)):
 			continue
 		var away := _run.hero.position.distance_to(site.position)
 		if away < best_away:

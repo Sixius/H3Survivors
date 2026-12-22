@@ -73,6 +73,7 @@ const TESTS := [
 	["run", "_test_levels"],
 	["run", "_test_hud_and_endings"],
 	["run", "_test_effects"],
+	["run", "_test_bot_gives_up"],
 	["rewards", "_test_income"],
 	["rewards", "_test_boss_artifact"],
 	["rewards", "_test_late_boss_artifact"],

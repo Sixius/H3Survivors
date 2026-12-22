@@ -679,3 +679,41 @@ func _test_effects() -> void:
 	_check(effects.numbers_shown() == 0, "damage numbers can be turned off")
 	run.queue_free()
 	await _frames(1)
+
+
+# The bot gives up loot it can't get nearer to (it stood behind a rock for as long as
+# nothing came, wanting what lay on the other side) and rides for the next instead.
+func _test_bot_gives_up() -> void:
+	_remove_save()
+	_node("SaveData").load_save()
+	var run: Node2D = load("res://scenes/run.tscn").instantiate()
+	root.add_child(run)
+	run.start("sandro")
+	run.set_spawning(false)
+	for part: Node in [run.resources, run.experience, run.chests, run.map_objects]:
+		part.set_process(false)
+	run.hero.invulnerable = true
+	run.resources.drop("gold", 100, run.hero.position + Vector2(130, 0), true)
+	run.resources.drop("gold", 100, run.hero.position + Vector2(-250, 0), true)
+	# Where they lie: a pile is laid beside a rock, not on it.
+	var near: Vector2 = run.resources.piles()[0]["node"].position
+	var far: Vector2 = run.resources.piles()[1]["node"].position
+	# Never in the tree, so it only chooses; the Hero stays where they are.
+	var bot := AutoplayBot.new()
+	bot._run = run
+	bot._rules = JsonFile.load_field("res://data/balance.json", "autoplay")
+	var none: Array[Creature] = []
+	_check(bot._goal(none).is_equal_approx(near), "the bot wants the nearest loot")
+	var patience: float = bot._rules["goal_patience"]
+	var began: float = _node("GameClock").now()
+	while _node("GameClock").now() - began < patience - 0.5:
+		await _frames(6)
+		bot._goal(none)
+	_check(bot._goal(none).is_equal_approx(near), "still wanted before its patience is over")
+	while _node("GameClock").now() - began < patience + 0.5:
+		await _frames(6)
+		bot._goal(none)
+	_check(bot._goal(none).is_equal_approx(far), "no nearer to it, the bot goes for the next loot")
+	bot.free()
+	run.queue_free()
+	await _frames(2)
