@@ -30,7 +30,7 @@ CODE_DIRS = ("scripts", "ui", "scenes")
 OWN_ROOTS = [REPO / "assets" / "audio", REPO / "assets" / "placeholder"]
 EXTENSIONS = (".ogg", ".wav", ".mp3")
 CALL = re.compile(r"AudioDB\.(play_sfx|play_music|play_playlist|play_music_layer|play_jingle_over|play_jingle"
-                  r"|set_ambient)\((.*)")
+                  r"|set_ambient|set_ride)\((.*)")
 FUNC = re.compile(r"^\s*(?:static\s+)?func\s+(\w+)\s*\(")
 LITERAL = re.compile(r'"((?:[^"\\\n]|\\.)*)"')
 CONST = re.compile(r"^\s*const\s+([A-Z][A-Z0-9_]*)\b[^=]*=\s*(.+)$")
@@ -60,6 +60,8 @@ EVENTS = {
                                                          ["data/feel.json:hero_block.sound"]),
     "scripts/hero.gd:resists": ("Hero", "Resistance: a blow slides off the Hero", None),
     "scripts/hero.gd:resists_effects": ("Hero", "Resistance: an enemy's effect does nothing to the Hero", None),
+    "scripts/hoofbeats.gd:follow": ("Hero", "The Hero rides: a loop for each terrain, off the road and on it",
+                                    ["sfx/hoof/*"]),
     "scripts/experience_manager.gd:gain": ("Hero", "The Hero gains a level", None),
     "scripts/spells/spell_base.gd:play_cast_sound": ("Spells and skills", "A spell is cast (each spell its own sound)",
                                                      ["sfx/spell/{data/spells.json:spells.*.id}"]),

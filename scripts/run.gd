@@ -81,6 +81,8 @@ var map := WorldMap.new()
 var debug: RunDebug
 ## The run's music.
 var music: RunMusic
+## The sound of the Hero riding.
+var hoofbeats: Hoofbeats
 ## The map places' windows.
 var places: RunPlaces
 ## The level-ups waiting, their window, its rerolls and banishes.
@@ -220,6 +222,8 @@ func _ready() -> void:
 	debug.register()
 	music = RunMusic.new(self)
 	add_child(music)
+	hoofbeats = Hoofbeats.new(self)
+	add_child(hoofbeats)
 	add_child(places)
 	add_child(level_ups)
 
@@ -1291,8 +1295,8 @@ func _goal_stats(won: bool, mult: float, gold: int) -> Dictionary:
 			"mult": mult, "gold": gold, "progress": victory_goal.progress, "count": victory_goal.count()}
 
 
-# Each frame: the winning sweep, the goal, the siege and boss music, and the
-# announcement's time on screen.
+# Each frame: the winning sweep, the goal, the siege and boss music, the
+# hoofbeats and the announcement's time on screen.
 func _process(_delta: float) -> void:
 	if _winning:
 		_sweep()
@@ -1302,6 +1306,7 @@ func _process(_delta: float) -> void:
 	music.follow_siege_music()
 	_follow_town_siege()
 	music.follow_boss_music()
+	hoofbeats.follow()
 	_announcement.visible = GameClock.now() < _announced_until
 
 

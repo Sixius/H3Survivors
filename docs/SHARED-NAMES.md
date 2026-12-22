@@ -32,6 +32,7 @@ Names only. Parameters, types and behaviour are in the code: grep the script bef
 **Run, Hero and creatures**
 
 - `Run.hero_note`; `HeroNote` (`ui/hero_note.gd`: `setup`, `show_text`)
+- `Hoofbeats` (`scripts/hoofbeats.gd`, the Run's child `Run.hoofbeats`): `follow`, `sound`; `Settings.hoofbeats`; `AudioDB.set_ride`, `ride`; `feel.json` `hoofbeats` (`volume`, `fade_seconds`); asset ids `sfx/hoof/<terrain>`, `sfx/hoof/<terrain>_road`
 - `RunMusic` (`scripts/run_music.gd`, the Run's child `Run.music`): `run`, `play_once_shown`, `follow_run_music`, `follow_siege_music`, `follow_boss_music`, `play_victory`
 - `RunPlaces` (`scripts/run_places.gd`, the Run's child `Run.places`): `run`, `PLACE_SOURCE`, `PUZZLE_SOURCE`, `request_window`, `queue`, `show_next`, `is_open`, `is_window`, `answer`, `end_run`, `draw_puzzle`, `open_puzzle`, `open_seer_map`, `place_window`, `seer_window`, `prison_show`, `place_shop`, `puzzle_window`
 - `RunLevelUps` (`scripts/run_level_ups.gd`, the Run's child `Run.level_ups`): `run`, `LEVEL_SOURCE`, `queue`, `show_next`, `is_open`, `is_window`, `window`, `offers`, `choose`, `reroll`, `banish`, `forget_waiting`, `end_run`

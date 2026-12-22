@@ -447,6 +447,28 @@ func _test_windmill(run: Node2D, places: Node, clock: Node, save: Node) -> void:
 	places._drifted.map(func(site: Node) -> void: site.position = Vector2(100000, 100))
 	await _frames(2)
 	_check(not audio.ambient_levels().has("sfx/ambient/wind"), "and stops once it is far")
+	# Hoofbeats: the ground's own loop while riding, none while paused or standing.
+	var cell: Vector2i = run.map.cell_at(run.hero.position)
+	var hoof: String = "sfx/hoof/" + run.map.terrain_of(cell) + ("_road" if run.map.road_of(cell) != "" else "")
+	run.hero._moving_since = clock.now() - 1.0
+	run.hero._moved_at = clock.now() + 1000.0
+	await _frames(3)
+	_check(audio.ride() == hoof or audio._request(hoof) == null, "riding plays the hoofbeats of the terrain")
+	clock.pause("hoof_test")
+	await _until_quiet(audio)
+	_check(audio.ride() == "", "they stop while the game is paused")
+	clock.resume("hoof_test")
+	await _frames(3)
+	_check(audio.ride() == hoof or audio._request(hoof) == null, "and come back after it")
+	_node("Settings").hoofbeats = false
+	await _until_quiet(audio)
+	_check(audio.ride() == "", "Options turns them off")
+	_node("Settings").hoofbeats = true
+	await _frames(3)
+	_check(audio.ride() == hoof or audio._request(hoof) == null, "and on again")
+	run.hero._moved_at = -INF
+	await _until_quiet(audio)
+	_check(audio.ride() == "", "and stop once the Hero stands")
 	# A Campfire goes once its loot is taken, as in HoMM3.
 	var campfire: Node = places.place(places.find("campfire"), run.hero.position)
 	await _frames(3)
@@ -1161,3 +1183,10 @@ func _test_artifact_hunt(run: Node2D, clock: Node, save: Node) -> void:
 	hunt.holes.clear()
 	hunt.dug_on_day = 0
 	hunt.changed.emit()
+
+
+# Waits for the hoofbeats to fade out, a second at most.
+func _until_quiet(audio: Node) -> void:
+	var start := Time.get_ticks_msec()
+	while audio.ride() != "" and Time.get_ticks_msec() - start < 1000:
+		await _frames(1)

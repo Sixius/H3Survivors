@@ -38,6 +38,7 @@
     "camera_shake",
     "loading",
     "combat_music",
+    "hoofbeats",
     "announcement",
     "hero_note",
     "hero_death",
@@ -170,6 +171,16 @@
         "place_size": { "type": "number", "minimum": 1 },
         "chest_size": { "type": "number", "minimum": 1 },
         "view_dash": { "type": "number", "minimum": 1 }
+      }
+    },
+    "hoofbeats": {
+      "description": "The sound of the Hero riding: the loop sfx/hoof/<terrain>, or sfx/hoof/<terrain>_road on a road.",
+      "type": "object",
+      "required": ["volume", "fade_seconds"],
+      "additionalProperties": false,
+      "properties": {
+        "volume": {"type": "number", "minimum": 0, "maximum": 1, "description": "Its loudness as a share of the effects volume; 0 turns it off."},
+        "fade_seconds": {"type": "number", "minimum": 0, "description": "Seconds it fades in over as the Hero rides off, and out as they stop."}
       }
     },
     "combat_music": {

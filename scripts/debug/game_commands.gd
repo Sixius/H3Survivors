@@ -10,6 +10,7 @@ const UNLOCK_ALL_AMOUNT := 999999
 const SWITCHES: Array[Array] = [
 	["directions", "hero_directions", "Hero directions"],
 	["week_sound", "new_week_sound", "New Week sound"],
+	["hoofbeats", "hoofbeats", "Hoofbeats"],
 	["skill_windows", "skill_place_windows", "Windows at places that only give primary skill points"],
 	["seer_area", "minimap_seer_area", "Seer's treasure area on the minimap"],
 	["damage_numbers", "damage_numbers", "damage numbers"],

@@ -80,6 +80,15 @@ var _layer := AudioStreamPlayer.new()
 ## Ambient loops now playing: sound id -> its player (set_ambient).
 var _ambient: Dictionary[String, AudioStreamPlayer] = {}
 var _layer_id := ""
+## The Hero's hoofbeats: one loop at a time, swapped as the ground changes
+## (set_ride). Its id, its share of full volume, how far it has faded in (0 to
+## 1), whether it is wanted now, and the seconds a whole fade takes.
+var _ride := AudioStreamPlayer.new()
+var _ride_id := ""
+var _ride_volume := 0.0
+var _ride_level := 0.0
+var _ride_wanted := false
+var _ride_seconds := 0.0
 ## Its loudness, 0 to 1, where it is going, and the seconds a whole fade takes.
 var _layer_level := 0.0
 var _layer_target := 0.0
@@ -118,6 +127,8 @@ func _ready() -> void:
 	add_child(_jingle)
 	_layer.bus = MUSIC_BUS
 	add_child(_layer)
+	_ride.bus = EFFECTS_BUS
+	add_child(_ride)
 	_jingle.finished.connect(stop_jingle)
 	Settings.changed.connect(apply_volumes)
 	apply_volumes()
@@ -157,6 +168,7 @@ func _process(delta: float) -> void:
 	_time += delta
 	_follow_duck(delta)
 	_follow_layer(delta)
+	_follow_ride(delta)
 	_rise_rapid_fade(delta)
 	if _jingle.playing and not _ducking:
 		return
@@ -207,6 +219,46 @@ func ambient_levels() -> Dictionary:
 	for id: String in _ambient:
 		levels[id] = db_to_linear(_ambient[id].volume_db)
 	return levels
+
+
+## The loop of the Hero riding, at a share of full volume on the effects bus;
+## "" for standing still. It fades in and out over fade_seconds, and another id
+## takes over at the same point of its beat. Quiet while the game is paused.
+func set_ride(id: String, volume := 0.0, fade_seconds := 0.0) -> void:
+	_ride_seconds = fade_seconds
+	_ride_wanted = id != ""
+	if not _ride_wanted:
+		return
+	_ride_volume = volume
+	if id == _ride_id:
+		return
+	var beat := 0.0
+	if _ride.playing:
+		beat = fmod(_ride.get_playback_position() / _ride.stream.get_length(), 1.0)
+	_ride_id = id
+	_ride.stream = _looping(_request(id))
+	if _ride.stream != null and _ride_level > 0.0:
+		_ride.play(beat * _ride.stream.get_length())
+
+
+## The id of the hoofbeats heard now, "" for none.
+func ride() -> String:
+	return _ride_id if _ride.playing else ""
+
+
+# Eases the hoofbeats in while the Hero rides and out once they stand or the
+# game is paused, then stops them.
+func _follow_ride(delta: float) -> void:
+	var target := 1.0 if _ride_wanted and not get_tree().paused else 0.0
+	if _ride_level == target:
+		return
+	_ride_level = move_toward(_ride_level, target, delta / _ride_seconds if _ride_seconds > 0.0 else 1.0)
+	if _ride_level <= 0.0:
+		_ride.stop()
+		return
+	_ride.volume_db = linear_to_db(maxf(_ride_level * _ride_volume, 0.0001))
+	if not _ride.playing and _ride.stream != null:
+		_ride.play()
 
 
 # A copy of the sound that loops end to end, leaving the one play_sfx uses alone.
@@ -412,6 +464,9 @@ func clear_cache(keep_playing := false) -> void:
 	_music_id = ""
 	stop_music_layer()
 	stop_jingle()
+	_ride.stop()
+	_ride_id = ""
+	_ride_level = 0.0
 
 
 # Starts the next track once this one is within the crossfade time of its end,

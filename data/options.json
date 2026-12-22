@@ -16,6 +16,7 @@
         {"setting": "mute_on_focus_loss"},
         {"setting": "rapid_sounds_quieter"},
         {"setting": "new_week_sound"},
+        {"setting": "hoofbeats"},
         {"setting": "run_music"},
         {"group": "Minimap"},
         {"setting": "minimap_look"},
@@ -141,6 +142,15 @@
       "info": [
         "On: the new day sound plays each Monday of a run.",
         "Off: Weeks start without it."
+      ]
+    },
+    "hoofbeats": {
+      "kind": "switch",
+      "title": "Hoofbeats",
+      "state": "shown",
+      "info": [
+        "On: you hear the Hero's horse while riding, by terrain and road.",
+        "Off: the Hero rides without a sound."
       ]
     },
     "run_music": {

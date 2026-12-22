@@ -16,13 +16,14 @@ const BUILTINS: Dictionary = {
 	"seed": [0, 0], "seer_area": [0, 0], "skill_windows": [0, 0], "slow_loads": [0, 0],
 	"sound_fade": [0, 0], "sounds_reload": [0, 0], "spell_bans": [0, 1], "spell_charge": [0, 0],
 	"town_held_back": [0, 0], "town_unused": [0, 0], "ultimate": [0, 0], "ultimate_seen": [1, 1],
-	"unlock_all": [0, 0], "unlock_difficulties": [0, 0], "upgrade_growth": [1, 1], "week_sound": [0, 0],
+	"unlock_all": [0, 0], "unlock_difficulties": [0, 0], "upgrade_growth": [1, 1], "week_sound": [0, 0], "hoofbeats": [0, 0],
 }
 ## The switches that turn a setting over and say "<text> on" or "<text> off":
 ## command, the Settings property, the text.
 const SWITCHES: Array = [
 	["directions", "hero_directions", "Hero directions"],
 	["week_sound", "new_week_sound", "New Week sound"],
+	["hoofbeats", "hoofbeats", "Hoofbeats"],
 	["skill_windows", "skill_place_windows", "Windows at places that only give primary skill points"],
 	["seer_area", "minimap_seer_area", "Seer's treasure area on the minimap"],
 	["damage_numbers", "damage_numbers", "damage numbers"],

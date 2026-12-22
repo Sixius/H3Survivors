@@ -454,6 +454,14 @@ var new_week_sound: bool = true:
 			changed.emit()
 
 
+## The sound of the Hero riding, by terrain and road (Hoofbeats). Off: the Hero rides without a sound.
+var hoofbeats: bool = true:
+	set(value):
+		if value != hoofbeats:
+			hoofbeats = value
+			changed.emit()
+
+
 ## The music of a run: "combat", HoMM3's four combat tracks
 ## shuffled; or "terrain", the track of the ground under the Hero, as HoMM3's
 ## adventure map plays it (feel.json combat_music.terrain). Siege and boss

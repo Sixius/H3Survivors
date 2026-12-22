@@ -4,7 +4,7 @@
     "version": "Raise it after editing, so the game offers to import again.",
     "player_color": "Art with \"player_color\": 0 is in the first player's colour (red). The importer also makes it for players 1 to 7 (blue, tan, green, orange, purple, teal, pink) as <id>_player<n>, which the game shows for Settings.player_color. Another number (the lobby's blue frame) is made in that colour only. The Hero's crest has a frame per player, listed by hand."
   },
-  "version": 139,
+  "version": 140,
 
   "install": {
     "candidates": [
@@ -1859,6 +1859,14 @@
         "sfx/freelancers_guild": "store",
         "sfx/ambient/mark": "loopmark",
         "sfx/creature_bank": "treasure", "sfx/creature_bank_visit": "rogue", "sfx/ambient/aren": "looparen", "sfx/ambient/camp": "loopcamp", "sfx/ambient/cave": "loopcave", "sfx/ambient/crys": "loopcrys", "sfx/ambient/dead": "loopdead", "sfx/ambient/drag": "loopdrag", "sfx/ambient/dwar": "loopdwar", "sfx/ambient/fact": "loopfact", "sfx/ambient/fire": "loopfire", "sfx/ambient/gard": "loopgard", "sfx/ambient/gemp": "loopgemp", "sfx/ambient/grif": "loopgrif", "sfx/ambient/hors": "loophors", "sfx/ambient/lear": "looplear", "sfx/ambient/lepr": "looplepr", "sfx/ambient/lumb": "looplumb", "sfx/ambient/magi": "loopmagi", "sfx/ambient/medu": "loopmedu", "sfx/ambient/merc": "loopmerc", "sfx/ambient/mill": "loopmill", "sfx/ambient/mine": "loopmine", "sfx/ambient/naga": "loopnaga", "sfx/ambient/sanc": "loopsanc", "sfx/ambient/shrin": "loopshrin", "sfx/ambient/star": "loopstar", "sfx/ambient/sulf": "loopsulf", "sfx/ambient/swar": "loopswar", "sfx/ambient/wind": "loopwind", "sfx/crypt": "graveyard", "sfx/dragon_utopia": "dragon",
+        "sfx/hoof/dirt": "horse20", "sfx/hoof/dirt_road": "horse00",
+        "sfx/hoof/sand": "horse21", "sfx/hoof/sand_road": "horse01",
+        "sfx/hoof/grass": "horse22", "sfx/hoof/grass_road": "horse02",
+        "sfx/hoof/snow": "horse23", "sfx/hoof/snow_road": "horse03",
+        "sfx/hoof/swamp": "horse24", "sfx/hoof/swamp_road": "horse04",
+        "sfx/hoof/rough": "horse25", "sfx/hoof/rough_road": "horse05",
+        "sfx/hoof/subterranean": "horse26", "sfx/hoof/subterranean_road": "horse06",
+        "sfx/hoof/lava": "horse27", "sfx/hoof/lava_road": "horse07",
         "sfx/flag_mine": "flagmine",
         "sfx/shrine": "temple",
         "sfx/obelisk": "obelisk",
