@@ -301,3 +301,40 @@ func _hero(id: String) -> Hero:
 # Exactly that much of a resource.
 func _set_owned(resource: String, amount: int) -> void:
 	SaveData.add_resource(resource, amount - int(SaveData.resources().get(resource, 0)))
+
+
+func test_an_arrow_stands_toward_each_buried_treasure_until_the_hero_is_near() -> void:
+	var arrow_rules := {"distance": 70, "apart": 30, "near": 90}
+	var from := Vector2(500, 500)
+	var ways: Array[String] = []
+	for index in 8:
+		var targets: Array[Vector2] = [from + Vector2.from_angle(index * TAU / 8.0 + 0.2) * 800.0]
+		var arrow := TreasureArrows.layout(from, targets, arrow_rules)[0]
+		assert_almost_eq(from.distance_to(arrow["at"]), 70.0, 0.1)
+		ways.append(TreasureArrows.ARROWS[arrow["way"]])
+	assert_eq(ways, TreasureArrows.ARROWS)
+	var near: Array[Vector2] = [from + Vector2(80, 0)]
+	assert_eq(TreasureArrows.layout(from, near, arrow_rules).size(), 0, "near it only the X shows")
+	var same_way: Array[Vector2] = [from + Vector2(800, 0), from + Vector2(900, 10), from + Vector2(700, -10)]
+	var arrows := TreasureArrows.layout(from, same_way, arrow_rules)
+	for i in 3:
+		for j in i:
+			assert_gte((arrows[i]["at"] as Vector2).distance_to(arrows[j]["at"]), 30.0, "none covers another")
+
+
+func test_the_grail_is_buried_until_dug_up() -> void:
+	var map := WorldMap.new()
+	map.generate(5, "dirt")
+	var hunt: GrailHunt = add_child_autofree(GrailHunt.new())
+	hunt.setup(_hero("sandro"), map, false)
+	assert_eq(hunt.buried_spot(), WorldMap.NO_SPOT, "no hunt")
+	hunt.setup(_hero("sandro"), map, true)
+	assert_ne(map.grail_spot, WorldMap.NO_SPOT)
+	assert_eq(hunt.buried_spot(), map.grail_spot)
+	hunt.grail_out = true
+	assert_eq(hunt.buried_spot(), WorldMap.NO_SPOT, "out of the hole")
+	hunt.take_grail()
+	assert_eq(hunt.buried_spot(), WorldMap.NO_SPOT, "carried")
+	hunt.carried = false
+	hunt.hoard_found = true
+	assert_eq(hunt.buried_spot(), WorldMap.NO_SPOT, "the hoard dug up")

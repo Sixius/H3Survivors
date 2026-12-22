@@ -1,5 +1,6 @@
 extends MapObjectBehavior
-## The Seer's Hut: a dig quest. The first touch marks a
+## The Seer's Hut: a dig quest. The first touch (or the
+## Cartographer, for every Hut at once: author, 2026-12-21) marks a
 ## spot some way off (dig_distance tiles from the Hut, on open ground) and opens
 ## the Seer's map: the land around the spot as a scrap of map with an X (show
 ## "seer_map"; the run draws the picture), which way it lies from the Hut, and
@@ -42,19 +43,29 @@ static func problems(effect: Dictionary) -> PackedStringArray:
 	return result
 
 
-# The first touch makes the quest and lays its trail; every touch shows the map.
+# The first touch buries the treasure, unless the Cartographer had it buried
+# (bury); every touch shows the map.
 func visit(site: MapSite) -> Dictionary:
 	var effect: Dictionary = site.entry["effect"]
-	var first := not site.state.has("quest")
-	if first:
-		var quest := make_quest(site)
-		if quest.is_empty():
-			# No open ground anywhere near: nothing to send the Hero to.
-			site.use_up()
-			return {}
-		site.state["quest"] = quest
-		_lay_trail(quest)
+	if not bury(site):
+		return {}
+	var first := not site.state.has("told")
+	site.state["told"] = true
 	return seer_map(site, effect["text" if first else "again_text"])
+
+
+## Makes a Hut's quest and lays its trail, if it has none yet. False when no
+## ground near is open for it: nothing to send the Hero to, and the Hut is used up.
+func bury(site: MapSite) -> bool:
+	if site.state.has("quest"):
+		return true
+	var quest := make_quest(site)
+	if quest.is_empty():
+		site.use_up()
+		return false
+	site.state["quest"] = quest
+	_lay_trail(quest)
+	return true
 
 
 ## The Seer's map window for a Hut with its quest: text (with %s for the way)

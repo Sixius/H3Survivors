@@ -50,6 +50,8 @@ var chests := ChestManager.new()
 var map_objects := MapObjectManager.new()
 ## Digging for the Grail, the holes left and the Grail carried.
 var grail_hunt := GrailHunt.new()
+## The Cartographer's arrows to buried treasure.
+var treasure_arrows := TreasureArrows.new()
 ## The Tavern's goal for this run (TavernGoals); inactive for a plain survival.
 var victory_goal := VictoryGoal.new()
 ## The Artifact hunt's find, hopping out of the hole to be picked up.
@@ -181,6 +183,8 @@ func _ready() -> void:
 	grail_hunt.grail_dug_up.connect(_on_grail_dug_up)
 	grail_hunt.dig_up = map_objects.dig_up
 	grail_hunt.has_quest = func() -> bool: return not map_objects.dig_quests().is_empty()
+	treasure_arrows.spots = buried_treasures
+	add_child(treasure_arrows)
 	# Their shadows on the ground, just above the holes.
 	artifact_drops.z_index = -7
 	add_child(artifact_drops)
@@ -363,6 +367,7 @@ func _start_places() -> void:
 	grail_hunt.setup(hero, map, map_objects.obelisks().y > 0,
 			hunt_kind == REVEAL_PUZZLE.ARTIFACT_HUNT)
 	artifact_drops.setup(hero, _units, map.tile)
+	treasure_arrows.setup(hero)
 	_setup_victory_goal()
 
 
@@ -1178,8 +1183,21 @@ func pandora_days(lasted: int) -> float:
 	return before + (lasted - before) * pandora_mult
 
 
+## Where treasure still lies buried, in map pixels: the Grail (or the Artifact
+## hunt's hoard), then every Seer's treasure already marked.
+func buried_treasures() -> Array[Vector2]:
+	var spots: Array[Vector2] = []
+	var grail := grail_hunt.buried_spot()
+	if grail != WorldMap.NO_SPOT:
+		spots.append(map.middle_of(grail))
+	for site in map_objects.dig_quests():
+		spots.append(map.middle_of(site.state["quest"]["cell"]))
+	return spots
+
+
 ## Shows the whole map on the minimap and the whole puzzle map (the
-## Cartographer): every Obelisk counts as visited.
+## Cartographer): every Obelisk counts as visited, every Seer's treasure is
+## marked, visited or not, and arrows point to buried treasure from now on.
 func reveal_map() -> void:
 	if _hud == null or map == null:
 		return
@@ -1189,6 +1207,9 @@ func reveal_map() -> void:
 		if site.entry["effect"]["type"] == "reveal_puzzle" and not site.used:
 			site.use_up()
 	_show_obelisks()
+	map_objects.bury_treasures()
+	_show_grail()
+	treasure_arrows.on = true
 
 
 ## Pandora's Box: the spawner's horde for the rest of the run, and each Day from

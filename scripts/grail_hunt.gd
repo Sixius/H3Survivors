@@ -110,6 +110,11 @@ func can_dig_today() -> bool:
 	return _hunt and not hoard_found and dug_on_day != Calendar.day
 
 
+## The tile the Grail (or the hoard) still lies buried in, else WorldMap.NO_SPOT.
+func buried_spot() -> Vector2i:
+	return _map.grail_spot if _hunt and not (carried or grail_out or hoard_found) else WorldMap.NO_SPOT
+
+
 ## True while a dig is under way.
 func is_digging() -> bool:
 	return _dig_started >= 0.0

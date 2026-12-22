@@ -5,14 +5,14 @@ extends "res://tools/window_shots.gd"
 ## on two versions (tools\ui-shots.ps1) and lay the pictures side by side
 ## (tools/compare_shots.py). Not run by the checks.
 ##     godot --path . --script tools/ui_shots.gd -- <out folder> [--seed=7] [set ...]
-## Sets: hud level_up hero end new_game town places spell_book skills spells artifacts options creatures browsers scores menu; none named is
+## Sets: hud level_up hero end new_game town places spell_book skills spells artifacts options creatures browsers scores menu ground arrows; none named is
 ## all of them. A picture is named <set>_<what>.png. Needs a window (not
 ## --headless). With --seed the map under the windows is the same every time,
 ## so two versions differ only where the change is. Uses window_shots' own save
 ## and settings files, removed at the end. The mouse is never moved: a hover is
 ## an input event of the script's own.
 
-const SETS := ["hud", "level_up", "hero", "end", "new_game", "town", "places", "spell_book", "skills", "spells", "artifacts", "options", "creatures", "browsers", "scores", "menu", "ground"]
+const SETS := ["hud", "level_up", "hero", "end", "new_game", "town", "places", "spell_book", "skills", "spells", "artifacts", "options", "creatures", "browsers", "scores", "menu", "ground", "arrows"]
 const VIEW := Rect2i(0, 0, 1280, 720)
 ## How wide the HUD's panel is, cut out and doubled as <name>_panel.png.
 const PANEL_WIDTH := 198
@@ -65,6 +65,23 @@ func _set_ground() -> void:
 	await _frames(12)
 	await _shot("snow_less_white")
 	settings.less_white_snow = false
+	await _free(run)
+
+
+# The Cartographer's window, then its arrows to the Grail and three Seer's
+# treasures, and the X beside the Hero.
+func _set_arrows() -> void:
+	var run := await _run()
+	run.map_objects.place(run.map_objects.find("cartographer"), run.hero.position)
+	await _frames(6)
+	await _shot("cartographer")
+	run.answer_place("map")
+	await _frames(12)
+	await _shot("all")
+	var spots: Array = run.buried_treasures()
+	print("ui_shots: arrows to %d treasures" % spots.size())
+	run.hero.position = spots[-1] + Vector2(70, 30)
+	await _shot("cross")
 	await _free(run)
 
 

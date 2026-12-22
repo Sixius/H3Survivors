@@ -1,6 +1,6 @@
 extends MapObjectBehavior
 ## The Cartographer: free, or for an optional "cost", the whole map shows on the
-## minimap, every place on it with it, and the whole puzzle map, through the manager's reveal_map. Its window offers the map
+## minimap, every place on it with it, and the whole puzzle map, and green arrows point to buried treasure (TreasureArrows), through the manager's reveal_map. Its window offers the map
 ## as one card ("card_name") with Decline; too little to pay ("poor_text", "{gold}" the Gold it costs) or declining leaves it for
 ## later. Once bought the place is used up.
 

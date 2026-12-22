@@ -64,6 +64,7 @@ func register() -> void:
 	DebugConsole.register_command("obelisks", _command_obelisks)
 	DebugConsole.register_command("puzzle", _command_puzzle)
 	DebugConsole.register_command("seer_spot", _command_seer_spot)
+	DebugConsole.register_command("treasure_arrows", _command_treasure_arrows)
 	DebugConsole.register_command("minimap_reveal", _command_minimap_reveal)
 	DebugConsole.register_command("pandora", _command_pandora)
 	DebugConsole.register_command("horde_stacks", _command_horde_stacks)
@@ -804,6 +805,14 @@ func _command_minimap_reveal() -> String:
 	run._hud.minimap.explore(Rect2i(0, 0, run.map.size, run.map.size))
 	run._hud.minimap.refresh_all()
 	return "minimap: the whole map is shown"
+
+
+# Turns the Cartographer's arrows to buried treasure on or off.
+func _command_treasure_arrows() -> String:
+	if run.hero == null:
+		return "no run"
+	run.treasure_arrows.on = not run.treasure_arrows.on
+	return "arrows to buried treasure %s, %d buried" % ["on" if run.treasure_arrows.on else "off", run.buried_treasures().size()]
 
 
 # Opens Pandora's Box as the place does: the horde for the rest of the run, with

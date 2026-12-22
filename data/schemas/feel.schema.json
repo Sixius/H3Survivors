@@ -46,6 +46,7 @@
     "popup_input_guard",
     "grail_dig",
     "grail_puzzle",
+    "treasure_arrows",
     "level_up",
     "prison_show",
     "slowed",
@@ -647,6 +648,18 @@
         "pile_distance": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "number", "minimum": 0}},
         "pile_spread": {"type": "number", "minimum": 0},
         "hop_rest": {"type": "number", "minimum": 0, "description": "Seconds an artifact lies on the ground after its last bounce before it can be picked up (made up, 2026-12-02)."}
+      }
+    },
+    "treasure_arrows": {
+      "type": "object",
+      "description": "The Cartographer's green arrows round the Hero, one toward each buried treasure.",
+      "required": ["distance", "apart", "near", "lift"],
+      "additionalProperties": false,
+      "properties": {
+        "distance": {"type": "number", "minimum": 1, "description": "How far from the Hero an arrow stands, in pixels."},
+        "apart": {"type": "number", "minimum": 1, "description": "Two arrows closer than this many pixels: the later one stands this much further out."},
+        "near": {"type": "number", "minimum": 0, "description": "Within this many pixels of a treasure its arrow is gone and only the X on the spot shows."},
+        "lift": {"type": "number", "description": "How far above the Hero's feet the middle of the arrows' ring lies, in pixels."}
       }
     },
     "popup_input_guard": {

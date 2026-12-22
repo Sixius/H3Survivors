@@ -75,8 +75,8 @@ var spell_upgraded: Callable
 ## Shows that a place changed the Hero's Luck or Morale:
 ## func(stat: String, amount: int). Unset, nothing is shown.
 var stat_changed: Callable
-## Shows the whole map on the minimap and the whole puzzle map: func(). The
-## Cartographer uses it; unset, nothing is shown.
+## Shows the whole map on the minimap, the whole puzzle map and the arrows to
+## buried treasure: func(). The Cartographer uses it; unset, nothing is shown.
 var reveal_map: Callable
 ## Sets an artifact hopping out at a spot, to be picked up:
 ## func(artifact_id: String, at: Vector2). The Black Market uses it; unset, a
@@ -722,6 +722,14 @@ func dig_quests() -> Array[MapSite]:
 		open.sort_custom(func(a: MapSite, b: MapSite) -> bool:
 			return _quest_distance(a) < _quest_distance(b))
 	return open
+
+
+## Buries the treasure of every Seer's Hut not visited yet, as visiting would
+## (the Cartographer).
+func bury_treasures() -> void:
+	for site in sites:
+		if site.entry["effect"]["type"] == "dig_quest" and not site.used:
+			_behaviors["dig_quest"].bury(site)
 
 
 # How far the Hero is from a Seer's buried spot (squared, for sorting).

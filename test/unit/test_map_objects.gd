@@ -1110,6 +1110,33 @@ func test_a_seers_hut_marks_a_spot_and_its_treasure_is_dug_up_once() -> void:
 	assert_false(behavior.dig_up(spot), "only once")
 
 
+func test_the_cartographer_buries_the_treasure_of_huts_not_visited() -> void:
+	var setup := _site("seers_hut")
+	var behavior: MapObjectBehavior = setup[0]
+	var site: MapSite = setup[1]
+	var manager: MapObjectManager = behavior.manager
+	manager.hero = _hero("sandro")
+	manager.hero.map = map
+	manager._behaviors["dig_quest"] = behavior
+	site.position = map.middle_of(_open_cell())
+	manager.sites.assign([site])
+	assert_eq(manager.dig_quests().size(), 0)
+	manager.bury_treasures()
+	assert_eq(manager.dig_quests().size(), 1, "buried with no visit")
+	var spot: Vector2i = site.state["quest"]["cell"]
+	manager.bury_treasures()
+	assert_eq(site.state["quest"]["cell"], spot, "once only")
+	var request := behavior.visit(site)
+	assert_eq(request["spot"], spot, "the Hut shows the spot already marked")
+	assert_string_contains(request["text"], "Treasure lies buried", "the first visit still tells of it")
+	assert_string_contains(behavior.visit(site)["text"], "not found")
+	manager.resources = autofree(ResourceManager.new())
+	manager.resources._hero = manager.hero
+	assert_true(behavior.dig_up(spot))
+	manager.bury_treasures()
+	assert_eq(manager.dig_quests().size(), 0, "a treasure dug up stays dug up")
+
+
 func test_a_seers_treasure_spot_is_the_same_for_the_same_seed_and_further_pays_more() -> void:
 	var behavior: GDScript = MapObjectManager.BEHAVIORS["dig_quest"]
 	assert_eq(behavior.way(Vector2(5, 0)), "east")

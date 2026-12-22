@@ -62,6 +62,7 @@
   "grail_dig": {"ring_radius": 20, "ring_lift": 12, "ring_color": "ffd95a", "ring_back": "00000080", "hole_color": "2a1e14c0", "stillness": 1.0,
     "hop_seconds": 0.55, "hop_height": 36, "hop_distance": [2.2, 3.2], "hop_bounces": 2, "hop_spread": 0.15,
     "pile_distance": [1.8, 3.4], "pile_spread": 0.06, "hop_rest": 0.3},
+  "treasure_arrows": {"distance": 200, "apart": 30, "near": 220, "lift": 16},
   "level_up": {"arm_seconds": 0.35, "reroll_seconds": 0.3, "banish_seconds": 0.5, "banish_scale": 0.3, "banish_turn": 0.6, "banish_rise": 14, "ultimate_pulse_seconds": 1.2, "ultimate_dim": 0.35, "side_cards": true},
   "slowed": {"color": "8cb3ff"},
   "skill_effects": {
