@@ -22,7 +22,7 @@
   "site_clear": 3,
   "patch_terrain": "grass",
   "road": "cobble",
-  "courtyard": {"art": "ui/siege/castle/background", "grow": 3},
+  "courtyard": {"art": "ui/siege/castle/background", "grow": 3, "patches": [[610, 77, 6, 21], [570, 108, 9, 12], [497, 227, 16, 22], [475, 303, 7, 11], [473, 313, 15, 40], [466, 326, 8, 8], [472, 349, 16, 15], [479, 366, 42, 97], [497, 425, 8, 8], [463, 437, 7, 6], [516, 465, 18, 15], [579, 494, 8, 12], [494, 496, 7, 6], [584, 502, 48, 84]]},
   "dwellings": {"art": "ui/map_object/dwelling/%s", "door_below": 4, "flipped": [4, 6], "spots": [[542, 134], [910, 134], [561, 344], [930, 344], [648, 416], [848, 416], [736, 92]]},
   "ground": {
     "cell": 8,
@@ -193,7 +193,7 @@
     "necropolis": {
       "gates": [[440, 325], [1160, 325]],
       "patch_terrain": "dirt",
-      "courtyard": {"art": "ui/siege/necropolis/background"},
+      "courtyard": {"art": "ui/siege/necropolis/background", "patches": [[587, 36, 11, 9], [493, 122, 10, 9], [414, 297, 20, 48], [496, 390, 19, 26], [524, 398, 15, 15], [581, 529, 25, 44]]},
       "dwellings": {"flipped": [4, 6, 7], "spots": [[738, 88], [912, 166], [534, 312], [927, 376], [648, 416], [848, 384], [574, 102]]},
       "ground": {"gates": [{"section": "gate", "box": [468, 272, 70, 60]}]},
       "garrison": {
@@ -235,7 +235,7 @@
     "tower": {
       "gates": [[440, 330], [1160, 330]],
       "patch_terrain": "snow",
-      "courtyard": {"art": "ui/siege/tower/background"},
+      "courtyard": {"art": "ui/siege/tower/background", "patches": [[486, 264, 8, 9], [492, 271, 6, 20]]},
       "dwellings": {"flipped": [2, 4, 6, 7], "spots": [[542, 134], [942, 102], [562, 312], [928, 280], [636, 356], [869, 392], [768, 52]]},
       "ground": {"gates": [{"section": "gate", "box": [470, 300, 75, 55]}]},
       "garrison": {
@@ -285,7 +285,7 @@
     },
     "rampart": {
       "gates": [[440, 320], [1160, 320]],
-      "courtyard": {"art": "ui/siege/rampart/background"},
+      "courtyard": {"art": "ui/siege/rampart/background", "patches": [[459, 216, 10, 14], [506, 245, 7, 17], [508, 302, 15, 20], [457, 364, 13, 14], [493, 396, 29, 42], [519, 484, 11, 12], [584, 543, 19, 36]]},
       "dwellings": {"flipped": [6], "spots": [[644, 166], [814, 130], [886, 386], [523, 194], [590, 386], [898, 242], [608, 212]]},
       "ground": {"gates": [{"section": "gate", "box": [465, 280, 75, 60]}]},
       "garrison": {
@@ -327,7 +327,7 @@
     "inferno": {
       "gates": [[440, 325], [1160, 325]],
       "patch_terrain": "lava",
-      "courtyard": {"art": "ui/siege/inferno/background"},
+      "courtyard": {"art": "ui/siege/inferno/background", "patches": [[512, 310, 17, 45], [511, 397, 22, 27], [591, 534, 13, 21], [599, 554, 12, 17], [716, 554, 10, 8]]},
       "dwellings": {"flipped": [4], "spots": [[540, 134], [911, 166], [592, 376], [928, 344], [650, 448], [848, 416], [737, 60]]},
       "ground": {"gates": [{"section": "gate", "box": [470, 295, 75, 60]}]},
       "keep": {"pole": [800, 207], "won_text": "You captured an %s!"},
@@ -370,7 +370,7 @@
       "gates": [[440, 325], [1160, 325]],
       "patch_terrain": "subterranean",
       "inside": [700, 330],
-      "courtyard": {"art": "ui/siege/dungeon/background"},
+      "courtyard": {"art": "ui/siege/dungeon/background", "patches": [[507, 326, 32, 117]]},
       "dwellings": {"flipped": [2, 3, 4, 5], "spots": [[542, 134], [943, 134], [597, 344], [931, 344], [680, 448], [848, 448], [648, 104]]},
       "ground": {"gates": [{"section": "gate", "box": [465, 295, 75, 60]}]},
       "keep": {"pole": [800, 190]},
@@ -412,7 +412,7 @@
     "stronghold": {
       "gates": [[440, 323], [1160, 323]],
       "patch_terrain": "rough",
-      "courtyard": {"art": "ui/siege/stronghold/background"},
+      "courtyard": {"art": "ui/siege/stronghold/background", "patches": [[515, 310, 8, 28], [503, 377, 12, 12], [511, 390, 18, 30], [586, 527, 8, 15]]},
       "dwellings": {"flipped": [2, 4, 6], "spots": [[540, 134], [943, 134], [560, 312], [928, 312], [648, 384], [848, 416], [648, 72]]},
       "ground": {"gates": [{"section": "gate", "box": [465, 293, 75, 60]}]},
       "keep": {"pole": [800, 196], "pole_height": 80},
@@ -454,7 +454,7 @@
     "fortress": {
       "gates": [[440, 322], [1160, 322]],
       "patch_terrain": "swamp",
-      "courtyard": {"art": "ui/siege/fortress/background"},
+      "courtyard": {"art": "ui/siege/fortress/background", "patches": [[476, 303, 10, 18], [481, 334, 7, 18], [475, 361, 13, 21], [484, 378, 11, 12], [490, 393, 18, 39], [516, 398, 19, 35], [503, 430, 10, 8], [512, 456, 10, 11], [519, 470, 11, 15], [567, 521, 38, 62]]},
       "dwellings": {"flipped": [2, 4], "spots": [[543, 166], [944, 134], [561, 344], [930, 376], [648, 416], [816, 416], [649, 104]]},
       "ground": {"gates": [{"section": "gate", "box": [472, 292, 75, 60]}]},
       "keep": {"pole": [800, 206], "pole_height": 80},
@@ -495,7 +495,7 @@
     },
     "conflux": {
       "gates": [[440, 321], [1160, 321]],
-      "courtyard": {"art": "ui/siege/conflux/background"},
+      "courtyard": {"art": "ui/siege/conflux/background", "patches": [[570, 106, 9, 24], [480, 289, 17, 27], [506, 382, 23, 51], [590, 526, 30, 44]]},
       "dwellings": {"flipped": [1, 2, 4], "spots": [[575, 134], [942, 134], [562, 344], [928, 344], [648, 416], [817, 416], [648, 72]]},
       "ground": {"gates": [{"section": "gate", "box": [475, 291, 75, 60]}]},
       "keep": {"pole": [800, 187]},

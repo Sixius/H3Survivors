@@ -21,13 +21,12 @@ const LAYOUT := "artifacts_screen"
 static var TITLE: Rect2:
 	get: return WindowLayout.rect(LAYOUT, "title")
 ## The figure and its boxes, cut from the hero screen's art without the Hero
-## list beside it, and framed all round with the art's own top border.
+## list beside it, and framed all round with the dialog windows' border.
 const FIGURE_ART := "ui/hero_screen"
 const FIGURE_INSIDE := Rect2i(309, 14, 287, 336)
 const BORDER := 14
-## A stretch of the top border with nothing on it, and the art's corner.
-const BORDER_STRIP := Rect2i(320, 0, 240, 14)
-const BORDER_CORNER := Rect2i(0, 0, 14, 14)
+const EDGE_ART := "ui/window_edge"
+const EDGE_MARGIN := 20
 ## Boxes on the art that nothing fills here (the war machines' and the Spell
 ## Book's), covered with the leather the art is painted from, grown by
 ## COVER_GROW for their bevel.
@@ -37,6 +36,8 @@ const LEATHER := "ui/leather"
 ## The leather's pixel in the art's top left corner.
 const LEATHER_AT := Vector2i(96, 7)
 const COVER_GROW := 2
+## What the art's own corner ornament leaves within the figure's part.
+const ORNAMENT_END := Rect2i(588, 14, 8, 8)
 static var FIGURE_AT: Vector2:
 	get: return WindowLayout.point(LAYOUT, "figure_at")
 ## An empty box of the hero screen's, drawn behind each one in the collection.
@@ -367,10 +368,23 @@ func _build_figure() -> void:
 	if not AssetDB.has_texture(FIGURE_ART):
 		return
 	var figure := TextureRect.new()
-	figure.texture = framed_figure()
+	figure.texture = bare_figure()
 	figure.position = FIGURE_AT
 	figure.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_window.add_child(figure)
+	if not AssetDB.has_texture(EDGE_ART):
+		return
+	var edge := NinePatchRect.new()
+	edge.texture = AssetDB.get_texture(EDGE_ART)
+	for side: Side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+		edge.set_patch_margin(side, EDGE_MARGIN)
+	edge.axis_stretch_horizontal = NinePatchRect.AXIS_STRETCH_MODE_TILE
+	edge.axis_stretch_vertical = NinePatchRect.AXIS_STRETCH_MODE_TILE
+	edge.draw_center = false
+	edge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	edge.position = FIGURE_AT
+	edge.size = figure.texture.get_size()
+	_window.add_child(edge)
 
 
 # A page of the collection's boxes, the page line and its arrows.
@@ -539,8 +553,8 @@ func _figure_origin() -> Vector2:
 	return Vector2(FIGURE_INSIDE.position - Vector2i(BORDER, BORDER))
 
 
-## The figure's part of the art with a border on every side, as the top has.
-func framed_figure() -> ImageTexture:
+## The figure's part of the art, with room round it for the border.
+func bare_figure() -> ImageTexture:
 	var art := AssetDB.get_texture(FIGURE_ART).get_image()
 	if art.is_compressed():
 		art.decompress()
@@ -549,27 +563,6 @@ func framed_figure() -> ImageTexture:
 	var extent := FIGURE_INSIDE.size + Vector2i(BORDER, BORDER) * 2
 	var result := Image.create(extent.x, extent.y, false, Image.FORMAT_RGBA8)
 	result.blit_rect(art, FIGURE_INSIDE, Vector2i(BORDER, BORDER))
-	var strip := art.get_region(BORDER_STRIP)
-	var bottom := strip.duplicate()
-	bottom.flip_y()
-	var left := strip.duplicate()
-	left.rotate_90(COUNTERCLOCKWISE)
-	var right := strip.duplicate()
-	right.rotate_90(CLOCKWISE)
-	for x in range(0, extent.x, strip.get_width()):
-		result.blit_rect(strip, Rect2i(Vector2i.ZERO, strip.get_size()), Vector2i(x, 0))
-		result.blit_rect(bottom, Rect2i(Vector2i.ZERO, bottom.get_size()), Vector2i(x, extent.y - BORDER))
-	for y in range(0, extent.y, left.get_height()):
-		result.blit_rect(left, Rect2i(Vector2i.ZERO, left.get_size()), Vector2i(0, y))
-		result.blit_rect(right, Rect2i(Vector2i.ZERO, right.get_size()), Vector2i(extent.x - BORDER, y))
-	var corner := art.get_region(BORDER_CORNER)
-	result.blit_rect(corner, Rect2i(0, 0, BORDER, BORDER), Vector2i.ZERO)
-	corner.flip_x()
-	result.blit_rect(corner, Rect2i(0, 0, BORDER, BORDER), Vector2i(extent.x - BORDER, 0))
-	corner.flip_y()
-	result.blit_rect(corner, Rect2i(0, 0, BORDER, BORDER), extent - Vector2i(BORDER, BORDER))
-	corner.flip_x()
-	result.blit_rect(corner, Rect2i(0, 0, BORDER, BORDER), Vector2i(0, extent.y - BORDER))
 	return ImageTexture.create_from_image(result)
 
 
@@ -586,10 +579,12 @@ static func _cover_unused_boxes(art: Image) -> void:
 	var leather := Image.create(extent.x * 2, extent.y * 2, false, Image.FORMAT_RGBA8)
 	for corner: Vector2i in [Vector2i.ZERO, Vector2i(extent.x, 0), Vector2i(0, extent.y), extent]:
 		leather.blit_rect(tile, Rect2i(Vector2i.ZERO, extent), corner)
+	var covers: Array[Rect2i] = [ORNAMENT_END]
 	for at in UNUSED_BOXES:
-		var from := at - Vector2i.ONE * COVER_GROW
-		var box := Vector2i(44, 44) + Vector2i.ONE * COVER_GROW * 2
-		art.blit_rect(leather, Rect2i(Vector2i(Vector2(from + LEATHER_AT).posmodv(extent)), box), from)
+		covers.append(Rect2i(at, Vector2i(44, 44)).grow(COVER_GROW))
+	for cover in covers:
+		art.blit_rect(leather, Rect2i(Vector2i(Vector2(cover.position + LEATHER_AT).posmodv(extent)), cover.size),
+				cover.position)
 
 
 # A part of the hero screen's art.

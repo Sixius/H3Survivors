@@ -52,10 +52,17 @@ const SYMBOL := Rect2(6, 0, 10, 12)
 const MANA_BOX := Rect2(154, 103, 27, 13)
 ## The scroll painted over that box and the box itself: both answer a right click.
 const MANA_AREA := Rect2(152, 84, 29, 34)
-## Border widths of the pieces cut from the adventure screen.
-const FRAME_MARGIN := 50
-const PANEL_MARGIN := 22
-const CELL_MARGIN := 4
+## Border widths of the pieces cut from the adventure screen: left, top, right,
+## bottom. What repeats between them must be the same all along: past the corners'
+## ornaments and, in the map's frame, past where its gold changes shade.
+const FRAME_MARGINS: Array[int] = [204, 110, 306, 60]
+const PANEL_MARGINS: Array[int] = [36, 36, 36, 36]
+const CELL_MARGINS: Array[int] = [4, 4, 4, 4]
+## The panel's leather within its border (left, top, right, bottom), laid whole
+## under the piece, whose own is cut out; and the texture's pixel in the piece's corner.
+const LEATHER := "ui/leather"
+const LEATHER_INSET: Array[int] = [8, 8, 11, 8]
+const LEATHER_AT := Vector2i(94, 135)
 ## The resource bar's gap from the screen's sides, as on HoMM3's screen.
 const BAR_INSET := 3.0
 ## The buttons under the minimap. The puzzle's: the Obelisk's picture, shrunk.
@@ -445,7 +452,7 @@ func _slot_info(grid: GridContainer, index: int) -> Control:
 
 
 # A piece of the adventure screen stretched to size, or a plain panel without it.
-func _backing(id: String, margin: int, tiled := true) -> Control:
+func _backing(id: String, margins: Array[int], tiled := true) -> Control:
 	if not AssetDB.has_texture(ART + id):
 		var panel := Panel.new()
 		panel.add_theme_stylebox_override("panel", theme.get_stylebox("panel", "HommPanel"))
@@ -453,10 +460,8 @@ func _backing(id: String, margin: int, tiled := true) -> Control:
 		return panel
 	var patch := NinePatchRect.new()
 	patch.texture = AssetDB.get_texture(ART + id)
-	patch.set_patch_margin(SIDE_LEFT, margin)
-	patch.set_patch_margin(SIDE_RIGHT, margin)
-	patch.set_patch_margin(SIDE_TOP, margin)
-	patch.set_patch_margin(SIDE_BOTTOM, margin)
+	for side in 4:
+		patch.set_patch_margin(side, margins[side])
 	if tiled:
 		patch.axis_stretch_horizontal = NinePatchRect.AXIS_STRETCH_MODE_TILE_FIT
 		patch.axis_stretch_vertical = NinePatchRect.AXIS_STRETCH_MODE_TILE_FIT
@@ -468,7 +473,7 @@ func _backing(id: String, margin: int, tiled := true) -> Control:
 func _build_map_frame() -> void:
 	if not AssetDB.has_texture(ART + "frame"):
 		return
-	var frame := _backing("frame", FRAME_MARGIN) as NinePatchRect
+	var frame := _backing("frame", FRAME_MARGINS) as NinePatchRect
 	frame.draw_center = false
 	frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	frame.offset_right = -covered().x
@@ -502,8 +507,9 @@ func _add_gems(frame: Control) -> void:
 # and the Hero's box at its foot.
 func _build_panel() -> void:
 	var width := covered().x
-	var panel := _backing("panel", PANEL_MARGIN)
+	var panel := _backing("panel", PANEL_MARGINS)
 	add_child(panel)
+	_lay_leather(panel)
 	panel.set_anchors_and_offsets_preset(Control.PRESET_RIGHT_WIDE)
 	panel.offset_left = -width
 	# The panel closes above the Hero's box, its bottom border on the box's top
@@ -515,6 +521,14 @@ func _build_panel() -> void:
 	panel.add_child(column)
 	column.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	column.add_child(_minimap_frame())
+	# The rest stands on the leather, whose border is wider on the right.
+	var leather := MarginContainer.new()
+	leather.add_theme_constant_override("margin_left", LEATHER_INSET[SIDE_LEFT])
+	leather.add_theme_constant_override("margin_right", LEATHER_INSET[SIDE_RIGHT])
+	column.add_child(leather)
+	column = VBoxContainer.new()
+	column.add_theme_constant_override("separation", UIKit.size("hud_gap"))
+	leather.add_child(column)
 	_build_puzzle_button()
 	column.add_child(_puzzle_row)
 	for part: Array in [["Spells", spell_row], [UIText.t("Secondary skills"), skill_row]]:
@@ -565,6 +579,20 @@ func _build_panel() -> void:
 	box.offset_top = 0.0
 	box.offset_bottom = HERO_BOX.y
 	box.offset_right = HERO_BOX.x
+
+
+# The whole leather under the panel's piece, running on however tall the window is.
+func _lay_leather(panel: Control) -> void:
+	if not panel is NinePatchRect or not AssetDB.has_texture(LEATHER):
+		return
+	var under := UIKit.tiled(LEATHER, Rect2(), LEATHER_AT + Vector2i(LEATHER_INSET[SIDE_LEFT], LEATHER_INSET[SIDE_TOP]))
+	under.show_behind_parent = true
+	panel.add_child(under)
+	under.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	under.offset_left = LEATHER_INSET[SIDE_LEFT]
+	under.offset_top = LEATHER_INSET[SIDE_TOP]
+	under.offset_right = -LEATHER_INSET[SIDE_RIGHT]
+	under.offset_bottom = -LEATHER_INSET[SIDE_BOTTOM]
 
 
 # The frame art with the minimap in its box. Without the art, the box alone.
@@ -813,7 +841,7 @@ func _army_info(index: int) -> Control:
 # As on HoMM3's adventure map, the bar runs under the panel too, its date box
 # below the panel; the resources spread across the rest of the width.
 func _build_bar() -> void:
-	var strip := _backing("cell", CELL_MARGIN)
+	var strip := _backing("cell", CELL_MARGINS)
 	add_child(strip)
 	strip.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	strip.offset_top = -covered().y

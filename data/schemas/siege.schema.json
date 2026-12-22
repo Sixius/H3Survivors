@@ -65,7 +65,8 @@
       "additionalProperties": false,
       "properties": {
         "art": {"type": "string", "description": "The whole battle background, 800x556."},
-        "grow": {"type": "integer", "minimum": 0, "description": "Ground cells it reaches under the walls."}
+        "grow": {"type": "integer", "minimum": 0, "description": "Ground cells it reaches under the walls."},
+        "patches": {"type": "array", "description": "Boxes on the west half, in battlefield pixels, filled from the background as well, and in the mirror: gaps beside gates and broken walls that the cells leave bare.", "items": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"type": "integer"}}}
       }
     },
     "ground": {

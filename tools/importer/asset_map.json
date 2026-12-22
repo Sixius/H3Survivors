@@ -4,7 +4,7 @@
     "version": "Raise it after editing, so the game offers to import again.",
     "player_color": "Art with \"player_color\": 0 is in the first player's colour (red). The importer also makes it for players 1 to 7 (blue, tan, green, orange, purple, teal, pink) as <id>_player<n>, which the game shows for Settings.player_color. Another number (the lobby's blue frame) is made in that colour only. The Hero's crest has a frame per player, listed by hand."
   },
-  "version": 152,
+  "version": 153,
 
   "install": {
     "candidates": [
@@ -645,7 +645,7 @@
     {"type": "image", "id": "ui/adventure/hero", "source": "heroqvbk.pcx", "player_color": 0},
     {"type": "image", "id": "ui/adventure/minimap", "source": "advmap.pcx", "crop": [606, 0, 194, 194], "player_color": 0},
     {"type": "image", "id": "ui/adventure/frame", "source": "advmap.pcx", "crop": [0, 0, 606, 556], "clear_from": [300, 300], "player_color": 0},
-    {"type": "image", "id": "ui/adventure/panel", "source": "advmap.pcx", "crop": [606, 391, 194, 185], "player_color": 0},
+    {"type": "image", "id": "ui/adventure/panel", "source": "advmap.pcx", "crop": [606, 391, 194, 185], "player_color": 0, "clear_tile": {"fill": "diboxbck.pcx", "at": [94, 135], "box": [7, 7, 177, 171], "within": 16}},
     {"type": "image", "id": "ui/adventure/cell", "source": "advmap.pcx", "crop": [6, 577, 83, 22], "player_color": 0},
     {"type": "frames", "def": "agemul.def", "items": {"ui/adventure/gem_top_left": 0, "ui/adventure/gem_top_left_player1": 1, "ui/adventure/gem_top_left_player2": 2, "ui/adventure/gem_top_left_player3": 3, "ui/adventure/gem_top_left_player4": 4, "ui/adventure/gem_top_left_player5": 5, "ui/adventure/gem_top_left_player6": 6, "ui/adventure/gem_top_left_player7": 7}},
     {"type": "frames", "def": "agemur.def", "items": {"ui/adventure/gem_top_right": 0, "ui/adventure/gem_top_right_player1": 1, "ui/adventure/gem_top_right_player2": 2, "ui/adventure/gem_top_right_player3": 3, "ui/adventure/gem_top_right_player4": 4, "ui/adventure/gem_top_right_player5": 5, "ui/adventure/gem_top_right_player6": 6, "ui/adventure/gem_top_right_player7": 7}},
@@ -1167,12 +1167,13 @@
       "type": "window_frame",
       "id": "ui/window_frame",
       "def": "dialgbox.def",
-      "fill": "dibox128.pcx",
+      "fill": "diboxbck.pcx",
       "margin": 20,
       "corners": [0, 1, 2, 3],
       "edges": {"left": 4, "right": 5, "top": 6, "bottom": 7},
       "player_color": 0
     },
+    {"type": "window_frame", "id": "ui/window_edge", "def": "dialgbox.def", "size": 256, "margin": 20, "corners": [0, 1, 2, 3], "edges": {"left": 4, "right": 5, "top": 6, "bottom": 7}, "player_color": 0},
     {"type": "window_frame", "id": "ui/lobby/pick_frame", "def": "dialgbox.def", "fill": "diboxbck.pcx", "fill_like": {"source": "gselpop1.pcx", "box": [20, 500, 330, 60], "at": [95, 251]}, "margin": 20, "corners": [0, 1, 2, 3], "edges": {"left": 4, "right": 5, "top": 6, "bottom": 7}, "player_color": 1},
     {"type": "bevel", "id": "ui/window_title", "fill": "diboxbck.pcx", "margin": 6, "brightness": 0.65, "edge": "raised", "border": [214, 180, 95]},
     {"type": "bevel", "id": "ui/panel_bg", "fill": "diboxbck.pcx", "margin": 4, "brightness": 0.55, "edge": "sunken", "border": [150, 120, 60]},

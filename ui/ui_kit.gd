@@ -263,9 +263,11 @@ static func tiled(id: String, rect: Rect2, at: Vector2i) -> Control:
 	fill.stretch_mode = TextureRect.STRETCH_TILE
 	fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var start := Vector2(at).posmodv(fill.texture.get_size())
-	fill.position = -start
-	fill.size = rect.size + start
 	cut.add_child(fill)
+	# Anchored, so it still covers a rect that grows with the window.
+	fill.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	fill.offset_left = -start.x
+	fill.offset_top = -start.y
 	return cut
 
 

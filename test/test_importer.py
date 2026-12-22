@@ -9,12 +9,14 @@ import tempfile
 import unittest
 import zlib
 from pathlib import Path
+from unittest import mock
 
 sys.dont_write_bytecode = True
 IMPORTER = Path(__file__).resolve().parent.parent / "tools" / "importer"
 sys.path.insert(0, str(IMPORTER))
 
 import audio  # noqa: E402
+import converters  # noqa: E402
 import import_assets  # noqa: E402
 from archives import ArchiveError, open_archive  # noqa: E402
 from audio import to_pcm_wav  # noqa: E402
@@ -869,6 +871,30 @@ class PaintedFromATile(unittest.TestCase):
         art = self.made(job, window)
         clear = {(x, y) for y in range(10) for x in range(12) if art.pixels[(y * 12 + x) * 4 + 3] == 0}
         self.assertEqual(clear, {(x, y) for y in range(2, 8) for x in range(2, 8)} - {(4, 4)})
+
+
+class WindowFrame(unittest.TestCase):
+    """The dialog border's pieces, each a colour of its own, round a fill or a see-through middle."""
+
+    def made(self, job):
+        piece = lambda index: Image(8, 8, bytearray([index + 1, 0, 0, 255] * 64))
+        sprite = type("Sprite", (), {"width": 8, "height": 8, "palette": None, "frame": lambda self, group, index, colors: piece(index)})()
+        written = {}
+        output = type("Output", (), {"write": lambda self, name, data: written.update({name: data})})()
+        with mock.patch.multiple(converters, _load_def=lambda *_: sprite, _player_palette=lambda *_: None,
+                                 sprite_colors=lambda _: None), mock.patch.object(Image, "to_png", lambda self: self):
+            for _, work in CONVERTERS["window_frame"](None, output, job):
+                work()
+        return written["ui/new.png"]
+
+    def test_without_a_fill_the_middle_is_see_through(self):
+        art = self.made({"type": "window_frame", "id": "ui/new", "def": "x.def", "size": 20, "margin": 3,
+                         "corners": [0, 1, 2, 3], "edges": {"left": 4, "right": 5, "top": 6, "bottom": 7}})
+        self.assertEqual((art.width, art.height), (26, 26))
+        at = lambda x, y: tuple(art.pixels[(y * 26 + x) * 4:(y * 26 + x) * 4 + 4])
+        self.assertEqual([at(1, 1)[0], at(24, 1)[0], at(1, 24)[0], at(24, 24)[0]], [1, 2, 3, 4])
+        self.assertEqual([at(1, 12)[0], at(24, 12)[0], at(12, 1)[0], at(12, 24)[0]], [5, 6, 7, 8])
+        self.assertTrue(all(at(x, y)[3] == 0 for y in range(3, 23) for x in range(3, 23)))
 
 
 class LevelTexts(unittest.TestCase):

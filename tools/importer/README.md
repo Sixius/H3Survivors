@@ -109,7 +109,7 @@ Raise `version` in `asset_map.json` after a change, so the game imports again on
 | `program_icon` | `id`, `source` (a program in the install, such as `Heroes3.exe`) | Its largest icon as `<id>.png` (the window's icon) |
 | `document` | `id`, `key`, `source` (a game text file) | The whole text as `<id>.json` under `key` |
 | `image` | `id`, `source` (PCX), optional `crop: [x, y, w, h]`, `clear_from: [x, y]` (empties the black area there), `clear_tile: {fill, at, box, within}` (empties the bare leather in `box`), `player_color` | `<id>.png` |
-| `window_frame` | `def` with border pieces, `fill`, `margin`, optional `fill_like: {source, box, at}` (the fill in that window's colours) | Nine-slice `<id>.png` |
+| `window_frame` | `def` with border pieces, `fill` (or `size`, for the border alone round a see-through middle that wide), `margin`, optional `fill_like: {source, box, at}` (the fill in that window's colours) | Nine-slice `<id>.png` |
 | `recolored_tile` | `fill`, `source` (a PCX painted from it), `box` (a bare part of it), `at` | The whole `fill` in the colours of `source` |
 | `blank_buttons` | `def`, `fill`, `margin`, `box` (a bare part), `items: {id: [frame, at]}` | Nine-slice buttons without their word or sign |
 | `bevel` | `fill`, `margin`, `brightness`, `edge`, `border` | A nine-slice button or panel with the whole `fill` inside its `margin`, so it repeats without a seam |

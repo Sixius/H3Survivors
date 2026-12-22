@@ -1323,19 +1323,20 @@ def blank_buttons(game, output, job):
 @converter("window_frame")
 def window_frame(game, output, job):
     """A nine-slice window from the dialog border pieces around a tiled fill.
-    "fill_like" gives the fill the colours of a window painted from it."""
+    "fill_like" gives the fill the colours of a window painted from it. Without a
+    fill only the border is drawn, round a see-through middle "size" wide."""
     def work():
         sprite = _load_def(game, job["def"])
         palette = _player_palette(game, sprite.palette, job.get("player_color", 0))
         colors = sprite_colors(palette)
         margin = job["margin"]
-        fill = decode_pcx(game.read("bitmaps", job["fill"]), job["fill"])
+        fill = decode_pcx(game.read("bitmaps", job["fill"]), job["fill"]) if "fill" in job else None
         if "fill_like" in job:
             like = job["fill_like"]
             picture = decode_pcx(game.read("bitmaps", like["source"]), like["source"])
             fill = _recolored(fill, picture, like["box"], like["at"])
-        size = fill.width + 2 * margin
-        out = _tile(fill, size, size)
+        size = (fill.width if fill else job["size"]) + 2 * margin
+        out = _tile(fill, size, size) if fill else Image(size, size)
         piece = lambda index: sprite.frame(0, index, colors)
 
         edges = job["edges"]

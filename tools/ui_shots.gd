@@ -5,14 +5,14 @@ extends "res://tools/window_shots.gd"
 ## on two versions (tools\ui-shots.ps1) and lay the pictures side by side
 ## (tools/compare_shots.py). Not run by the checks.
 ##     godot --path . --script tools/ui_shots.gd -- <out folder> [--seed=7] [set ...]
-## Sets: hud level_up hero end new_game town places spell_book skills spells artifacts options creatures browsers chances scores menu ground arrows siege_won shroud; none named is
+## Sets: hud level_up hero end new_game town places spell_book skills spells artifacts options creatures browsers chances scores menu ground arrows siege_won siege_walls shroud; none named is
 ## all of them. A picture is named <set>_<what>.png. Needs a window (not
 ## --headless). With --seed the map under the windows is the same every time,
 ## so two versions differ only where the change is. Uses window_shots' own save
 ## and settings files, removed at the end. The mouse is never moved: a hover is
 ## an input event of the script's own.
 
-const SETS := ["hud", "level_up", "hero", "end", "new_game", "town", "places", "spell_book", "skills", "spells", "artifacts", "options", "creatures", "browsers", "chances", "scores", "menu", "ground", "arrows", "siege_won", "shroud"]
+const SETS := ["hud", "level_up", "hero", "end", "new_game", "town", "places", "spell_book", "skills", "spells", "artifacts", "options", "creatures", "browsers", "chances", "scores", "menu", "ground", "arrows", "siege_won", "siege_walls", "shroud"]
 const VIEW := Rect2i(0, 0, 1280, 720)
 ## How wide the HUD's panel is, cut out and doubled as <name>_panel.png.
 const PANEL_WIDTH := 198
@@ -116,6 +116,25 @@ func _set_siege_won() -> void:
 	await _frames(75)
 	await _shot("lies")
 	await _free(run)
+
+
+# Each Town's castle from inside its west gate and by its bottom corner, whole
+# and with every wall broken, so gaps in its ground show.
+func _set_siege_walls() -> void:
+	var rules: GDScript = load("res://scripts/siege/siege_rules.gd")
+	for town: String in rules.towns():
+		rules.town_choice = town
+		var run := await _run()
+		var castle: Node = run.siege_castle()
+		_do("garrison clear")
+		for look: Array in [["whole", 0], ["broken", 2]]:
+			for section: String in run.map.siege_ground.sections:
+				castle.set_state(section, look[1])
+			run.hero.position = run.map.siege_point(Vector2(700, 400))
+			await _frames(SETTLE_FRAMES)
+			await _shot("%s_%s" % [town, look[0]])
+		await _free(run)
+	rules.town_choice = ""
 
 
 # Looking with the minimap at the edge of the seen land, at unseen land, and at

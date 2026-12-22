@@ -483,7 +483,8 @@ func _with_mirrored(listed: Array, mirror_x: float) -> Array[Dictionary]:
 
 # The battle background's courtyard over the frame, with its mirror image
 # beyond mirror_x, kept only on the ground cells inside the walls (see
-# SiegeGround.courtyard_cells). Null when the art is missing.
+# SiegeGround.courtyard_cells) and in the patches siege.json gives, where the
+# cells leave ground bare beside gates and broken walls. Null when the art is missing.
 func _make_courtyard(ground: SiegeGround, rules: Dictionary) -> Texture2D:
 	var settings: Dictionary = rules.get("courtyard", {})
 	if settings.is_empty() or not AssetDB.has_texture(settings["art"]):
@@ -494,6 +495,14 @@ func _make_courtyard(ground: SiegeGround, rules: Dictionary) -> Texture2D:
 	var corner := Vector2i(int(frame[0]), int(frame[1]))
 	var size := Vector2i(ceili(frame[2]), ceili(frame[3]))
 	var mirror_x := int(rules["mirror_x"])
+	# The frame reaches a little below the background: its last rows, turned over,
+	# carry the ground on to the foot of the bottom corners.
+	var below := corner.y + size.y - source.get_height()
+	if below > 0:
+		var turned := source.get_region(Rect2i(0, source.get_height() - below, source.get_width(), below))
+		turned.flip_y()
+		source.crop(source.get_width(), source.get_height() + below)
+		source.blit_rect(turned, Rect2i(Vector2i.ZERO, turned.get_size()), Vector2i(0, source.get_height() - below))
 	var whole := Image.create_empty(size.x, size.y, false, Image.FORMAT_RGBA8)
 	# The front half as drawn in the battle, then the back half flipped, so a
 	# point x beyond mirror_x takes the background's 2 * mirror_x - 1 - x.
@@ -509,6 +518,11 @@ func _make_courtyard(ground: SiegeGround, rules: Dictionary) -> Texture2D:
 		var at := Vector2i(((box.position - origin) / _scale).floor())
 		var span := Vector2i((box.size / _scale).ceil())
 		mask.fill_rect(Rect2i(at, span).intersection(Rect2i(Vector2i.ZERO, size)), Color.WHITE)
+	for patch: Array in settings.get("patches", []):
+		var box := Rect2i(int(patch[0]), int(patch[1]), int(patch[2]), int(patch[3]))
+		var across := Rect2i(mirror_x * 2 - box.end.x, box.position.y, box.size.x, box.size.y)
+		for side: Rect2i in [box, across]:
+			mask.fill_rect(Rect2i(side.position - corner, side.size).intersection(Rect2i(Vector2i.ZERO, size)), Color.WHITE)
 	var result := Image.create_empty(size.x, size.y, false, Image.FORMAT_RGBA8)
 	result.blit_rect_mask(whole, mask, Rect2i(Vector2i.ZERO, size), Vector2i.ZERO)
 	return ImageTexture.create_from_image(result)

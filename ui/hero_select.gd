@@ -66,7 +66,10 @@ const ARROW := Vector2(11, 24)
 ## The turn timer's slider and the empty box beside it, painted on the picture
 ## under the status line: painted over with the box's marble, so the status line
 ## has the whole box. From the line between the two (row 548) down.
-const TIMER := Rect2(55, 548, 334, 20)
+const TIMER := Rect2(55, 548, 333, 20)
+## The end of its line on the box's right edge, drawn over with the edge above it.
+const TIMER_EDGE := Rect2(388, 548, 2, 4)
+const BARE_EDGE := Rect2(388, 540, 2, 4)
 const STATUS := Rect2(55, 529, 334, 39)
 const NAME := Rect2(419, 22, 318, 22)
 const CLASS := Rect2(419, 46, 318, 18)
@@ -747,6 +750,7 @@ func _build_options() -> void:
 	_build_war_machines()
 
 	_window.add_child(_marble(MARBLE_BOX, TIMER, OPTIONS_MARBLE_AT))
+	_window.add_child(_piece_of(ART + "/options", BARE_EDGE, TIMER_EDGE))
 
 
 # A picture with its tick or cross for each war machine sold; _show_war_machines

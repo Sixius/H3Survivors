@@ -88,13 +88,18 @@ const ART_RESTART := Vector2(246, 357)
 const ART_MAIN_MENU := Vector2(357, 357)
 const ART_QUIT := Vector2(246, 415)
 const ART_RETURN := Vector2(357, 415)
-## Within the painted Restart button: where the words are, the first word's line,
-## how far down it moves to stand alone, and bare gold to paint the rest with.
-const WORDS := Rect2i(7, 8, 89, 33)
-const FIRST_WORD := Rect2i(7, 8, 89, 16)
+## Within the painted Restart button: its gold inside the edge, the rows with
+## words on them, and for each of those a row of bare gold laid there instead
+## (in no order, so no pattern repeats); the first word, and how far down it
+## moves to stand alone.
+const GOLD_LEFT := 4
+const GOLD_WIDTH := 92
+const BARE_ROWS := {
+	9: [6, 8, 5, 7, 23, 25, 6, 24, 8, 26, 7, 23, 25, 24],
+	27: [25, 23, 26, 24, 41, 25, 40, 23, 26, 41, 24, 40, 26],
+}
+const FIRST_WORD := Rect2i(8, 9, 84, 14)
 const WORD_DROP := 8
-const BARE_LEFT := 4
-const BARE_WIDTH := 3
 ## The art's other painted buttons, for their letters.
 const ART_LOAD := Vector2(246, 299)
 ## The art's painted letters, for the gold buttons whose words it doesn't have:
@@ -695,24 +700,28 @@ func _shade(art: Image, at: Vector2i) -> float:
 	return (colour.r + colour.g + colour.b) / 3.0
 
 
-# The art's Restart button with its words painted out in the bare gold beside them.
+# The art's Restart button with its words painted out in its own bare rows.
 func _bare_gold() -> Image:
 	var art := AssetDB.get_texture(ART).get_image().get_region(Rect2i(Vector2i(ART_RESTART), Vector2i(BUTTON)))
 	var face := art.duplicate() as Image
-	for y in range(WORDS.position.y, WORDS.end.y):
-		for x in range(WORDS.position.x, WORDS.end.x):
-			face.set_pixel(x, y, art.get_pixel(BARE_LEFT + x % BARE_WIDTH, y))
+	for top: int in BARE_ROWS:
+		for i in BARE_ROWS[top].size():
+			face.blit_rect(art, Rect2i(GOLD_LEFT, BARE_ROWS[top][i], GOLD_WIDTH, 1), Vector2i(GOLD_LEFT, top + i))
 	return face
 
 
-# The art says "Restart Scenario": the second word is painted out and the first
-# moved to the middle.
+# The art says "Restart Scenario": both are painted out, and the first word's
+# letters set down in the middle.
 func _shorten_restart() -> void:
 	if not AssetDB.has_texture(ART):
 		return
 	var art := AssetDB.get_texture(ART).get_image().get_region(Rect2i(Vector2i(ART_RESTART), Vector2i(BUTTON)))
 	var face := _bare_gold()
-	face.blit_rect(art, FIRST_WORD, FIRST_WORD.position + Vector2i(0, WORD_DROP))
+	for y in range(FIRST_WORD.position.y, FIRST_WORD.end.y):
+		for x in range(FIRST_WORD.position.x, FIRST_WORD.end.x):
+			var shade := _shade(art, Vector2i(x, y))
+			if shade < LETTER_DARK or shade > LETTER_LIGHT:
+				face.set_pixel(x, y + WORD_DROP, art.get_pixel(x, y))
 	var cover := TextureRect.new()
 	cover.texture = ImageTexture.create_from_image(face)
 	cover.mouse_filter = Control.MOUSE_FILTER_IGNORE
