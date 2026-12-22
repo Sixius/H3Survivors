@@ -542,8 +542,10 @@ func _stop_climbing() -> void:
 
 
 # The point, pushed out to the edge of the Hero's space when it lies inside it.
+# The space is round the contact spot, where blows and pressing measure from too.
 func _outside_hero(creature: Creature, at: Vector2) -> Vector2:
-	var from_hero := at - creature.contact_spot(creature.target)
+	var spot := creature.contact_spot(creature.target)
+	var from_hero := at - spot
 	var closest := _reach(creature)
 	if from_hero.length() >= closest:
 		return at
@@ -558,7 +560,7 @@ func _outside_hero(creature: Creature, at: Vector2) -> Vector2:
 		var across := from_hero - hero.facing * ahead
 		var pushed_on := across + hero.facing * sqrt(maxf(closest * closest - across.length_squared(), 0.0))
 		direction = (direction * closest).lerp(pushed_on, straight).normalized()
-	return hero.position + direction * closest
+	return spot + direction * closest
 
 
 # Looking for neighbors is the costly part, so each creature does it every few

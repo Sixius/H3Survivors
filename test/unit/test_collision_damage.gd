@@ -29,6 +29,14 @@ func after_each() -> void:
 	Settings.impossible_plus = _plus
 
 
+# A still creature of a kind, after the Hero.
+func _creature(raw: Dictionary) -> Creature:
+	var enemy: Creature = add_child_autofree(CREATURE.instantiate())
+	enemy.launch(EnemyFactory.create(raw), hero, null)
+	enemy.set_process(false)
+	return enemy
+
+
 # A still Castle creature at a point, after the Hero.
 func _enemy(at: Vector2) -> Creature:
 	var enemy: Creature = add_child_autofree(CREATURE.instantiate())
@@ -82,6 +90,28 @@ func test_contact_is_measured_between_body_middles() -> void:
 	assert_almost_eq(spot.x, hero.position.x, 0.0001, "only the height moves")
 	assert_almost_eq(spot.y - enemy.body_height / 2.0, hero.position.y - hero.body_middle(), 0.0001,
 			"standing there, the creature's body middle is level with the Hero's")
+
+
+func test_the_heros_space_is_round_where_contact_is_measured() -> void:
+	for raw: Dictionary in ContentFilter.creatures("castle"):
+		var enemy := _creature(raw)
+		var spot := enemy.contact_spot(hero)
+		var reach := enemy.behavior._reach(enemy)
+		for side: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+			var out := enemy.behavior._outside_hero(enemy, spot + side * reach * 0.5)
+			assert_almost_eq(out.distance_to(spot), reach, 0.01, "%s: pushed out as far as it reaches" % raw["id"])
+			assert_almost_eq(enemy.behavior._outside_hero(enemy, out).distance_to(out), 0.0, 0.05, "%s: and stays there" % raw["id"])
+
+
+func test_a_creature_ahead_of_a_riding_hero_is_shoved_along() -> void:
+	for raw: Dictionary in ContentFilter.creatures("castle"):
+		var enemy := _creature(raw)
+		enemy.move_to(enemy.contact_spot(hero) + Vector2(enemy.behavior._reach(enemy), 0))
+		for step in 60:
+			hero.position.x += 2.0
+			enemy.move_to(enemy.behavior._outside_hero(enemy, enemy.position))
+		assert_lt(enemy.position.distance_to(enemy.contact_spot(hero)), enemy.behavior._reach(enemy) + 1.0,
+				"%s: still against the Hero, not slid off round the side" % raw["id"])
 
 
 func test_a_flyer_in_the_air_presses_as_it_stands() -> void:

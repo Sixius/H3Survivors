@@ -198,7 +198,7 @@ func _test_enemies() -> void:
 
 	walker.move_to(hero.position + Vector2(3, 0))
 	await _frames(2)
-	_check(walker.position.distance_to(hero.position) >= walker.radius + 21.0, "enemies stay out of the Hero's space")
+	_check(walker.position.distance_to(walker.contact_spot(hero)) >= walker.radius + 21.0, "enemies stay out of the Hero's space")
 
 	var results: Array = []
 	var logs: Array = []
