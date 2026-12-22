@@ -8,8 +8,8 @@ const KEYWORD_OPEN := "{"
 const KEYWORD_CLOSE := "}"
 const PRIMARY := {
 	"attack": ["Attack", "Each point: +1 Attack for your creatures and your Ballista."],
-	"defense": ["Defense", "Enemies with less Attack: softer blows\nEnemies with more Attack: harder blows\nCrowds: drag you less\nYour creatures: slow enemies more"],
-	"spell_power": ["Spell Power", "Spells: more damage, more ground\nBordered enemies: shrug off less\nof your Blind and Berserk\nPast 12: a point counts 60% for damage"],
+	"defense": ["Defense", "Enemies with less Attack: softer hits\nEnemies with more Attack: harder hits\nCrowds: drag you less\nYour creatures: slow enemies more"],
+	"spell_power": ["Spell Power", "Spells: more damage, more ground\nBordered enemies: resist your\nBlind and Berserk less\nPast 12: a point counts 60% for damage"],
 	"knowledge": ["Knowledge", "Spell Points: come in faster\nShared by the spells still filling"],
 }
 ## Heads a worn artifact's card beside the one compared with it.
@@ -25,14 +25,16 @@ const COMPARED_GAP := 8
 ## The worded effects; a stat not named here shows as its id.
 const EFFECT_NAMES := {
 	"luck": "Luck", "morale": "Morale", "raise_percent": "With Necromancy: raising power",
-	"ranged_damage_mult": "Shooting creatures: damage", "resist_chance": "Chance a hit on you does nothing",
-	"damage_mult": "Spells: damage", "move_speed": "Riding speed", "mana_regen": "Spell Points each second", "interact_speed": "Capture rate",
+	"ranged_damage_mult": "Shooters: damage", "resist_chance": "Chance a hit on you does nothing",
+	"damage_mult": "Spells: damage", "move_speed": "Riding speed", "mana_regen": "Spell Points", "interact_speed": "Capture rate",
 	"pickup_radius": "Pickup range", "scroll_chance": "With Eagle Eye: Spell Scroll chance",
 	"join_chance": "With Diplomacy: chance to join", "ally_speed": "Your creatures' Speed",
-	"max_hp": "Hit Points", "hp_regen": "Healing each second", "spell_duration_mult": "Spell duration",
-	"dragon_bonus": "Your Dragons' Attack and Defense", "ally_range_mult": "Shooting creatures: range",
+	"max_hp": "Hit Points", "hp_regen": "Healing", "spell_duration_mult": "Spell duration",
+	"dragon_bonus": "Your Dragons' Attack and Defense", "ally_range_mult": "Shooters: range",
 	"scenery_cut": "Forests, mountains and other scenery",
 }
+## Shown as so much a second.
+const RATE_STATS: Array[String] = ["mana_regen", "hp_regen"]
 ## Shown as percentages.
 const PERCENT_STATS: Array[String] = ["raise_percent", "resist_chance", "scroll_chance", "join_chance", "scenery_cut"]
 
@@ -129,7 +131,7 @@ static func building_notes(town_id: String, building_id: String) -> Array[String
 	elif MageGuild.is_guild(building_id):
 		notes.append(UIText.t(MageGuild.DESCRIPTION))
 	if entry.has("mana_regen"):
-		notes.append(UIText.t("{+%s Spell Points} each second.") % short_number(float(entry["mana_regen"])))
+		notes.append(UIText.t("{+%s Spell Points} / second.") % short_number(float(entry["mana_regen"])))
 	if entry.has("gold_per_day"):
 		notes.append(UIText.t("Earns your kingdom {%d Gold each Day} of a run with this Town's Hero.") % int(entry["gold_per_day"]))
 	if entry.has("income_per_week"):
@@ -604,7 +606,7 @@ static func artifact_lines(id: String) -> Array:
 			lines.append(UIText.t("%s: every part works in full") % ArtifactForge.NAMES[ArtifactForge.kind(id)])
 		lines.append_array(_gift_lines(entries))
 	if not ArtifactManager.is_working(id):
-		lines.append(UIText.t("Not working yet in this game"))
+		lines.append(UIText.t("Not in the game yet"))
 	return lines
 
 
@@ -694,6 +696,8 @@ static func _effect_line(effect: Dictionary) -> String:
 		var percent := "%+d%%" % roundi(value * 100.0)
 		# Whom it helps comes first, then how much of what: no second colon.
 		return label.replace(": ", ": %s " % percent) if ": " in label else "%s: %s" % [label, percent]
+	if effect["stat"] in RATE_STATS:
+		return UIText.t("%s: %s / second") % [label, ("+" if value > 0.0 else "") + short_number(value)]
 	if is_equal_approx(value, roundf(value)):
 		return "%s %+d" % [label, roundi(value)]
 	return "%s: %+.1f" % [label, value]
@@ -706,7 +710,7 @@ static func hit_points(hero: Hero) -> HommWindow:
 	var rows: Array = [[UIText.t("Now"), str(ceili(hero.hp))], [UIText.t("At most"), str(roundi(hero.max_hp()))]]
 	var cut := roundi(hero.stats.get_stat("damage_reduction") * 100.0)
 	if cut != 0:
-		rows.append([UIText.t("Blows cut by"), "%d%%" % cut])
+		rows.append([UIText.t("Hits cut by"), "%d%%" % cut])
 	return card(UIText.t("Hit Points"), AssetDB.get_texture("skill/first_aid"), rows)
 
 
@@ -720,7 +724,7 @@ static func experience(levels: ExperienceManager) -> HommWindow:
 ## How fast the Hero's Spell Points come in.
 static func spell_points(hero: Hero) -> HommWindow:
 	return card("Spell Points", AssetDB.get_texture("ui/primary/spell_points"),
-			[[UIText.t("Each second"), "+%.1f" % hero.spellbook.mana_per_second()],
+			[[UIText.t("In all"), UIText.t("+%.1f / second") % hero.spellbook.mana_per_second()],
 			UIText.t("A spell is cast once its cost is in.")])
 
 
@@ -760,14 +764,14 @@ static func knowledge_totals(stats: StatBlock, town_points := 0) -> Array:
 		else:
 			other += float(part["value"])
 	var each := from_knowledge / points if points != 0 else 0.0
-	rows.append([UIText.t("Spell Points each second"), "%d x %s = %s" % [points, short_number(each), short_number(from_knowledge)]])
+	rows.append([UIText.t("Spell Points / second"), "%d x %s = %s" % [points, short_number(each), short_number(from_knowledge)]])
 	if not is_zero_approx(named["mage_guild"]):
 		rows.append([UIText.t("Mage Guild"), "+" + short_number(named["mage_guild"])])
 	if not is_zero_approx(named["difficulty"]):
 		rows.append(["Difficulty", ("+" if named["difficulty"] > 0.0 else "") + short_number(named["difficulty"])])
 	if not is_zero_approx(other):
 		rows.append([UIText.t("Skills and artifacts"), ("+" if other > 0.0 else "") + short_number(other)])
-	rows.append([UIText.t("In all, each second"), short_number(stats.get_stat("mana_regen"))])
+	rows.append([UIText.t("In all"), UIText.t("%s / second") % short_number(stats.get_stat("mana_regen"))])
 	return rows
 
 
@@ -799,7 +803,7 @@ static func primary_totals(id: String, stats: StatBlock, town_points := 0) -> Ar
 				% [short_number(float(rule["above"]) * 100.0), roundi(float(rule["most_cut"]) * 100.0)]])
 		rows.append([UIText.t("Each point under it"), UIText.t("+%s%% damage, to x%s")
 				% [short_number(float(rule["below"]) * 100.0), short_number(Hero.for_difficulty(rule, "most_mult", 1.0))]])
-		rows.append([UIText.t("One blow takes at most"), UIText.t("%d%% of your Hit Points")
+		rows.append([UIText.t("One hit takes at most"), UIText.t("%d%% of your Hit Points")
 				% roundi(Hero.for_difficulty(rule, "most_share", 1.0) * 100.0)])
 	var cut := stats.get_stat("damage_reduction")
 	if cut > 0.0:
@@ -834,7 +838,7 @@ static func building(town_id: String, building_id: String) -> HommWindow:
 	var description: String = AssetDB.get_texts("text/town/" + town_id).get(building_id, "")
 	var entry := TownRules.building(town_id, building_id)
 	if entry.is_empty():
-		return card(title, icon, [description, UIText.t("Not used in this game.")])
+		return card(title, icon, [description, UIText.t("No use in this game.")])
 
 	# A hall's own text names HoMM3's income, which this game doesn't pay, and a
 	# keep's or horde's names HoMM3's growth.

@@ -140,7 +140,7 @@
       "title": "New Week sound",
       "state": "shown",
       "info": [
-        "On: the new day sound plays each Monday of a run.",
+        "On: the new Day sound plays each Monday of a run.",
         "Off: Weeks start without it."
       ]
     },
@@ -187,7 +187,7 @@
       "state": "shown",
       "info": [
         "On: the minimap outlines in red the land a Seer's map shows, until the treasure is dug up.",
-        "Off: no outline. The Seer's map, the gold along the way and the glint on the spot still lead there."
+        "Off: no outline. The Seer's map, the Gold along the way and the glint on the spot still lead there."
       ]
     },
     "hero_directions": {
@@ -341,7 +341,7 @@
       "info": [
         "On: as in Heroes III, a spell the Town's Mage Guild can never hold is never offered to its Heroes (Necropolis has no Bless, Castle no Animate Dead).",
         "Off: those spells can turn up too, more seldom than any other.",
-        "Stronghold and Fortress, whose Mage Guilds stop at the 3rd level, can be offered higher spells either way."
+        "Stronghold and Fortress, whose Mage Guilds stop at level 3, can be offered higher spells either way."
       ]
     },
     "one_stack_target": {
@@ -349,7 +349,7 @@
       "title": "Spells on one stack",
       "state": "shown",
       "choices": [
-        {"value": "strongest", "word": "Strongest", "hint": "Spells on one stack go to your highest tier"},
+        {"value": "strongest", "word": "Highest level", "hint": "Spells on one stack go to your highest level stack"},
         {"value": "fighting", "word": "Fighting", "hint": "Spells on one stack go to the one closest to its enemy"}
       ]
     },
@@ -386,11 +386,11 @@
       "title": "Frame limit",
       "state": "shown",
       "choices": [
-        {"value": 0, "word": "None", "hint": "As many pictures a second as the computer can draw"},
-        {"value": 30, "word": "30", "hint": "At most 30 pictures a second: the least work for the computer"},
-        {"value": 60, "word": "60", "hint": "At most 60 pictures a second"},
-        {"value": 120, "word": "120", "hint": "At most 120 pictures a second"},
-        {"value": 144, "word": "144", "hint": "At most 144 pictures a second"}
+        {"value": 0, "word": "None", "hint": "As many frames a second as the computer can draw"},
+        {"value": 30, "word": "30", "hint": "At most 30 frames a second: the least work for the computer"},
+        {"value": 60, "word": "60", "hint": "At most 60 frames a second"},
+        {"value": 120, "word": "120", "hint": "At most 120 frames a second"},
+        {"value": 144, "word": "144", "hint": "At most 144 frames a second"}
       ]
     },
     "vsync": {
@@ -398,8 +398,8 @@
       "title": "Vertical sync",
       "state": "shown",
       "info": [
-        "On: each picture waits for the screen, so it never tears in two.",
-        "Off: pictures show the moment they are drawn, a little sooner, but may tear.",
+        "On: each frame waits for the screen, so it never tears in two.",
+        "Off: frames show the moment they are drawn, a little sooner, but may tear.",
         "The frame limit above holds either way."
       ]
     },
@@ -449,7 +449,7 @@
       "title": "Blocked hits",
       "state": "shown",
       "info": [
-        "On: when Defense, Armorer, artifacts or spells stop half of a blow or more, a shield clangs and the damage blocked rises beside your Hero.",
+        "On: when Defense, Armorer, artifacts or spells stop half of a hit or more, a shield clangs and the damage blocked rises beside your Hero.",
         "Off: no clang and no words.",
         "Only the look and sound change."
       ]
@@ -519,7 +519,7 @@
       "title": "Excess damage at the end",
       "state": "shown",
       "info": [
-        "On: the damage table on the Victory and Defeat screens also shows the excess: what killing blows dealt past the enemy's last Hit Point.",
+        "On: the damage table on the Victory and Defeat screens also shows the excess: what killing hits dealt past the enemy's last Hit Point.",
         "Off: only the damage that took Hit Points.",
         "The shares are of the damage that took Hit Points either way."
       ]

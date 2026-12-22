@@ -51,7 +51,7 @@ static var OPTION_BOX: Vector2:
 	get: return WindowLayout.size(LAYOUT, "option_box")
 const OPTION_TEXT_WIDTH := 200.0
 const OPTION_ART := {true: "ui/check_on", false: "ui/check_off"}
-const OPTION_LINES := {"autobuy": "Autobuy each run", "in_new_run": "Show in New Run menu"}
+const OPTION_LINES := {"autobuy": "Autobuy each run", "in_new_run": "Show in New Game"}
 
 ## By war machine id, in the order sold.
 var slots: Dictionary[String, ChoiceIcon] = {}

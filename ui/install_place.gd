@@ -22,10 +22,10 @@ const PLACES: Dictionary[String, Array] = {
 	"installed": ["Installed", "Update the game where it is installed"],
 	"playtest": ["Inside Your Install", "Install the playtest in a Playtest folder inside your H3 Survivors install"],
 	"default": ["Default", "Install in your own programs folder"],
-	"homm": ["In HoMM3 Folder", "Install in a new H3Survivors folder inside your HoMM3 folder"],
+	"homm": ["In Heroes III Folder", "Install in a new H3Survivors folder inside your Heroes III folder"],
 	"elsewhere": ["Elsewhere", "Install in a folder you choose"],
 }
-const HOMM_SAFE := ("Inside your HoMM3 folder, installing only adds the new folder %s. "
+const HOMM_SAFE := ("Inside your Heroes III folder, installing only adds the new folder %s. "
 		+ "Nothing of Heroes III is changed, moved or deleted, and it plays exactly as before.")
 const REMOVE_NOTE := "To remove H3 Survivors later, use Uninstall in its Options."
 const REMOVE_INSIDE := "Deleting its folder yourself deletes its saves too."
@@ -34,17 +34,17 @@ const SAVES_HINT := "Keep the saves in the game's folder. With No they are kept 
 const SAVES_KEPT_HINT := "An update keeps the saves where they are."
 const RUNNING_HINT := "H3 Survivors is running with the saves there. Close it and install again."
 const RUNNING_EXE_HINT := "H3 Survivors is running from there. Close it and install again."
-const SAVE_NEWER_HINT := "This savegame is from a newer version of the game, which this version can't read. Install the newer version instead."
+const SAVE_NEWER_HINT := "This save is from a newer version of the game, which this version can't read. Install the newer version instead."
 const INSTALL_HINT := "Install the game in this folder"
 const UPDATE_HINT := "Put this version of the game over the installed one"
 const UPDATE_KEEPS := "Its saves, settings and imported art are kept."
-const SAVE_FOUND := "Savegame found:"
-const SAVE_OLD_HINT := "This savegame is from before version 0.4.0 and can't be used: it is left as it is and a new one is started."
-const SAVE_GOOD_HINT := "This savegame will be used."
+const SAVE_FOUND := "Save found:"
+const SAVE_OLD_HINT := "This save is from before version 0.4.0 and can't be used: it is left as it is and a new one is started."
+const SAVE_GOOD_HINT := "This save will be used."
 const SAVE_CRUMBLE_HINT := " It is from before version 0.5.0, so its Grail buildings crumble."
 const PLAYTEST_TEXT := ("The playtest goes into its own folder inside your H3 Survivors install in %s. "
-		+ "It plays with a copy of your savegame: the installed game and its saves are left as they are.")
-const PLAYTEST_SAVE_HINT := "A copy of this savegame will be used; the original is left as it is."
+		+ "It plays with a copy of your save: the installed game and its saves are left as they are.")
+const PLAYTEST_SAVE_HINT := "A copy of this save will be used; the original is left as it is."
 const PROCEED := "Proceed While Installing"
 const PROCEED_HINT := "Go on to the game while it is installed"
 
@@ -69,7 +69,7 @@ var exit_button := HommButton.new("Exit", UIText.t("Leave the game"))
 var shortcut_button := HommButton.new("", UIText.t("Put a shortcut to the installed game on the Desktop"))
 ## Pressed: the saves go in the game's folder. Only a new install can choose.
 var saves_button := HommButton.new("", UIText.t(SAVES_HINT))
-## "Savegame found:" with a check (it will be used) or a cross (from before game
+## "Save found:" with a check (it will be used) or a cross (from before game
 ## 0.4.0); hidden when the install will start without a save.
 var save_row := HBoxContainer.new()
 var save_mark := SaveMark.new()
@@ -124,9 +124,9 @@ func choose(id: String) -> void:
 			path_edit.text = _shown(existing)
 		"playtest":
 			path_edit.text = _shown(GameFolder.playtest_in(stable))
-	path_edit.placeholder_text = (UIText.t("Your HoMM3 folder (Browse to pick it)") if id == "homm"
+	path_edit.placeholder_text = (UIText.t("Your Heroes III folder (Browse to pick it)") if id == "homm"
 			else UIText.t("Folder to install in"))
-	status.text = UIText.t("No HoMM3 folder was found. Browse to pick it.") if id == "homm" and _homm.is_empty() else ""
+	status.text = UIText.t("No Heroes III folder was found. Browse to pick it.") if id == "homm" and _homm.is_empty() else ""
 	if id == "installed":
 		status.text = _update_text(existing)
 	if id == "playtest":
@@ -144,7 +144,7 @@ func install() -> void:
 		return
 	var folder := _use(path_edit.text)
 	if folder.is_empty():
-		status.text = UIText.t("Pick your HoMM3 folder: the one holding Heroes3.exe and the Data folder.")
+		status.text = UIText.t("Pick your Heroes III folder: the one holding Heroes3.exe and the Data folder.")
 		return
 	var updating := GameFolder.is_install(folder)
 	var why := GameFolder.problem(folder)
@@ -470,7 +470,7 @@ func _choose_folder() -> void:
 func _picked(folder: String) -> void:
 	var target := _use(folder)
 	if target.is_empty():
-		status.text = UIText.t("That folder has no HoMM3 in it. Pick the one holding Heroes3.exe and the Data folder.")
+		status.text = UIText.t("That folder has no Heroes III in it. Pick the one holding Heroes3.exe and the Data folder.")
 		return
 	status.text = _update_text(target) if GameFolder.is_install(target) else ""
 	if not install_button.disabled:

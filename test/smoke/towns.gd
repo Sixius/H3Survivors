@@ -541,7 +541,7 @@ func _test_tavern() -> void:
 	await _frames(1)
 	_check(shop != null and not shop.slots.is_empty(), "Visit Blacksmith opens the war machine shop")
 	_check_kept_in(shop, "the Blacksmith")
-	# Show in New Run menu: the war machine is on New Game, bought or undone there.
+	# Show in New Game: the war machine is on New Game, bought or undone there.
 	var machine_gold: int = save.resources().get("gold", 0)
 	save.add_resource("gold", 10000)
 	shop.pick("ballista")

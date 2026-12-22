@@ -419,7 +419,7 @@ func _build_collection() -> void:
 			hint += ": worn" if in_run else UIText.t(": worn; click to take off")
 			action = take_off.bind(id)
 		elif not ArtifactManager.is_working(id):
-			hint += UIText.t(": not working yet in this game")
+			hint += UIText.t(": not in the game yet")
 			action = func() -> void: pass
 		elif not locked.is_empty():
 			hint += UIText.t(": worn in preset %s") % ", ".join(locked.map(func(n: int) -> String: return str(n)))

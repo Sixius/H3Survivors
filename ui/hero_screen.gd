@@ -488,7 +488,7 @@ func _build_backpack() -> void:
 		var working := ArtifactManager.is_working(id)
 		var spot := _window.hotspot(rect, "%s%s: %s"
 				% [ArtifactManager.find(id)["name"], " (%d copies)" % number if number > 1 else "",
-				UIText.t("found this run, kept for your Town") if working else UIText.t("not working yet in this game")],
+				UIText.t("found this run, kept for your Town") if working else UIText.t("not in the game yet")],
 				func() -> void: pass, "artifact/" + id)
 		if not working:
 			spot.modulate.a = 0.4

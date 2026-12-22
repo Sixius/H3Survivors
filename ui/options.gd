@@ -769,7 +769,7 @@ func ask_uninstall() -> void:
 		_ask(why, Callable(), false)
 		return
 	var folder := Uninstall.install_folder()
-	var text := UIText.t("Uninstall H3 Survivors?\n\nWhen the game closes, its files go to the Recycle Bin, with the art imported from HoMM3 and the Desktop shortcut:\n%s") \
+	var text := UIText.t("Uninstall H3 Survivors?\n\nWhen the game closes, its files go to the Recycle Bin, with the art imported from Heroes III and the Desktop shortcut:\n%s") \
 			% folder.replace("/", "\\")
 	if not Uninstall.playtest_inside(folder).is_empty():
 		text += "\n" + UIText.t("The playtest installed inside it goes too.")

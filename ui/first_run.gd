@@ -42,7 +42,7 @@ func _ready() -> void:
 		_status.text = message
 		_import.grab_focus()
 	elif _path.text.is_empty():
-		_status.text = UIText.t("Choose the folder of your HoMM3 Complete install.")
+		_status.text = UIText.t("Choose the folder of your Heroes III Complete install.")
 		_path.grab_focus()
 	else:
 		_status.text = UIText.t("Found an install. Your game files are only read, never changed.")

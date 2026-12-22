@@ -155,8 +155,8 @@ func test_line_breaks_in_a_spells_words_are_kept_and_never_gold() -> void:
 
 
 func test_a_word_between_two_new_ones_is_gold_too() -> void:
-	assert_eq(InfoCards.ultimate_marked("Healing: 1 Hit Point each second", "Healing: 1.25 Hit Points each second"),
-			"Healing: {1.25 Hit Points} each second")
+	assert_eq(InfoCards.ultimate_marked("Healing: 1 Hit Point / second", "Healing: 1.25 Hit Points / second"),
+			"Healing: {1.25 Hit Points} / second")
 	assert_eq(InfoCards.ultimate_marked("Their Defense to that Attack", "Your Defense to your Attack"),
 			"{Your} Defense to {your} Attack", "two old words between stay white")
 

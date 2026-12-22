@@ -17,7 +17,7 @@ const ALSO := "also"
 const MODES: Array[String] = [INSTEAD, ALSO]
 ## The building that offers them, in every Town; its own text is HoMM3's hiring.
 const BUILDING := "tavern"
-const DESCRIPTION := "Pick a {victory goal} for your next run and how many {Months} runs last. Visit it from {New Game}."
+const DESCRIPTION := "Pick a {Victory goal} for your next run and how many {Months} runs last. Visit it from {New Game}."
 
 
 ## tavern.json's rules in one place: offers (how many), goals, modes and

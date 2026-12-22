@@ -503,7 +503,7 @@ func test_necromancy_card_says_the_hit_points_per_skeleton() -> void:
 	assert_almost_eq(necromancy.owed_for("pikeman", []) * necromancy.hp_per_raised() / 10.0, 1.0, 0.0001)
 	necromancy.add_owed(0.37)
 	var text := necromancy.tally_text()
-	assert_string_contains(text, "for every 1,200 Hit Points")
+	assert_string_contains(text, "per 1,200 Hit Points")
 	assert_string_contains(text, "37% there")
 
 
@@ -523,7 +523,7 @@ func test_necromancy_heals_from_the_living_only() -> void:
 	assert_eq(necromancy.heal_for("zombie", ["undead"]), 0.0, "undead")
 	assert_eq(necromancy.heal_for("iron_golem", ["non_living"]), 0.0, "non-living")
 	assert_almost_eq(necromancy.heal_for("pikeman", []) * necromancy.hp_per_healed() / 10.0, 1.0, 0.0001)
-	assert_string_contains(necromancy.tally_text(), "Heals you 1 Hit Point for every")
+	assert_string_contains(necromancy.tally_text(), "Heals you 1 Hit Point per")
 
 
 func test_raised_skeletons_join_at_dawn_and_the_rest_waits() -> void:

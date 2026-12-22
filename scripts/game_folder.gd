@@ -346,13 +346,13 @@ static func problem(folder: String) -> String:
 		if folder.contains(character):
 			return UIText.t("Windows allows no %s in a folder's name.") % character
 	if is_homm(folder):
-		return UIText.t("That is the HoMM3 folder itself. The game goes into a new folder inside it, %s.") % HOMM_FOLDER_NAME
+		return UIText.t("That is the Heroes III folder itself. The game goes into a new folder inside it, %s.") % HOMM_FOLDER_NAME
 	# Anywhere else inside HoMM3 would add more than the one folder, or mix with
 	# its own folders. An install already there (MARKER) can be updated.
 	var homm := homm_above(folder.get_base_dir())
 	if (not homm.is_empty() and folder != in_homm(homm) and not is_playtest_place(folder)
 			and not (folder.get_base_dir() == homm and FileAccess.file_exists(folder.path_join(MARKER)))):
-		return UIText.t("Inside HoMM3, the game goes straight into %s.") % in_homm(homm)
+		return UIText.t("Inside Heroes III, the game goes straight into %s.") % in_homm(homm)
 	# The marker alone, as an install cut short has no .exe yet. The stable game may
 	# go over a playtest: it mends a folder an earlier playtest took.
 	if playtest and FileAccess.file_exists(folder.path_join(MARKER)) \

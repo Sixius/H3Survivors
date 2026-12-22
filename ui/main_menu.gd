@@ -107,7 +107,7 @@ func _offer_import() -> void:
 	_add_button("import", "Import", "",
 			func() -> void: import_requested.emit())
 	var note := Label.new()
-	note.text = UIText.t("Import the art, sound and music\nfrom your HoMM3 install to play.")
+	note.text = UIText.t("Import the art, sound and music\nfrom your Heroes III install to play.")
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	note.size = Vector2(UIKit.size("dialog_width"), UIKit.size("button_height") * 2)
 	var button := _buttons["import"]

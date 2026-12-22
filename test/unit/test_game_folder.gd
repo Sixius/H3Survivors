@@ -259,7 +259,7 @@ func test_the_homm_folder_itself_is_enough_under_any_place() -> void:
 	# Not inside HoMM3 under In HoMM3 Folder.
 	screen.path_edit.text = _base.path_join("Elsewhere")
 	screen.install()
-	assert_string_contains(screen.status.text, "Pick your HoMM3 folder")
+	assert_string_contains(screen.status.text, "Pick your Heroes III folder")
 
 
 func test_a_typed_folder_with_files_gets_a_new_folder_inside() -> void:

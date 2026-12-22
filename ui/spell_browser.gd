@@ -48,9 +48,9 @@ func _caption(id: String) -> String:
 		return ""
 	match data["status"]:
 		"unbuilt":
-			return level_words(id) + UIText.t("\nNot yet")
+			return level_words(id) + UIText.t("\nNot in the game yet")
 		"no_use":
-			return level_words(id) + UIText.t("\nNo use here")
+			return level_words(id) + UIText.t("\nNo use in this game")
 	return UIText.t("%s\nSpell Points: %d") % [level_words(id), roundi(SpellBase.cost_at(data, 1))]
 
 

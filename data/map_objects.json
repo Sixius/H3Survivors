@@ -75,7 +75,7 @@
       "removal_sounds": ["sfx/pickup_1", "sfx/pickup_2", "sfx/pickup_3", "sfx/pickup_4", "sfx/pickup_5", "sfx/pickup_6", "sfx/pickup_7"],
       "effect": {
         "type": "raise_spell",
-        "nothing_text": "None of your spells can level up"
+        "nothing_text": "None of your spells can rise a level"
       }
     },
     {"id": "witch_hut", "name": "Witch Hut", "art": "ui/map_object/witch_hut", "placement": "map", "count": 1, "distance": [0.2, 0.6], "size": [3, 2], "sound": "sfx/witch_hut", "effect": {"type": "learn_skill", "choices": 1, "ask": true, "text": "The witch offers to teach you {skill}.", "nothing_text": "The witch has nothing to teach you.", "full_text": "You have no room for another secondary skill."}},
@@ -703,7 +703,7 @@
         "empty_text": "Everything is sold. New stock comes with the Month."}},
     {"id": "forest_of_knowledge", "name": "Forest of Knowledge", "art": "ui/map_object/tree_of_knowledge", "placement": "map", "count": 0, "distance": [0.3, 0.8], "size": [3, 2], "sound": "sfx/tree_of_knowledge",
       "effect": {"type": "buy_level", "costs": [{}], "gives_levels": 10, "card_name": "Ten levels", "free_word": "nothing",
-        "text": "The forest will teach you ten levels of experience for {price}.",
+        "text": "The forest will teach you ten levels of Experience for {price}.",
         "poor_text": "The forest asks {price} for its lessons. You have too little."}},
     {"id": "weaponsmith", "name": "Weaponsmith", "art": "ui/map_object/war_machine_factory", "placement": "map", "count": 0, "distance": [0.3, 0.8], "size": [3, 2], "sound": "sfx/war_machine_factory", "ambient": "sfx/ambient/fact",
       "effect": {"type": "open_shop", "shop": "blacksmith", "copies": 2}},
@@ -1010,8 +1010,8 @@
       "size": [2, 2],
       "sound": "sfx/shrine", "ambient": "sfx/ambient/shrin",
       "effect": {"type": "learn_spell", "spell_level": 1, "choices": 3,
-        "text": "Learn one 1st level spell.",
-        "nothing_text": "No 1st level spell to learn now.",
+        "text": "Learn one level 1 spell.",
+        "nothing_text": "No level 1 spell to learn now.",
         "full_text": "Spell book full."}
     },
     {
@@ -1024,8 +1024,8 @@
       "size": [2, 2],
       "sound": "sfx/shrine", "ambient": "sfx/ambient/shrin",
       "effect": {"type": "learn_spell", "spell_level": 2, "choices": 3,
-        "text": "Learn one 2nd level spell.",
-        "nothing_text": "No 2nd level spell to learn now.",
+        "text": "Learn one level 2 spell.",
+        "nothing_text": "No level 2 spell to learn now.",
         "full_text": "Spell book full."}
     },
     {
@@ -1038,8 +1038,8 @@
       "size": [2, 2],
       "sound": "sfx/shrine", "ambient": "sfx/ambient/shrin",
       "effect": {"type": "learn_spell", "spell_level": 3, "choices": 3,
-        "text": "Learn one 3rd level spell.",
-        "nothing_text": "No 3rd level spell to learn now.",
+        "text": "Learn one level 3 spell.",
+        "nothing_text": "No level 3 spell to learn now.",
         "wisdom_text": "Needs Wisdom.",
         "full_text": "Spell book full."}
     },
@@ -1054,8 +1054,8 @@
       "size": [2, 2],
       "sound": "sfx/shrine", "ambient": "sfx/ambient/shrin",
       "effect": {"type": "learn_spell", "spell_level": 4, "choices": 3,
-        "text": "Learn one 4th level spell.",
-        "nothing_text": "No 4th level spell to learn now.",
+        "text": "Learn one level 4 spell.",
+        "nothing_text": "No level 4 spell to learn now.",
         "wisdom_text": "Needs Advanced Wisdom.",
         "full_text": "Spell book full."}
     },

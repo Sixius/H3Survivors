@@ -6,9 +6,9 @@
     "history": "Why a number is what it is: git log of this file."
   },
   "war_machines": [
-    {"id": "first_aid_tent", "name": "First Aid Tent", "skill": "first_aid", "cost": {"gold": 750}, "description": "Heals you 0.5 Hit Points each second.\nAdds to the First Aid skill.", "effects": [{"stat": "hp_regen", "kind": "flat", "value": 0.5}]},
-    {"id": "ammo_cart", "name": "Ammo Cart", "cost": {"gold": 1000}, "description": "Your shooting creatures shoot 10% farther.", "effects": [{"stat": "ally_range_mult", "kind": "percent", "value": 0.1}]},
-    {"id": "ballista", "name": "Ballista", "skill": "artillery", "cost": {"gold": 2500}, "description": "Shoots at the thickest crowd of enemies near you,\n1 bolt every 9 seconds.\nArtillery makes it shoot more and harder.", "effects": []},
+    {"id": "first_aid_tent", "name": "First Aid Tent", "skill": "first_aid", "cost": {"gold": 750}, "description": "Heals you 0.5 Hit Points / second.\nAdds to the First Aid skill.", "effects": [{"stat": "hp_regen", "kind": "flat", "value": 0.5}]},
+    {"id": "ammo_cart", "name": "Ammo Cart", "cost": {"gold": 1000}, "description": "Your shooters shoot 10% farther.", "effects": [{"stat": "ally_range_mult", "kind": "percent", "value": 0.1}]},
+    {"id": "ballista", "name": "Ballista", "skill": "artillery", "cost": {"gold": 2500}, "description": "Shoots at the biggest group of enemies near you,\n1 bolt every 9 seconds.\nArtillery makes it shoot more and harder.", "effects": []},
     {"id": "catapult", "name": "Catapult", "skill": "ballistics", "cost": {"gold": 1000}, "description": "1 catapult to set up outside the enemy castle.\nWithout Ballistics it often misses.\nBallistics gives more and better catapults.", "effects": []}
   ],
   "hall_glimmer": {"buildings": ["mage_guild", "tavern", "blacksmith"], "sweep_seconds": 0.9, "cycle_seconds": 2.6, "band": 40},

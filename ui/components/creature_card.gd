@@ -31,7 +31,7 @@ const ROLE_ICON_ROWS := {"attacker": 0, "defender": 1, "support": 2}
 ## What each role does, for the card that right-clicking the Role row brings up.
 const ROLE_TEXTS := {
 	"attacker": "Roams farther from you to hunt enemies down.",
-	"defender": "Stays close and guards you, between you and the thickest crowd. Slows the enemies it touches %d%% more than others.",
+	"defender": "Stays close and guards you, between you and the biggest group. Slows the enemies it touches %d%% more than others.",
 	"support": "Keeps by you and shoots from afar. Stands still to shoot.",
 }
 ## The role's share of its weight in Hold (allies.defend.role).

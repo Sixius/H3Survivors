@@ -112,7 +112,7 @@ static func status_text(value: String) -> String:
 		"unaffordable":
 			return UIText.t("not enough resources")
 		"unused":
-			return UIText.t("not used in this game")
+			return UIText.t("no use in this game")
 		_:
 			return UIText.t("needs other buildings first")
 

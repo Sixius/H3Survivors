@@ -16,7 +16,7 @@ const BLACKSMITH := preload("res://ui/blacksmith_window.gd")
 const MAGE_GUILD := preload("res://ui/mage_guild_window.gd")
 const FAVORED_SKILL := preload("res://ui/favored_skill_window.gd")
 const BLACKSMITH_ID := "blacksmith"
-const NO_GOAL_QUESTION := "No victory goal is picked in the Tavern. Begin without one?"
+const NO_GOAL_QUESTION := "No Victory goal is picked in the Tavern. Begin without one?"
 const ARTIFACTS_CAPTION := "Artifacts"
 ## "NEW" in gold (GoldWords).
 const ARTIFACTS_NEW := "Artifacts ({NEW})"
@@ -160,7 +160,7 @@ const RANDOM_SECONDARY_INFO := "A Hero of the other kind from the drawn Hero's T
 const JOINS_LINE := "This Hero joins the run (cosmetic choice)"
 const JOINS_INFO := "Ticked, the Secondary Hero rides beside your Hero through the run. Only for show: they never fight and are never hit."
 const BACK := Rect2(581, 529, 166, 40)
-## The war machines ticked "Show in New Run menu" at a Blacksmith: a heading,
+## The war machines ticked "Show in New Game" at a Blacksmith: a heading,
 ## then their pictures in a row centred on the page, step apart, each with a
 ## tick when bought for the next run and a cross when not.
 const MACHINES_HEADING := Rect2(55, 268, 334, 20)
@@ -1312,7 +1312,7 @@ func _show_town_buttons() -> void:
 	var town_name: String = named[0]["name"] if not named.is_empty() else UIText.t("this Town")
 	var tavern_built := not town_id.is_empty() and TownRules.is_built(town_id, TavernGoals.BUILDING)
 	_show_town_button(tavern_button, tavern_built,
-			UIText.t("Pick a victory goal for the next run"), UIText.t("Build a Tavern in %s first") % town_name)
+			UIText.t("Pick a Victory goal for the next run"), UIText.t("Build a Tavern in %s first") % town_name)
 	var tavern := tavern_spot.get_node("tavern") as TextureRect
 	tavern.texture = tavern_picture(town_id)
 	# The map's Tavern is a tall house: it stands over the box's top and bottom,
@@ -1325,8 +1325,8 @@ func _show_town_buttons() -> void:
 	tavern.offset_top = -over + float(moved.get("y", 0))
 	tavern.offset_bottom = over + float(moved.get("y", 0))
 	tavern_mark.built = tavern_built
-	tavern_spot.hint = (UIText.t("Tavern built in %s: pick a victory goal for the next run") % town_name) if tavern_built \
-			else (UIText.t("No Tavern in %s: build one for victory goals") % town_name)
+	tavern_spot.hint = (UIText.t("Tavern built in %s: pick a Victory goal for the next run") % town_name) if tavern_built \
+			else (UIText.t("No Tavern in %s: build one for Victory goals") % town_name)
 	_show_town_button(blacksmith_button, not town_id.is_empty() and WarMachines.opens_shop(town_id, BLACKSMITH_ID),
 			UIText.t("Buy war machines for the next run"), UIText.t("Build a Blacksmith in %s first") % town_name)
 	_show_town_button(mage_guild_button, not town_id.is_empty() and MageGuild.level(town_id) > 0,

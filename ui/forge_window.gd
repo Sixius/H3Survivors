@@ -699,7 +699,7 @@ func _build_collection() -> void:
 		elif not (data.get("parts", []) as Array).is_empty():
 			hint += UIText.t(": a combination artifact; only plain artifacts can be forged together")
 		elif not ArtifactForge.can_be_part(id):
-			hint += UIText.t(": not working yet in this game")
+			hint += UIText.t(": not in the game yet")
 		elif is_held_by_preset(id):
 			hint += UIText.t(": take it off to forge it")
 		elif not chosen.is_empty() and data["slot"] != ArtifactManager.find(chosen[0])["slot"]:

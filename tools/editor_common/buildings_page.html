@@ -103,7 +103,7 @@ function notes(b) {
   const out = [];
   if ('description' in b) out.push(b.description);
   else if (fixedSentence(b)) out.push(T(fixedSentence(b)));
-  if ('mana_regen' in b) out.push(fmt(T('{+%s Spell Points} each second.'), b.mana_regen));
+  if ('mana_regen' in b) out.push(fmt(T('{+%s Spell Points} / second.'), b.mana_regen));
   if ('gold_per_day' in b) out.push(fmt(T("Earns your kingdom {%d Gold each Day} of a run with this Town's Hero."), gold(b.gold_per_day)));
   if ('income_per_week' in b) out.push(fmt(T("Provides {%s each Week} of a run with this Town's Hero."),
     RESOURCES.filter(r => r in b.income_per_week).map(r => `+${b.income_per_week[r]} ${capitalized(r)}`).join(' and ')));

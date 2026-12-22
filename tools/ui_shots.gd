@@ -250,7 +250,7 @@ func _hud_late() -> void:
 	run.announce("You found the Pendant of Dispassion. It goes to the Necropolis collection")
 	await _hud_shot("long_line")
 	run._announced_at = -INF
-	run.announce("Victory goal: Raise your flag on the enemy castle's keep (in place of surviving to the last Day)")
+	run.announce("Victory goal: Defeat 150 creatures of level 5 or higher (in place of surviving to the last Day)")
 	await _hud_shot("longest_line")
 	run._announced_until = 0.0
 	var boss: Node2D = run.spawn_creature(Factory.create_boss(find.call("black_dragon"), 3, true, 9), run.hero.position + Vector2(230, -60))

@@ -11,7 +11,7 @@ func after_each() -> void:
 
 func test_a_long_message_breaks_into_lines_that_fit() -> void:
 	var message: RunMessage = add_child_autofree(RunMessage.new())
-	var words := "Victory goal: Raise your flag on the enemy castle's keep (in place of surviving to the last Day)"
+	var words := "Victory goal: Defeat 150 creatures of level 5 or higher (in place of surviving to the last Day)"
 	message.say(words, 640.0)
 	assert_eq(message.said, words)
 	assert_eq(message.text.split("\n").size(), 2, "one break, no more")

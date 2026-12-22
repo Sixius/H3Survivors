@@ -65,7 +65,7 @@ func _save_unusable() -> bool:
 		_show_already_running()
 		return true
 	if SaveData.newer_save_version() > 0:
-		_show_closing(UIText.t("Your savegame is from a newer version of H3 Survivors, which this version can't read. " +
+		_show_closing(UIText.t("Your save is from a newer version of H3 Survivors, which this version can't read. " +
 				"It is left as it is: start the newer version to go on. This copy will close."))
 		return true
 	return false

@@ -14,7 +14,7 @@ func test_all_of_the_slowing() -> void:
 
 func test_whom_it_helps_comes_before_how_much() -> void:
 	assert_eq(InfoCards._effect_line({"stat": "ranged_damage_mult", "kind": "percent", "value": 0.1}),
-			"Shooting creatures: +10% damage")
+			"Shooters: +10% damage")
 	assert_eq(InfoCards._effect_line({"stat": "damage_mult", "kind": "percent", "value": 0.5, "filter": {"school": "fire"}}),
 			"Fire spells: +50% damage")
 	assert_eq(InfoCards._effect_line({"stat": "spell_duration_mult", "kind": "percent", "value": 0.1}), "Spell duration: +10%")
