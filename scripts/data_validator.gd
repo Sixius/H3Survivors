@@ -12,7 +12,7 @@ const SCHEMA_DIR := "res://data/schemas"
 const REFERENCES := "res://scripts/data_references.gd"
 const KEYWORDS: Array[String] = [
 	"$schema", "$comment", "title", "description", "type", "required", "properties",
-	"additionalProperties", "items", "enum", "pattern", "minimum", "maximum", "minItems", "maxItems",
+	"additionalProperties", "items", "enum", "pattern", "minimum", "exclusiveMinimum", "maximum", "minItems", "maxItems",
 	"$defs", "$ref", "nullMeansNone",
 ]
 ## The keys a data file's _meta may hold: where its numbers come from,
@@ -60,8 +60,23 @@ func validate_file(data_path: String, schema_path: String) -> void:
 		return
 	_file = data_path.trim_prefix("res://")
 	_defs = schema.get("$defs", {})
+	var found := errors.size()
 	_check(data, schema, "")
 	_check_meta(data)
+	# With a fault of its own, siege.json's castles would each repeat it.
+	if data_path.get_file() == SiegeRules.PATH.get_file() and errors.size() == found:
+		_check_siege_towns(data, schema)
+
+
+# Each other town's castle in siege.json as the game reads it, laid over the
+# default one, against the same schema: a misspelled key there is reported.
+func _check_siege_towns(siege: Dictionary, schema: Dictionary) -> void:
+	var towns: Dictionary = siege.get("towns", {})
+	for town: String in towns:
+		var rules: Dictionary = siege.duplicate(true)
+		rules.erase("towns")
+		SiegeRules.lay_over(rules, towns[town])
+		_check(rules, schema, "towns.%s" % town)
 
 
 ## A _meta key outside META_KEYS (a task's history, such as bugfix_9) is a warning.
@@ -137,6 +152,8 @@ func _check(value: Variant, schema: Dictionary, field: String) -> void:
 	elif value is float:
 		if schema.has("minimum") and value < schema["minimum"]:
 			_fail(field, "must be at least %s" % schema["minimum"])
+		if schema.has("exclusiveMinimum") and value <= schema["exclusiveMinimum"]:
+			_fail(field, "must be above %s" % schema["exclusiveMinimum"])
 		if schema.has("maximum") and value > schema["maximum"]:
 			_fail(field, "must be at most %s" % schema["maximum"])
 

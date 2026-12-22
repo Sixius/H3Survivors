@@ -274,6 +274,32 @@ func test_a_typed_folder_with_files_gets_a_new_folder_inside() -> void:
 	assert_string_contains(screen.status.text, "Only the exported game", "only the editor stops it")
 
 
+func test_the_playtest_never_goes_over_the_stable_game() -> void:
+	var stable := _fake_install("Stable", "0.5.18")
+	var before := FileAccess.get_file_as_string(stable.path_join(GameFolder.MARKER))
+	GameFolder.playtest = true
+	assert_string_contains(GameFolder.problem(stable), GameFolder.playtest_in(stable))
+	assert_ne(GameFolder.begin_install(stable), "")
+	assert_eq(FileAccess.get_file_as_string(stable.path_join(GameFolder.MARKER)), before, "its marker is unchanged")
+	DirAccess.remove_absolute(stable.path_join(GameFolder.EXE_NAME))
+	assert_ne(GameFolder.problem(stable), "", "nor over one cut short")
+	var own := GameFolder.playtest_in(stable)
+	assert_eq(GameFolder.begin_install(own), "")
+	assert_eq(GameFolder.problem(own), "", "over its own folder it may")
+	GameFolder.playtest = false
+	assert_eq(GameFolder.problem(own), "", "and the stable game may mend a folder a playtest took")
+
+
+func test_a_folder_with_files_gets_the_playtests_own_folder_inside() -> void:
+	GameFolder.playtest = true
+	var screen: Control = autofree(load(INSTALL_PLACE).new())
+	screen.look_for_install = false
+	add_child(screen)
+	screen.choose("elsewhere")
+	_touch(_base.path_join("Games/other.txt"))
+	assert_eq(screen._target(_base.path_join("Games")), _base.path_join("Games").path_join(GameFolder.PLAYTEST_NAME))
+
+
 func test_the_import_screen_finds_homm_around_the_folder() -> void:
 	var homm := _fake_homm()
 	var screen: Control = autofree(load("res://ui/first_run.gd").new())

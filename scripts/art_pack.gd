@@ -156,6 +156,8 @@ static func pack(folder := "", previous_root := "") -> String:
 	var whole := (art.pck_start(files[0] + PART_SUFFIX) == OK
 			and sound.pck_start(files[1] + PART_SUFFIX) == OK)
 	var target := mount_root(files[0])
+	# What went into each, [art, sound]: a pack shorter than that was cut short.
+	var sizes: Array[int] = [FileAccess.get_size(loose + GameFolder.IMPORT_REPORT), 0]
 	whole = whole and art.add_file(target + GameFolder.IMPORT_REPORT, loose + GameFolder.IMPORT_REPORT) == OK
 	for item: Variant in report["files"]:
 		if not whole:
@@ -167,7 +169,11 @@ static func pack(folder := "", previous_root := "") -> String:
 		# A file in neither place is missing art, as a missing loose file always was.
 		if FileAccess.file_exists(source):
 			whole = (sound if is_sound(relative) else art).add_file(target + relative, source) == OK
+			sizes[1 if is_sound(relative) else 0] += FileAccess.get_size(source)
 	whole = whole and art.flush() == OK and sound.flush() == OK
+	# A full disk may not fail the flush, and the loose files are deleted after this.
+	for i in files.size():
+		whole = whole and FileAccess.get_size(files[i] + PART_SUFFIX) >= sizes[i]
 	# The sound pack first: the art pack's name makes the set whole.
 	whole = whole and DirAccess.rename_absolute(files[1] + PART_SUFFIX, files[1]) == OK
 	whole = whole and DirAccess.rename_absolute(files[0] + PART_SUFFIX, files[0]) == OK

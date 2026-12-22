@@ -849,18 +849,21 @@ func _report(ending: String) -> void:
 	_quit(0)
 
 
-# Damage dealt to enemies by spells, the Hero's creatures and the Ballista.
+# Damage dealt to enemies each Week by DamageTally's groups, and the spells' share of it all.
 func _report_damage() -> void:
 	print("")
-	print("Week   spells  creatures  ballista  spells %")
+	print("Week   spells  creatures  ballista  spells %  catapult  offense")
 	var numbers := DamageTally.by_week.keys()
 	numbers.sort()
 	for number: int in numbers:
 		var week: Dictionary = DamageTally.by_week[number]
 		var spells: float = week.get("spells", 0.0)
-		var all: float = spells + week.get("creatures", 0.0) + week.get("ballista", 0.0)
-		print("%4d  %7.0f  %9.0f  %8.0f  %8.0f" % [number, spells, week.get("creatures", 0.0),
-				week.get("ballista", 0.0), 100.0 * spells / maxf(all, 1.0)])
+		var all := 0.0
+		for amount: float in week.values():
+			all += amount
+		print("%4d  %7.0f  %9.0f  %8.0f  %8.0f  %8.0f  %7.0f" % [number, spells, week.get("creatures", 0.0),
+				week.get("ballista", 0.0), 100.0 * spells / maxf(all, 1.0), week.get("catapult", 0.0),
+				week.get("offense", 0.0)])
 	var sources := DamageTally.totals.keys()
 	sources.sort_custom(func(a: String, b: String) -> bool:
 		return DamageTally.totals[a] > DamageTally.totals[b])

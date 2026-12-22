@@ -188,3 +188,28 @@ func test_many_changes_in_one_save_write_the_file_once() -> void:
 	SaveData.add_resource("gold", 1)
 	assert_ne(FileAccess.get_file_as_string(SaveData.path), JSON.stringify(saved, "\t"), "and later changes save at once again")
 	assert_eq(int(JSON.parse_string(FileAccess.get_file_as_string(SaveData.path))["resources"]["gold"]), 13)
+
+
+func test_missing_settings_are_taken_from_their_copy() -> void:
+	var copy := JSON.stringify({"version": SaveData.SETTINGS_VERSION, "settings": {"music_volume": 37.0}})
+	var volume := Settings.music_volume
+	DirAccess.remove_absolute(SaveData.settings_path)
+	_write(SaveData.settings_path + SaveData.BACKUP, copy)
+	SaveData.load_save()
+	assert_eq(Settings.music_volume, 37.0)
+	assert_true(FileAccess.file_exists(SaveData.settings_path), "and they are written again")
+	assert_eq(FileAccess.get_file_as_string(SaveData.settings_path + SaveData.BACKUP), copy, "the copy stays whole")
+	Settings.music_volume = volume
+
+
+func test_a_newer_games_settings_copy_is_left_as_it_is() -> void:
+	var copy := JSON.stringify({"version": SaveData.SETTINGS_VERSION + 1, "settings": {}})
+	DirAccess.remove_absolute(SaveData.settings_path)
+	_write(SaveData.settings_path + SaveData.BACKUP, copy)
+	SaveData.load_save()
+	SaveData.save_settings()
+	assert_false(FileAccess.file_exists(SaveData.settings_path), "nothing is written")
+	assert_eq(FileAccess.get_file_as_string(SaveData.settings_path + SaveData.BACKUP), copy)
+	DirAccess.remove_absolute(SaveData.settings_path + SaveData.BACKUP)
+	SaveData.load_save()
+	SaveData.save_settings()

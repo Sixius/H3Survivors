@@ -30,17 +30,12 @@ static func problems(effect: Dictionary) -> PackedStringArray:
 		for field: String in ["name", "icon", "becomes"]:
 			if not wish.has(field):
 				result.append(UIText.t("wishes: each needs '%s'") % field)
-		var becomes: Variant = wish.get("becomes", "")
-		if becomes is Array:
+		# That each place wished for is there is checked in data_references.gd.
+		if wish.get("becomes") is Array:
 			if not wish.has("id"):
 				result.append(UIText.t("wishes: one that becomes several needs 'id'"))
 			if not effect.has("around_tiles"):
 				result.append(UIText.t("needs 'around_tiles' for a wish of several"))
-			for id: Variant in becomes:
-				if MapObjectManager.find(String(id)).is_empty():
-					result.append(UIText.t("wishes: no place '%s'") % id)
-		elif MapObjectManager.find(String(becomes)).is_empty():
-			result.append(UIText.t("wishes: no place '%s'") % becomes)
 	return result
 
 

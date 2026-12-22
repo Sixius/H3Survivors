@@ -44,3 +44,36 @@ func test_without_holding_each_pickup_saves() -> void:
 	SaveData.add_resource("gold", 2)
 	assert_false(SaveData.has_unsaved())
 	assert_eq(_gold_on_disk(), before + 2)
+
+
+func test_a_save_in_the_background_holds_the_moment_it_began() -> void:
+	SaveData.add_artifact("castle", "centaurs_axe")
+	SaveData.hold_saves(true)
+	SaveData.add_resource("gold", 4)
+	var gold := int(SaveData.resources()["gold"])
+	SaveData._save_in_background()
+	# Changed while it may still be written, deep inside too.
+	SaveData._resources["gold"] = gold + 1000
+	SaveData._artifacts["castle"]["centaurs_axe"] = 99
+	SaveData._recent_runs.push_front({"late": true})
+	SaveData._finish_writing()
+	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(SaveData.path))
+	SaveData._recent_runs.pop_front()
+	SaveData.reset_artifacts()
+	assert_true(data is Dictionary, "whole")
+	assert_eq(int(data["resources"]["gold"]), gold)
+	assert_ne(int(data["artifacts"]["castle"]["centaurs_axe"]), 99)
+	assert_false(data["recent_runs"].any(func(run: Dictionary) -> bool: return run.has("late")))
+
+
+func test_the_background_copy_shares_nothing_that_changes() -> void:
+	SaveData.add_artifact("castle", "centaurs_axe")
+	var data: Dictionary = SaveData._held_data()
+	assert_eq(data, SaveData._save_data(), "the same save")
+	data["artifacts"]["castle"]["centaurs_axe"] = 99
+	data["recent_runs"].append({})
+	data["high_scores"].append({})
+	assert_ne(int(SaveData.artifacts("castle")["centaurs_axe"]), 99)
+	assert_ne(SaveData._recent_runs.size(), data["recent_runs"].size())
+	assert_ne(SaveData._high_scores.size(), data["high_scores"].size())
+	SaveData.reset_artifacts()

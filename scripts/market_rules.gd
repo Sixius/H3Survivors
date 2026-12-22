@@ -45,12 +45,16 @@ static func creature_price(creature_id: String) -> int:
 	return int(prices.get(creature_id, 0)) if prices is Dictionary else 0
 
 
-## How many lots of the trade the resources owned pay for.
+## How many lots of the trade the resources owned pay for, and that fit whole
+## under the most that can be held (SaveData.resource_cap).
 static func max_lots(give: String, get_resource: String, effectiveness := 0.0) -> int:
 	var lot := offer(give, get_resource, effectiveness)
 	if lot.x <= 0:
 		return 0
-	return int(SaveData.resources().get(give, 0)) / lot.x
+	var owned := SaveData.resources()
+	var lots := int(owned.get(give, 0)) / lot.x
+	var cap := SaveData.resource_cap()
+	return lots if cap < 0 else mini(lots, maxi(cap - int(owned.get(get_resource, 0)), 0) / lot.y)
 
 
 ## Makes lots of the trade. False, and nothing changes, if they can't be paid.

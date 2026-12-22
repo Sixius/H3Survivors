@@ -136,6 +136,37 @@ func test_a_town_left_unmarked_is_fine_whatever_is_ready() -> void:
 	assert_eq(Array(_errors(_copy)), [])
 
 
+func test_a_misspelled_key_in_a_towns_castle_is_reported() -> void:
+	_break("siege", func(data: Dictionary) -> void:
+		data["towns"]["tower"]["gate"] = [[1, 2]]
+		data["towns"]["tower"]["mines"]["counts"] = 3
+		data["towns"]["necropolis"]["ground"] = "grass")
+	_expect("siege.json: towns.tower.gate: unknown field")
+	_expect("siege.json: towns.tower.mines.counts: unknown field")
+	_expect("siege.json: towns.necropolis.ground: must be")
+
+
+func test_a_number_that_must_be_above_its_least_is_checked() -> void:
+	_break("siege", func(data: Dictionary) -> void: data["towns"]["tower"]["mines"]["scale"] = 0)
+	_expect("siege.json: towns.tower.mines.scale: must be above 0")
+
+
+func test_a_wish_for_a_place_not_in_the_folder_is_reported() -> void:
+	_break("map_objects", func(data: Dictionary) -> void:
+		for place: Dictionary in data["objects"]:
+			if place["id"] in ["university", "shrine_of_magic_gesture"]:
+				place["id"] += "_gone")
+	_expect("effect.wishes: no place with id 'university'")
+	_expect("effect.wishes: no place with id 'shrine_of_magic_gesture'")
+
+
+func test_a_town_whose_classes_are_not_known_passes() -> void:
+	_break("towns", func(data: Dictionary) -> void: data["towns"][0]["hero_classes"] = null)
+	var validator := DataValidator.new()
+	validator.validate_all(_copy)
+	assert_eq(Array(validator.errors).filter(func(error: String) -> bool: return "hero_classes" in error), [])
+
+
 func test_ultimate_unlocks_are_unique_in_order_and_within_reach() -> void:
 	_break("ultimate", func(data: Dictionary) -> void:
 		data["unlocks"][1]["id"] = data["unlocks"][0]["id"]

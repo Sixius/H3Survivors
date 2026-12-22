@@ -23,6 +23,9 @@ var _thread: Thread
 var _done := 0.0
 var _result := ""
 var _copying := false
+## The install's marker as it was, put back when the copy fails, so it never
+## names a version its .exe isn't.
+var _marker := ""
 var _label := Label.new()
 
 
@@ -43,6 +46,8 @@ func _ready() -> void:
 func start(into: String, desktop_shortcut: bool, carry_from := "", saves_outside := false) -> String:
 	if is_running():
 		return UIText.t("Already installing.")
+	var marker_path := GameFolder.clean(into).path_join(GameFolder.MARKER)
+	_marker = FileAccess.get_file_as_string(marker_path) if FileAccess.file_exists(marker_path) else ""
 	var why := GameFolder.begin_install(into, carry_from, saves_outside)
 	if not why.is_empty():
 		return why
@@ -97,6 +102,11 @@ func _process(_delta: float) -> void:
 	_thread.wait_to_finish()
 	_thread = null
 	if not _result.is_empty():
+		if not _marker.is_empty():
+			var marker := FileAccess.open(folder.path_join(GameFolder.MARKER), FileAccess.WRITE)
+			if marker != null:
+				marker.store_string(_marker)
+				marker.close()
 		_label.text = UIText.t("Install failed: %s") % _result
 		_label.visible = show_progress
 		failed.emit(_result)

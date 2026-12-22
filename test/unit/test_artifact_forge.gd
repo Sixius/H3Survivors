@@ -192,6 +192,21 @@ func test_the_forge_window_lays_parts_on_the_anvil_and_forges_them() -> void:
 	assert_false(SaveData.artifacts(TOWN).has(id))
 
 
+func test_a_part_as_many_presets_wear_as_there_are_copies_stays_off_the_anvil() -> void:
+	SaveData.add_artifact(TOWN, AXE)
+	SaveData.set_artifact_preset(TOWN, 0, [AXE])
+	SaveData.set_artifact_preset(TOWN, 1, [AXE])
+	var window := ForgeWindow.new()
+	window.town_id = TOWN
+	add_child_autofree(window)
+	assert_true(window.is_held_by_preset(AXE), "2 copies in 2 presets")
+	assert_false(window.can_add(AXE))
+	assert_false(window.is_held_by_preset(SHARD), "worn in none")
+	SaveData.add_artifact(TOWN, AXE)
+	assert_false(window.is_held_by_preset(AXE), "a third to spare")
+	assert_true(window.can_add(AXE))
+
+
 # The Attack the artifacts add to the Hero's own.
 func _attack_bonus(stats: StatBlock) -> int:
 	return int(stats.primary_skills().get("attack", 0)) - int(stats.base_primary_skills().get("attack", 0))

@@ -309,6 +309,9 @@ func _claim_lock(file_path: String) -> bool:
 	var owner := _lock_owner(lock)
 	if owner != 0 and owner != OS.get_process_id() and _lock_alive(lock):
 		return false
+	# Asking Windows about the owner takes a while: another copy may have taken the lock since.
+	if not _still_owned_by(lock, owner):
+		return false
 	DirAccess.make_dir_recursive_absolute(lock.get_base_dir())
 	_write_lock(lock)
 	# Two copies starting together: only the one whose id stayed in the file has
@@ -318,6 +321,11 @@ func _claim_lock(file_path: String) -> bool:
 		return false
 	_locks.append(lock)
 	return true
+
+
+# Whether the lock file still names owner (found gone, or 0 for none), this process or none.
+func _still_owned_by(lock: String, owner: int) -> bool:
+	return _lock_owner(lock) in [owner, OS.get_process_id(), 0]
 
 
 # Writes "<process id> <unix time>" into the lock file.
@@ -764,14 +772,29 @@ func save_once(changes: Callable) -> void:
 	save()
 
 
-# A held save during a run (hold_saves): made ready here, written to disk on a
-# worker thread, so the frame doesn't wait for the disk (several milliseconds on
-# Windows). Any other write or read of the files waits for it first.
+# A held save during a run (hold_saves): copied here, turned into text and
+# written to disk on a worker thread, so the frame waits for neither (the recent
+# runs make the text long). Any other write or read of the files waits for it first.
 func _save_in_background() -> void:
 	_held_since = -1
-	var text := _text_to_write(path, _save_data())
-	if not text.is_empty():
-		_writing = WorkerThreadPool.add_task(_store_json.bind(path, text), false, "SaveData")
+	if _ready_to_write(path):
+		_writing = WorkerThreadPool.add_task(_store_data.bind(path, _held_data()), false, "SaveData")
+
+
+# What save() writes, copied so that play can go on changing it meanwhile. The
+# recent runs and high scores, nearly all of it, are only copied as lists: their
+# entries never change once added.
+func _held_data() -> Dictionary:
+	var data := _save_data()
+	for key: String in data:
+		if data[key] is Array or data[key] is Dictionary:
+			data[key] = data[key].duplicate(key not in ["recent_runs", "high_scores"])
+	return data
+
+
+# On a worker thread: the text of data (_held_data), then its writing.
+func _store_data(file_path: String, data: Dictionary) -> void:
+	_store_json(file_path, JSON.stringify(data, "	"))
 
 
 # Waits until the held save being written on a worker thread is on disk.
@@ -808,8 +831,8 @@ func save_settings() -> void:
 	_write_json(settings_path, {"version": SETTINGS_VERSION, "settings": settings})
 
 
-# Reads the settings file into Settings. A broken file falls back to its .bak;
-# a newer game's file is left alone and the defaults are used.
+# Reads the settings file into Settings. A broken or missing file falls back to
+# its .bak; a newer game's file is left alone and the defaults are used.
 func _load_settings() -> void:
 	_settings_newer = false
 	if FileAccess.file_exists(settings_path):
@@ -830,6 +853,18 @@ func _load_settings() -> void:
 			_apply_settings(copy["settings"], int(copy["version"]))
 			save_settings()
 		return
+	# Lost between the old file going and the new one taking its place, as a save can be.
+	if FileAccess.file_exists(settings_path + BACKUP):
+		var left: Variant = _read_json(settings_path + BACKUP)
+		if _is_settings(left):
+			push_warning("SaveData: %s is missing; it was read from %s%s instead." % [settings_path, settings_path, BACKUP])
+			_apply_settings(left["settings"], int(left["version"]))
+			save_settings()
+			return
+		if left is Dictionary and left.get("version") is float and int(left["version"]) > SETTINGS_VERSION:
+			push_warning("SaveData: %s%s is from a newer game; the default settings are used" % [settings_path, BACKUP])
+			_settings_newer = true
+			return
 	# Saves before game version 0.2 held the settings; take them over once.
 	var old: Variant = _read_json(path) if FileAccess.file_exists(path) else null
 	if old is Dictionary and old.get("settings") is Dictionary:
@@ -878,10 +913,17 @@ func _keep_backup() -> void:
 		DirAccess.remove_absolute(old)
 
 
-## The parsed file, or null if it isn't JSON.
+## The parsed file, or null if it isn't JSON. One another program holds for a
+## moment is tried again, so it isn't taken for a broken one.
 func _read_json(file_path: String) -> Variant:
+	var text := FileAccess.get_file_as_string(file_path)
+	for attempt in WRITE_ATTEMPTS - 1:
+		if FileAccess.get_open_error() == OK or not FileAccess.file_exists(file_path):
+			break
+		OS.delay_msec(WRITE_RETRY_MSEC)
+		text = FileAccess.get_file_as_string(file_path)
 	var json := JSON.new()
-	if json.parse(FileAccess.get_file_as_string(file_path)) != OK:
+	if json.parse(text) != OK:
 		return null
 	return json.data
 
@@ -898,12 +940,17 @@ func _old_save_paths() -> Array[String]:
 	return [path.get_base_dir().path_join(OLD_SAVE_FILE), path.get_base_dir().get_base_dir().path_join(OLD_SAVE_FILE)]
 
 
-# The copies kept before each Ultimate Prestige that are there.
+# The copies kept before each Ultimate Prestige that are there, those with a date
+# in their name (take_prestige) and those from before a reset too.
 func _prestige_backups() -> Array[String]:
 	var found: Array[String] = []
-	for count in range(1, _prestige + 1):
-		if FileAccess.file_exists(prestige_backup(count)):
-			found.append(prestige_backup(count))
+	var folder := path.get_base_dir()
+	if not DirAccess.dir_exists_absolute(folder):
+		return found
+	var prefix := path.get_file() + PRESTIGE_BACKUP.get_slice("%", 0)
+	for file in DirAccess.get_files_at(folder):
+		if file.begins_with(prefix) and file.ends_with(BACKUP):
+			found.append(folder.path_join(file))
 	return found
 
 
@@ -925,22 +972,21 @@ func files_text() -> String:
 # only then does the temp file take the real one's place.
 func _write_json(file_path: String, data: Dictionary) -> void:
 	_finish_writing()
-	var text := _text_to_write(file_path, data)
-	if not text.is_empty():
-		_store_json(file_path, text)
+	if _ready_to_write(file_path):
+		_store_json(file_path, JSON.stringify(data, "	"))
 
 
-# The text to write to file_path, or "" when it may not be written now.
-func _text_to_write(file_path: String, data: Dictionary) -> String:
+# Whether file_path may be written now; its folder is then there.
+func _ready_to_write(file_path: String) -> bool:
 	if not _may_write(file_path):
 		if _lock_path(file_path) != _startup_lock:
 			push_warning("SaveData: %s is not written: another copy of the game uses it" % file_path)
-		return ""
+		return false
 	if _newer_version > 0 or (_settings_newer and file_path == settings_path):
 		push_warning("SaveData: %s is not written: it or the save is from a newer game" % file_path)
-		return ""
+		return false
 	DirAccess.make_dir_recursive_absolute(file_path.get_base_dir())
-	return JSON.stringify(data, "	")
+	return true
 
 
 # The disk part of _write_json. It touches nothing of SaveData's own, so it may
@@ -1368,11 +1414,20 @@ func prestige() -> int:
 ## The Ultimate Prestige (docs/ULTIMATE-PLAN.md): every unlock is given up, as
 ## reset_progress does, for one more to the count the main menu's badge shows.
 ## High scores and recent runs stay: they are a record, not an unlock.
-## The save as it was is kept first as PRESTIGE_BACKUP, unless that copy is there.
+## The save as it was is kept first as PRESTIGE_BACKUP, with the date before its
+## ".bak" when a copy of that name is there (from before a reset).
 func take_prestige() -> void:
 	save()
 	var copy := prestige_backup(_prestige + 1)
-	if not FileAccess.file_exists(copy) and DirAccess.copy_absolute(path, copy) != OK:
+	if FileAccess.file_exists(copy):
+		var dated := "%s-%s" % [copy.trim_suffix(BACKUP),
+				Time.get_datetime_string_from_system().replace(":", "-").replace("T", "_")]
+		copy = dated + BACKUP
+		var count := 2
+		while FileAccess.file_exists(copy):
+			copy = "%s-%d%s" % [dated, count, BACKUP]
+			count += 1
+	if DirAccess.copy_absolute(path, copy) != OK:
 		push_error("SaveData: could not keep %s" % copy)
 	_prestige += 1
 	reset_progress(true)

@@ -34,12 +34,13 @@ static func this_version() -> String:
 
 
 ## The version a build's file name gives, or "" when it isn't a build:
-## "H3Survivors-beta-0.5.15 (1).exe", as a browser names a second download, is 0.5.15.
+## "H3Survivors-beta-0.5.15 (1).exe", or without the space, as a browser names a
+## second download, is 0.5.15.
 static func build_version(file: String) -> String:
 	var name := file.get_file()
 	if not name.begins_with(BUILD_PREFIX) or name.get_extension().to_lower() != "exe":
 		return ""
-	var version := name.get_basename().trim_prefix(BUILD_PREFIX).get_slice(" ", 0)
+	var version := name.get_basename().trim_prefix(BUILD_PREFIX).get_slice(" ", 0).get_slice("(", 0)
 	for part in version.split("."):
 		if not part.is_valid_int():
 			return ""

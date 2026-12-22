@@ -52,6 +52,42 @@ func test_resources_stop_at_the_cap() -> void:
 	assert_eq(int(SaveData.resources()["gold"]), SaveData.resource_cap(), "a trade can't pass it either")
 
 
+func test_a_copy_from_before_a_reset_is_never_replaced() -> void:
+	for left in SaveData._prestige_backups():
+		DirAccess.remove_absolute(left)
+	var copy := SaveData.prestige_backup(1)
+	SaveData.take_prestige()
+	var first := FileAccess.get_file_as_string(copy)
+	SaveData.reset_progress()
+	SaveData.add_resource("gold", 4321)
+	SaveData.take_prestige()
+	SaveData.reset_progress()
+	SaveData.take_prestige()
+	var copies := SaveData._prestige_backups()
+	assert_eq(copies.size(), 3, "each is kept, two within a second too")
+	assert_eq(FileAccess.get_file_as_string(copy), first, "the first is unchanged")
+	var texts := copies.map(func(file: String) -> String: return FileAccess.get_file_as_string(file))
+	assert_true(texts.any(func(text: String) -> bool: return "4321" in text), "with the second's progress")
+	SaveData.set_prestige(0)
+	for file in copies:
+		assert_string_contains(SaveData.files_text(), file.get_file())
+		DirAccess.remove_absolute(file)
+
+
+func test_a_trade_never_passes_the_cap() -> void:
+	SaveData.add_resource("gold", -SaveData.resource_cap())
+	SaveData.add_resource("wood", 50)
+	var lot := MarketRules.offer("wood", "gold")
+	assert_eq(MarketRules.max_lots("wood", "gold"), int(SaveData.resources()["wood"]) / lot.x, "all that is owned")
+	SaveData.add_resource("gold", SaveData.resource_cap() - 2 * lot.y - 1)
+	assert_eq(MarketRules.max_lots("wood", "gold"), 2, "whole lots only")
+	assert_false(MarketRules.trade("wood", "gold", 3))
+	assert_true(MarketRules.trade("wood", "gold", 2))
+	assert_eq(int(SaveData.resources()["gold"]), SaveData.resource_cap() - 1, "nothing wasted")
+	SaveData.add_resource("gold", 1)
+	assert_eq(MarketRules.max_lots("wood", "gold"), 0, "at the cap")
+
+
 func test_resetting_progress_forgets_it() -> void:
 	SaveData.set_prestige(4)
 	SaveData.reset_progress()

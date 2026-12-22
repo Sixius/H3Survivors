@@ -260,7 +260,7 @@ func _target(text: String) -> String:
 		return GameFolder.in_homm(homm)
 	if (DirAccess.dir_exists_absolute(folder) and (not DirAccess.get_files_at(folder).is_empty()
 			or not DirAccess.get_directories_at(folder).is_empty())):
-		return folder.path_join(GameFolder.FOLDER_NAME)
+		return folder.path_join(GameFolder.PLAYTEST_NAME if GameFolder.playtest else GameFolder.FOLDER_NAME)
 	return folder
 
 

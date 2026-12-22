@@ -327,8 +327,8 @@ func remove_part(artifact_id: String) -> void:
 
 
 ## Whether the artifact may go on the anvil now: plain and working, not there
-## already, worn in the same slot as those there, not the only copy of one a
-## preset wears, and there is room.
+## already, worn in the same slot as those there, not held by the presets that
+## wear it, and there is room.
 func can_add(artifact_id: String) -> bool:
 	if not ArtifactForge.is_open(kind) or artifact_id in chosen \
 			or chosen.size() >= int(ArtifactForge.PARTS[kind]) or not ArtifactForge.can_be_part(artifact_id) \
@@ -346,11 +346,12 @@ func worn_in(artifact_id: String) -> Array[int]:
 	return result
 
 
-## Whether forging the artifact would take it off a preset: one wears it and
-## the Town has no second copy. Such an artifact has a yellow dotted frame in the
+## Whether forging the artifact would leave a preset without its copy: as many
+## presets wear it as the Town has copies. Such an artifact has a yellow dotted frame in the
 ## collection and stays off the anvil until it is taken off.
 func is_held_by_preset(artifact_id: String) -> bool:
-	return int(SaveData.artifacts(town_id).get(artifact_id, 0)) <= 1 and not worn_in(artifact_id).is_empty()
+	var worn := worn_in(artifact_id).size()
+	return worn > 0 and worn >= int(SaveData.artifacts(town_id).get(artifact_id, 0))
 
 
 ## The slots the filter steps through: every slot the collection has an artifact

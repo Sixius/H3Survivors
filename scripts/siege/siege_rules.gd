@@ -30,7 +30,7 @@ static func read(town := "") -> Dictionary:
 	if not towns.has(town):
 		push_warning("siege.json has no castle for %s" % town)
 		return {}
-	_lay_over(rules, towns[town])
+	lay_over(rules, towns[town])
 	rules["town"] = town
 	return rules
 
@@ -136,10 +136,10 @@ static func unlock_share(unlocked: Array) -> float:
 	return clampf(float(have - 1) / float(all.size() - 1), 0.0, 1.0)
 
 
-# Lays one dictionary over another: dictionaries merge key by key, the rest replace.
-static func _lay_over(base: Dictionary, over: Dictionary) -> void:
+## Lays one dictionary over another: dictionaries merge key by key, the rest replace.
+static func lay_over(base: Dictionary, over: Dictionary) -> void:
 	for key: String in over:
 		if base.get(key) is Dictionary and over[key] is Dictionary:
-			_lay_over(base[key], over[key])
+			lay_over(base[key], over[key])
 		else:
 			base[key] = over[key]

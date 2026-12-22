@@ -380,6 +380,7 @@ func _test_save_data() -> void:
 	_check(settings.music_volume == bak_volume and FileAccess.file_exists(_settings_path + ".reset.bak"),
 			"corrupt settings are read from their .bak")
 	DirAccess.remove_absolute(_settings_path)
+	DirAccess.remove_absolute(_settings_path + ".bak")
 	_remove_save_copies()
 	_write_text(_save_path, JSON.stringify({"version": 3,
 			"settings": {"music_volume": 75.0}, "high_scores": []}))

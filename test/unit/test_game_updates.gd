@@ -54,6 +54,74 @@ func test_only_the_newest_version_saves_are_kept() -> void:
 	assert_eq(FileAccess.get_file_as_string(saves + "versions/0.5.11/save-0.4.json"), "save")
 
 
+func test_a_second_try_never_replaces_the_save_only_the_old_game_can_read() -> void:
+	var marker := JSON.stringify({"version": "0.0.1", "installed": "then"})
+	var old_save := JSON.stringify({"version": 22})
+	_write(_install.path_join(GameFolder.MARKER), marker)
+	_write(_install.path_join("save/save-0.4.json"), old_save)
+	assert_eq(GameFolder.begin_install(_install), "")
+	# The copy failed while this game went on: it wrote the save, and the marker was put back.
+	_write(_install.path_join("save/save-0.4.json"), JSON.stringify({"version": 23}))
+	_write(_install.path_join(GameFolder.MARKER), marker)
+	assert_eq(GameFolder.begin_install(_install), "")
+	assert_eq(FileAccess.get_file_as_string(_install.path_join("save/versions/0.0.1/save-0.4.json")), old_save)
+	# A save the old game went on with is kept in its place, as before.
+	var further := JSON.stringify({"version": 22, "resources": {}})
+	_write(_install.path_join("save/save-0.4.json"), further)
+	_write(_install.path_join(GameFolder.MARKER), marker)
+	assert_eq(GameFolder.begin_install(_install), "")
+	assert_eq(FileAccess.get_file_as_string(_install.path_join("save/versions/0.0.1/save-0.4.json")), further)
+
+
+func test_the_new_game_takes_the_old_ones_place() -> void:
+	var target := _install.path_join(GameFolder.EXE_NAME)
+	var old := target + GameFolder.REPLACED_SUFFIX
+	_write(target, "old game")
+	_write(old, "older game")
+	_write(target + ".part", "new game")
+	assert_true(GameFolder.put_in_place(target + ".part", target))
+	assert_eq(FileAccess.get_file_as_string(target), "new game")
+	assert_eq(Array(DirAccess.get_files_at(_install)), [GameFolder.EXE_NAME], "nothing is left beside it")
+
+
+func test_a_new_game_that_cannot_take_its_place_leaves_the_old_one() -> void:
+	var target := _install.path_join(GameFolder.EXE_NAME)
+	_write(target, "old game")
+	# No .part to move stands in for one Windows doesn't let go.
+	assert_false(GameFolder.put_in_place(target + ".part", target))
+	assert_eq(FileAccess.get_file_as_string(target), "old game", "put back")
+	assert_eq(Array(DirAccess.get_files_at(_install)), [GameFolder.EXE_NAME])
+
+
+func test_the_only_game_left_is_never_deleted() -> void:
+	# Closed between the two renames of an earlier update, then a folder in the way.
+	var target := _install.path_join(GameFolder.EXE_NAME)
+	var old := target + GameFolder.REPLACED_SUFFIX
+	_write(old, "old game")
+	_write(target + ".part", "new game")
+	DirAccess.make_dir_recursive_absolute(target)
+	assert_false(GameFolder.put_in_place(target + ".part", target))
+	assert_eq(FileAccess.get_file_as_string(old), "old game")
+	assert_false(FileAccess.file_exists(target + ".part"))
+	DirAccess.remove_absolute(target)
+	assert_false(GameFolder.put_in_place(target + ".part", target))
+	assert_eq(FileAccess.get_file_as_string(target), "old game", "and comes back once its place is free")
+
+
+func test_a_failed_install_puts_the_marker_back() -> void:
+	var marker := JSON.stringify({"version": "0.0.1", "installed": "then"})
+	_write(_install.path_join(GameFolder.MARKER), marker)
+	var installer := BackgroundInstall.new()
+	add_child_autofree(installer)
+	installer.folder = _install
+	installer._marker = marker
+	_write(_install.path_join(GameFolder.MARKER), "the new version's")
+	installer._thread = Thread.new()
+	installer._thread.start(func() -> void: installer._result = "the disk is full")
+	installer._process(0.0)
+	assert_eq(FileAccess.get_file_as_string(_install.path_join(GameFolder.MARKER)), marker)
+
+
 func test_a_copy_counts_only_when_its_size_and_end_match() -> void:
 	var a := _base.path_join("a.bin")
 	var b := _base.path_join("b.bin")
@@ -80,6 +148,7 @@ func test_an_installed_game_not_running_is_not_in_use() -> void:
 func test_build_versions_come_from_file_names() -> void:
 	assert_eq(GameUpdates.build_version("H3Survivors-beta-0.5.15.exe"), "0.5.15")
 	assert_eq(GameUpdates.build_version("C:/Downloads/H3Survivors-beta-0.5.15 (1).exe"), "0.5.15")
+	assert_eq(GameUpdates.build_version("H3Survivors-beta-0.5.15(1).exe"), "0.5.15")
 	assert_eq(GameUpdates.build_version("H3Survivors-beta-0.5.15.zip"), "")
 	assert_eq(GameUpdates.build_version("H3Survivors-beta-new.exe"), "")
 	assert_eq(GameUpdates.build_version("Heroes3.exe"), "")

@@ -23,7 +23,7 @@ const SAVE_ASKED_KEY := "playtest_save_asked"
 ## for (asked_playtest: a later playtest in the same folder is asked anew).
 const SHORTCUTS_ASKED_KEY := "playtest_shortcuts_asked"
 ## GameFolder.LAST_INSTALL's key for the finished playtest whose folder the
-## player was offered to move to the Recycle Bin (asked_playtest).
+## player moved to the Recycle Bin or chose to keep (asked_playtest).
 const REMOVE_ASKED_KEY := "playtest_remove_asked"
 ## Ends the name of the playtest's save while it is copied in.
 const TAKING := ".taking"

@@ -158,3 +158,13 @@ func _store(file_path: String, text: String) -> void:
 	var file := FileAccess.open(file_path, FileAccess.WRITE)
 	file.store_string(text)
 	file.close()
+
+
+func test_a_lock_another_copy_took_meanwhile_is_left_alone() -> void:
+	var lock := _other.path_join(SaveData.LOCK_FILE)
+	assert_true(SaveData._still_owned_by(lock, 0), "still free")
+	_lock(2147483646, 0)
+	assert_true(SaveData._still_owned_by(lock, 2147483646), "still the gone copy's")
+	_lock(2147483645, 0)
+	assert_false(SaveData._still_owned_by(lock, 2147483646), "another copy's by now")
+	assert_false(SaveData._still_owned_by(lock, 0))

@@ -96,6 +96,36 @@ func test_a_playtest_inside_the_install_is_named() -> void:
 	assert_eq(Uninstall.playtest_inside(folder), inside)
 
 
+func test_the_save_of_a_playtest_inside_is_kept_too() -> void:
+	var folder := _fake_install("Game")
+	_write(folder.path_join(GameFolder.SAVE_FOLDER + SaveData.SAVE_FILE), "stable progress")
+	var inside := _fake_install("Game/" + GameFolder.PLAYTEST_FOLDER)
+	_write(inside.path_join(GameFolder.MARKER), JSON.stringify({"version": "0.6.0.1", GameFolder.PLAYTEST_KEY: true}))
+	_write(inside.path_join(GameFolder.SAVE_FOLDER + SaveData.SAVE_FILE), "playtest progress")
+	var kept := Uninstall.kept_saves(true)
+	assert_ne(kept, Uninstall.kept_saves())
+	_write(kept + SaveData.SAVE_FILE, "an earlier playtest's")
+	assert_true(Uninstall.keep_saves(folder))
+	assert_eq(FileAccess.get_file_as_string(kept + SaveData.SAVE_FILE), "playtest progress")
+	assert_eq(FileAccess.get_file_as_string(kept + Uninstall.BEFORE_FOLDER + SaveData.SAVE_FILE), "an earlier playtest's",
+			"what was there before is kept apart")
+	assert_eq(FileAccess.get_file_as_string(Uninstall.kept_saves() + SaveData.SAVE_FILE), "stable progress",
+			"and the stable game's goes where it did")
+
+
+func test_a_playtest_inside_is_kept_when_the_stable_saves_are_outside() -> void:
+	var folder := _fake_install("Game", true)
+	var inside := _fake_install("Game/" + GameFolder.PLAYTEST_FOLDER)
+	_write(inside.path_join(GameFolder.MARKER), JSON.stringify({"version": "0.6.0.1", GameFolder.PLAYTEST_KEY: true}))
+	_write(inside.path_join(GameFolder.SAVE_FOLDER + SaveData.SAVE_FILE), "playtest progress")
+	assert_true(Uninstall.keep_saves(folder))
+	assert_eq(FileAccess.get_file_as_string(Uninstall.kept_saves(true) + SaveData.SAVE_FILE), "playtest progress")
+
+
+func test_a_replaced_game_left_behind_is_the_games_own() -> void:
+	assert_true(Uninstall.is_own(GameFolder.EXE_NAME + GameFolder.REPLACED_SUFFIX))
+
+
 func test_the_script_gets_the_folder_and_the_user_data_only_when_not_kept() -> void:
 	var folder := _fake_install("Game")
 	var kept := Uninstall.arguments("C:/Temp/x.ps1", folder, true)

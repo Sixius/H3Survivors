@@ -457,7 +457,6 @@ func _offer_playtest_removal(playtest: String) -> bool:
 	var asked := PlaytestHandover.asked_playtest(playtest)
 	if str(GameFolder.last_value(PlaytestHandover.REMOVE_ASKED_KEY, "")) == asked or not PlaytestHandover.can_remove(playtest):
 		return false
-	GameFolder.set_last_value(PlaytestHandover.REMOVE_ASKED_KEY, asked)
 	var saves := SaveData.path.get_base_dir() + "/"
 	var text := UIText.t("The old playtest folder is no longer needed:\n%s\n\nMove it to the Recycle Bin?\nIts save is backed up first.") % \
 			ProjectSettings.globalize_path(playtest).replace("/", "\\")
@@ -465,10 +464,14 @@ func _offer_playtest_removal(playtest: String) -> bool:
 	dialog.name = "playtest_removal"
 	dialog.confirmed.connect(func() -> void:
 		var why := PlaytestHandover.remove(playtest, saves)
-		if not why.is_empty():
+		if why.is_empty():
+			GameFolder.set_last_value(PlaytestHandover.REMOVE_ASKED_KEY, asked)
+		else:
 			var note := HommDialog.new("", UIText.t("The playtest folder was kept:\n%s") % why, false)
 			note.name = "playtest_removal_failed"
 			add_child(note))
+	# Settled only by a no or once it is gone: a removal that failed is offered again at the next start.
+	dialog.cancelled.connect(GameFolder.set_last_value.bind(PlaytestHandover.REMOVE_ASKED_KEY, asked))
 	add_child(dialog)
 	return true
 

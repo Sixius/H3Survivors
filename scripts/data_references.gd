@@ -151,7 +151,7 @@ func _check_town_unlocks() -> void:
 # placement has what it needs.
 func _check_map_objects() -> void:
 	var rows: Array = _data["map_objects"]["objects"]
-	_index("map_objects", "objects")
+	var ids := _index("map_objects", "objects")
 	var behaviors: Dictionary = load(MAP_OBJECTS).BEHAVIORS
 	var terrains: Array = _data["balance"]["map"]["terrains"]
 	var difficulties: Dictionary = _data["balance"]["difficulties"]
@@ -164,6 +164,12 @@ func _check_map_objects() -> void:
 		else:
 			for problem: String in behaviors[type].problems(entry["effect"]):
 				_fail("map_objects", field + ".effect", problem)
+		# What a wish turns the place into: one place or several (wish_shop).
+		for wish: Dictionary in entry["effect"].get("wishes", []):
+			var becomes: Variant = wish.get("becomes", [])
+			for id: Variant in becomes if becomes is Array else [becomes]:
+				if not ids.has(id):
+					_fail("map_objects", field + ".effect.wishes", "no place with id '%s'" % id)
 		# Every stat a place changes for a time: timed_boost's own, its list or
 		# its Days', and loot's boost.
 		var boosted: Array = [entry["effect"]["stat"]] if entry["effect"].has("stat") else []
@@ -356,7 +362,9 @@ func _check_towns() -> void:
 	var class_names := _classes.values().map(func(c: Dictionary) -> String: return c["name"])
 	for i in rows.size():
 		var town: Dictionary = rows[i]
-		var classes: Dictionary = town.get("hero_classes", {})
+		# The schema lets it be null, as not known yet.
+		var known: Variant = town.get("hero_classes")
+		var classes: Dictionary = known if known is Dictionary else {}
 		for kind: String in classes:
 			if classes[kind] != null and not classes[kind] in class_names:
 				_fail("towns", "towns[%d].hero_classes.%s" % [i, kind],

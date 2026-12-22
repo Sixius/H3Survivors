@@ -108,6 +108,12 @@ const HANDOVER_FOLDER := "handover/"
 ## How much of a copied game's end is compared with the game copied, in bytes:
 ## the pack's index and the "GDPC" mark sit there.
 const COPY_CHECK_TAIL := 1 << 16
+## Added to EXE_NAME for the game an update replaces, until the new one is in its place.
+const REPLACED_SUFFIX := ".old"
+# How often a rename is tried in put_in_place, and how long between, as a virus
+# scanner may hold a new .exe for a moment.
+const _PLACE_ATTEMPTS := 10
+const _PLACE_RETRY_MSEC := 100
 
 ## Where an install that keeps its saves outside keeps them, with a trailing "/":
 ## the user folder. Tests point it at a folder of their own.
@@ -347,6 +353,11 @@ static func problem(folder: String) -> String:
 	if (not homm.is_empty() and folder != in_homm(homm) and not is_playtest_place(folder)
 			and not (folder.get_base_dir() == homm and FileAccess.file_exists(folder.path_join(MARKER)))):
 		return UIText.t("Inside HoMM3, the game goes straight into %s.") % in_homm(homm)
+	# The marker alone, as an install cut short has no .exe yet. The stable game may
+	# go over a playtest: it mends a folder an earlier playtest took.
+	if playtest and FileAccess.file_exists(folder.path_join(MARKER)) \
+			and _read_json(folder.path_join(MARKER)).get(PLAYTEST_KEY, false) != true:
+		return UIText.t("The stable game is installed there. The playtest goes into a folder of its own, such as %s.") % playtest_in(folder)
 	# Only the newer game goes over a newer install: an older one couldn't read its save.
 	var this: String = ProjectSettings.get_setting("application/config/version", "")
 	if version_newer(install_version(folder), this):
@@ -392,7 +403,12 @@ static func begin_install(folder: String, carry_from := "", saves_outside := fal
 	move_saves(folder + "/")
 	# The save as the replaced version left it, kept apart from the save's other copies.
 	if before.has("installed") and not replaced.is_empty() and replaced != marker["version"]:
-		keep_version_save(save_root_of(folder) + SAVE_FOLDER, replaced)
+		var saves := save_root_of(folder) + SAVE_FOLDER
+		# Installing again after a failed try: this game may have written the save
+		# since, and the copy kept then is the only one the replaced game can read.
+		var kept := _save_version(saves + VERSIONS_FOLDER + replaced + "/")
+		if kept < 0 or _save_version(saves) <= kept:
+			keep_version_save(saves, replaced)
 	# Each with a trailing "/"; SAVE_FOLDER first, then loose as up to game 0.5.7.
 	var sources: Array[String] = [outside + SAVE_FOLDER, outside]
 	carry_from = clean(carry_from)
@@ -458,13 +474,46 @@ static func copy_game(folder: String, progress: Callable) -> String:
 	if not same_file_end(exe, part):
 		DirAccess.remove_absolute(part)
 		return UIText.t("The game copied there came out different. Install again.")
-	if FileAccess.file_exists(target) and DirAccess.remove_absolute(target) != OK:
+	# Looked at again: Windows lets a running game be renamed, so put_in_place wouldn't notice.
+	if exe_in_use(folder):
 		DirAccess.remove_absolute(part)
 		return UIText.t("The installed game is running. Close it and install again.")
-	if DirAccess.rename_absolute(part, target) != OK:
+	if not put_in_place(part, target):
 		return UIText.t("The game could not be copied there.")
 	_write_licences(folder)
 	return ""
+
+
+## Moves the whole file part to target. A file already there is kept beside it
+## (REPLACED_SUFFIX) until part has taken its place, and is put back when that
+## fails; then part is removed and this is false. The kept file is only ever
+## deleted while target is there, as it may be the only game left.
+static func put_in_place(part: String, target: String) -> bool:
+	var old := target + REPLACED_SUFFIX
+	if FileAccess.file_exists(target):
+		if (FileAccess.file_exists(old) and DirAccess.remove_absolute(old) != OK) or not _rename(target, old):
+			DirAccess.remove_absolute(part)
+			return false
+	if not _rename(part, target):
+		if FileAccess.file_exists(old) and not FileAccess.file_exists(target):
+			_rename(old, target)
+		DirAccess.remove_absolute(part)
+		return false
+	# One that can't go now goes with the next update.
+	if FileAccess.file_exists(old):
+		DirAccess.remove_absolute(old)
+	return true
+
+
+# Renames a file, trying again a few times while another program holds it.
+static func _rename(from: String, to: String) -> bool:
+	for attempt in _PLACE_ATTEMPTS:
+		if DirAccess.rename_absolute(from, to) == OK:
+			return true
+		if not FileAccess.file_exists(from):
+			return false
+		OS.delay_msec(_PLACE_RETRY_MSEC)
+	return false
 
 
 # The licence files the build carries (tools/build/export_exe.sh), beside the
@@ -535,6 +584,17 @@ static func copy_saves(save_folder: String, into: String) -> bool:
 			if FileAccess.file_exists(save_folder + file + copy):
 				whole = DirAccess.copy_absolute(save_folder + file + copy, into + file + copy) == OK and whole
 	return whole
+
+
+# The save version of the save in a folder (with a trailing "/") or of its copy,
+# the higher one; -1 when neither can be read.
+static func _save_version(save_folder: String) -> int:
+	var highest := -1
+	for copy: String in ["", _SAVE_COPIES[1]]:
+		var version: Variant = _read_json(save_folder + CARRIED_FILES[0] + copy).get("version")
+		if version is float:
+			highest = maxi(highest, int(version))
+	return highest
 
 
 ## The versions with a folder in save_folder's VERSIONS_FOLDER, newest first.

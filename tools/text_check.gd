@@ -107,7 +107,7 @@ func _cards() -> void:
 			await _card(holder, "skill %s %d" % [skill["id"], level + 1], cards.skill(skill["id"], level + 1))
 	for spell: Dictionary in _data("spells"):
 		if spell.get("status", "") == "enabled":
-			for level in 3:
+			for level in int(spell.get("max_level", 3)):
 				await _card(holder, "spell %s %d" % [spell["id"], level + 1], cards.spell(spell["id"], level + 1))
 	for artifact: Dictionary in _data("artifacts"):
 		if artifact.get("status", "enabled") != "planned":

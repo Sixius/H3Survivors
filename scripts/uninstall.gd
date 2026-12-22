@@ -19,6 +19,10 @@ const SCRIPT_NAME := "h3survivors_uninstall.ps1"
 const LIST_NAME := "h3survivors_uninstall.txt"
 const LIST_BREAK := "--"
 const SCRIPT_PS1 := """param([int]$Wait, [string]$Folder, [string]$List, [string]$UserData = '')
+# Out of the install folder, which can't be removed while this stands in it: both
+# are needed, PowerShell's own folder and the process's.
+Set-Location -LiteralPath ([IO.Path]::GetTempPath())
+[Environment]::CurrentDirectory = [IO.Path]::GetTempPath()
 Add-Type -AssemblyName Microsoft.VisualBasic
 Wait-Process -Id $Wait -Timeout 120 -ErrorAction SilentlyContinue
 function Send-ToBin([string]$Path) {
@@ -69,7 +73,8 @@ if ($UserData) { Send-ToBin $UserData }
 ## (case ignored, * for any run of characters). A playtest installed inside
 ## (PLAYTEST_FOLDER) is gone through likewise.
 const OWN_NAMES: Array[String] = [
-	GameFolder.EXE_NAME, GameFolder.EXE_NAME + ".part", GameFolder.MARKER, GameFolder.SHORTCUT_ICON,
+	GameFolder.EXE_NAME, GameFolder.EXE_NAME + ".part", GameFolder.EXE_NAME + GameFolder.REPLACED_SUFFIX,
+	GameFolder.MARKER, GameFolder.SHORTCUT_ICON,
 	"LICENSE.txt", "THIRD-PARTY.txt", GameLogs.OVERRIDE, "logs", "save", "update", "exports",
 	"importer", "python", "imported", "imported-*", "import_progress.json", "import_previous.json",
 	"import_report.json",
@@ -112,18 +117,26 @@ static func playtest_inside(folder: String) -> String:
 
 ## Where the kept save and settings go (with a trailing "/"): the SAVE_FOLDER a new
 ## install carries them from (the playtest's own place in the user folder).
-static func kept_saves() -> String:
-	return GameFolder.outside + (GameFolder.PLAYTEST_FOLDER + "/" if GameFolder.playtest else "") + GameFolder.SAVE_FOLDER
+static func kept_saves(of_playtest: bool = GameFolder.playtest) -> String:
+	return GameFolder.outside + (GameFolder.PLAYTEST_FOLDER + "/" if of_playtest else "") + GameFolder.SAVE_FOLDER
 
 
 ## Copies the install's save folder, when it is inside the install, to
-## kept_saves(), first keeping what was there in its BEFORE_FOLDER. False when a
-## file couldn't be copied.
+## kept_saves(), first keeping what was there in its BEFORE_FOLDER, and likewise
+## that of a playtest inside the install, to the playtest's kept_saves(). False
+## when a file couldn't be copied.
 static func keep_saves(folder := install_folder()) -> bool:
+	var inside := playtest_inside(folder)
+	if not inside.is_empty() and not _keep(inside, kept_saves(true)):
+		return false
+	return _keep(folder, kept_saves())
+
+
+# Copies one install's save folder to kept, as keep_saves says.
+static func _keep(folder: String, kept: String) -> bool:
 	if GameFolder.keeps_saves_outside(folder):
 		return true
 	var saves := GameFolder.save_root_of(folder) + GameFolder.SAVE_FOLDER
-	var kept := kept_saves()
 	if saves.simplify_path() == kept.simplify_path() or not DirAccess.dir_exists_absolute(saves):
 		return true
 	var earlier := GameFolder.CARRIED_FILES.any(func(file: String) -> bool: return FileAccess.file_exists(kept + file))
