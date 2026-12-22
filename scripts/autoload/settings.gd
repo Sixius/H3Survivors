@@ -136,8 +136,8 @@ var ultimate_procs_recoloured: bool = true:
 			changed.emit()
 
 ## A double or triple Morale or Luck win shows its symbol two or three times in a column
-## (Ultimate Skills). Off: once.
-var ultimate_procs_stacked: bool = true:
+## (Ultimate Skills). Off (the default): once.
+var ultimate_procs_stacked: bool = false:
 	set(value):
 		if value != ultimate_procs_stacked:
 			ultimate_procs_stacked = value

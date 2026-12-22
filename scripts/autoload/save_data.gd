@@ -71,8 +71,8 @@ const BACKUP_FOLDER := "backups"
 const BACKUPS_KEPT := 5
 ## Settings carry over between game versions; raise this only if their format changes,
 ## or to set a setting anew for everyone once (see _apply_settings). Version 2:
-## town_spell_bans turned on.
-const SETTINGS_VERSION := 2
+## town_spell_bans turned on. Version 3: ultimate_procs_stacked turned off.
+const SETTINGS_VERSION := 3
 const BALANCE_PATH := "res://data/balance.json"
 const SAVED_SETTINGS: Array[String] = [
 	"difficulty", "impossible_plus", "faction", "screen_mode", "max_fps", "vsync", "pause_on_focus_loss", "mute_on_focus_loss",
@@ -1881,6 +1881,9 @@ func _apply_settings(settings: Dictionary, version: int) -> void:
 	# settings keeps what the player makes of it.
 	if version < 2:
 		Settings.town_spell_bans = true
+	# On was only the old default (off since 2026-12-22): off once for everyone.
+	if version < 3:
+		Settings.ultimate_procs_stacked = false
 	_applying = false
 
 

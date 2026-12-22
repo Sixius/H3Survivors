@@ -19,8 +19,8 @@ func before_each() -> void:
 
 func after_each() -> void:
 	_grail_buildings(0)
-	Settings.ultimate_procs_stacked = true
-	Settings.ultimate_procs_recoloured = true
+	for id: String in ["ultimate_procs_stacked", "ultimate_procs_recoloured"]:
+		Settings.set(id, Settings.default_value(id))
 
 
 # Grail buildings in exactly the first `count` Towns.
@@ -31,10 +31,11 @@ func _grail_buildings(count: int) -> void:
 		SaveData.add_building(TOWNS[i], TownRules.GRAIL, {})
 
 
-func test_both_options_are_on_and_hidden_until_ultimate_skills() -> void:
+func test_only_the_colours_are_on_and_both_options_hidden_until_ultimate_skills() -> void:
+	assert_true(Settings.default_value("ultimate_procs_recoloured"))
+	assert_false(Settings.default_value("ultimate_procs_stacked"))
 	var options: Node = autofree(OPTIONS.new())
 	for id: String in ["ultimate_procs_stacked", "ultimate_procs_recoloured"]:
-		assert_eq(Settings.default_value(id), true)
 		_grail_buildings(2)
 		assert_false(options.is_drawn(id))
 		_grail_buildings(3)
@@ -69,6 +70,7 @@ func test_the_options_stack_and_recolour_a_triples_symbols() -> void:
 
 
 func test_one_two_or_three_symbols_show_in_a_column() -> void:
+	Settings.ultimate_procs_stacked = true
 	_grail_buildings(3)
 	var allies: AllyManager = add_child_autofree(AllyManager.new())
 	allies.setup(hero, add_child_autofree(Node2D.new()))

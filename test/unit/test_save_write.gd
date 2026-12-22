@@ -91,6 +91,19 @@ func test_older_settings_get_the_town_spell_bans_on_once() -> void:
 	Settings.grail_hunt = Settings.default_value("grail_hunt")
 
 
+func test_older_settings_get_the_stacked_symbols_off_once() -> void:
+	_write(SaveData.settings_path, JSON.stringify({"version": 2, "settings": {"ultimate_procs_stacked": true,
+			"ultimate_procs_recoloured": false, "town_spell_bans": false}}))
+	SaveData.load_save()
+	assert_false(Settings.ultimate_procs_stacked, "turned off")
+	assert_false(Settings.ultimate_procs_recoloured or Settings.town_spell_bans, "the rest is kept")
+	Settings.ultimate_procs_stacked = true
+	SaveData.load_save()
+	assert_true(Settings.ultimate_procs_stacked, "the player's own choice holds from then on")
+	for id: String in ["ultimate_procs_stacked", "ultimate_procs_recoloured", "town_spell_bans"]:
+		Settings.set(id, Settings.default_value(id))
+
+
 # No save and no backup, so none is newer than this game.
 func _clear_newer() -> void:
 	for file: String in [SaveData.path, SaveData.path + SaveData.BACKUP]:
