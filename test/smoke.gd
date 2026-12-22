@@ -75,6 +75,7 @@ const TESTS := [
 	["run", "_test_effects"],
 	["rewards", "_test_income"],
 	["rewards", "_test_boss_artifact"],
+	["rewards", "_test_late_boss_artifact"],
 	["rewards", "_test_no_victory"],
 	["rewards", "_test_victory"],
 	["rewards", "_test_impossible_plus"],

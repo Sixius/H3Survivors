@@ -53,6 +53,7 @@
     },
     "boss_classes": {
       "type": "array",
+      "description": "The class of artifact a Month's boss leaves, by the Month it came in, however late it falls: Month 1's first. Later Months than listed use the last.",
       "minItems": 1,
       "items": {
         "enum": [

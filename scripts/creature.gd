@@ -59,6 +59,9 @@ var elite := ""
 ## The rule that set a boss's or mini boss's Hit Points (EnemyFactory.boss_life():
 ## "life", "ai_value" or "elite"), for the run log; "" for the others.
 var life_rule := ""
+## The Month a Month's boss came in, which its artifact goes by however late it
+## falls (Run); 0 for the others.
+var came_in_month := 0
 ## The least share of every slowing it shrugs off, whatever its level (a Dragon
 ## Utopia's guards, a bordered creature's resistance); 0 for its level's own.
 var slow_resist_floor := 0.0
@@ -184,6 +187,7 @@ func setup(id: String, hit_points: float, body_radius: float, experience := 0) -
 	is_boss = false
 	elite = ""
 	life_rule = ""
+	came_in_month = 0
 	slow_resist_floor = 0.0
 	control_resist = 0.0
 	burst_share = 0.0
@@ -248,6 +252,7 @@ func launch(stats: Dictionary, hero: Hero, enemy_shots: EnemyShots) -> void:
 	is_boss = stats.get("boss", false)
 	elite = stats.get("elite", "")
 	life_rule = String(stats.get("life", {}).get("rule", ""))
+	came_in_month = int(stats.get("came_in_month", 0))
 	stack_tier = stats.get("stack_tier", "")
 	# A bordered creature's resistance (EnemyFactory): slowing and Blind and Berserk.
 	slow_resist_floor = float(stats.get("resist", 0.0))

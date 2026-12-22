@@ -657,11 +657,12 @@ func _announce_artifact(id: String) -> void:
 				% [artifact_name, ArtifactManager.town_name(hero.town)])
 
 
-# The boss of each Month leaves an artifact behind.
+# The boss of each Month leaves an artifact behind, of the class of the Month it
+# came in, however late it falls.
 func _on_boss_died(creature: Creature) -> void:
 	var classes: Variant = JsonFile.cached_field(ArtifactManager.PATH, "boss_classes")
 	if creature.elite == "boss" and classes is Array and hero != null and hero.is_alive():
-		give_artifact(classes[mini(Calendar.month, classes.size()) - 1], creature.position)
+		give_artifact(classes[clampi(creature.came_in_month, 1, classes.size()) - 1], creature.position)
 
 
 func _on_chest_opened(outcome: Dictionary) -> void:

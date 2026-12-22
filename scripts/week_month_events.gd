@@ -312,6 +312,7 @@ static func _boss_kin(week_creature: Dictionary) -> Array:
 ## (enemies.boss.by_value, enemies.life), with its escort. Returns the boss.
 func send_boss(raw: Dictionary, upgraded: bool) -> Variant:
 	var stats := EnemyFactory.create_boss(raw, Calendar.curve_month(), upgraded, Calendar.curve_week())
+	stats["came_in_month"] = Calendar.month
 	var at := _spawner.edge_position()
 	var boss: Variant = _spawn.call(stats, at)
 	_send_escort(raw, at)

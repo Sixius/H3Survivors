@@ -130,6 +130,36 @@ func _test_boss_artifact() -> void:
 	await _leave(run)
 
 
+# A Month's boss that falls only in a later Month leaves the class of the Month it
+# came in, and the boss after it that of its own Month.
+func _test_late_boss_artifact() -> void:
+	_fresh_save()
+	var save := _node("SaveData")
+	var classes: Array = JsonFile.load_field("res://data/artifacts.json", "boss_classes")
+	var run := _start("sandro")
+	_node("Calendar").skip_to(22)
+	var late := _boss()
+	_check(late != null, "Month 1 has its boss")
+	# On to Month 2's own boss, with the first still standing.
+	_node("Calendar").skip_to(50)
+	var second: Node2D = null
+	for creature: Node2D in _node("SpatialGrid").all():
+		if creature.elite == "boss" and creature != late:
+			second = creature
+	_check(_node("Calendar").month == 2 and second != null and late.is_alive(), "Month 2 has both bosses")
+	var found: Array = []
+	for boss: Node2D in [late, second]:
+		boss.move_to(run.hero.position + Vector2(100, 0))
+		boss.take_damage(1e9, true)
+		await _pick_up(run)
+		var new_ones: Array = save.artifacts("necropolis").keys().filter(func(id: String) -> bool: return not id in found)
+		var expected: String = classes[0 if boss == late else 1]
+		_check(new_ones.size() == 1 and ArtifactManager.find(new_ones[0])["class"] == expected,
+				"the %s boss's is a %s one: %s" % ["late" if boss == late else "second", expected, new_ones])
+		found.append_array(new_ones)
+	await _leave(run)
+
+
 # The Month's boss on the field, or null.
 func _boss() -> Node2D:
 	for creature: Node2D in _node("SpatialGrid").all():
