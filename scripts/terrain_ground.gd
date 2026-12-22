@@ -457,8 +457,13 @@ func _river_texture(name: String) -> Texture2D:
 			ripple.frames = steps
 			# Stepped by _process from the GameClock, not by itself.
 			ripple.pause = true
+			# The steps share one sheet, read back once.
+			var first := frames.get_frame_texture("idle", 0) as AtlasTexture
+			var sheet := first.atlas.get_image() if first != null else null
 			for n in steps:
-				ripple.set_frame_texture(n, _whole(frames.get_frame_texture("idle", n)))
+				var step := frames.get_frame_texture("idle", n)
+				var shared := step is AtlasTexture and first != null and (step as AtlasTexture).atlas == first.atlas
+				ripple.set_frame_texture(n, _whole(step, sheet if shared else null))
 			_rippling[ripple] = frames.get_animation_speed("idle")
 			art = ripple
 	_river_art[name] = art
@@ -466,12 +471,13 @@ func _river_texture(name: String) -> Texture2D:
 
 
 # A frame cut from a sheet, as a picture of its own with its empty margin.
-static func _whole(frame: Texture2D) -> Texture2D:
+# sheet: its sheet's picture when already read back.
+static func _whole(frame: Texture2D, sheet: Image = null) -> Texture2D:
 	if not frame is AtlasTexture:
 		return frame
 	var cut := frame as AtlasTexture
 	var image := Image.create_empty(int(cut.get_width()), int(cut.get_height()), false, Image.FORMAT_RGBA8)
-	var part := cut.atlas.get_image().get_region(Rect2i(cut.region))
+	var part := (sheet if sheet != null else cut.atlas.get_image()).get_region(Rect2i(cut.region))
 	part.convert(Image.FORMAT_RGBA8)
 	image.blit_rect(part, Rect2i(Vector2i.ZERO, part.get_size()), Vector2i(cut.margin.position))
 	return ImageTexture.create_from_image(image)

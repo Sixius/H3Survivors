@@ -91,8 +91,8 @@ func read() -> String:
 	var cast := _hero.spellbook.cast_from_scroll(limit, float(_rules.get("linger", 0.0)))
 	var text := UIText.t("Spell Scroll: you cast %s") % cast
 	if cast.is_empty():
-		var amount := float(_rules.get("experience", 0.0))
-		_experience.gain(amount * _hero.stats.get_stat("xp_mult"), "scroll")
+		var amount := float(_rules.get("experience", 0.0)) * _hero.stats.get_stat("xp_mult")
+		_experience.gain(amount, "scroll")
 		text = UIText.t("Spell Scroll: nothing to cast at, +%d Experience") % roundi(amount)
 	announce.call(text)
 	return text

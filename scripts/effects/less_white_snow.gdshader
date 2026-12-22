@@ -6,7 +6,8 @@ shader_type canvas_item;
 uniform vec4 tint : source_color = vec4(1.0);
 
 void fragment() {
-	vec4 own = texture(TEXTURE, UV) * COLOR;
+	// COLOR already holds the texture times the modulate.
+	vec4 own = COLOR;
 	float bright = (own.r + own.g + own.b) / 3.0;
 	COLOR = vec4(own.rgb * mix(vec3(1.0), tint.rgb, bright * bright), own.a);
 }

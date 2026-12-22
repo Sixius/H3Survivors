@@ -3,6 +3,7 @@ extends GutTest
 ## numbers while it lasts, its end, and a pooled creature starting clean.
 
 const CREATURE := preload("res://scenes/creature.tscn")
+const HERO := preload("res://scenes/hero.tscn")
 
 
 var _elapsed := 0.0
@@ -125,6 +126,29 @@ func test_berserk_spreads_for_the_time_left() -> void:
 	enemy.spread_berserk(victim)
 	assert_almost_eq(victim.effect_left(Creature.BERSERK), 6.0, 0.0001)
 	assert_eq(victim.berserk_seek(), 90.0)
+
+
+func test_one_made_berserk_mid_hop_comes_down_first() -> void:
+	var hero: Hero = add_child_autofree(HERO.instantiate())
+	hero.setup(HeroData.find("sandro"))
+	hero.set_process(false)
+	hero.position = Vector2(3000, 0)
+	for ambush: bool in [false, true]:
+		var enemy := _enemy()
+		enemy.target = hero
+		enemy.behavior._start_hop(enemy.position, Vector2(100, 0), 1.0, 40.0)
+		if ambush:
+			enemy.behavior = AmbushHopBehavior.new(enemy, Vector2(100, 0), 40.0, 1.0)
+		enemy.tick(0.5)
+		assert_lt(enemy.sprite.position.y, 0.0, "in the air")
+		enemy.go_berserk(100.0, 100.0)
+		assert_true(enemy.behavior.is_hopping())
+		enemy.tick(0.25)
+		enemy.tick(0.3)
+		assert_eq(enemy.sprite.position.y, 0.0)
+		assert_eq(enemy.z_index, 0)
+		assert_eq(enemy.position, Vector2(100, 0), "where it was to land")
+		assert_false(enemy.behavior.is_hopping())
 
 
 func test_a_pooled_creature_starts_clean() -> void:

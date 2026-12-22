@@ -4,8 +4,8 @@ extends RefCounted
 ## to other stats (its effects), or gives resources each Day. One found in a run
 ## goes on only into an empty slot, else into the backpack. Copies never stack: one of each can be worn.
 ## As in HoMM3 and VCMI, a worn combination artifact locks the slots of its other
-## parts, and the Hero screen swaps worn and backpack artifacts during a run.
-## The run starts in the preset chosen in the Artifacts screen. Each Town keeps
+## parts. The Artifacts screen changes them between runs; the Hero screen only
+## shows them during one. The run starts in the preset chosen in the Artifacts screen. Each Town keeps
 ## its own collection and presets: only its Heroes find and wear them. Data is in
 ## artifacts.json; only artifacts whose status is "working" can be found, less
 ## those switched off (not_offered).
@@ -241,25 +241,7 @@ func equip(artifact_id: String) -> bool:
 	return true
 
 
-## In the Hero screen during a run, as in HoMM3: puts on one from the backpack,
-## and what it pushes out of its slots goes into the backpack. False if it
-## isn't in the backpack or can't be worn.
-func swap_in(artifact_id: String) -> bool:
-	if not artifact_id in _backpack or not is_working(artifact_id):
-		return false
-	var worn := put_on(_worn, artifact_id)
-	if not artifact_id in worn:
-		return false
-	for id: String in _worn:
-		if not id in worn:
-			_backpack.append(id)
-	_backpack.erase(artifact_id)
-	_worn.assign(worn)
-	_apply()
-	return true
-
-
-## In the Hero screen during a run: takes a worn one off into the backpack.
+## Takes a worn one off into the backpack.
 func take_off(artifact_id: String) -> bool:
 	if not artifact_id in _worn:
 		return false

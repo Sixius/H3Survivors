@@ -173,6 +173,10 @@ func test_ultimate_force_field_throws_back_in_a_slide() -> void:
 	assert_true(spell.fire())
 	enemy.move_to((spell._groups[0]["spots"] as Array)[1])
 	var from := enemy.position
+	enemy.behavior._start_hop(from, from + Vector2(50, 0), 1.0, 40.0)
+	spell.update(FRAME)
+	assert_false(enemy.is_thrown(), "not one in the air on a hop")
+	enemy.behavior._hop_done = -1.0
 	spell.update(FRAME)
 	assert_true(enemy.is_thrown())
 	assert_eq(enemy.position, from, "not set down there at once")
@@ -358,6 +362,29 @@ func test_ultimate_fortune_splashes_a_lucky_blow() -> void:
 	assert_false(_hurt(apart))
 
 
+func test_a_grand_elfs_second_arrow_has_the_same_luck_as_the_first() -> void:
+	hero.town = "rampart"
+	assert_eq(allies.add("grand_elf"), "")
+	var elves := allies.army_ally("grand_elf")
+	elves.set_process(false)
+	var first := _enemy(Vector2(100, 0))
+	var second := _enemy(Vector2(0, 100))
+	elves.add_buff("test", {"luck_splash": 24.0}, 1000.0)
+	# Only what Ultimate Misfortune put on them makes a shot at them lucky.
+	for enemy: Creature in [first, second]:
+		enemy.change_luck(-3, 1000.0, 3)
+	assert_eq(elves.luck(), 0)
+	var lucky := 0
+	for i in 200:
+		elves._pending_shots.clear()
+		elves._roll()
+		elves._add_arrows(first)
+		assert_eq(elves._pending_shots[0]["enemy"], second)
+		if float(elves._pending_shots[0]["splash"]) > 0.0:
+			lucky += 1
+	assert_between(lucky, 5, 60, "about one in eight at +3, each with Ultimate Fortune's splash")
+
+
 func test_ultimate_mirth_lasts_longer_with_each_enemy_defeated() -> void:
 	assert_eq(allies.add("skeleton"), "")
 	var stack := allies.army_ally("skeleton")
@@ -377,6 +404,41 @@ func test_ultimate_mirth_lasts_longer_with_each_enemy_defeated() -> void:
 	GameClock._elapsed += 31.0
 	allies.felled.emit(stack, enemy)
 	assert_eq(stack.buff("morale"), 0.0, "once over, a defeat brings nothing back")
+
+
+func test_ultimate_mirth_counts_every_way_a_stack_fells() -> void:
+	assert_eq(allies.add("lich"), "")
+	var lich := allies.army_ally("lich")
+	lich.set_process(false)
+	var spell := _learn("mirth")
+	assert_true(spell.fire())
+	var enemies: Array[Creature] = []
+	for i in 4:
+		var enemy := _enemy(Vector2(300 * i, 200))
+		enemy.hp = 1.0 if i > 0 else enemy.max_hp
+		enemies.append(enemy)
+	var until: float = spell._lasts_until
+	# A Lich's cloud, landing round the one it struck.
+	enemies[1].move_to(enemies[0].position + Vector2(5, 0))
+	allies._cloud(lich, enemies[0], enemies[0].position, 1000)
+	assert_false(enemies[1].is_alive())
+	assert_almost_eq(spell._lasts_until, until + 1.0, 0.001, "its cloud")
+	# Ultimate Archery's shot flying on.
+	allies.shoot(enemies[2].position, enemies[2], 1000.0, lich, 1)
+	allies._shots[-1]["chained"] = true
+	allies._process(0.01)
+	assert_false(enemies[2].is_alive())
+	assert_almost_eq(spell._lasts_until, until + 2.0, 0.001, "a shot that flew on")
+	# A blow all round or a breath: lands on those beside the one struck too.
+	lich.creature_id = "hydra"
+	lich.position = enemies[0].position + Vector2(10, 0)
+	enemies[3].move_to(lich.position + Vector2(10, 0))
+	lich._pending_blow = {"enemy": enemies[0], "serial": enemies[0].serial, "damage": 1.0, "roll": 1000, "hexes": 0.0,
+			"lucky": 1.0}
+	lich._land_blow()
+	assert_true(enemies[0].is_alive())
+	assert_false(enemies[3].is_alive())
+	assert_almost_eq(spell._lasts_until, until + 3.0, 0.001, "a blow all round")
 
 
 func test_ultimate_stone_skin_shrugs_off_small_blows() -> void:
@@ -445,6 +507,10 @@ func test_ultimate_counterstrike_answers_everyone_touching_the_hero() -> void:
 		enemy.move_to(enemy.contact_spot(hero) + Vector2(1.0 if enemy == attacker else -1.0, 0.0) * enemy.radius)
 	var apart := _enemy(Vector2(300, 0))
 	assert_has(hero.pressing(stack.buff("counter_splash"), 32), touching)
+	stack.add_buff("test_hold", {"held": 1.0}, 10.0)
+	stack.answer(attacker)
+	assert_false(_hurt(attacker), "a held stack can't strike")
+	stack.remove_buff("test_hold")
 	stack.answer(attacker)
 	assert_true(_hurt(attacker))
 	assert_true(_hurt(touching))
@@ -484,6 +550,22 @@ func test_ultimate_resurrection_leaves_one_creature_once_a_week() -> void:
 	assert_true(spell.fire())
 	_go_on(spell, spell.stat("duration") + 0.2)
 	assert_almost_eq(allies.stack(1), had + 1.0, 0.0001, "once a Week")
+
+
+func test_ultimate_resurrection_s_creature_stays_through_an_upgrade() -> void:
+	hero.town = "castle"
+	assert_eq(allies.add("pikeman"), "")
+	allies.army_ally("pikeman").set_process(false)
+	hero.stats.add_modifier("test", "spell_power", "flat", 5.0)
+	var spell := _learn("resurrection")
+	var had := allies.stack(1)
+	assert_true(spell.fire())
+	# A Hill Fort while the spell is on.
+	assert_has(allies.upgrade_until_week(), "halberdier")
+	allies.army_ally("halberdier").set_process(false)
+	await wait_physics_frames(2)
+	_go_on(spell, spell.stat("duration") + 0.2)
+	assert_almost_eq(allies.stack(1), had + 1.0, 0.0001)
 
 
 func test_destroy_undead_below_ultimate_only_hurts() -> void:
@@ -533,3 +615,40 @@ func test_an_enemy_stuck_in_quicksand_stands_in_its_defend_pose() -> void:
 	GameClock._elapsed += 2.1
 	enemy.tick(FRAME)
 	assert_false(enemy.is_stuck())
+
+
+func test_an_animation_done_on_the_hero_is_let_go() -> void:
+	var was: bool = Settings.protection_on_creatures
+	Settings.protection_on_creatures = false
+	var spell := _learn("shield", 3)
+	if not AssetDB.has_texture(spell.art("effect")):
+		pending("needs the spell's art imported")
+		Settings.protection_on_creatures = was
+		return
+	assert_true(spell.fire())
+	var shown: SpellEffect = hero.spellbook._flashes[-1]["node"]
+	GameClock._elapsed = float(hero.spellbook._flashes[-1]["until"]) + 0.01
+	hero.spellbook.update_effects()
+	var elsewhere := hero.position + Vector2(300, 0)
+	var other := hero.spellbook.take_effect(spell.art("effect"), elsewhere, Vector2.ZERO)
+	assert_same(other, shown, "the pool hands the same node out")
+	spell.update(FRAME)
+	assert_eq(other.position, elsewhere, "another's now: it stays where it is")
+	hero.spellbook.release_effect(other)
+	Settings.protection_on_creatures = was
+
+
+func test_a_pooled_creature_back_as_another_is_caught_by_the_same_quicksand() -> void:
+	var spell := _learn("quicksand", 1)
+	assert_true(spell.fire())
+	var enemy := _enemy(Vector2.ZERO)
+	enemy.serial = 1
+	enemy.move_to(spell._groups[0]["spots"][0])
+	spell._catch(spell._groups[0])
+	assert_true(enemy.is_stuck())
+	enemy._effects.clear()
+	spell._catch(spell._groups[0])
+	assert_false(enemy.is_stuck(), "once a patch")
+	enemy.serial = 2
+	spell._catch(spell._groups[0])
+	assert_true(enemy.is_stuck(), "a new life, caught anew")

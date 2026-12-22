@@ -8,11 +8,16 @@ extends CreatureBehavior
 ## within the leash. Walkers wait at their posts and come out once a gate or a
 ## breach gives them a way to the Hero within the leash. Leash broken or way
 ## gone, they go back to their posts: walkers through an opening, flyers over
-## the walls. The garrison never climbs the walls.
+## the walls. The garrison never climbs the walls. A shooter that comes no nearer
+## its post (the keep stands in its way) makes its post where it is.
 
 const SHOOTER := "shooter"
 const FLYER := "flyer"
 const WALKER := "walker"
+## A shooter inside the walls that has come less than this many pixels nearer
+## its post in this many seconds stays where it is.
+const STUCK_NEARER := 4.0
+const STUCK_SECONDS := 1.0
 
 ## SHOOTER, FLYER or WALKER.
 var role := WALKER
@@ -24,6 +29,10 @@ var _out: CreatureBehavior
 ## A shooter's shot begun but not yet let go, as {"target", "damage"}; empty
 ## when none. It leaves at the shooting's climax frame (UnitSprite.climax_reached).
 var _pending: Dictionary = {}
+## A shooter on its way: how near its post it had come when last found getting
+## nearer, and the seconds since.
+var _nearest := INF
+var _stalled := 0.0
 
 
 ## The role for a creature's flags.
@@ -67,7 +76,10 @@ func _hold_and_shoot(creature: Creature, delta: float) -> void:
 		_release(creature)
 	if creature.sprite.current_group() != "shoot" and not at_post(creature):
 		_go_home(creature, delta)
+		_settle_when_stuck(creature, delta)
 		return
+	_nearest = INF
+	_stalled = 0.0
 	_move(creature, Vector2.ZERO, delta)
 	if creature.sprite.current_group() != "shoot" and bump(creature):
 		return
@@ -77,7 +89,7 @@ func _hold_and_shoot(creature: Creature, delta: float) -> void:
 	if creature.position.distance_to(creature.target.position) > reach or holds_first_shot(creature) \
 			or GameClock.now() < _next_attack:
 		return
-	_next_attack = GameClock.now() + shoot_wait(creature)
+	_next_attack = GameClock.now() + shoot_wait(creature) * creature.blow_gap_mult()
 	# Bad morale may let the shot go by; good morale wins a quick extra one.
 	var morale := creature.morale_roll()
 	if morale < 0:
@@ -90,6 +102,20 @@ func _hold_and_shoot(creature: Creature, delta: float) -> void:
 	_pending = {"target": creature.target, "damage": creature.blow() * creature.shot_mult()}
 	if creature.sprite.climax_reached():
 		_release(creature)
+
+
+# A shooter walks straight to its post, so the keep may hold it for good, and it
+# would never shoot: inside the walls it then makes its post where it stands.
+func _settle_when_stuck(creature: Creature, delta: float) -> void:
+	var ground := creature.target.map.siege_ground if creature.target.map != null else null
+	var left := creature.position.distance_to(post)
+	if left <= _nearest - STUCK_NEARER or ground == null or not ground.is_inside(creature.position):
+		_nearest = left
+		_stalled = 0.0
+		return
+	_stalled += delta
+	if _stalled >= STUCK_SECONDS:
+		post = creature.position
 
 
 # Lets the shot begun go, from where the art lets it go. Its target is the Hero,

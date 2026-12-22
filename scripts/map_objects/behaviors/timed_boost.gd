@@ -61,8 +61,12 @@ func visit(site: MapSite) -> Dictionary:
 	var amount := float(_points(site)) if flat else float(effect.get("percent", 0.0))
 	var source := "map_object/" + String(site.entry["id"])
 	for i in stats.size():
-		# One source a stat, so each can be set again; only the first speaks.
-		manager.boost(source if i == 0 else "%s/%d" % [source, i], stats[i], amount,
+		# One source a stat, so each can be set again; only the first speaks. Where
+		# the Day picks the stats the source names its own, so another Day's boost
+		# doesn't take it off.
+		var own_source := source + "/" + String(stats[i]) if effect.has("stats_by_weekday") \
+				else source if i == 0 else "%s/%d" % [source, i]
+		manager.boost(own_source, stats[i], amount,
 				float(effect["days"]) * Calendar.day_seconds(), effect.get("fade_text", "") if i == 0 else "",
 				effect.get("warn_text", "") if i == 0 else "", float(effect.get("warn_seconds", 0.0)),
 				"flat" if flat else "percent")

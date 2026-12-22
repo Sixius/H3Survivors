@@ -34,7 +34,7 @@ static func candidates(hero: Hero) -> Array[String]:
 		for id: String in hero.spellbook.ids():
 			var spell := hero.spellbook.get_spell(id)
 			if int(spell.data["spell_level"]) == at and spell.level < SpellBase.top_level(spell.data) \
-					and not SpellData.is_name_only(spell.data):
+					and not SpellData.is_name_only(spell.data) and not SpellData.is_artifact_only(spell.data):
 				result.append(id)
 	return result
 

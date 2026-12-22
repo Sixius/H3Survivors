@@ -21,6 +21,10 @@ func _init(creature: Creature, landing: Vector2, height: float, seconds: float) 
 	_out = CreatureBehavior.for_flags(creature.flags)
 
 
+func is_hopping() -> bool:
+	return _done < 1.0
+
+
 # Moves along the jump's arc; on landing, hands over to the creature's usual behavior.
 func update(creature: Creature, delta: float) -> void:
 	_done = minf(_done + delta / _seconds, 1.0)

@@ -1,6 +1,7 @@
 extends GutTest
 ## Blows that reach past the enemy struck: a Dragon's breath along a line, and a
-## jousting charge that rides on through those behind.
+## jousting charge that rides on through those behind. And what becomes of blows
+## and shots begun or still to follow, and of a stack given up for a while.
 
 const HERO := preload("res://scenes/hero.tscn")
 const CREATURE := preload("res://scenes/creature.tscn")
@@ -41,6 +42,15 @@ func _enemy(id: String, at: Vector2) -> Creature:
 	enemy.hp = enemy.max_hp
 	enemy.move_to(hero.position + at)
 	return enemy
+
+
+# A stack of the Hero's beside them, standing still until the test moves it.
+func _stack(id: String) -> Ally:
+	assert_eq(allies.add(id), "")
+	var stack := allies.army_ally(id)
+	stack.set_process(false)
+	stack.position = hero.position + Vector2(0, 60)
+	return stack
 
 
 # A Champion beside the Hero that has charged its whole Speed, its blow at
@@ -96,6 +106,105 @@ func test_a_long_charge_rides_on_through_those_behind() -> void:
 	assert_almost_eq(first.max_hp - first.hp, (second.max_hp - second.hp) / float(ram["share"]), 0.01,
 			"those ridden down take the ram's share of the blow")
 	assert_eq(champion.movement.travelled, 0.0, "the next charge starts anew")
+
+
+func test_a_stack_given_up_shows_again_when_it_grows() -> void:
+	var stack := _stack("pikeman")
+	stack.add_buff("spell_sacrifice", {"raised": -float(stack.own_count())}, 10.0)
+	stack._process(0.01)
+	assert_almost_eq(stack.modulate.a, float(JsonFile.feel("ally_marker")["given_up_alpha"]), 0.001, "faint while given up")
+	allies.add_creatures(1, 5.0)
+	stack._process(0.01)
+	assert_eq(stack.count(), 5)
+	assert_eq(stack.modulate.a, 1.0)
+
+
+func test_a_blow_begun_is_lost_when_the_stack_is_held() -> void:
+	var stack := _stack("pikeman")
+	var enemy := _enemy("swordsman", Vector2(30, 60))
+	stack._pending_blow = {"enemy": enemy, "serial": enemy.serial, "damage": 50.0, "roll": 1, "hexes": 0.0, "lucky": 1.0}
+	stack._follow_ups.append({"at": 0.0, "enemy": enemy, "serial": enemy.serial, "double": false, "gap": 0.0})
+	stack.afflict("hold", {"held": 1.0}, 2.0, "Paralyzed")
+	stack._process(0.01)
+	enemy.move_to(hero.position + Vector2(2000, 0))
+	GameClock._elapsed += 3.0
+	assert_false(stack.is_held())
+	for i in 3:
+		stack._process(0.01)
+		stack._land_blow()
+	assert_eq(enemy.hp, enemy.max_hp, "not struck from afar once the hold is over")
+
+
+func test_what_is_begun_passes_by_a_newcomer_in_its_enemys_place() -> void:
+	var enemy := _enemy("swordsman", Vector2(200, 60))
+	var pikeman := _stack("pikeman")
+	pikeman._attack(enemy, false)
+	assert_false(pikeman._pending_blow.is_empty())
+	pikeman._follow_ups.append({"at": 0.0, "enemy": enemy, "serial": enemy.serial, "double": false, "gap": 0.0})
+	var archer := _stack("archer")
+	archer._attack(enemy, false)
+	assert_eq(archer.shots_waiting(), 1)
+	# The enemy vanished, and its node is another creature now.
+	enemy.serial += 1
+	pikeman._land_blow()
+	pikeman._follow_ups[0]["at"] = 0.0
+	pikeman._strike_follow_ups()
+	assert_true(pikeman._pending_blow.is_empty(), "nothing follows at the newcomer")
+	archer._release_shots()
+	assert_true(allies._shots[0]["lost"], "the shot flies on past it")
+	assert_eq(enemy.hp, enemy.max_hp)
+
+
+func test_strikes_due_together_land_one_after_the_other() -> void:
+	var stack := _stack("pikeman")
+	var enemy := _enemy("swordsman", Vector2(30, 60))
+	var gap := MoraleLuck.rules()["extra_strike_gap"] as float
+	for i in 2:
+		stack._follow_ups.append({"at": 0.0, "enemy": enemy, "serial": enemy.serial, "double": false, "gap": gap,
+				"or_another": true})
+	stack._strike_follow_ups()
+	assert_eq(stack.follow_ups_waiting(), 1, "the other waits")
+	stack._land_blow()
+	var hp := enemy.hp
+	assert_lt(hp, enemy.max_hp)
+	stack._strike_follow_ups()
+	assert_true(stack._pending_blow.is_empty(), "its gap after the first landed")
+	GameClock._elapsed += gap + 0.01
+	stack._strike_follow_ups()
+	stack._land_blow()
+	assert_lt(enemy.hp, hp)
+	assert_eq(stack.follow_ups_waiting(), 0)
+
+
+func test_strikes_there_was_no_time_for_land_with_the_next_attack() -> void:
+	var stack := _stack("pikeman")
+	var enemy := _enemy("swordsman", Vector2(4, 60))
+	for i in 4:
+		stack._follow_ups.append({"at": GameClock.now() + 1.0, "enemy": enemy, "serial": enemy.serial, "double": false,
+				"gap": 1.0})
+	stack._next_attack = INF
+	stack._fight()
+	assert_eq(stack.follow_ups_waiting(), 4, "not yet")
+	stack._next_attack = 0.0
+	var before := stack._attacks
+	stack._fight()
+	assert_eq(stack.follow_ups_waiting(), 0, "they don't pile up")
+	assert_eq(stack._attacks - before, 5, "each struck, and the attack itself")
+
+
+func test_a_shooter_given_up_follows_the_hero() -> void:
+	var stack := _stack("archer")
+	var enemy := _enemy("swordsman", Vector2(200, 60))
+	stack._attack(enemy, false)
+	stack._follow_ups.append({"at": INF, "enemy": enemy, "serial": enemy.serial, "double": false, "gap": 0.0})
+	assert_true(stack.holds_for_shots())
+	stack.add_buff("spell_sacrifice", {"raised": -float(stack.own_count())}, 10.0)
+	hero.position += Vector2(-300, 0)
+	var was := stack.position
+	for i in 5:
+		stack._process(0.05)
+	assert_false(stack.holds_for_shots())
+	assert_lt(stack.position.x, was.x, "it doesn't stand waiting for a shot")
 
 
 func test_a_short_charge_does_not() -> void:

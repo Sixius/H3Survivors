@@ -74,3 +74,63 @@ func test_spell_power_cuts_bordered_resistance_to_blind_and_berserk() -> void:
 	assert_almost_eq(enemy.effect_left(Creature.BLIND), 8.0, 0.001, "half the resistance cut")
 	enemy.go_berserk(10.0, 100.0, false, 0.5)
 	assert_almost_eq(enemy.effect_left(Creature.BERSERK), 8.0, 0.001, "Berserk alike")
+
+
+func test_with_casting_when_full_off_a_full_spell_waits_for_a_target() -> void:
+	var was: bool = Settings.cast_when_full
+	Settings.cast_when_full = false
+	book.clear()
+	book.acquire("fireball")
+	var spell := book.get_spell("fireball")
+	spell.mana = spell.mana_cost()
+	book._cast_from_own_meters(0.0)
+	assert_eq(spell.mana, spell.mana_cost(), "nobody near: it keeps its mana")
+	var enemy: Creature = add_child_autofree(CREATURE.instantiate())
+	enemy.launch(EnemyFactory.create(EnemyAbilities.raw_of("pikeman")), hero, null)
+	enemy.set_process(false)
+	enemy.move_to(hero.position + Vector2(60, 0))
+	book._cast_from_own_meters(0.0)
+	assert_eq(spell.mana, 0.0, "one in reach: it is cast")
+	Settings.cast_when_full = was
+
+
+# Haste-like buffs on the Hero, from a scroll: Shield.
+func _cast_shield() -> void:
+	assert_eq(book.cast_free(["shield"], 0.5), "Shield")
+
+
+func test_a_second_scroll_of_a_spell_isnt_cut_short_by_the_first() -> void:
+	var was: bool = Settings.protection_on_creatures
+	Settings.protection_on_creatures = false
+	var from := GameClock._elapsed
+	GameClock._elapsed = 100.0
+	_cast_shield()
+	var shield: SpellBase = book._scroll_spells[0]["spell"]
+	var stat: String = shield.rules()["hero_stat"]["stat"]
+	var shielded := hero.stats.get_stat(stat)
+	var lasts := shield.stat("duration")
+	assert_gt(lasts, 4.0)
+	GameClock._elapsed += 3.0
+	_cast_shield()
+	assert_eq(book.scroll_spells(), 1, "the same spell, cast again")
+	GameClock._elapsed = 100.0 + lasts + 1.0
+	book._process(0.0)
+	assert_eq(hero.stats.get_stat(stat), shielded, "past the first's end the second still holds")
+	GameClock._elapsed = 103.0 + lasts + 0.6
+	book._process(0.0)
+	assert_ne(hero.stats.get_stat(stat), shielded, "and ends in its own time")
+	assert_eq(book.scroll_spells(), 0)
+	_cast_shield()
+	assert_true(book.acquire("shield"))
+	assert_eq(book.scroll_spells(), 0, "learned: the scroll's is let go")
+	GameClock._elapsed = from
+	Settings.protection_on_creatures = was
+
+
+func test_dispel_ends_a_scrolls_buff_too() -> void:
+	var was: bool = Settings.protection_on_creatures
+	Settings.protection_on_creatures = false
+	_cast_shield()
+	assert_eq(book.dispel(), 1)
+	assert_eq(book.dispel(), 0, "once")
+	Settings.protection_on_creatures = was

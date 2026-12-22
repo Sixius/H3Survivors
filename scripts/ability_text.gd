@@ -7,7 +7,8 @@ extends RefCounted
 ## {key+%} what a multiplier adds (1.5: 50%), {key-%} what it takes off
 ## (0.6: 40%), {a.b} a key inside another. {seconds} is the entry's rounds and
 ## {every} its every_rounds, in seconds; {round} one round; {target} who the
-## entry's lands_on names. One that can't be filled stays as written.
+## entry's lands_on names; {cost} its mana as spells' costs show it, times
+## balance.json's cost_mult. One that can't be filled stays as written.
 
 ## lands_on -> who that is.
 const TARGETS := {
@@ -42,6 +43,9 @@ static func _value(key: String, data: Dictionary, round_seconds: float) -> Strin
 			return _seconds(float(data.get("every_rounds", 0.0)) * round_seconds)
 		"target":
 			return TARGETS.get(data.get("lands_on", "hero"), "")
+		"cost":
+			if data.has("mana"):
+				return _number(float(data["mana"]) * SpellManager.cost_mult())
 	var form := ""
 	var path := key
 	for ending: String in ["+%", "-%", "%"]:

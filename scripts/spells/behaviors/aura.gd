@@ -52,7 +52,11 @@ func update(_delta: float) -> void:
 
 
 # One pulse now, and with Ultimate a returning one later, or one after another.
+# One for certain creatures only (Destroy Undead) waits until any is near, also
+# when casting when full; a constant one starts at once.
 func fire() -> bool:
+	if data.has("only_flags") and stat("constant") <= 0.0 and not has_target():
+		return false
 	if stat("constant") > 0.0:
 		_next_pulse = GameClock.now() + stat("constant")
 	if stat("returns") > 0.0:

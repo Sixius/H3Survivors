@@ -719,7 +719,7 @@ func take_collision(amount: float, by := {}, before_defense := -1.0) -> void:
 	else:
 		for creature: String in by:
 			hurt.emit(taken * float(by[creature]) / whole, "collision/" + creature)
-	if not is_alive():
+	if not is_alive() and not _rise():
 		defeated.emit()
 
 

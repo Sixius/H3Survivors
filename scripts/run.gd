@@ -248,6 +248,8 @@ func start(hero_id: String) -> void:
 	if data.is_empty():
 		exit_requested.emit()
 		return
+	# Before the map: its castle reads the Week.
+	Calendar.start()
 	var secondary := _start_hero(hero_id, data)
 	var ballista_refund := _start_hero_bonuses()
 	_start_map(data)
@@ -391,7 +393,6 @@ func _start_skills_and_machines() -> void:
 
 # The calendar, the Week and Month events and the spawner.
 func _start_calendar() -> void:
-	Calendar.start()
 	_events.setup(_spawner, spawn_creature)
 	_events.announced.connect(announce)
 	_events.week_lines.assign([_study, tactics.begin_week,

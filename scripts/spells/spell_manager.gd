@@ -122,6 +122,11 @@ func acquire(id: String) -> bool:
 		if not data.has(field):
 			push_error("%s: spell '%s': missing field '%s'" % [SpellData.PATH, id, field])
 			return false
+	# One still at work from a scroll would take the new one's buff off as it ends.
+	var scrolled := _scroll_entry(id)
+	if not scrolled.is_empty():
+		(scrolled["spell"] as SpellBase).clear()
+		_scroll_spells.erase(scrolled)
 	var spell: SpellBase = BEHAVIORS[data["behavior"]].new()
 	spell.setup(data, self, _hero)
 	_spells[id] = spell
@@ -196,26 +201,47 @@ func cast_school(school: String, level: int, linger: float) -> String:
 
 
 # Casts the first spell of pool, tried in random order, that has something to
-# cast at; one the Hero doesn't know at level, never past Expert. Returns its
-# name, or "".
+# cast at; one the Hero doesn't know at level, never past Expert. One still in
+# the world from an earlier cast is cast again rather than twice over, so the
+# first can't take off what the second gave. Returns its name, or "".
 func _cast_one_of(pool: Array[Dictionary], linger: float, level := 1) -> String:
 	while not pool.is_empty():
 		var data: Dictionary = pool.pop_at(Rng.randi_range(0, pool.size() - 1))
 		var known: SpellBase = _spells.get(data["id"])
 		var spell: SpellBase = known
+		var again: Dictionary = {}
+		var level_before := 0
 		if spell == null:
-			spell = BEHAVIORS[data["behavior"]].new()
-			spell.setup(data, self, _hero)
+			again = _scroll_entry(data["id"])
+			if again.is_empty():
+				spell = BEHAVIORS[data["behavior"]].new()
+				spell.setup(data, self, _hero)
+			else:
+				spell = again["spell"]
+				level_before = spell.level
 			spell.level = clampi(level, 1, mini(Ultimate.BASE_LEVELS, int(data.get("max_level", 1))))
 		if not spell.has_target() or not spell.fire():
-			if known == null:
+			if not again.is_empty():
+				spell.level = level_before
+			elif known == null:
 				spell.clear()
 			continue
 		if known == null:
-			var stays := maxf(spell.stat("duration"), 0.0) + maxf(spell.stat("leave"), 0.0) + linger
-			_scroll_spells.append({"spell": spell, "until": GameClock.now() + stays})
+			var until := GameClock.now() + maxf(spell.stat("duration"), 0.0) + maxf(spell.stat("leave"), 0.0) + linger
+			if again.is_empty():
+				_scroll_spells.append({"spell": spell, "until": until})
+			else:
+				again["until"] = maxf(float(again["until"]), until)
 		return String(data["name"])
 	return ""
+
+
+# The entry in _scroll_spells of a spell, {} when none of it is in the world.
+func _scroll_entry(id: String) -> Dictionary:
+	for entry in _scroll_spells:
+		if (entry["spell"] as SpellBase).id == id:
+			return entry
+	return {}
 
 
 ## Spells cast from Spell Scrolls still in the world.
@@ -282,6 +308,9 @@ func dispel() -> int:
 	var ended := 0
 	for spell: SpellBase in _spells.values():
 		if spell.dispel():
+			ended += 1
+	for entry in _scroll_spells:
+		if (entry["spell"] as SpellBase).dispel():
 			ended += 1
 	return ended
 
@@ -522,7 +551,8 @@ func _cast_from_own_meters(income: float) -> void:
 			_waste(spell.id, spell.mana + share - cost)
 			# The next cast fills while the last one is still working.
 			spell.mana = minf(spell.mana + share, cost)
-		if spell.mana >= cost and _may_cast(spell) and spell.cast():
+		if spell.mana >= cost and _may_cast(spell) and (Settings.cast_when_full or spell.has_target()) \
+				and spell.cast():
 			spell.mana -= cost
 
 

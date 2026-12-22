@@ -59,16 +59,15 @@ const CREATURE_EFFECTS: Array[String] = ["slow", "curse", "weakness", "blind", "
 var _hero_until := 0.0
 ## The effect last cast is still on until this time.
 var _lasts_until := 0.0
-## The game's animation on the Hero, which has to follow as they ride.
-var _on_hero: SpellEffect
 ## Stacks given the spell, so removing it can take it back.
 var _stacks: Array[Ally] = []
 ## Ultimate Air Shield: when the wind next slows the flyers near the Hero.
 var _next_gust := 0.0
 ## Ultimate Resurrection: when the last cast's creature stays for good (0: none
-## waits), the stack it stays in, and the Day one last stayed.
+## waits), the tier of the stack it stays in (0: none; its Ally may give way to
+## its upgrade meanwhile), and the Day one last stayed.
 var _keep_at := 0.0
-var _keep_in: Ally
+var _keep_in := 0
 var _kept_day := -1000
 ## Ultimate Animate Dead: where and when enemies died lately ({"at", "time"}).
 var _deaths: Array[Dictionary] = []
@@ -156,16 +155,10 @@ func fire() -> bool:
 	return true
 
 
-# Each frame: the animation following the Hero,
-# the Hero's effect running out, and a permanent spell reaching new stacks.
+# Each frame: the Hero's effect running out, and a permanent spell reaching new
+# stacks.
 func update(_delta: float) -> void:
 	_sweep()
-	if _on_hero != null:
-		# The pool takes the node back when the animation ends.
-		if _on_hero.is_inside_tree():
-			_on_hero.position = hero.position
-		else:
-			_on_hero = null
 	if _hero_until > 0.0 and GameClock.now() >= _hero_until:
 		_end_on_hero()
 	_slow_flyers()
@@ -178,7 +171,7 @@ func clear() -> void:
 	_end_on_hero()
 	_end_sweep()
 	_keep_at = 0.0
-	_keep_in = null
+	_keep_in = 0
 	for ally in _stacks:
 		if is_instance_valid(ally):
 			ally.remove_buff(_source())
@@ -226,18 +219,18 @@ func _on_the_hero() -> bool:
 	if stat("blocks") > 0.0:
 		hero.block_blows(int(stat("blocks")), _hero_until)
 	_next_gust = 0.0
-	_on_hero = manager.animate(art("effect"), hero.position, Vector2.ZERO, 0.0, hero)
-	if _on_hero == null:
+	var shown := manager.animate(art("effect"), hero.position, Vector2.ZERO, 0.0, hero)
+	if shown == null:
 		_ring_on_hero(feel)
 	else:
 		# At full size and strength the game's animation would hide the rider.
-		_on_hero.scale_by(feel["hero_animation_scale"])
-		_on_hero.modulate.a = feel["hero_animation_alpha"]
+		shown.scale_by(feel["hero_animation_scale"])
+		shown.modulate.a = feel["hero_animation_alpha"]
 		# Some sit on the rider, as Cure does, in front of them.
 		var lift := float(feel.get("hero_animation_lifts", {}).get(id, 0.0))
 		if lift > 0.0:
-			_on_hero.lift(lift)
-			_on_hero.z_index = 1
+			shown.lift(lift)
+			shown.z_index = 1
 	return true
 
 
@@ -272,7 +265,7 @@ func _on_stacks() -> bool:
 		# Ultimate Resurrection: of those raised, some stay when the time is up.
 		if stat("keeps") > 0.0 and not ally.guest:
 			_keep_at = GameClock.now() + stat("duration")
-			_keep_in = ally
+			_keep_in = int(ally.raw["level"])
 	# Ultimate Mirth: each enemy the Hero's creatures defeat makes it last longer.
 	if stat("kill_seconds") > 0.0 and not manager.allies.felled.is_connected(_on_felled):
 		manager.allies.felled.connect(_on_felled)
@@ -327,10 +320,9 @@ func _keep_raised() -> void:
 	if _keep_at <= 0.0 or GameClock.now() < _keep_at:
 		return
 	_keep_at = 0.0
-	var stack := _keep_in
-	_keep_in = null
-	if not is_instance_valid(stack) or manager.allies == null or stat("keeps") <= 0.0 \
-			or Calendar.day - _kept_day < int(stat("keep_every_days")):
+	var stack: Ally = manager.allies.in_tier(_keep_in) if manager.allies != null else null
+	_keep_in = 0
+	if stack == null or stat("keeps") <= 0.0 or Calendar.day - _kept_day < int(stat("keep_every_days")):
 		return
 	_kept_day = Calendar.day
 	manager.allies.add_creatures(int(stack.raw["level"]), stat("keeps"))

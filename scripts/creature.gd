@@ -953,7 +953,10 @@ func tick(delta: float) -> void:
 	if behavior != null and not frozen and is_thrown():
 		_slide(delta)
 	elif behavior != null and not frozen:
-		if is_berserk():
+		if (is_berserk() or is_fleeing()) and behavior.is_hopping():
+			# It comes down first.
+			behavior.update(self, delta)
+		elif is_berserk():
 			behavior.rampage(self, delta)
 		elif is_fleeing():
 			behavior.flee(self, delta)

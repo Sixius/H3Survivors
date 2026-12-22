@@ -508,6 +508,23 @@ func test_disease_weakens_the_stack_and_a_hold_stops_it() -> void:
 	assert_false(stack.is_held(), "for its round")
 
 
+func test_a_stack_held_while_it_fades_comes_back_into_view() -> void:
+	var devils := _stack("devil")
+	if devils.movement.blink == null:
+		pending("needs the imported Devil art")
+		return
+	devils.movement.blink._first_set = true
+	devils.movement.blink.velocity(devils.sprite, Vector2(100, 0), 1000.0, 0.01)
+	assert_eq(devils.sprite.current_group(), "vanish")
+	assert_true(EnemyAbilities.afflict_creature(devils, "paralyze"))
+	assert_true(devils.is_held())
+	devils._process(0.01)
+	assert_eq(devils.sprite.current_group(), "appear")
+	assert_false(devils.movement.blink.busy())
+	devils._process(0.01)
+	assert_eq(devils.sprite.current_group(), "appear", "it plays on, once")
+
+
 func test_a_bursting_shot_deals_its_whole_damage_only_on_a_direct_hit() -> void:
 	var share := float(EnemyAbilities.entry("death_cloud")["burst_share"])
 	var lich := _enemy("lich", Vector2(200, 0))
@@ -532,6 +549,50 @@ func test_a_bursting_shot_deals_its_whole_damage_only_on_a_direct_hit() -> void:
 		shots._process(0.02)
 	assert_almost_eq(full - hero.hp, direct * share, 0.001, "the cloud alone")
 	hero.position = start
+
+
+func test_a_shot_whose_shooter_became_another_creature_is_nobodys() -> void:
+	var lich := _enemy("lich", Vector2(200, 0))
+	var shots: EnemyShots = add_child_autofree(EnemyShots.new())
+	shots.setup(self)
+	shots.set_process(false)
+	hero.stats.add_modifier("test", "shot_reflect_chance", "flat", 1.0)
+	for again: bool in [false, true]:
+		GameClock._elapsed += 5.0
+		hero.hp = hero.max_hp()
+		lich.hp = lich.max_hp
+		shots.fire(lich.position, hero, 10.0, "lich", 5, null, 0.0, 0.0, -1.0, lich)
+		if again:
+			# It fell, and a spawn took its node while the shot flew.
+			lich.serial += 1
+		while shots.in_flight() > 0:
+			shots._process(0.02)
+		if again:
+			assert_eq(lich.hp, lich.max_hp, "nothing thrown back at the newcomer")
+		else:
+			assert_lt(lich.hp, lich.max_hp, "thrown back at the shooter")
+
+
+func test_ultimate_slow_also_slows_the_castles_shooters() -> void:
+	var garrison: SiegeGarrison = autofree(SiegeGarrison.new())
+	garrison.rules = SiegeRules.read("castle")["garrison"]
+	var shots: EnemyShots = add_child_autofree(EnemyShots.new())
+	shots.setup(self)
+	shots.set_process(false)
+	var waits: Array[float] = []
+	for slowed: bool in [false, true]:
+		var archer := _enemy("archer", hero.position + Vector2(100, 0))
+		archer.serial = 1
+		archer.shots = shots
+		var behavior := GarrisonBehavior.new(garrison, archer.flags, archer.position)
+		behavior._first_shot_set = true
+		archer.behavior = behavior
+		if slowed:
+			archer.slow_blows(2.0, 100.0)
+		behavior.update(archer, 0.01)
+		assert_eq(archer.sprite.current_group(), "shoot")
+		waits.append(behavior._next_attack - GameClock.now())
+	assert_almost_eq(waits[1], waits[0] * 2.0, 0.001, "half as often")
 
 
 func test_area_attacks_take_in_the_heros_creatures() -> void:

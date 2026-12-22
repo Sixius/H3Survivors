@@ -40,6 +40,10 @@ var _size := 1.0
 func setup(map: WorldMap, hero: Hero, siege_rules: Dictionary) -> void:
 	_map = map
 	_hero = hero
+	if _air.get_parent() == null:
+		_air.z_as_relative = false
+		_air.z_index = AIR_Z
+		add_child(_air)
 	_siege = siege_rules
 	_rules = siege_rules.get("mines", {})
 	if _rules.is_empty() or map.siege_ground == null:
@@ -50,9 +54,6 @@ func setup(map: WorldMap, hero: Hero, siege_rules: Dictionary) -> void:
 	if _art != null:
 		var anchors: Dictionary = frames.get_meta("anchors", {})
 		_anchor = anchors.get("idle", _art.get_size() / 2.0)
-	_air.z_as_relative = false
-	_air.z_index = AIR_Z
-	add_child(_air)
 	lay()
 
 

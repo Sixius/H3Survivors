@@ -9,6 +9,12 @@ static func alive(enemy: Variant) -> bool:
 	return is_instance_valid(enemy) and (enemy as Creature).is_inside_tree() and (enemy as Creature).is_alive()
 
 
+## Whether enemy lives and is still the creature that had that serial: a pooled
+## one may have come back as another.
+static func same(enemy: Variant, serial: int) -> bool:
+	return alive(enemy) and (enemy as Creature).serial == serial
+
+
 ## Whether ally's enemy is still one to go after, within reach of the Hero.
 ## Pooled enemies are reused, so a dead or distant one is let go.
 static func worth_chasing(ally: Ally, creature: Creature, reach: float) -> bool:

@@ -26,7 +26,8 @@ func visit(site: MapSite) -> Dictionary:
 	return {}
 
 
-## The ids of the Hero's spells below their top level.
+## The ids of the Hero's spells below their top level. None whose levels change
+## nothing (Town Portal), nor one only an artifact casts (Titan's Lightning Bolt).
 static func raisable(hero: Hero) -> Array[String]:
 	var pool: Array[String] = []
 	if hero == null or hero.spellbook == null:
@@ -34,6 +35,7 @@ static func raisable(hero: Hero) -> Array[String]:
 	for id: String in hero.spellbook.ids():
 		var spell := hero.spellbook.get_spell(id)
 		# Its Ultimate level counts only once Ultimate Spells are unlocked.
-		if spell.level < SpellBase.top_level(spell.data):
+		if spell.level < SpellBase.top_level(spell.data) and not SpellData.is_name_only(spell.data) \
+				and not SpellData.is_artifact_only(spell.data):
 			pool.append(id)
 	return pool

@@ -347,3 +347,15 @@ func test_tome_casts_at_the_level_given_and_never_past_expert() -> void:
 	hero.spellbook.cast_school("air", 9, 0.0)
 	var cast: SpellBase = hero.spellbook._scroll_spells[-1]["spell"]
 	assert_eq(cast.level, Ultimate.BASE_LEVELS)
+
+
+func test_phoenix_raises_a_hero_crushed_by_a_crowd() -> void:
+	_guest("phoenix")
+	watch_signals(hero)
+	hero.take_collision(hero.max_hp() * 100.0)
+	assert_true(hero.is_alive(), "risen")
+	assert_signal_not_emitted(hero, "defeated")
+	GameClock._elapsed += 60.0
+	hero.take_collision(hero.max_hp() * 100.0)
+	assert_false(hero.is_alive(), "only once a run")
+	assert_signal_emitted(hero, "defeated")

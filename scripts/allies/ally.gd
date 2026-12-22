@@ -58,16 +58,16 @@ var _shown_count := -1
 ## When it last struck back for the Hero (Counterstrike), within the last second.
 var _answers: Array[float] = []
 ## Strikes to come at once at the same enemy, as {"at": GameClock time,
-## "enemy": Creature, "double": a shot followed by a second, "gap": seconds after
-## the last shot leaves}: good morale's extra strike and the Marksman's second
+## "enemy": Creature, "serial": that enemy's, "double": a shot followed by a
+## second, "gap": seconds after the last shot leaves}: good morale's extra strike and the Marksman's second
 ## arrow. A shooter's wait while its last shot has yet to leave.
 var _follow_ups: Array[Dictionary] = []
-## Shots begun but not yet let go, as {"enemy": Creature, "aim": where the
-## enemy was last seen alive, "damage", "roll"}: each leaves at its shooting
+## Shots begun but not yet let go, as {"enemy": Creature, "serial": that
+## enemy's, "aim": where the enemy was last seen alive, "damage", "roll"}: each leaves at its shooting
 ## animation's climax frame (UnitSprite.climax_reached).
 var _pending_shots: Array[Dictionary] = []
-## A melee blow begun and not yet landed, as {"enemy": Creature, "damage",
-## "roll", "hexes", "lucky"}, or empty: it lands at the middle frame of the
+## A melee blow begun and not yet landed, as {"enemy": Creature, "serial",
+## "damage", "roll", "hexes", "lucky"}, or empty: it lands at the middle frame of the
 ## attack animation (UnitSprite.climax_reached).
 var _pending_blow: Dictionary = {}
 ## The ring shown round it as a blow all around lands (feel.json's
@@ -159,10 +159,10 @@ func own_count() -> int:
 
 ## Counterstrike: strikes back at once at a creature that hit the Hero,
 ## wherever it stands, at most as many times a second as the spell gives
-## (the stack's "counter").
+## (the stack's "counter"). Not while it is held.
 func answer(attacker: Creature) -> void:
 	var most := roundi(buff("counter"))
-	if most <= 0 or _gone_at >= 0.0 or count() <= 0 or not AllyTargeting.alive(attacker):
+	if most <= 0 or _gone_at >= 0.0 or is_held() or count() <= 0 or not AllyTargeting.alive(attacker):
 		return
 	var now := GameClock.now()
 	while not _answers.is_empty() and now - _answers[0] >= 1.0:
@@ -208,10 +208,13 @@ func leave(seconds: float) -> void:
 	target = null
 
 
-## Shows the stack's size in its box.
+## Shows the stack's size in its box, and a stack given up whole as faint.
 func show_count() -> void:
 	_shown_count = count()
 	_count_box.set_count(_shown_count)
+	# One walking off fades by the same alpha.
+	if _gone_at < 0.0:
+		modulate.a = 1.0 if _shown_count > 0 else float(JsonFile.feel("ally_marker")["given_up_alpha"])
 
 
 # below: how far under its middle the ring underfoot reaches.
@@ -388,9 +391,7 @@ func _process(delta: float) -> void:
 	# A spell may have raised or taken creatures, or what it gave has run out.
 	var fighting := count()
 	if fighting != _shown_count:
-		_shown_count = fighting
 		show_count()
-		modulate.a = 1.0 if fighting > 0 else float(JsonFile.feel("ally_marker")["given_up_alpha"])
 	if _tinted:
 		_show_afflicted()
 	if _ring != null and _ring.visible:
@@ -398,10 +399,20 @@ func _process(delta: float) -> void:
 	AllyAbilities.update(self, _hero)
 	# Held by an enemy's ability, it stands where it is and can't strike.
 	if is_held():
+		_drop_begun()
+		# Held while it fades out (Devils), it comes back into view where it stands.
+		if movement.blink != null and movement.blink.busy():
+			if sprite.current_group() == "vanish":
+				sprite.play("appear")
+			movement.blink.reset()
 		sprite.update_motion(Vector2.ZERO)
 		_ram = {}
 		_defend()
 		return
+	# Given up whole, it has nobody left to finish a blow or shot begun; a shooter
+	# would stand waiting for it.
+	if fighting <= 0:
+		_drop_begun()
 	if not _ram.is_empty():
 		_ride_through(delta)
 		_climb(delta)
@@ -588,7 +599,7 @@ func speed_points() -> float:
 # attacks it and rolls morale for an extra strike or a lost one.
 func _fight() -> void:
 	for shot in _pending_shots:
-		if AllyTargeting.alive(shot["enemy"]):
+		if AllyTargeting.same(shot["enemy"], shot["serial"]):
 			shot["aim"] = (shot["enemy"] as Creature).position
 	if not _pending_shots.is_empty() and sprite.climax_reached():
 		_release_shots()
@@ -605,6 +616,9 @@ func _fight() -> void:
 	# Fear (an enemy Azure Dragon): the living don't strike while it lasts.
 	if _hero.effects.has("fear") and not "undead" in raw["flags"] and not "non_living" in raw["flags"]:
 		return
+	# Strikes there was no time for go at once now, or they would pile up.
+	for i in _follow_ups.size():
+		_strike_next(INF)
 	var rules := AllyManager.rules()
 	var shooter := role == "support"
 	var enemy: Creature = null
@@ -631,7 +645,7 @@ func _fight() -> void:
 			var extra_gap := float(MoraleLuck.rules()["extra_strike_gap"])
 			for strike in extra:
 				_follow_ups.append({"at": GameClock.now() + extra_gap * (strike + 1), "enemy": enemy,
-						"double": true, "gap": extra_gap, "or_another": true})
+						"serial": enemy.serial, "double": true, "gap": extra_gap, "or_another": true})
 			_manager.show_effect("good_morale", self, extra)
 		-1:
 			_next_attack += interval
@@ -658,8 +672,8 @@ func _attack(enemy: Creature, double: bool) -> void:
 		# A shot still waiting on the last animation goes now, as that is cut short.
 		_release_shots()
 		sprite.shoot_at(enemy.position - position, attack_pace())
-		_pending_shots.append({"enemy": enemy, "aim": enemy.position, "damage": damage, "roll": rolled,
-				"splash": buff("luck_splash") if lucky > 1.0 else 0.0})
+		_pending_shots.append({"enemy": enemy, "serial": enemy.serial, "aim": enemy.position, "damage": damage,
+				"roll": rolled, "splash": buff("luck_splash") if lucky > 1.0 else 0.0})
 		_add_arrows(enemy)
 	else:
 		# So does a blow still waiting.
@@ -667,14 +681,16 @@ func _attack(enemy: Creature, double: bool) -> void:
 		# An attack longer than the time between blows plays faster, to be seen whole.
 		sprite.attack_at(enemy.position - position, float(AllyManager.rules()["attack_interval"]) / attack_pace(),
 				attack_pace())
-		_pending_blow = {"enemy": enemy, "damage": damage, "roll": rolled, "hexes": hexes, "lucky": lucky}
+		_pending_blow = {"enemy": enemy, "serial": enemy.serial, "damage": damage, "roll": rolled, "hexes": hexes,
+				"lucky": lucky}
 	AudioDB.play_sfx("sfx/creature/%s/%s" % [creature_id, "shoot" if shooter else "attack"])
 	if sprite.climax_reached():
 		_release_shots()
 		_land_blow()
 	var gap := AllyAbilities.second_attack_gap(creature_id)
 	if double and gap >= 0.0:
-		_follow_ups.append({"at": GameClock.now() + gap, "enemy": enemy, "double": false, "gap": gap})
+		_follow_ups.append({"at": GameClock.now() + gap, "enemy": enemy, "serial": enemy.serial, "double": false,
+				"gap": gap})
 
 
 # What one strike or shot does to enemy. hexes: the way walked since the last
@@ -685,6 +701,14 @@ func _strike_damage(enemy: Creature, rolled: float, hexes: float, lucky: float) 
 		_hero.spellbook.impact(DEATH_STARE_ART, enemy.position, enemy)
 	return damage_against(enemy.defense_now() * AllyAbilities.defense_left(creature_id), rolled, enemy) \
 			* AllyAbilities.damage_mult(creature_id, _chance, enemy.creature_id, hexes) * lucky + stare
+
+
+# Forgets the blow and shots begun and those to follow: they would land long
+# after, wherever their enemy has got to.
+func _drop_begun() -> void:
+	_pending_blow = {}
+	_pending_shots.clear()
+	_follow_ups.clear()
 
 
 # Lands the blow begun, at its enemy. When that one fell meanwhile, at another
@@ -699,7 +723,7 @@ func _land_blow() -> void:
 	var now := GameClock.now()
 	for entry in _follow_ups:
 		entry["at"] = maxf(entry["at"], now + float(entry["gap"]))
-	var enemy: Creature = blow["enemy"] if AllyTargeting.alive(blow["enemy"]) else null
+	var enemy: Creature = blow["enemy"] if AllyTargeting.same(blow["enemy"], blow["serial"]) else null
 	var damage: float = blow["damage"]
 	if enemy == null:
 		enemy = _in_reach()
@@ -713,6 +737,8 @@ func _land_blow() -> void:
 		var hurt := damage_against(other.defense_now() * defense_left, blow["roll"], other) * float(blow["lucky"])
 		DamageTally.add("creature/" + creature_id, other, hurt)
 		other.take_damage(hurt)
+		if not other.is_alive():
+			_manager.felled.emit(self, other)
 	_show_ring()
 	if float(blow["lucky"]) > 1.0:
 		splash(enemy, damage, buff("luck_splash"))
@@ -782,11 +808,11 @@ func _add_arrows(first: Creature) -> void:
 	for i in more:
 		var enemy: Creature = others[i] if i < others.size() else first
 		var rolled := _roll()
+		var lucky := MoraleLuck.luck_mult(luck_against(enemy), _chance("luck"))
 		var damage := damage_against(enemy.defense_now() * AllyAbilities.defense_left(creature_id), rolled, enemy) \
-				* AllyAbilities.damage_mult(creature_id, _chance, enemy.creature_id, 0.0) \
-				* MoraleLuck.luck_mult(luck(), _chance("luck"))
-		_pending_shots.append({"enemy": enemy, "aim": enemy.position, "damage": damage, "roll": rolled,
-				"beside": i + 1})
+				* AllyAbilities.damage_mult(creature_id, _chance, enemy.creature_id, 0.0) * lucky
+		_pending_shots.append({"enemy": enemy, "serial": enemy.serial, "aim": enemy.position, "damage": damage,
+				"roll": rolled, "beside": i + 1, "splash": buff("luck_splash") if lucky > 1.0 else 0.0})
 
 
 # Lets the shots begun go, from where the art lets them go, at their enemies. A
@@ -802,7 +828,7 @@ func _release_shots() -> void:
 		if shot.has("beside"):
 			launch["from"] += (aim - position).orthogonal().normalized() \
 					* float(AllyManager.rules().get("arrow_gap", 0.0)) * int(shot["beside"])
-		if AllyTargeting.alive(enemy):
+		if AllyTargeting.same(enemy, shot["serial"]):
 			_manager.shoot(launch["from"], enemy, shot["damage"], self, shot["roll"], launch["lift"])
 			if float(shot.get("splash", 0.0)) > 0.0:
 				_manager.tag_last_shot("splash", shot["splash"])
@@ -827,32 +853,40 @@ func shots_waiting() -> int:
 	return _pending_shots.size()
 
 
-# The strikes due now, at their enemy while it lives. Morale's extra ones go to
-# the best other enemy in reach once theirs has fallen, or will to the shots
-# already flying at it; the strikes after that stay on the new one.
+# The earliest strike due now; any others due wait their gap after it, so each
+# is seen.
 func _strike_follow_ups() -> void:
-	if not _pending_shots.is_empty() or not _pending_blow.is_empty():
+	if _pending_shots.is_empty() and _pending_blow.is_empty():
+		_strike_next(GameClock.now())
+
+
+# The earliest strike to come that is due by then, at its enemy while it lives.
+# Morale's extra ones go to the best other enemy in reach once theirs has fallen,
+# or will to the shots already flying at it; the strikes after that stay on the
+# new one.
+func _strike_next(by: float) -> void:
+	var due := -1
+	for i in _follow_ups.size():
+		if by >= _follow_ups[i]["at"] and (due < 0 or _follow_ups[i]["at"] < _follow_ups[due]["at"]):
+			due = i
+	if due < 0:
 		return
-	var now := GameClock.now()
-	var due := _follow_ups.filter(func(entry: Dictionary) -> bool: return now >= entry["at"])
-	if due.is_empty():
-		return
-	_follow_ups.assign(_follow_ups.filter(func(entry: Dictionary) -> bool: return now < entry["at"]))
-	for entry: Dictionary in due:
-		var enemy: Variant = entry["enemy"]
-		var standing := AllyTargeting.alive(enemy)
-		if entry.get("or_another", false) and (not standing or _manager.doomed(enemy)):
-			var other := _in_reach()
-			if other != null:
-				for later in _follow_ups + due:
-					if later.get("or_another", false) and later["enemy"] == enemy:
-						later["enemy"] = other
-				enemy = other
-				standing = true
-				if role == "support":
-					target = other
-		if standing:
-			_attack(enemy, entry["double"])
+	var entry: Dictionary = _follow_ups.pop_at(due)
+	var enemy: Variant = entry["enemy"]
+	var standing := AllyTargeting.same(enemy, entry["serial"])
+	if entry.get("or_another", false) and (not standing or _manager.doomed(enemy)):
+		var other := _in_reach()
+		if other != null:
+			for later in _follow_ups:
+				if later.get("or_another", false) and later["enemy"] == enemy:
+					later["enemy"] = other
+					later["serial"] = other.serial
+			enemy = other
+			standing = true
+			if role == "support":
+				target = other
+	if standing:
+		_attack(enemy, entry["double"])
 
 
 # The enemy it would strike now from where it stands: its target when in reach,

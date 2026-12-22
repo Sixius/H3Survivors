@@ -39,7 +39,7 @@ extends SpellBase
 ## Laid patches: {"spots": Array[Vector2], "nodes": Array[SpellEffect], "until",
 ## "risen" (when the rise art is over), "look" (the art shown now), "lays"
 ## (the field: each patch's [turn, back], as _row_lay gives),
-## "next" (the wall's next burn), "caught" (Quicksand: instance id -> true),
+## "next" (the wall's next burn), "caught" (Quicksand: [patch index, creature's serial] -> true),
 ## "armed" (mines: when each may first blow), "lit" (mines: when a chain sets
 ## each off, INF for not)}, the last two in the spots' order.
 var _groups: Array[Dictionary] = []
@@ -438,7 +438,8 @@ func _catch(group: Dictionary) -> void:
 	var spots: Array = group["spots"]
 	for i in spots.size():
 		for creature in SpatialGrid.overlap_circle(spots[i], stat("area")):
-			var key := [i, creature.get_instance_id()]
+			# By serial: a pooled creature comes back as another.
+			var key := [i, creature.serial]
 			if (creature.airborne and stat("flyers") <= 0.0) or not creature.is_alive() or ignores(creature) \
 					or group["caught"].has(key):
 				continue
@@ -452,7 +453,8 @@ func _catch(group: Dictionary) -> void:
 func _push_out(group: Dictionary) -> void:
 	for spot: Vector2 in group["spots"]:
 		for creature in SpatialGrid.overlap_circle(spot, stat("area")):
-			if creature.airborne or not creature.is_alive() or creature.is_thrown():
+			if creature.airborne or not creature.is_alive() or creature.is_thrown() \
+					or (creature.behavior != null and creature.behavior.is_hopping()):
 				continue
 			var away := creature.position - spot
 			var direction := away.normalized() if away.length() > 0.01 else Vector2.from_angle(creature.serial)

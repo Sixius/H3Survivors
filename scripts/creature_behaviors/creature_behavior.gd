@@ -254,6 +254,12 @@ func _start_hop(from: Vector2, to: Vector2, seconds: float, height: float) -> vo
 	_hop_done = 0.0
 
 
+## Whether it is in the air on a hop, which nothing may cut short or push aside:
+## it could come down inside a wall.
+func is_hopping() -> bool:
+	return _hop_done >= 0.0
+
+
 ## Touching the Hero, any creature strikes by contact, shooters too. True when
 ## it is that close.
 func bump(creature: Creature) -> bool:

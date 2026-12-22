@@ -195,3 +195,23 @@ func test_a_bodys_middle_is_measured_without_its_staff() -> void:
 	frames.set_meta("anchors", {"idle": Vector2(20, 60)})
 	assert_almost_eq(AssetDB._measure_middle(frames, 0.0, 50.0), 15.0, 1.0, "the body, 15 px before the feet")
 	assert_eq(AssetDB._measure_middle(frames, 100.0, 200.0), 0.0, "nothing up there")
+
+
+func test_a_broken_section_keeps_its_outer_edge_on_both_sides() -> void:
+	if not AssetDB.has_texture("ui/siege/castle/keep"):
+		pending("needs the castle's art imported")
+		return
+	SiegeRules.town_choice = "castle"
+	var map := WorldMap.new()
+	map.generate(5, "dirt")
+	var units: Node2D = autofree(Node2D.new())
+	var castle: SiegeCastle = autofree(SiegeCastle.new())
+	castle.setup(map, units)
+	var strips := func(side: String) -> Array: return castle._group_laid[castle._section_group["bottom_" + side]]
+	var west: float = strips.call("west")[0]["x"].x
+	var east: float = strips.call("east")[-1]["x"].y
+	for side: String in ["west", "east"]:
+		castle.set_state("bottom_" + side, SiegeCastle.DESTROYED)
+	assert_eq(strips.call("west")[0]["x"].x, west)
+	# Strips are cut from the picture's left, so the mirrored edge may differ by one.
+	assert_almost_eq(strips.call("east")[-1]["x"].y, east, float(castle._strip_width))

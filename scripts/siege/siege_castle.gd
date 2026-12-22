@@ -562,7 +562,7 @@ func _cut(pieces: Array, width: int, laid: Array[Dictionary]) -> Array:
 	var corner := Vector2i.MAX
 	var end := Vector2i.MIN
 	for piece: Dictionary in pieces:
-		var at := Vector2i(piece["at"])
+		var at := _corner_of(piece)
 		corner = corner.min(at)
 		end = end.max(at + Vector2i(AssetDB.get_texture(piece["art"]).get_size()))
 	var picture := Image.create_empty(end.x - corner.x, end.y - corner.y, false, Image.FORMAT_RGBA8)
@@ -574,7 +574,7 @@ func _cut(pieces: Array, width: int, laid: Array[Dictionary]) -> Array:
 		art.convert(Image.FORMAT_RGBA8)
 		if piece["mirrored"]:
 			art.flip_x()
-		var at := Vector2i(piece["at"]) - corner
+		var at := _corner_of(piece) - corner
 		picture.blend_rect(art, Rect2i(Vector2i.ZERO, art.get_size()), at)
 	var texture := ImageTexture.create_from_image(picture)
 	var mine: Array[Dictionary] = []
@@ -607,6 +607,17 @@ func _cut(pieces: Array, width: int, laid: Array[Dictionary]) -> Array:
 		_strips.add_child(sprite)
 		sprites.append(sprite)
 	return [mine, sprites]
+
+
+# Where a piece's picture, as it looks now, has its top left corner on the
+# battlefield. A broken section's picture may be narrower than the intact one
+# its place is measured by, and begins at the same outer edge: the left one, so
+# the right one in the mirror.
+func _corner_of(piece: Dictionary) -> Vector2i:
+	var corner := Vector2i(piece["at"])
+	if piece["mirrored"]:
+		corner.x += AssetDB.get_texture(piece["intact"]).get_width() - AssetDB.get_texture(piece["art"]).get_width()
+	return corner
 
 
 # A strip of a tower's battlement hanging out over open ground (SiegeGround's

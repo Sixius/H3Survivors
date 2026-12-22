@@ -1518,3 +1518,97 @@ func test_the_scholar_research_brings_a_scholar_on_day_one() -> void:
 	with.setup(hero, world, null, null, null)
 	assert_eq(with._due.map(func(entry: Dictionary) -> String: return entry["id"]), ["scholar"])
 	SaveData.reset_town(hero.town)
+
+
+func test_the_places_scholar_passes_by_town_portal_and_an_artifacts_spell() -> void:
+	var hero := _hero("sandro")
+	for id: String in hero.spellbook.ids():
+		hero.spellbook.remove(id)
+	for id: String in ["town_portal", "titans_lightning_bolt"]:
+		assert_true(hero.spellbook.acquire(id), id)
+	var behavior: GDScript = MapObjectManager.BEHAVIORS["raise_spell"]
+	assert_eq(behavior.raisable(hero), [] as Array[String])
+
+
+func test_the_idols_days_do_not_take_each_other_off() -> void:
+	var day := Calendar.day
+	var hero := _hero("sandro")
+	var luck := hero.stats.get_stat("luck")
+	var morale := hero.stats.get_stat("morale")
+	var first := _site("idol_of_fortune")
+	first[0].manager.hero = hero
+	Calendar.day = 7
+	first[0].visit(first[1])
+	var second := _site("idol_of_fortune")
+	Calendar.day = 9
+	second[0].manager = first[0].manager
+	second[0].visit(second[1])
+	assert_eq(hero.stats.get_stat("morale"), morale + 1, "Day 9 is Morale's: set again, not twice")
+	assert_eq(hero.stats.get_stat("luck"), luck + 1, "Day 7's Luck stays on")
+	Calendar.day = day
+
+
+func test_the_witch_hut_says_so_when_its_skill_can_no_longer_be_learned() -> void:
+	Rng.seed_run(5)
+	var hero := _hero("sandro")
+	var setup := _site("witch_hut")
+	setup[0].manager.hero = hero
+	var said: Array[String] = []
+	setup[0].manager.announce = func(text: String) -> void: said.append(text)
+	var offered: String = setup[0].visit(setup[1])["choices"][0]["id"]
+	assert_true(hero.skills.acquire(offered), "learned at a level-up answered first")
+	setup[0].answered(setup[1], offered)
+	assert_eq(said, [MapObjectManager.find("witch_hut")["effect"]["nothing_text"]] as Array[String])
+	assert_false(setup[1].used)
+
+
+# A Grail hunt with a Seer's treasure still buried; [the hunt, what it says].
+func _hunt_with_quest(hero: Hero) -> Array:
+	var hunt: GrailHunt = add_child_autofree(GrailHunt.new())
+	hunt.setup(hero, map, true)
+	hunt.has_quest = func() -> bool: return true
+	var said: Array[String] = []
+	hunt.announce = func(text: String) -> void: said.append(text)
+	return [hunt, said]
+
+
+func test_a_dig_on_the_grails_tile_with_the_days_dig_used_does_not_lose_the_grail() -> void:
+	var day := Calendar.day
+	Calendar.day = 3
+	var hero := _hero("sandro")
+	var setup := _hunt_with_quest(hero)
+	var hunt: GrailHunt = setup[0]
+	var elsewhere := map.grail_spot
+	for step in range(1, 9):
+		if map.cover_of(map.grail_spot + Vector2i(step, 0)).is_empty():
+			elsewhere = map.grail_spot + Vector2i(step, 0)
+			break
+	assert_ne(elsewhere, map.grail_spot)
+	hunt.dug_on_day = 3
+	hero.position = map.middle_of(elsewhere)
+	assert_eq(hunt.dig(), "nothing")
+	hero.position = map.middle_of(map.grail_spot)
+	assert_eq(hunt.dig(), "nothing", "not searched for the Grail")
+	assert_eq(setup[1][0], setup[1][1], "the Grail's tile says no more than another")
+	assert_eq(setup[1][0], GrailHunt.MISS_USED_UP)
+	assert_eq(hunt.dig(), GrailHunt.ON_HOLE, "not twice the same Day")
+	Calendar.day = 4
+	assert_eq(hunt.dig(), "grail", "the next Day it is found")
+	assert_eq(hunt.holes.size(), 2, "one hole a tile")
+	hero.position = map.middle_of(elsewhere)
+	assert_eq(hunt.dig(), GrailHunt.ON_HOLE, "with the Grail found nothing is left to search")
+	Calendar.day = day
+
+
+func test_a_hole_searched_for_the_grail_stays_dug() -> void:
+	var day := Calendar.day
+	Calendar.day = 3
+	var hero := _hero("sandro")
+	var hunt: GrailHunt = _hunt_with_quest(hero)[0]
+	hero.position = map.middle_of(map.grail_spot)
+	map.grail_spot += Vector2i(1, 0)
+	assert_eq(hunt.dig(), "nothing")
+	Calendar.day = 4
+	assert_eq(hunt.dig(), GrailHunt.ON_HOLE)
+	map.grail_spot -= Vector2i(1, 0)
+	Calendar.day = day

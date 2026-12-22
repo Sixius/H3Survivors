@@ -144,6 +144,11 @@ func fall() -> void:
 	if _fallen:
 		return
 	_fallen = true
+	# None rises from it: no Phoenix by itself, none raised by an Archangel or a
+	# Pit Lord that has still to fall.
+	for creature in members():
+		creature.ability_state["reborn"] = true
+		creature.ability_state["raised"] = true
 	for creature in members():
 		creature.take_damage(creature.hp, true)
 	_members.clear()

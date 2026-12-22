@@ -18,8 +18,8 @@ extends MapObjectBehavior
 ## its price ("Learned" once the Hero knows it, red with too little Gold or no
 ## room); a click buys at once and the window stays, so several can be bought
 ## in one visit. The request carries status (func(id) -> String, see status())
-## and buy (func(id) -> bool). "poor_text" ("{gold}": the Gold a skill costs) is
-## the line for such a place in a window of cards.
+## and buy (func(id) -> bool), and as speech, shown without the imported clerk's
+## words, "text" with "poor_text" ("{gold}": the Gold a skill costs) after it.
 
 
 static func problems(effect: Dictionary) -> PackedStringArray:
@@ -53,8 +53,8 @@ func visit(site: MapSite) -> Dictionary:
 		site.use_up()
 		return message(site, String(effect["text"]).replace("{skill}", offer["name"]), offer["icon"], offer["name"])
 	var raise_primary := MapObjectManager.BEHAVIORS["raise_primary"] as GDScript
-	# Too little to pay still shows what is taught: each card
-	# on the Town Hall's red strip, which can't be picked, and poor_text says why.
+	# Too little to pay still shows what is taught, and
+	# poor_text says why.
 	var poor: bool = not cost.is_empty() and not raise_primary.can_pay(cost)
 	var text := String(effect["text"])
 	if offers.size() == 1:
@@ -65,6 +65,7 @@ func visit(site: MapSite) -> Dictionary:
 	request["cost_caption"] = not cost.is_empty()
 	if not cost.is_empty():
 		request["show"] = "university"
+		request["speech"] = text
 		request["picture"] = site.entry["art"]
 		request["cost"] = cost
 		request["choices"] = _held(site)
@@ -72,12 +73,9 @@ func visit(site: MapSite) -> Dictionary:
 		request["buy"] = buy.bind(site)
 		return request
 	request["choices"] = offers.map(func(offer: Dictionary) -> Dictionary:
-		var choice := {"id": offer["id"], "icon": offer["icon"], "name": offer["name"], "detail": offer["change"],
-				"description": offer["description"]}
-		if not cost.is_empty():
-			choice["strip"] = "blocked" if poor else "available"
-		return choice)
-	request["decline"] = "Leave" if poor else "Decline"
+		return {"id": offer["id"], "icon": offer["icon"], "name": offer["name"], "detail": offer["change"],
+				"description": offer["description"]})
+	request["decline"] = "Decline"
 	return request
 
 
@@ -85,7 +83,10 @@ func visit(site: MapSite) -> Dictionary:
 func answered(site: MapSite, choice: String) -> void:
 	if choice == "" or not _asks(site.entry["effect"]):
 		return
-	buy(choice, site)
+	# What it offered may be known, or its room gone, since the cards were made (a
+	# level-up answered first).
+	if not buy(choice, site):
+		manager.announce.call(_nothing_text(site.entry["effect"]))
 
 
 ## Teaches a skill the place holds, paying its cost from what is owned. False

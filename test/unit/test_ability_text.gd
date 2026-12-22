@@ -109,3 +109,11 @@ func test_the_creature_card_explains_its_abilities() -> void:
 	card.add_note("A note.")
 	assert_string_ends_with(card.description, "\nA note.")
 	assert_gt(text.term_rects().size(), 0, "the terms stay after a note")
+
+
+func test_a_cost_is_told_as_the_spells_show_theirs() -> void:
+	assert_eq(AbilityText.fill("{cost}", {"mana": 2.0}, 1.0), AbilityText._number(2.0 * SpellManager.cost_mult()))
+	assert_eq(AbilityText.fill("{cost}", {}, 1.0), "{cost}", "no mana to tell of")
+	var cost := AbilityText._number(2.0 * SpellManager.cost_mult())
+	assert_eq(AllyAbilities.text("spell_cost"), "Your spells cost %s Spell Points less while it fights beside you." % cost)
+	assert_string_contains(EnemyAbilities.text("magic_damper"), "cost %s Spell Points more" % cost)

@@ -80,3 +80,33 @@ func test_one_shut_out_still_climbs_until_it_is_in() -> void:
 	enemy.move_to(ground.nearest_open(door + Vector2(0, -130)))
 	enemy.behavior._past_walls(enemy, enemy.position, STEP)
 	assert_false(enemy.behavior._climbing, "inside with the Hero: on foot again")
+
+
+func test_a_shooter_held_by_the_keep_makes_its_post_where_it_is() -> void:
+	if ground == null:
+		return
+	var garrison: SiegeGarrison = autofree(SiegeGarrison.new())
+	garrison.rules = SiegeRules.read("castle")["garrison"]
+	garrison.door = door
+	hero.position = ground.outside_point(door)
+	# Straight across the keep: from under it to its far side.
+	var from := ground.nearest_open(door + Vector2(0, 45))
+	var post := ground.nearest_open(door + Vector2(0, -130))
+	var archer := _enemy(from)
+	archer.behavior = GarrisonBehavior.new(garrison, ["ranged"], post)
+	var behavior: GarrisonBehavior = archer.behavior
+	for frame in 300:
+		GameClock._process(STEP)
+		archer.tick(STEP)
+	assert_true(behavior.at_post(archer), "it stands at a post")
+	assert_true(ground.is_inside(archer.position))
+	assert_gt(archer.position.distance_to(post), 60.0, "one short of the keep, from which it shoots")
+	# One with a clear way still goes all the way.
+	var near := ground.nearest_open(from + Vector2(60, 20))
+	var clear := _enemy(from)
+	clear.behavior = GarrisonBehavior.new(garrison, ["ranged"], near)
+	for frame in 300:
+		GameClock._process(STEP)
+		clear.tick(STEP)
+	assert_eq(clear.behavior.post, near)
+	assert_true(clear.behavior.at_post(clear))

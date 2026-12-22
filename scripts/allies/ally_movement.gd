@@ -300,10 +300,13 @@ func _pace(guarding: bool) -> float:
 func _kept_apart(next: Vector2, still: bool, delta: float) -> Vector2:
 	var rules := AllyManager.rules()
 	var radius := _ally.radius
+	# spacing_push is the share made up at 60 frames a second, the same each second
+	# at any frame rate.
+	var push := 1.0 - pow(1.0 - float(rules["spacing_push"]), delta * 60.0)
 	for other in (_manager.fighters() if not still else []):
 		var room: float = (radius + other.radius) * rules["spacing"]
 		if other != _ally and next.distance_to(other.position) < room:
-			next += other.position.direction_to(next) * (room - next.distance_to(other.position)) * rules["spacing_push"]
+			next += other.position.direction_to(next) * (room - next.distance_to(other.position)) * push
 	var clear: float = radius + rules["hero_clearance"]
 	if next.distance_to(_hero.position) < clear and not still:
 		# It gives way slowly, so the Hero rides through rather than shoving it along.

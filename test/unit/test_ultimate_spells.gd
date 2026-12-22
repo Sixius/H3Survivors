@@ -5,6 +5,7 @@ extends GutTest
 ## skill, debuffs reach a second group, Haste stays for good.
 
 const HERO := preload("res://scenes/hero.tscn")
+const CREATURE := preload("res://scenes/creature.tscn")
 const TOWNS: Array[String] = ["castle", "tower", "rampart", "necropolis"]
 
 var hero: Hero
@@ -283,3 +284,14 @@ func test_town_portal_is_offered_as_ultimate_once_ultimate_spells_are_unlocked()
 	_grail_buildings(4)
 	assert_eq(SpellData.shown_name(portal), "Ultimate Town Portal")
 	assert_eq(SpellData.shown_name(SpellData.find("cure")), "Cure", "other spells keep their names")
+
+
+func test_destroy_undead_waits_for_an_undead_near() -> void:
+	var spell := _learn("destroy_undead", 3)
+	var near: Creature = add_child_autofree(CREATURE.instantiate())
+	near.launch(EnemyFactory.create(EnemyAbilities.raw_of("pikeman")), hero, null)
+	near.set_process(false)
+	near.move_to(hero.position + Vector2(40, 0))
+	assert_false(spell.fire(), "only a living enemy: it isn't cast")
+	near.flags.assign(["undead"])
+	assert_true(spell.fire())

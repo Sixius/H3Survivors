@@ -164,3 +164,17 @@ func test_the_slain_count_for_the_gold_and_reinforcements_do_not() -> void:
 	Calendar.week = 5
 	garrison.refresh()
 	assert_gt(garrison.guarded_value, first, "the later Week's defenders do")
+
+
+func test_nobody_rises_when_the_castle_falls() -> void:
+	garrison._town = "conflux"
+	for i in 20:
+		var phoenix: Creature = garrison.spawn.call(EnemyFactory.create(EnemyAbilities.raw_of("phoenix")), Vector2(i * 10, 0))
+		assert_has(phoenix.abilities, "rebirth")
+		phoenix.serial = i + 1
+		phoenix.behavior = GarrisonBehavior.new(garrison, phoenix.flags, phoenix.position)
+		garrison._members.append(phoenix)
+	var standing := garrison.members().duplicate()
+	assert_eq(standing.size(), 20)
+	garrison.fall()
+	assert_eq(standing.filter(func(creature: Creature) -> bool: return creature.is_alive()).size(), 0)

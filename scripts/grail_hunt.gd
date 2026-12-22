@@ -17,7 +17,8 @@ extends Node2D
 ## The same dig digs up a Seer's Hut's treasure (dig_up, set by the run) when
 ## the Hero stands near its spot. That needs no hunt and never uses the Day's
 ## dig; while a Seer's treasure is still buried the Hero may dig with the Day's
-## dig used, and a miss then uses nothing.
+## dig used, and a miss then uses nothing. Such a dig doesn't search for the
+## Grail: every tile says so alike, and its hole can be dug again another Day.
 ##
 ## Drawn on the ground: the holes. The ring is drawn above the units.
 
@@ -40,6 +41,7 @@ const ON_HOLE := "Someone has already dug here."
 ## For a dig on forest or mountain: HoMM3's own line, imported (GameText).
 const NOT_CLEAR := "Only clear ground can be dug."
 const MISS := "You dig, but find nothing here."
+const MISS_USED_UP := "You find no treasure here. You have already dug for the Grail today."
 const FOUND := "You take up the Grail!\nLost on Defeat"
 const FOUND_OUT := "You dig up the Grail!"
 const CARRIED := "You already carry the Grail."
@@ -69,6 +71,8 @@ var holes: Array[Vector2i] = []
 var _hero: Hero
 var _map: WorldMap
 var _hunt := false
+## Holes dug with the Day's dig used: not searched for the Grail yet.
+var _unsearched: Array[Vector2i] = []
 ## GameClock time the dig began; below 0 when not digging.
 var _dig_started := -1.0
 var _dig_from := Vector2.ZERO
@@ -168,9 +172,14 @@ func dig(ignore_day := false) -> String:
 		changed.emit()
 		return refusal
 	var cell := _map.cell_at(_hero.position)
-	holes.append(cell)
+	if not cell in holes:
+		holes.append(cell)
 	queue_redraw()
 	var for_grail := _grail_refusal(ignore_day) == ""
+	var unsearched := not for_grail and buried_spot() != WorldMap.NO_SPOT
+	_unsearched.erase(cell)
+	if unsearched:
+		_unsearched.append(cell)
 	var found := for_grail and cell == _map.grail_spot
 	# The Grail's own tile comes first, so a Seer's spot near it can't leave a
 	# hole over it unfound.
@@ -194,7 +203,7 @@ func dig(ignore_day := false) -> String:
 		grail_dug_up.emit(_map.middle_of(cell))
 	else:
 		AudioDB.play_sfx(DIG_SOUND)
-		announce.call(UIText.t(MISS))
+		announce.call(UIText.t(MISS_USED_UP if unsearched else MISS))
 	changed.emit()
 	return "grail" if found else "nothing"
 
@@ -220,7 +229,7 @@ func finish_run(won: bool, town_id: String) -> String:
 
 
 # Why the Hero can't dig here now, or "". While a Seer's treasure is buried
-# only a hole stops a dig.
+# only a hole stops a dig, and not one still to be searched for the Grail.
 func _refusal(ignore_day := false) -> String:
 	if not has_quest.call():
 		var reason := _grail_refusal(ignore_day)
@@ -228,7 +237,8 @@ func _refusal(ignore_day := false) -> String:
 			return reason
 	if not _map.cover_of(_map.cell_at(_hero.position)).is_empty():
 		return GameText.line(GameText.GENERAL, "dig_not_clear", NOT_CLEAR)
-	if _map.cell_at(_hero.position) in holes:
+	var cell := _map.cell_at(_hero.position)
+	if cell in holes and not (cell in _unsearched and _grail_refusal(ignore_day) == ""):
 		return UIText.t(ON_HOLE)
 	return ""
 

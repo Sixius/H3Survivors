@@ -90,7 +90,7 @@
     {"id": "spirit_of_oppression", "name": "Spirit of Oppression", "slot": "misc", "class": "treasure", "cost": 2000, "status": "planned"},
     {"id": "hourglass_of_the_evil_hour", "name": "Hourglass of the Evil Hour", "slot": "misc", "class": "treasure", "cost": 2000, "status": "planned"},
     {"id": "tome_of_fire_magic", "name": "Tome of Fire Magic", "slot": "misc", "class": "relic", "cost": 20000, "casts": {"school": "fire", "every_days": 2, "linger": 1.0}, "status": "working"},
-    {"id": "tome_of_air_magic", "name": "Tome of Air Magic", "slot": "misc", "class": "relic", "cost": 20000, "casts": {"school": "air", "every_days": 2, "linger": 1.0}, "status": "working"},
+    {"id": "tome_of_air_magic", "name": "Tome of Air Magic", "slot": "misc", "class": "relic", "cost": 20000, "casts": {"school": "air", "every_days": 2, "linger": 2.0}, "status": "working"},
     {"id": "tome_of_water_magic", "name": "Tome of Water Magic", "slot": "misc", "class": "relic", "cost": 20000, "casts": {"school": "water", "every_days": 2, "linger": 1.0}, "status": "working"},
     {"id": "tome_of_earth_magic", "name": "Tome of Earth Magic", "slot": "misc", "class": "relic", "cost": 20000, "casts": {"school": "earth", "every_days": 2, "linger": 1.0}, "status": "working"},
     {"id": "boots_of_levitation", "name": "Boots of Levitation", "slot": "feet", "class": "relic", "cost": 10000, "effects": [{"stat": "scenery_cut", "kind": "flat", "value": 0.5}], "status": "working"},

@@ -1058,7 +1058,8 @@ func test_an_extra_strike_goes_to_another_enemy_once_its_own_fell() -> void:
 		enemy.move_to(ally.position + Vector2(4.0 * i, 0.0))
 		enemies.append(enemy)
 	for i in 2:
-		ally._follow_ups.append({"at": 0.0 if i == 0 else INF, "enemy": enemies[0], "double": false, "gap": 0.0, "or_another": true})
+		ally._follow_ups.append({"at": 0.0 if i == 0 else INF, "enemy": enemies[0], "serial": enemies[0].serial,
+				"double": false, "gap": 0.0, "or_another": true})
 	enemies[0].hp = 0.0
 	enemies[0].take_damage(1.0)
 	assert_false(AllyTargeting.alive(enemies[0]))
@@ -1250,3 +1251,19 @@ func test_ultimate_diplomacy_wins_them_upgraded_and_frightens_the_rest() -> void
 	GameClock._elapsed += 6.0
 	assert_false(pikeman.is_fleeing(), "for 5 seconds")
 	GameClock._elapsed -= 6.0
+
+
+func test_scholar_passes_by_spells_whose_levels_are_not_the_heros_to_raise() -> void:
+	_give("scholar", 4)
+	for id: String in hero.spellbook.ids():
+		hero.spellbook.remove(id)
+	for id: String in ["town_portal", "titans_lightning_bolt"]:
+		assert_true(hero.spellbook.acquire(id), id)
+	assert_eq(Scholar.candidates(hero), [] as Array[String])
+
+
+func test_a_scroll_says_the_experience_it_gave() -> void:
+	hero.stats.add_modifier("test", "xp_mult", "percent", 1.0)
+	var scrolls := _scrolls()
+	var amount := float(scrolls._rules["experience"]) * hero.stats.get_stat("xp_mult")
+	assert_string_contains(scrolls.read(), "+%d Experience" % roundi(amount))

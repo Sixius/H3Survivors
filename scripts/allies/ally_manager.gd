@@ -665,6 +665,8 @@ func _process(delta: float) -> void:
 			elif alive:
 				DamageTally.add(String(shot.get("source", "creature/" + String(shot["creature"]))), target, shot["damage"])
 				target.take_damage(shot["damage"])
+				if is_instance_valid(shooter) and not target.is_alive():
+					felled.emit(shooter as Ally, target)
 			_shot_pool.release(node)
 			_shots.remove_at(i)
 
@@ -753,6 +755,8 @@ func _cloud(shooter: Ally, target: Creature, at: Vector2, roll: int) -> void:
 			var damage := shooter.damage_against(creature.defense_now(), roll, creature)
 			DamageTally.add("creature/" + shooter.creature_id, creature, damage)
 			creature.take_damage(damage)
+			if not creature.is_alive():
+				felled.emit(shooter, creature)
 
 
 # A spell's guests whose time is up walk off.

@@ -43,6 +43,7 @@ func fire(from: Vector2, target: Hero, damage: float, creature_id := "", level :
 			"lift": lift if lift >= 0.0 else height,
 			"end_lift": ShotArt.middle_height(aim if aim != null else target, height),
 			"damage": damage, "creature": creature_id, "shooter": shooter,
+			"serial": shooter.serial if shooter != null else -1,
 			# The Hero's Defense answers it even if the shooter falls before it lands.
 			"attack": (shooter.attack if shooter != null else Hero.NO_ATTACK) if is_nan(attack) else attack,
 			"burst": shooter.ability_burst if shooter != null else 0.0,
@@ -96,9 +97,11 @@ func _process(delta: float) -> void:
 			hit = at.distance_to(target.position) <= shot["burst"]
 			damage *= shot["burst_share"]
 		if hit:
-			# The shooter may have fallen, or gone back to its pool, since it shot.
+			# The shooter may have fallen since it shot, or be another creature by
+			# now, taken again from the pool.
 			var shooter: Variant = shot["shooter"]
-			if not is_instance_valid(shooter) or not (shooter as Creature).is_alive():
+			if not is_instance_valid(shooter) or not (shooter as Creature).is_alive() \
+					or (shooter as Creature).serial != shot["serial"]:
 				shooter = null
 			var taken := target.take_damage(damage, false, true, shot["source"], shooter, false, shot["attack"])
 			if shooter != null:

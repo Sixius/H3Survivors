@@ -51,6 +51,19 @@ func _enemy(at: Vector2, speed := 100.0, elite := "") -> Creature:
 	return enemy
 
 
+func test_stacks_part_as_fast_at_any_frame_rate() -> void:
+	var skeleton := _ally("skeleton", Vector2(500, 0))
+	_ally("walking_dead", Vector2(505, 0))
+	var ends: Array[float] = []
+	for rate: int in [60, 240]:
+		var at := skeleton.position
+		for i in rate / 60:
+			at = skeleton.movement._kept_apart(at, false, 1.0 / rate)
+		ends.append(at.x)
+	assert_lt(ends[0], skeleton.position.x, "pushed apart")
+	assert_almost_eq(ends[1], ends[0], 0.01)
+
+
 func test_a_defender_is_a_defender() -> void:
 	assert_eq(_ally("walking_dead", Vector2(30, 0)).role, "defender")
 	assert_eq(_ally("skeleton", Vector2(0, 30)).role, "attacker")
