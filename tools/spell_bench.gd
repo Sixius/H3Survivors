@@ -11,8 +11,11 @@ extends AutoplayBot
 ##   --for=<n>          seconds measured
 ##   --toughness=<n>    the crowd's Hit Points, times this: with creatures that
 ##                      fall to one blow, more damage would only be wasted
+##   --ride             the Hero rides in a circle instead of standing still:
+##                      fairer to spells that stop or slow enemies (Blind), as a
+##                      standing Hero's army waits for enemies that never come
 ##
-## The Hero stands still with the same army, level and skills for every spell of a
+## The Hero has the same army, level and skills for every spell of a
 ## seed, so runs differ by the spell (and by what it does to the dice after it).
 ## Each fallen creature is replaced by one of its kind. No waves, no Days, no
 ## Experience: the army stays as it is. The Hero can be hurt and gets full Hit
@@ -26,6 +29,8 @@ const RING := Vector2(260, 360)
 const SETTLE_FRAMES := 3
 ## The Hero's share of Hit Points below which they are filled up again.
 const REFILL_BELOW := 0.5
+## With --ride, how fast the way ridden turns, in radians a second.
+const RIDE_TURN := 0.5
 ## Skills that would change the test itself: Tactics freezes the crowd.
 const NO_SKILLS: Array[String] = ["tactics"]
 
@@ -160,9 +165,11 @@ func _fill_places() -> void:
 		place["serial"] = creature.serial
 
 
-# The Hero stands still.
+# The Hero stands still, or with --ride rides round in a circle.
 func _best_direction() -> Vector2:
-	return Vector2.ZERO
+	if not _measuring or not _given.has("ride"):
+		return Vector2.ZERO
+	return Vector2.from_angle(GameClock.now() * RIDE_TURN)
 
 
 # Skills before spells, which the bench takes out again.

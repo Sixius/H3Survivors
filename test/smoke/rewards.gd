@@ -111,14 +111,14 @@ func _test_boss_artifact() -> void:
 		_node("Calendar").skip_to(month * 28 + 22)
 		for creature: Node2D in _node("SpatialGrid").all():
 			if creature.elite == "mini_boss":
-				creature.take_damage(1e9, true)
+				_slay(creature)
 		_check(run.artifact_drops.count() == 0, "mini bosses leave no artifact")
 		var boss := _boss()
 		_check(boss != null, "Month %d has its boss" % (month + 1))
 		if boss == null:
 			break
 		boss.move_to(run.hero.position + Vector2(100, 0))
-		boss.take_damage(1e9, true)
+		_slay(boss)
 		_check(run.artifact_drops.count() == 1 and save.artifacts("necropolis").size() == found.size(),
 				"the boss leaves one artifact, nobody's until it is picked up")
 		_node("DebugConsole").execute("kill_all")
@@ -150,7 +150,7 @@ func _test_late_boss_artifact() -> void:
 	var found: Array = []
 	for boss: Node2D in [late, second]:
 		boss.move_to(run.hero.position + Vector2(100, 0))
-		boss.take_damage(1e9, true)
+		_slay(boss)
 		await _pick_up(run)
 		var new_ones: Array = save.artifacts("necropolis").keys().filter(func(id: String) -> bool: return not id in found)
 		var expected: String = classes[0 if boss == late else 1]
@@ -166,6 +166,13 @@ func _boss() -> Node2D:
 		if creature.elite == "boss" and creature.is_alive():
 			return creature
 	return null
+
+
+# Slays a creature for good: a Phoenix may rise again, once (abilities.json rebirth).
+func _slay(creature: Node2D) -> void:
+	creature.take_damage(1e9, true)
+	if creature.is_alive():
+		creature.take_damage(1e9, true)
 
 
 # Waits for what lies out to land and rides the Hero over it.
@@ -327,7 +334,7 @@ func _test_goal_instead() -> void:
 		_check(run._end_screen == null, "not won before the last boss falls")
 		var boss := _boss()
 		boss.move_to(run.hero.position + Vector2(100, 0))
-		boss.take_damage(1e9, true)
+		_slay(boss)
 		_node("DebugConsole").execute("kill_all")
 		if month < int(goal["count"]) - 1:
 			await _pick_up(run)

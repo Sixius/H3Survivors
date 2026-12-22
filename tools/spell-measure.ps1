@@ -3,6 +3,7 @@
 #
 #   tools\spell-measure.ps1 -Out .runs\spells.json
 #   tools\spell-measure.ps1 -Spells bless,curse -Levels 3,4 -Seeds 1,2,3,4,5,6
+#   tools\spell-measure.ps1 -Spells blind -Ride       # the Hero rides in a circle: for spells that stop or slow enemies
 #   tools\spell-measure.ps1 -List                     # the runs it would make, none started
 #   tools\spell-measure.ps1 -From .runs\spells.json   # the table again, none started
 #
@@ -36,6 +37,7 @@ param(
     [string]$Hero = 'orrin',
     [string]$Foes = 'castle',
     [string]$Difficulty = 'normal',
+    [switch]$Ride,
     [string]$Out,
     [string]$From,
     [switch]$List,
@@ -57,6 +59,7 @@ function New-Job([string]$Spell, [string]$Level, [string]$Against, [string]$Ride
     $Arguments = @('--headless', '--fixed-fps', '30', '--path', '.', 'res://tools/spell_bench.tscn', '--',
         "--foes=$Against", "--hero=$Rider", "--seed=$Seed", "--difficulty=$Difficulty", "--town=$Town", "--week=$Week",
         "--level=$HeroLevel", "--for=$Seconds", "--toughness=$Toughness", '--grails=99', "--slot=spell-$Name-$PID")
+    if ($Ride) { $Arguments += '--ride' }
     if ($Spell) { $Arguments += "--spell=$Spell", "--spell-level=$Level" }
     @{ Name = $Name; Arguments = $Arguments }
 }
