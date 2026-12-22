@@ -1068,8 +1068,7 @@
       "distance": [0.15, 0.35],
       "size": [3, 2],
       "sound": "sfx/mercenary_camp", "ambient": "sfx/ambient/merc",
-      "effect": {"type": "raise_primary", "primary": {"attack": 1},
-        "text": "You gain Attack."}
+      "effect": {"type": "raise_primary", "primary": {"attack": 1}}
     },
     {
       "id": "marletto_tower",
@@ -1080,8 +1079,7 @@
       "distance": [0.15, 0.35],
       "size": [3, 2],
       "sound": "sfx/marletto_tower", "ambient": "sfx/ambient/swar",
-      "effect": {"type": "raise_primary", "primary": {"defense": 1},
-        "text": "You gain Defense."}
+      "effect": {"type": "raise_primary", "primary": {"defense": 1}}
     },
     {
       "id": "star_axis",
@@ -1092,8 +1090,7 @@
       "distance": [0.15, 0.35],
       "size": [2, 2],
       "sound": "sfx/star_axis", "ambient": "sfx/ambient/star",
-      "effect": {"type": "raise_primary", "primary": {"spell_power": 1},
-        "text": "You gain Spell Power."}
+      "effect": {"type": "raise_primary", "primary": {"spell_power": 1}}
     },
     {
       "id": "garden_of_revelation",
@@ -1104,8 +1101,7 @@
       "distance": [0.15, 0.35],
       "size": [2, 2],
       "sound": "sfx/garden_of_revelation", "ambient": "sfx/ambient/gard",
-      "effect": {"type": "raise_primary", "primary": {"knowledge": 1},
-        "text": "You gain Knowledge."}
+      "effect": {"type": "raise_primary", "primary": {"knowledge": 1}}
     },
     {
       "id": "school_of_war",
@@ -1156,7 +1152,6 @@
       "sound": "sfx/library_of_enlightenment",
       "effect": {"type": "raise_primary", "primary": {"attack": 2, "defense": 2, "spell_power": 2, "knowledge": 2},
         "min_level": 10, "level_skill": {"skill": "diplomacy", "levels": [8, 6, 4]},
-        "text": "You gain every primary skill.",
         "level_text": "Come back at Hero level %d."}
     }
   ]

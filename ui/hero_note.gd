@@ -6,7 +6,7 @@ extends Control
 ## is feel.json's hero_note. Lives on the run's UI layer and follows the Hero.
 
 var _hero: Node2D
-var _label := Label.new()
+var _label := EdgedLabel.new()
 var _shown_at := -INF
 var _rules: Dictionary = {}
 
@@ -14,6 +14,8 @@ var _rules: Dictionary = {}
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	visible = false
+	# Its own: the run's UI layer has no theme to pass on.
+	_label.theme = UIKit.theme()
 	_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_label.theme_type_variation = &"HommOutlinedLabel"
 	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE

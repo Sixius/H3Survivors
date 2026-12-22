@@ -29,11 +29,13 @@ const BORDER := 14
 const BORDER_STRIP := Rect2i(320, 0, 240, 14)
 const BORDER_CORNER := Rect2i(0, 0, 14, 14)
 ## Boxes on the art that nothing fills here (the war machines' and the Spell
-## Book's), covered with LEATHER, a stretch of the art's bare leather, grown by
+## Book's), covered with the leather the art is painted from, grown by
 ## COVER_GROW for their bevel.
 const UNUSED_BOXES: Array[Vector2i] = [Vector2i(499, 22), Vector2i(545, 22), Vector2i(545, 68),
 		Vector2i(545, 114), Vector2i(545, 302)]
-const LEATHER := Rect2i(388, 14, 48, 44)
+const LEATHER := "ui/leather"
+## The leather's pixel in the art's top left corner.
+const LEATHER_AT := Vector2i(96, 7)
 const COVER_GROW := 2
 static var FIGURE_AT: Vector2:
 	get: return WindowLayout.point(LAYOUT, "figure_at")
@@ -573,11 +575,21 @@ func framed_figure() -> ImageTexture:
 
 # Lays bare leather over the boxes nothing fills on this screen.
 static func _cover_unused_boxes(art: Image) -> void:
-	var box := Vector2i(44, 44) + Vector2i.ONE * COVER_GROW * 2
-	var leather := art.get_region(LEATHER)
-	leather.resize(box.x, box.y, Image.INTERPOLATE_NEAREST)
+	if not AssetDB.has_texture(LEATHER):
+		return
+	var tile := AssetDB.get_texture(LEATHER).get_image()
+	if tile.is_compressed():
+		tile.decompress()
+	tile.convert(Image.FORMAT_RGBA8)
+	# Twice each way: a box may lie over the tile's edge.
+	var extent := tile.get_size()
+	var leather := Image.create(extent.x * 2, extent.y * 2, false, Image.FORMAT_RGBA8)
+	for corner: Vector2i in [Vector2i.ZERO, Vector2i(extent.x, 0), Vector2i(0, extent.y), extent]:
+		leather.blit_rect(tile, Rect2i(Vector2i.ZERO, extent), corner)
 	for at in UNUSED_BOXES:
-		art.blit_rect(leather, Rect2i(Vector2i.ZERO, box), at - Vector2i.ONE * COVER_GROW)
+		var from := at - Vector2i.ONE * COVER_GROW
+		var box := Vector2i(44, 44) + Vector2i.ONE * COVER_GROW * 2
+		art.blit_rect(leather, Rect2i(Vector2i(Vector2(from + LEATHER_AT).posmodv(extent)), box), from)
 
 
 # A part of the hero screen's art.

@@ -24,6 +24,8 @@ static var STATE: Rect2:
 	get: return WindowLayout.rect(LAYOUT, "state")
 ## The height of the creature's line at the top of the state.
 const JOINS_HEIGHT := 18.0
+## A space no line breaks at.
+static var HARD_SPACE := String.chr(0xA0)
 static var COST: Rect2:
 	get: return WindowLayout.rect(LAYOUT, "cost")
 static var COST_STEP: Vector2:
@@ -91,15 +93,20 @@ func _init(town_id := "", building_id := "") -> void:
 	else:
 		_wrapped(window, DESCRIPTION, description, &"")
 	state_text = _state_text(town_id, entry, status)
+	# The buildings it waits for keep their names whole where the line breaks.
+	var said := state_text
+	for id: String in TownRules.missing_requirements(town_id, building_id):
+		var name := TownRules.building_name(town_id, id)
+		said = said.replace(name, name.replace(" ", HARD_SPACE))
 	var joins := _joins_text(town_id, entry)
 	if joins.is_empty():
-		_wrapped(window, STATE, state_text, &"HommOutlinedLabel")
+		_wrapped(window, STATE, said, &"HommOutlinedLabel")
 	else:
 		# The first line of the state, apart so its keywords can be gold.
 		joins_label = _keywords(window, Rect2(STATE.position, Vector2(STATE.size.x, JOINS_HEIGHT)), joins,
 				&"HommOutlinedLabel")
 		_wrapped(window, Rect2(STATE.position + Vector2(0, JOINS_HEIGHT), STATE.size - Vector2(0, JOINS_HEIGHT)),
-				state_text.trim_prefix(InfoCards.plain(joins) + "\n"), &"HommOutlinedLabel")
+				said.trim_prefix(InfoCards.plain(joins) + "\n"), &"HommOutlinedLabel")
 	if not built:
 		_show_cost(window, entry["cost"])
 	_add_buttons(window, built, status == "available", "Build %s" % entry["name"])

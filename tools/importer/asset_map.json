@@ -4,7 +4,7 @@
     "version": "Raise it after editing, so the game offers to import again.",
     "player_color": "Art with \"player_color\": 0 is in the first player's colour (red). The importer also makes it for players 1 to 7 (blue, tan, green, orange, purple, teal, pink) as <id>_player<n>, which the game shows for Settings.player_color. Another number (the lobby's blue frame) is made in that colour only. The Hero's crest has a frame per player, listed by hand."
   },
-  "version": 151,
+  "version": 152,
 
   "install": {
     "candidates": [
@@ -1156,6 +1156,12 @@
     {"type": "document", "id": "text/credits", "key": "credits", "source": "credits.txt"},
     {"type": "fonts", "items": {"ui/font/hiscore": "hiscore.fnt"}},
     {"type": "image", "id": "ui/creature_card", "source": "crstkpu.pcx", "player_color": 0},
+    {"type": "image", "id": "ui/creature_card_foot", "source": "crstkpu.pcx", "player_color": 0, "clear_tile": {"fill": "diboxbck.pcx", "at": [226, 135], "box": [14, 246, 270, 34], "within": 16}},
+    {"type": "image", "id": "ui/leather", "source": "diboxbck.pcx"},
+    {"type": "recolored_tile", "id": "ui/lobby/marble", "fill": "diboxbck.pcx", "source": "gselpop1.pcx", "box": [20, 500, 330, 60], "at": [95, 251]},
+    {"type": "recolored_tile", "id": "ui/lobby/marble_box", "fill": "diboxbck.pcx", "source": "advoptbk.pcx", "box": [60, 532, 320, 15], "at": [3, 6]},
+    {"type": "blank_buttons", "def": "gspbut2.def", "fill": "diboxbck.pcx", "margin": 4, "box": [6, 4, 116, 12], "items": {"ui/lobby/tall_normal": [0, [230, 81]], "ui/lobby/tall_pressed": [1, [229, 80]], "ui/lobby/tall_hover": [3, [230, 81]]}},
+    {"type": "blank_buttons", "def": "iokay.def", "fill": "diboxbck.pcx", "margin": 4, "box": [4, 4, 12, 22], "items": {"ui/ok_blank_normal": [0, [241, 211]], "ui/ok_blank_pressed": [1, [240, 210]], "ui/ok_blank_hover": [3, [241, 211]]}},
     {"type": "image", "id": "ui/status_bar", "source": "adrollvr.pcx", "player_color": 0},
     {
       "type": "window_frame",
@@ -1167,14 +1173,14 @@
       "edges": {"left": 4, "right": 5, "top": 6, "bottom": 7},
       "player_color": 0
     },
-    {"type": "window_frame", "id": "ui/lobby/pick_frame", "def": "dialgbox.def", "fill": "gselpop1.pcx", "fill_crop": [40, 510, 128, 56], "margin": 20, "corners": [0, 1, 2, 3], "edges": {"left": 4, "right": 5, "top": 6, "bottom": 7}, "player_color": 1},
-    {"type": "bevel", "id": "ui/window_title", "fill": "diboxbck.pcx", "size": [128, 32], "brightness": 0.65, "edge": "raised", "border": [214, 180, 95]},
-    {"type": "bevel", "id": "ui/panel_bg", "fill": "diboxbck.pcx", "size": [128, 128], "brightness": 0.55, "edge": "sunken", "border": [150, 120, 60]},
-    {"type": "bevel", "id": "ui/tooltip", "fill": "diboxbck.pcx", "size": [128, 32], "brightness": 0.5, "edge": "flat", "border": [214, 180, 95]},
-    {"type": "bevel", "id": "ui/button_normal", "fill": "diboxbck.pcx", "size": [128, 36], "brightness": 1.25, "edge": "raised", "border": [214, 180, 95]},
-    {"type": "bevel", "id": "ui/button_hover", "fill": "diboxbck.pcx", "size": [128, 36], "brightness": 1.6, "edge": "raised", "border": [255, 224, 130]},
-    {"type": "bevel", "id": "ui/button_pressed", "fill": "diboxbck.pcx", "size": [128, 36], "brightness": 0.85, "edge": "sunken", "border": [214, 180, 95]},
-    {"type": "bevel", "id": "ui/button_disabled", "fill": "diboxbck.pcx", "size": [128, 36], "brightness": 0.9, "gray": true, "edge": "raised", "border": [140, 136, 128]},
+    {"type": "window_frame", "id": "ui/lobby/pick_frame", "def": "dialgbox.def", "fill": "diboxbck.pcx", "fill_like": {"source": "gselpop1.pcx", "box": [20, 500, 330, 60], "at": [95, 251]}, "margin": 20, "corners": [0, 1, 2, 3], "edges": {"left": 4, "right": 5, "top": 6, "bottom": 7}, "player_color": 1},
+    {"type": "bevel", "id": "ui/window_title", "fill": "diboxbck.pcx", "margin": 6, "brightness": 0.65, "edge": "raised", "border": [214, 180, 95]},
+    {"type": "bevel", "id": "ui/panel_bg", "fill": "diboxbck.pcx", "margin": 4, "brightness": 0.55, "edge": "sunken", "border": [150, 120, 60]},
+    {"type": "bevel", "id": "ui/tooltip", "fill": "diboxbck.pcx", "margin": 4, "brightness": 0.5, "edge": "flat", "border": [214, 180, 95]},
+    {"type": "bevel", "id": "ui/button_normal", "fill": "diboxbck.pcx", "margin": 6, "brightness": 1.25, "edge": "raised", "border": [214, 180, 95]},
+    {"type": "bevel", "id": "ui/button_hover", "fill": "diboxbck.pcx", "margin": 6, "brightness": 1.6, "edge": "raised", "border": [255, 224, 130]},
+    {"type": "bevel", "id": "ui/button_pressed", "fill": "diboxbck.pcx", "margin": 6, "brightness": 0.85, "edge": "sunken", "border": [214, 180, 95]},
+    {"type": "bevel", "id": "ui/button_disabled", "fill": "diboxbck.pcx", "margin": 6, "brightness": 0.9, "gray": true, "edge": "raised", "border": [140, 136, 128]},
 
     {
       "type": "pictures",

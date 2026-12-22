@@ -18,7 +18,7 @@
     {"id": "find_artifacts", "name": "Treasure Hunter", "kind": "find_artifacts", "count": 3, "text": "Find %d artifacts", "icon": "artifact/centaurs_axe", "reward_mult": 1.05},
     {"id": "find_major_artifact", "name": "Acquire an Artifact", "kind": "find_artifacts", "count": 1, "classes": ["minor", "major", "relic"], "text": "Find a Minor, Major or Relic artifact", "icon": "artifact/blackshard_of_the_dead_knight", "reward_mult": 1.1},
     {"id": "find_grail", "name": "Find the Grail", "kind": "find_grail", "count": 1, "text": "Dig up the Grail", "icon": "ui/dig_normal", "reward_mult": 1.2},
-    {"id": "take_castle", "name": "Capture a Town", "kind": "take_castle", "count": 1, "text": "Raise your flag on the enemy castle's keep", "icon": "ui/siege/flag", "reward_mult": 1.2},
+    {"id": "take_castle", "name": "Capture a Town", "kind": "take_castle", "count": 1, "text": "Raise your flag on the enemy castle's keep", "icon": "ui/town/fort_icon_castle", "reward_mult": 1.2},
     {"id": "clear_bank", "name": "Raid a Creature Bank", "kind": "clear_bank", "count": 1, "text": "Defeat a creature bank's guard", "icon": "ui/map_object/griffin_conservatory", "reward_mult": 1.1},
     {"id": "free_prison", "name": "Prison Break", "kind": "free_prison", "count": 1, "text": "Free a Hero from a Prison", "icon": "ui/map_object/prison", "reward_mult": 1.1},
     {"id": "hero_level", "name": "Seasoned Hero", "kind": "hero_level", "count": 20, "text": "Reach Hero level %d", "icon": "ui/primary/experience", "reward_mult": 1.05}

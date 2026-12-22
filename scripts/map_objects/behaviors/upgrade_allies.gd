@@ -6,6 +6,9 @@ extends MapObjectBehavior
 ## per visit; text then names the Weeks with %d. The message shows a small
 ## picture of every creature upgraded, with its name.
 
+## Creatures a row in its window: a full army stands in two.
+const PER_ROW := 4
+
 
 static func problems(effect: Dictionary) -> PackedStringArray:
 	var result := PackedStringArray()
@@ -35,12 +38,12 @@ func visit(site: MapSite) -> Dictionary:
 		var weeks := refresh_weeks(site)
 		site.state["ready_week"] = Calendar.week + weeks
 		text = text % weeks
-	var caption := UIText.t("%d creature%s upgraded") % [upgraded.size(), "" if upgraded.size() == 1 else "s"]
-	var result := message(site, text, "", caption)
+	var result := message(site, text)
 	var names := {}
 	for creature: Dictionary in ContentFilter.all_creatures():
 		names[creature["id"]] = creature["name"]
 	result["rewards"] = upgraded.map(func(id: String) -> Dictionary:
 		return {"icon": "ui/creature_small/" + id, "caption": String(names.get(id, id.capitalize()))})
+	result["rewards_per_row"] = PER_ROW
 	return result
 

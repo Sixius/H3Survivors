@@ -9,6 +9,8 @@ const MEASURES := {
 	"creatures": "Defeated", "level": "Level", "hit_points": "Hit Points %", "gold": "Gold gathered",
 }
 
+## Holds the window: its offsets keep the window clear of what is beside it.
+var center: CenterContainer
 var graph := LineGraph.new()
 var measure_buttons: Dictionary[String, HommButton] = {}
 var back_button := HommButton.new("Back")
@@ -20,7 +22,7 @@ var _previous_focus: Control
 
 func _init(samples: Array) -> void:
 	_samples = samples
-	var center := UIKit.center_window(self)
+	center = UIKit.center_window(self)
 	var window := HommWindow.new("Statistics")
 	center.add_child(window)
 
@@ -64,7 +66,8 @@ func _ready() -> void:
 
 ## Draws one measure's graph and marks its button.
 func show_measure(measure: String) -> void:
-	measure_buttons[measure].set_pressed_no_signal(true)
+	# Also lets go of the one before, which the keys and gamepads never press.
+	measure_buttons[measure].button_pressed = true
 	graph.show_series(_samples.map(func(s: Dictionary) -> int: return s["day"]),
 			_samples.map(func(s: Dictionary) -> float: return s[measure]))
 

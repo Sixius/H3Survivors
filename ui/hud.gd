@@ -62,6 +62,7 @@ const BAR_INSET := 3.0
 const PUZZLE_ART := "ui/map_object/obelisk"
 const PUZZLE_BUTTON := Vector2(26, 32)
 const PUZZLE_PICTURE := Vector2(22, 24)
+const SEER_PICTURE := Vector2(28, 26)
 const DIG_PICTURE := Vector2(24, 24)
 ## Between the buttons of that row.
 const ROW_GAP := 3
@@ -286,7 +287,7 @@ func _refresh() -> void:
 			effects_box.remove_child(line)
 			line.queue_free()
 		for text: String in effects:
-			var line := Label.new()
+			var line := EdgedLabel.new()
 			line.text = text
 			line.theme_type_variation = &"HommOutlinedLabel"
 			line.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -350,17 +351,17 @@ func _show_morale_luck(icon: TextureRect, more: Label, kind: String, value: int)
 
 
 ## What enemy creatures' abilities have on the Hero and their creatures now,
-## a line each with the whole seconds left: "Poisoned x2  5", "Pikeman: Cursed  3".
+## a line each with the whole seconds left: "Poisoned x2 (5 s)", "Pikeman: Cursed (3 s)".
 func effect_lines() -> Array[String]:
 	var lines: Array[String] = []
 	for effect: Dictionary in _hero.effects.active():
-		lines.append("%s%s  %d" % [effect["name"], " x%d" % effect["times"] if effect["times"] > 1 else "",
+		lines.append("%s%s (%d s)" % [effect["name"], " x%d" % effect["times"] if effect["times"] > 1 else "",
 				ceili(effect["left"])])
 	for ally: Ally in _allies.fighters():
 		if not is_instance_valid(ally):
 			continue
 		for effect: Dictionary in ally.afflictions():
-			lines.append("%s: %s  %d" % [ally.raw.get("name", ally.creature_id), effect["name"], ceili(effect["left"])])
+			lines.append("%s: %s (%d s)" % [ally.raw.get("name", ally.creature_id), effect["name"], ceili(effect["left"])])
 	return lines
 
 
@@ -614,7 +615,7 @@ func _build_puzzle_button() -> void:
 	grail_icon.tooltip_text = UIText.t("The Grail: win the run to take it home")
 	_puzzle_row.add_child(grail_icon)
 	seer_button = _row_button(UIText.t(SEER_HINT), seer_requested,
-			[_row_picture(_place_picture(SEER_ART), PUZZLE_PICTURE)])
+			[_row_picture(_place_picture(SEER_ART), SEER_PICTURE)])
 	show_obelisks(0, 0)
 	show_grail(false, false, false)
 
@@ -637,14 +638,21 @@ func _row_picture(texture: Texture2D, box: Vector2) -> TextureRect:
 	picture.custom_minimum_size = box
 	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	# Not as high as the button, whose edge it would touch.
+	picture.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return picture
 
 
-# A map place's picture, null without its art.
+# A map place's picture without the empty margin round it, null without its art.
 func _place_picture(id: String) -> Texture2D:
 	var frames := AssetDB.get_frames(id)
-	return frames.get_frame_texture("idle", 0) if frames.has_animation("idle") else null
+	if not frames.has_animation("idle"):
+		return null
+	var picture := frames.get_frame_texture("idle", 0)
+	var image := picture.get_image()
+	return picture if image == null or image.is_invisible() \
+			else ImageTexture.create_from_image(image.get_region(image.get_used_rect()))
 
 
 ## The Obelisks visited of those laid; with none laid the row hides.
@@ -773,7 +781,8 @@ func _hero_box() -> Control:
 		box.add_child(slot)
 		_army.append(slot)
 		InfoPopup.attach(slot, _army_info.bind(_army.size() - 1), true)
-		var number := Label.new()
+		# With an edge: the shadow alone is lost on a white coat or wing.
+		var number := EdgedLabel.new()
 		number.theme_type_variation = &"HommStackCount"
 		number.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_placed_label(box, Rect2(at + Vector2(0.0, ARMY_SIZE.y - ARMY_COUNT_HEIGHT),

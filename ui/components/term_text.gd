@@ -97,6 +97,81 @@ static func tip_lines(tip: String, font: Font, font_size: int) -> String:
 	return UIKit.balanced_in(ends.sub(tip, "$1\n", true), TIP_WIDTH, font, font_size)
 
 
+## text with a line break in place of each space it wraps at when drawn at width
+## in that font: each paragraph's lines as even as they can be, and none of the
+## stretches of whole (x to y, counted in text) torn in two, unless keeping them
+## whole takes more lines (with more_lines, even then). No longer or shorter
+## than text.
+static func even_lines(text: String, width: float, font: Font, font_size: int, whole: Array[Vector2i],
+		more_lines := false) -> String:
+	if font == null or width <= 0.0:
+		return text
+	var even := text
+	var start := 0
+	for paragraph: String in text.split("\n"):
+		var end := start + paragraph.length()
+		var every: Array[int] = []
+		var between: Array[int] = []
+		for at in range(start, end):
+			if text[at] != " ":
+				continue
+			every.append(at)
+			if not whole.any(func(kept: Vector2i) -> bool: return at > kept.x and at < kept.y):
+				between.append(at)
+		var wide := func(from: int, to: int) -> float:
+			return font.get_string_size(text.substr(from, to - from), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+		var spaces := between
+		var breaks := _breaks(start, end, spaces, width, wide)
+		var fewest := _breaks(start, end, every, width, wide)
+		if (fewest.size() < breaks.size() and not more_lines) or _widest(start, end, breaks, wide) > width:
+			spaces = every
+			breaks = fewest
+		if not breaks.is_empty():
+			# The narrowest width that needs no more lines than the full one.
+			var low := width / (breaks.size() + 1)
+			var high := width
+			while high - low > 1.0:
+				var middle := (low + high) / 2.0
+				var tried := _breaks(start, end, spaces, middle, wide)
+				if tried.size() <= breaks.size() and _widest(start, end, tried, wide) <= width:
+					high = middle
+					breaks = tried
+				else:
+					low = middle
+			for at in breaks:
+				even[at] = "\n"
+		start = end + 1
+	return even
+
+
+# Which of those spaces the text from start to end breaks at, each line taking
+# as much as fits the width. wide: how wide the text between two places is.
+static func _breaks(start: int, end: int, spaces: Array[int], width: float, wide: Callable) -> Array[int]:
+	var breaks: Array[int] = []
+	var ends: Array[int] = spaces.duplicate()
+	ends.append(end)
+	var from := start
+	var last := -1
+	for at in ends:
+		if last >= from and wide.call(from, at) > width:
+			breaks.append(last)
+			from = last + 1
+		last = at
+	return breaks
+
+
+# How wide the widest line is when the text is broken there.
+static func _widest(start: int, end: int, breaks: Array[int], wide: Callable) -> float:
+	var ends: Array[int] = breaks.duplicate()
+	ends.append(end)
+	var widest := 0.0
+	var from := start
+	for at in ends:
+		widest = maxf(widest, wide.call(from, at))
+		from = at + 1
+	return widest
+
+
 ## Shows the tooltip of the term at a point of this control, or takes it down
 ## off every term. _process calls it with the pointer.
 func point_at(point: Vector2) -> void:
@@ -170,7 +245,11 @@ func _shape() -> void:
 	# As a Label with AUTOWRAP_WORD_SMART breaks its lines.
 	_paragraph.break_flags = TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE \
 			| TextServer.BREAK_TRIM_START_EDGE_SPACES | TextServer.BREAK_TRIM_END_EDGE_SPACES
-	_paragraph.add_string(text, font, font_size)
+	# Even lines, no term torn in two; as long as the text, so the terms keep their places.
+	var whole: Array[Vector2i] = []
+	for term in _terms:
+		whole.append(Vector2i(term["start"], term["end"]))
+	_paragraph.add_string(even_lines(text, size.x, font, font_size, whole), font, font_size)
 	var lines := _paragraph.get_line_count()
 	_line_height = font.get_height(font_size)
 	_content_height = lines * _line_height + maxi(lines - 1, 0) * spacing

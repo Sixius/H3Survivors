@@ -3,6 +3,8 @@ extends GutTest
 ## shown as nothing, and a war machine's row has its picture.
 
 const END_SCREEN := preload("res://ui/end_screen.gd")
+const HIGH_SCORES := preload("res://ui/high_scores.gd")
+const STATISTICS := preload("res://ui/statistics.gd")
 
 
 func test_small_amounts_and_shares_are_not_shown_as_nothing() -> void:
@@ -37,3 +39,29 @@ func test_a_kept_run_names_the_town_it_was_played_for() -> void:
 	var kept: Dictionary = Run.high_score_review({"hero": "sandro", "log": {"start": {"town": "castle"}}})
 	assert_false(kept.has("log"))
 	assert_eq(END_SCREEN.run_town(kept), "castle", "a High Score keeps the Town alone")
+
+
+func test_a_grail_taken_home_names_its_town() -> void:
+	var screen: Control = autofree(END_SCREEN.new())
+	screen.stats = {"hero": "sandro", "grail": "kept"}
+	var panel: Control = autofree(screen._results_panel())
+	var texts := panel.find_children("*", "Label", true, false).map(func(label: Label) -> String: return label.text)
+	assert_has(texts, "Taken to Necropolis")
+
+
+func test_the_statistics_mark_only_the_measure_shown() -> void:
+	var graphs: Control = add_child_autofree(STATISTICS.new([{"day": 1, "creatures": 3, "level": 1, "hit_points": 90.0, "gold": 5}]))
+	# As the keys and gamepads go: the focus moves, nothing is pressed.
+	graphs.measure_buttons["level"].grab_focus()
+	graphs.measure_buttons["gold"].grab_focus()
+	var marked: Array = graphs.measure_buttons.keys().filter(func(id: String) -> bool: return graphs.measure_buttons[id].button_pressed)
+	assert_eq(marked, ["gold"])
+
+
+func test_an_exports_path_breaks_between_folders() -> void:
+	var lines := HIGH_SCORES.path_lines("C:/Users/Somebody/AppData/Roaming/H3 Survivors/exports/runs-1.json", 200.0).split("\n")
+	assert_eq("".join(lines), "C:/Users/Somebody/AppData/Roaming/H3 Survivors/exports/runs-1.json")
+	assert_eq(lines[-1], "runs-1.json")
+	assert_gt(lines.size(), 2)
+	for i in lines.size() - 1:
+		assert_true(lines[i].ends_with("/"), lines[i])

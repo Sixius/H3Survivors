@@ -3,8 +3,10 @@ extends GutTest
 ## creatures' is (ArtAhead). The queue is tested on sheets drawn here, so no
 ## import is needed.
 
-const FOLDER := "user://test_art_ahead/"
 const IDS: Array[String] = ["creature/zz_one", "creature/zz_two", "creature/zz_three"]
+
+## One for each Godot, as runs at the same time share user://.
+var folder := "user://test_art_ahead_%d/" % OS.get_process_id()
 
 var queue: ArtQueue
 
@@ -12,20 +14,20 @@ var queue: ArtQueue
 func before_each() -> void:
 	for id in IDS:
 		_draw_sheet(id)
-	AssetDB.add_stand_in_root(FOLDER)
+	AssetDB.add_stand_in_root(folder)
 	AssetDB.clear_cache()
 	queue = AssetDB._queue
 
 
 func after_each() -> void:
-	AssetDB._roots.erase(FOLDER)
+	AssetDB._roots.erase(folder)
 	AssetDB.clear_cache()
 	for id in IDS:
 		for file: String in ["/sheet.png", "/meta.json"]:
-			DirAccess.remove_absolute(FOLDER + id + file)
-		DirAccess.remove_absolute(FOLDER + id)
-	DirAccess.remove_absolute(FOLDER + "creature")
-	DirAccess.remove_absolute(FOLDER)
+			DirAccess.remove_absolute(folder + id + file)
+		DirAccess.remove_absolute(folder + id)
+	DirAccess.remove_absolute(folder + "creature")
+	DirAccess.remove_absolute(folder)
 
 
 func test_art_read_ahead_is_the_same_as_art_read_at_first_use() -> void:
@@ -50,7 +52,7 @@ func test_the_picture_at_hand_measures_as_the_texture_does() -> void:
 	var frames := AssetDB.get_frames(IDS[0])
 	AssetDB._measure_size(IDS[0], frames)
 	var read_back := [AssetDB.body_width(IDS[0]), AssetDB.body_height(IDS[0])]
-	var sheet := Image.load_from_file(FOLDER + IDS[0] + "/sheet.png")
+	var sheet := Image.load_from_file(folder + IDS[0] + "/sheet.png")
 	AssetDB._measure_size(IDS[0], frames, sheet)
 	assert_eq([AssetDB.body_width(IDS[0]), AssetDB.body_height(IDS[0])], read_back)
 
@@ -81,7 +83,7 @@ func test_what_is_no_longer_wanted_stays_until_its_room_is_needed() -> void:
 	await wait_process_frames(3)
 	assert_eq(queue.ready_ids(), [IDS[0], IDS[1]] as Array[String])
 	AssetDB.load_ahead([IDS[1], IDS[2]], 2)
-	await wait_until(func() -> bool: return IDS[2] in queue.ready_ids(), 2.0)
+	await _until(func() -> bool: return IDS[2] in queue.ready_ids())
 	assert_eq(queue.ready_ids(), [IDS[1], IDS[2]] as Array[String])
 	AssetDB.load_ahead([IDS[2], IDS[1]], 1)
 	assert_eq(queue.ready_ids(), [IDS[2]] as Array[String], "the least wanted goes first")
@@ -150,9 +152,18 @@ func test_a_place_names_the_creatures_it_may_set_out() -> void:
 	assert_eq(ArtAhead.place_creatures(site), [] as Array[String])
 
 
-# Waits until that many are read, at most two seconds.
+# Waits until that many are read.
 func _read(count: int) -> void:
-	await wait_until(func() -> bool: return queue.ready_ids().size() >= count, 2.0)
+	await _until(func() -> bool: return queue.ready_ids().size() >= count)
+
+
+# Waits at most ten seconds by the PC's clock: the worker thread needs real time,
+# and the tests' game time runs far ahead of it (--fixed-fps).
+func _until(done: Callable) -> void:
+	var end := Time.get_ticks_msec() + 10000
+	while not done.call() and Time.get_ticks_msec() < end:
+		OS.delay_msec(1)
+		await wait_process_frames(1)
 
 
 func _creature(id: String) -> Dictionary:
@@ -164,12 +175,12 @@ func _creature(id: String) -> Dictionary:
 
 # Two frames of 10 x 12 with a 5 x 9 body, standing 2 pixels above the bottom.
 func _draw_sheet(id: String) -> void:
-	DirAccess.make_dir_recursive_absolute(FOLDER + id)
+	DirAccess.make_dir_recursive_absolute(folder + id)
 	var image := Image.create_empty(24, 14, false, Image.FORMAT_RGBA8)
 	image.fill_rect(Rect2i(3, 2, 5, 9), Color.RED)
 	image.fill_rect(Rect2i(14, 2, 5, 9), Color.BLUE)
-	image.save_png(FOLDER + id + "/sheet.png")
+	image.save_png(folder + id + "/sheet.png")
 	var meta := {"idle": {"fps": 8, "anchor": [7, 16], "size": [16, 20],
 			"frames": [[1, 1, 10, 12, 2, 6], [12, 1, 10, 12, 2, 6]]}}
-	var file := FileAccess.open(FOLDER + id + "/meta.json", FileAccess.WRITE)
+	var file := FileAccess.open(folder + id + "/meta.json", FileAccess.WRITE)
 	file.store_string(JSON.stringify(meta))

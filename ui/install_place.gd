@@ -13,6 +13,7 @@ extends Control
 
 signal closed
 
+const HERO_SELECT := preload("res://ui/hero_select.gd")
 const WINDOW_TITLE := "Install H3 Survivors"
 const UPDATE_TITLE := "Update H3 Survivors"
 const PLAYTEST_TITLE := "Install H3 Survivors Playtest"
@@ -352,16 +353,17 @@ func _update_text(folder: String) -> String:
 	var version := GameFolder.install_version(folder)
 	var this: String = ProjectSettings.get_setting("application/config/version", "")
 	if not version.is_empty() and version == this:
-		return UIText.t("This version (%s) is already installed in %s. Update copies it there again. %s") % [
+		return UIText.t("This version (%s) is already installed in %s.\nUpdate copies it there again.\n%s") % [
 				this, _shown(folder), UIText.t(UPDATE_KEEPS)]
 	var found := "H3 Survivors %s" % version if not version.is_empty() else UIText.t("An earlier H3 Survivors")
-	return UIText.t("%s is installed in %s. Update puts this version (%s) there. %s") % [
+	return UIText.t("%s is installed in %s.\nUpdate puts this version (%s) there.\n%s") % [
 			found, _shown(folder), this, UIText.t(UPDATE_KEEPS)]
 
 
 # The window: the places, the folder box with Browse, the notes, the toggles,
 # the status and the buttons.
 func _build() -> void:
+	HERO_SELECT.add_border(self)
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(center)

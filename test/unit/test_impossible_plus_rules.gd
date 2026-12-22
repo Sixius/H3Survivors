@@ -156,8 +156,8 @@ func test_no_safety_after_a_hit_from_tier_15() -> void:
 func test_the_difficulty_text_lists_the_rules() -> void:
 	Settings.impossible_plus = 20
 	var text := "\n".join(HERO_SELECT.plus_lines())
-	assert_string_contains(text, "1: +10/+10")
-	assert_string_contains(text, "7: +4/+4")
+	assert_string_contains(text, "lv.1: +10/+10")
+	assert_string_contains(text, "lv.7: +4/+4")
 	assert_string_contains(text, "+1 Speed")
 	assert_string_contains(text, "+5 base Hit Points")
 	assert_string_contains(text, "no Hit Points or Spell Points")

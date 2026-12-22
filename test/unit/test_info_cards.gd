@@ -29,6 +29,13 @@ func test_attack_lists_its_points_and_what_they_give() -> void:
 	assert_eq(_row(rows, "Your creatures' damage"), "up to +%d%%" % bonus)
 
 
+func test_the_towns_upgrades_have_a_row_of_their_own() -> void:
+	var rows := InfoCards.primary_totals("attack", _stats(4, 0), 3)
+	assert_eq(_row(rows, "The Hero's own"), "1")
+	assert_eq(_row(rows, "From Town upgrades"), "+3")
+	assert_eq(_row(InfoCards.primary_totals("attack", _stats(4, 0)), "From Town upgrades"), "(no row)")
+
+
 func test_no_artifact_row_without_artifacts() -> void:
 	assert_eq(_row(InfoCards.primary_totals("attack", _stats(3, 0)), "From artifacts"), "(no row)")
 
@@ -143,6 +150,15 @@ func test_line_breaks_in_a_spells_words_are_kept_and_never_gold() -> void:
 	assert_eq(marked, "All your stacks:\n+3 Attack {and your own Attack}\nfor 6 seconds")
 	var over := InfoCards.ultimate_marked("One bolt:\n5 damage", "Two bolts\nfrom the sky:\n5 damage")
 	assert_false("{\n" in over or "\n}" in over, over)
+	assert_eq(InfoCards.ultimate_marked("One bolt\n\nIt burns", "One bolt\n\nIt burns\n\nTwice as long"),
+			"One bolt\n\nIt burns\n\n{Twice as long}", "an empty line leaves no space before the next words")
+
+
+func test_a_word_between_two_new_ones_is_gold_too() -> void:
+	assert_eq(InfoCards.ultimate_marked("Healing: 1 Hit Point each second", "Healing: 1.25 Hit Points each second"),
+			"Healing: {1.25 Hit Points} each second")
+	assert_eq(InfoCards.ultimate_marked("Their Defense to that Attack", "Your Defense to your Attack"),
+			"{Your} Defense to {your} Attack", "two old words between stay white")
 
 
 func test_a_one_line_status_bar_joins_the_lines() -> void:

@@ -43,10 +43,10 @@ const ULTIMATE_OPTIONS := {"town_portal_cancel": "spells", "ultimate_procs_recol
 ## How a disabled setting is drawn: faded.
 const DISABLED_LOOK := Color(1, 1, 1, 0.45)
 ## The game's version (project.godot's config/version), under the settings column.
-const VERSION_LINE := Rect2(10, 490, 355, 20)
+const VERSION_LINE := Rect2(10, 497, 355, 20)
 ## Uninstall, on the version line's right, only on the main menu of an installed game.
 const UNINSTALL := "uninstall"
-const UNINSTALL_SPOT := Rect2(245, 484, 120, 30)
+const UNINSTALL_SPOT := Rect2(245, 491, 120, 30)
 ## Check Now, at the right end of the check_updates row, only on the main menu.
 const CHECK_NOW := "check_now"
 const CHECK_NOW_SIZE := Vector2(120, 30)
@@ -121,8 +121,8 @@ const CYCLE_ARROW := "ui/market/right_normal"
 
 ## Reset Progress asks these in turn, then says the last.
 const RESET_QUESTIONS: Array[String] = [
-	"Reset all progress? Your Towns' buildings and resources, the Towns and Heroes unlocked, Grails, artifacts " +
-			"and high scores will be forgotten. Settings are kept.",
+	"Reset all progress?\n\nYour Towns' buildings and resources, the Towns and Heroes unlocked, Grails, artifacts " +
+			"and high scores will be forgotten.\n\nSettings are kept.",
 	"Are you sure? This can't be undone.",
 ]
 const RESET_DONE := "All progress is reset. New Game will ask you to choose a starting Town and Hero."
@@ -131,10 +131,10 @@ const RESET_DONE := "All progress is reset. New Game will ask you to choose a st
 const PRESTIGE := "prestige"
 const PLAYTEST_PROGRESS := "playtest_progress"
 const PRESTIGE_QUESTIONS: Array[String] = [
-	"Take the Ultimate Prestige? You give up everything you have unlocked: your Towns' buildings and resources, " +
-			"the Towns and Heroes unlocked, Grails, artifacts, research and all of Ultimate. " +
-			"High scores and settings are kept. The main menu will wear a badge with how many times you have done it. " +
-			"The badge is the only reward: the Ultimate Prestige gives nothing else. " +
+	"Take the Ultimate Prestige?\n\nYou give up everything you have unlocked: your Towns' buildings and resources, " +
+			"the Towns and Heroes unlocked, Grails, artifacts, research and all of Ultimate.\n" +
+			"High scores and settings are kept.\n\nThe main menu will wear a badge with how many times you have done it. " +
+			"The badge is the only reward: the Ultimate Prestige gives nothing else.\n\n" +
 			"This can't be undone.",
 	"Are you sure? Everything you have unlocked is lost for good, for nothing but the badge: the Ultimate Prestige can never be undone.",
 ]

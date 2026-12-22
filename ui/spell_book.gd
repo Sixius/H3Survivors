@@ -33,6 +33,8 @@ const CORNER_LEFT := Rect2(97, 77, 34, 31)
 const CORNER_RIGHT := Rect2(487, 72, 34, 31)
 const CLOSE := Rect2(479, 405, 36, 56)
 const MANA := Rect2(404, 416, 64, 20)
+## The whole flag the Spell Points are written on.
+const MANA_FLAG := Rect2(417, 405, 36, 44)
 const STATUS := Rect2(8, 570, 604, 18)
 ## HoMM3's own turning pages (its page-turn videos), by the way turned, and
 ## where they lie on the book.
@@ -190,6 +192,14 @@ func _show_pages() -> void:
 		_ink(Rect2(PAGES[1], SPELLS_TOP, 170, 40), UIText.t("No spells of this school."))
 	previous_corner.visible = spread > 0
 	next_corner.visible = spread < spread_count() - 1
+	_keep_focus()
+
+
+# What had the keyboard went with the old pages (a spell, or the corner at the
+# last pages): the first spell takes it, and the status bar tells of it.
+func _keep_focus() -> void:
+	if get_viewport().gui_get_focus_owner() == null and not spell_spots.is_empty():
+		spell_spots[0].grab_focus()
 
 
 ## The spells in the book, in the order they are written.
@@ -199,7 +209,12 @@ func _spell_ids() -> Array:
 
 ## By the bookmarks, under the right page.
 func _add_footer() -> void:
-	_window.label(MANA, "%.1f/s" % _hero.spellbook.mana_per_second())
+	var rate := _hero.spellbook.mana_per_second()
+	_window.label(MANA, "%.1f/s" % rate)
+	# For the mouse only: there is nothing to press.
+	var spot := _window.hotspot(MANA_FLAG, UIText.t("Spell Points: %.1f / second") % rate, func() -> void: pass)
+	spot.focus_mode = Control.FOCUS_NONE
+	InfoPopup.attach(spot, InfoCards.spell_points.bind(_hero))
 
 
 # Escape, pause or the book's own key closes it.

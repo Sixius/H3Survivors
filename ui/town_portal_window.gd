@@ -5,7 +5,7 @@ extends Control
 ## Town by name, one a row. A row is picked, then OK rides there: the run ends
 ## as a Tactical retreat and the Hero belongs to that Town from then on. Their
 ## own Town is a plain retreat. The window says nothing but its name and the
-## Towns'. There is no way out but to ride, unless
+## Towns', with the spell's picture between. There is no way out but to ride, unless
 ## Settings.town_portal_cancel adds Cancel. Add it over the run; it frees itself
 ## when answered.
 
@@ -14,12 +14,16 @@ signal cancelled
 
 const ART := "ui/town_portal/bg"
 const SELECTED_ART := "ui/town_portal/selected"
+## The spell's own picture, in the room the art leaves over the list.
+const PICTURE_ART := "spell/town_portal"
 const SIZE := Vector2(306, 469)
 ## Its places are in data/window_layouts.json (WindowLayout), window "town_portal".
 const LAYOUT := "town_portal"
 
 static var TITLE: Rect2:
 	get: return WindowLayout.rect(LAYOUT, "title")
+static var PICTURE: Vector2:
+	get: return WindowLayout.point(LAYOUT, "picture")
 ## The list's first row, and how far down the next is. The art has ROWS of them.
 static var ROW: Rect2:
 	get: return WindowLayout.rect(LAYOUT, "row")
@@ -58,6 +62,8 @@ func _init(town_ids: Array = [], home_id := "") -> void:
 	_window = ArtWindow.new(ART, SIZE)
 	center.add_child(_window)
 	_window.label(TITLE, UIText.t(TITLE_TEXT), &"HommHeading")
+	if AssetDB.has_texture(PICTURE_ART):
+		_window.picture(PICTURE_ART, PICTURE)
 	_mark = _window.picture(SELECTED_ART, ROW.position)
 	if _mark != null:
 		_mark.mouse_filter = Control.MOUSE_FILTER_IGNORE

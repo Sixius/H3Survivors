@@ -37,8 +37,9 @@ func _ready() -> void:
 
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", UIKit.size("separation") * 8)
+	row.add_theme_constant_override("separation", UIKit.size("separation") * 5)
 	window.add_content(row)
+	var columns: Array[Control] = []
 	for entry: Array in [["gold", "ui/resource/gold", "%d Gold" % _gold],
 			["experience", "ui/primary/experience", "%d Experience" % _experience]]:
 		var column := VBoxContainer.new()
@@ -52,7 +53,15 @@ func _ready() -> void:
 		amount.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		column.add_child(amount)
 		row.add_child(column)
+		columns.append(column)
 		cards[entry[0]] = card
+
+	# Both as wide as the wider, so they stand evenly either side of the check mark.
+	var widest := 0.0
+	for column in columns:
+		widest = maxf(widest, column.get_combined_minimum_size().x)
+	for column in columns:
+		column.custom_minimum_size.x = widest
 
 	ok_button = HommImageButton.new("ui/ok") if AssetDB.has_texture("ui/ok_normal") else HommButton.new("OK")
 	ok_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER

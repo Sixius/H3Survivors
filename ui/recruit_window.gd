@@ -173,6 +173,7 @@ func _update() -> void:
 	_available.text = str(int(offer["available"]))
 	_recruit.text = str(slider.value)
 	_costs[0].text = str(int(offer["price"]))
+	MARKET.mark_short(_costs[0], int(SaveData.resources().get("gold", 0)) < int(offer["price"]))
 	_costs[1].text = str(int(offer["price"]) * slider.value)
 	max_button.set_enabled(slider.max_value > 0)
 	buy_button.set_enabled(slider.value > 0)

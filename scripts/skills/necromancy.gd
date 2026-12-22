@@ -120,11 +120,11 @@ func tally_text() -> String:
 	var per := hp_per_raised()
 	if per > 0.0:
 		var name: String = raised_creature()["name"]
-		lines.append(UIText.t("1 %s for every %s Hit Points defeated.") % [name, _grouped(roundi(per))])
+		lines.append(UIText.t("1 %s for every %s Hit Points defeated.") % [name, grouped(roundi(per))])
 		lines.append(UIText.t("Next %s: %d%% there, rises at the end of the Day.") % [name, floori(fmod(_owed, 1.0) * 100.0)])
 	var per_heal := hp_per_healed()
 	if per_heal > 0.0:
-		lines.append(UIText.t("Heals you 1 Hit Point for every %s Hit Points defeated.") % _grouped(roundi(per_heal)))
+		lines.append(UIText.t("Heals you 1 Hit Point for every %s Hit Points defeated.") % grouped(roundi(per_heal)))
 	return "\n".join(lines)
 
 
@@ -138,8 +138,8 @@ func hp_per_raised() -> float:
 	return maxf(float(raised["hp"]), 1.0) / share
 
 
-# 1200 -> "1,200".
-static func _grouped(value: int) -> String:
+## 1200 -> "1,200".
+static func grouped(value: int) -> String:
 	var text := str(value)
 	var i := text.length() - 3
 	while i > 0:

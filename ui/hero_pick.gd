@@ -150,6 +150,7 @@ static func pair_card(hero_id: String, secondary_id: String) -> HommWindow:
 			line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			line.custom_minimum_size.x = SPECIALTY_WIDTH * 1.5
+			UIKit.keep_balanced(line)
 			window.add_content(line)
 	var starts: Array = []
 	for spell: String in both["spells"]:

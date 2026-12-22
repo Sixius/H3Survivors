@@ -56,3 +56,20 @@ func test_the_difficulty_cards_tell_only_what_changes() -> void:
 		var card: Control = autofree(select.difficulty_card(id))
 		var words: Array = card.find_children("*", "Label", true, false).map(func(label: Label) -> String: return label.text)
 		assert_eq(" ".join(words).count("For a"), 0, id)
+
+
+func test_a_fixed_damage_is_one_number() -> void:
+	assert_eq(CreatureCard.damage_text(Vector2(50, 50)), "50")
+	assert_eq(CreatureCard.damage_text(Vector2(2, 3)), "2 - 3")
+	assert_eq(CreatureCard.damage_with_bonus(Vector2(50, 50), Vector2(75, 75)), "50 (75)")
+
+
+func test_a_big_hold_has_its_thousands_apart() -> void:
+	assert_string_starts_with(CreatureCard.hold_examples(84520.0, 7), "Hold 84,520 stops about:")
+
+
+func test_every_creature_stands_on_the_stage() -> void:
+	for creature: Dictionary in ContentFilter.all_creatures():
+		var feet := CreatureCard.standing_at(creature["id"])
+		assert_between(feet.y, CreatureCard.FEET.y, CreatureCard.STAGE.size.y, creature["id"])
+	assert_eq(CreatureCard.standing_at("pikeman"), CreatureCard.FEET, "one that fits stands where HoMM3's do")

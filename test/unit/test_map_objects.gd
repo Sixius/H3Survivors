@@ -848,6 +848,17 @@ func test_primary_places_raise_primary_skills_once() -> void:
 		assert_eq(int(hero.stats.base_primary_skills()[skill]), int(before[skill]) + 2, skill)
 
 
+func test_a_school_too_dear_names_its_price_once() -> void:
+	var gold := int(SaveData.resources().get("gold", 0))
+	SaveData.add_resource("gold", -gold)
+	var school := _site("school_of_war")
+	var poor: Dictionary = school[0].visit(school[1])
+	SaveData.add_resource("gold", gold)
+	assert_string_contains(poor["text"], "1000")
+	assert_eq(poor["caption"], "")
+	assert_eq(poor["decline"], "Leave")
+
+
 func test_a_school_that_cant_be_paid_is_left_for_later() -> void:
 	var behavior: GDScript = MapObjectManager.BEHAVIORS["raise_primary"]
 	assert_false(behavior.can_pay({"gold": 1 << 40}))

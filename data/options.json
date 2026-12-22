@@ -27,7 +27,7 @@
     {
       "id": "adventure",
       "title": "Adventure",
-      "hint": "The Hero, creatures and the Obelisks",
+      "hint": "The Hero and the Grail hunt",
       "rows": [
         {"group": "Hero"},
         {"setting": "hero_directions"},

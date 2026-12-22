@@ -41,6 +41,7 @@ func _initialize() -> void:
 		if wanted.is_empty() or name in wanted:
 			_set = name
 			await _prepare()
+			_try_art()
 			_console = root.get_node("DebugConsole")
 			# Seeded anew, so a set shows the same whether or not others ran before it.
 			root.get_node("Rng").start_run()
@@ -51,6 +52,26 @@ func _initialize() -> void:
 	var pictures := Array(DirAccess.get_files_at(_out)).filter(func(file: String) -> bool: return file.ends_with(".png"))
 	print("ui_shots: %d pictures in %s" % [pictures.size(), _out])
 	quit()
+
+
+# --art=<folder>: its pictures stand in for the imported ones of the same id,
+# to see new art before it is imported into the folder every checkout shares.
+func _try_art() -> void:
+	for arg: String in OS.get_cmdline_user_args():
+		if arg.begins_with("--art="):
+			_try_folder(arg.trim_prefix("--art=").replace(char(92), "/"), "ui")
+			load("res://ui/ui_kit.gd").reload()
+
+
+func _try_folder(folder: String, inside: String) -> void:
+	var assets := root.get_node("AssetDB")
+	for file: String in DirAccess.get_files_at(folder.path_join(inside)):
+		if file.ends_with(".png"):
+			var id := inside.path_join(file.get_basename())
+			assets._textures[id] = ImageTexture.create_from_image(Image.load_from_file(folder.path_join(id + ".png")))
+			assets._has_art[id] = true
+	for name: String in DirAccess.get_directories_at(folder.path_join(inside)):
+		_try_folder(folder, inside.path_join(name))
 
 
 # Snowy ground as drawn, and with Less white snow.
@@ -179,6 +200,106 @@ func _set_hud() -> void:
 	await _wear_ironfist()
 	await _hud_shot("secondary_ten_spells")
 	await _free(run)
+	await _hud_late()
+	await _hud_windows()
+
+
+# Far into a run: full stacks of thousands, a full purse, a boss and its mini
+# boss near, blows landing, the texts at the top of the map, what enemies'
+# abilities left on everyone, a siege, and the Hero falling.
+func _hud_late() -> void:
+	_do("secondary_hero orrin none")
+	var run := await _run("orrin")
+	run.hero.invulnerable = true
+	_hud_fill(6, 6, 7)
+	for tier in range(1, 8):
+		run.allies._stacks[tier] = [23456.0, 9876.0, 4321.0, 2468.0, 1234.0, 987.0, 321.0][tier - 1]
+	for resource: String in run._hud._amounts:
+		root.get_node("SaveData").add_resource(resource, 1234567 if resource == "gold" else 4321)
+		run.resources.collected[resource] = 234567 if resource == "gold" else 1321
+	var Factory: Script = load("res://scripts/enemy_factory.gd")
+	var content := root.get_node("ContentFilter")
+	var find := func(id: String) -> Dictionary:
+		return content.all_creatures().filter(func(raw: Dictionary) -> bool: return raw["id"] == id)[0]
+	_do("set_day 59")
+	await _hud_shot("late_week")
+	_do("kill_all")
+	run.announce("Week of the Ogre Mage\nAn Ancient Behemoth boss approaches\nVictory goal: 1840 of 2500")
+	await _hud_shot("week_lines")
+	await create_timer(1.0).timeout
+	run._announced_at = -INF
+	run.announce("You found the Pendant of Dispassion. It goes to the Necropolis collection")
+	await _hud_shot("long_line")
+	run._announced_at = -INF
+	run.announce("Victory goal: Raise your flag on the enemy castle's keep (in place of surviving to the last Day)")
+	await _hud_shot("longest_line")
+	run._announced_until = 0.0
+	var boss: Node2D = run.spawn_creature(Factory.create_boss(find.call("black_dragon"), 3, true, 9), run.hero.position + Vector2(230, -60))
+	var mini: Node2D = run.spawn_creature(Factory.create_mini_boss(find.call("ogre_mage"), 9), run.hero.position + Vector2(-240, 40))
+	await _frames(20)
+	boss.take_damage(boss.max_hp * 0.38, true)
+	mini.take_damage(mini.max_hp * 0.69, true)
+	run.effects.creature_hit(boss, 12345)
+	run.effects.creature_hit(mini, 987)
+	run.resources.pick_up("gold", 1250)
+	run.resources.pick_up("crystal", 5)
+	for ability: String in ["curse", "poison", "disease", "weakness"]:
+		_do("afflict " + ability)
+	_do("afflict aging creatures")
+	_do("afflict curse creatures")
+	run.announce("A mighty Ogre Mage approaches")
+	await _hud_shot("fight")
+	_do("kill_all")
+	run.hero.effects.clear()
+	run._announced_until = 0.0
+	_do("snow go")
+	await _frames(SETTLE_FRAMES)
+	run.announce("Week of the Ogre Mage\nAn Ancient Behemoth boss approaches\nVictory goal: 1840 of 2500")
+	run.tactics.freeze(8.0)
+	run.effects.stat_changed("morale", 1)
+	run.hero_note.show_text("No creatures to upgrade")
+	await _hud_shot("snow_week")
+	_do("kill_all")
+	run.hero.effects.clear()
+	run._announced_until = 0.0
+	_do("siege")
+	await _frames(SETTLE_FRAMES)
+	_do("garrison wake")
+	await _hud_shot("siege")
+	run.hero.hp = run.hero.max_hp() * 0.12
+	await _hud_shot("low_life")
+	_do("death_scene")
+	await _frames(40)
+	_save(root.get_texture().get_image(), "falls")
+	await _free(run)
+
+
+# The windows opened from the run itself: System Options with a Tavern quest and
+# its question, the puzzle map untouched, half and whole, and the Seer's map.
+func _hud_windows() -> void:
+	root.get_node("SaveData").set_tavern_goal("defeat_high_level", "also")
+	var run := await _run("orrin")
+	run.hero.invulnerable = true
+	print("ui_shots: the quest is %s" % [run.victory_goal.goal])
+	run.open_system_options()
+	await _shot("system_options")
+	run._options.options.main_menu_requested.emit()
+	await _shot("system_options_ask")
+	run._close_system_options()
+	_do("tavern clear")
+	for visited: int in [0, 3, 99]:
+		_do("puzzle %d" % visited)
+		await create_timer(2.5).timeout
+		await _shot("puzzle_%d" % visited)
+		run.places._close_puzzle()
+		await _frames(4)
+	run.map_objects.place(run.map_objects.find("seers_hut"), run.hero.position)
+	await create_timer(1.0).timeout
+	await _shot("seer_map")
+	run.answer_place("")
+	await _frames(12)
+	await _hud_shot("seer_buried")
+	await _free(run)
 
 
 # That many spells, secondary skills (at mixed levels) and creatures for the Hero.
@@ -254,6 +375,65 @@ func _set_level_up() -> void:
 	# Two spells learned beside the Ironfist's four.
 	root.get_node("Settings").level_up_spells = true
 	await _level_ups("ironfist", "orrin", 2, ["wisdom"], true)
+	await _level_offers()
+	await _chest_shots()
+	await _favored_shots()
+
+
+# The level-up window with offers set by hand: long names, Ultimate levels, one
+# choice, a spell as the extra, and Reroll and Banish used up.
+func _level_offers() -> void:
+	root.get_node("Settings").level_up_spells = false
+	var run := await _run("solmyr")
+	_do("level_up")
+	await _frames(40)
+	var screen: Control = run.level_ups._level_screen
+	var skill := func(id: String, title: String, to: int) -> Dictionary:
+		return {"kind": "skill", "id": id, "name": title, "from": to - 1, "to": to,
+				"icon": "skill/" + id + ["", "_advanced", "_expert", "_ultimate"][to - 1]}
+	var bolt := {"kind": "spell", "id": "chain_lightning", "name": "Chain Lightning", "from": 1, "to": 2,
+			"icon": "spell/chain_lightning"}
+	for entry: Array in [
+			["ultimate", [skill.call("ballistics", "Ballistics", 4), skill.call("diplomacy", "Diplomacy", 4)]],
+			["three", [skill.call("intelligence", "Intelligence", 2), skill.call("necromancy", "Necromancy", 4), bolt]],
+			["two_and_spell", [skill.call("pathfinding", "Pathfinding", 2), bolt]],
+			["one", [skill.call("resistance", "Resistance", 3)]]]:
+		screen.show_offers(entry[1])
+		await _shot("offers_" + entry[0])
+	screen.show_offers([skill.call("wisdom", "Wisdom", 1), skill.call("archery", "Archery", 1)])
+	await _hover(screen.reroll_button, "reroll_hover", 300)
+	screen.set_charges({"rerolls": 0, "banishes": 0, "can_reroll": true, "can_banish": true, "single": false})
+	await _shot("offers_none_left")
+	screen.set_charges({"rerolls": 3, "banishes": 0, "can_reroll": true, "can_banish": false, "single": false})
+	await _shot("offers_only_reroll")
+	await _free(run)
+
+
+# A treasure chest's window: an early one, a late one with the Experience picked, and the check mark next.
+func _chest_shots() -> void:
+	var run := await _run("orrin")
+	for entry: Array in [["chest", 1000, 500], ["chest_late", 20000, 1234567]]:
+		var window: Control = load("res://ui/chest_window.gd").new()
+		window.setup(entry[1], entry[2])
+		run._ui.add_child(window)
+		if entry[0] == "chest_late":
+			window.cards["experience"].pressed.emit()
+		await _shot(entry[0])
+		run._ui.remove_child(window)
+		window.queue_free()
+	await _free(run)
+
+
+# New Game's favored skill window: none favored, one, and one the class can't learn.
+func _favored_shots() -> void:
+	var save := root.get_node("SaveData")
+	for entry: Array in [["none", ""], ["one", "logistics"], ["other_class", "necromancy"]]:
+		save.set_favored_skill("castle", entry[1])
+		var window: Control = load("res://ui/favored_skill_window.gd").new("castle", "knight")
+		root.add_child(window)
+		window.first_spot().grab_focus()
+		await _shot("favored_" + entry[0])
+		await _free(window)
 
 
 # Levels that Hero up that many times: the window, the second offer picked, the cards.
@@ -344,6 +524,50 @@ func _set_hero() -> void:
 	run.open_hero_screen()
 	await _shot("ten_spells")
 	await _free(run)
+	await _hero_late()
+
+
+# The Hero screen late in a long run: every number big, every box full, the
+# backpack scrolled, a combination artifact's locks, Town upgrades and two specialties.
+func _hero_late() -> void:
+	var save := root.get_node("SaveData")
+	_do("grail_buildings 9")
+	# Two upgrades first, named in full.
+	for skill: String in ["attack", "knowledge"]:
+		save.add_ultimate_upgrade("necropolis", skill, {})
+	var early := await _run()
+	early.open_hero_screen()
+	await _shot("two_upgrades")
+	await _free(early)
+	for skill: String in ["attack", "defense", "spell_power", "knowledge"]:
+		for time in 11:
+			save.add_ultimate_upgrade("necropolis", skill, {})
+	save.free_hero("isra")
+	save.set_secondary_hero("sandro", "isra")
+	var run := await _run()
+	for skill: String in ["pathfinding", "intelligence", "leadership", "leadership", "leadership", "luck", "luck", "luck", "ballistics"]:
+		_do("give_skill " + skill)
+	for id: String in ["lich", "vampire", "black_knight", "bone_dragon"]:
+		_do("give_ally " + id)
+	for id: String in ["power_of_the_dragon_father", "angelic_alliance", "clover_of_fortune", "cards_of_prophecy",
+			"ladybird_of_luck", "spyglass", "boots_of_speed"]:
+		_do("give_artifact " + id)
+	for id: String in ["speculum", "speculum", "speculum", "ring_of_life", "bowstring_of_the_unicorns_mane", "rib_cage",
+			"helm_of_chaos", "sword_of_hellfire", "boots_of_levitation"]:
+		run.hero.artifacts._backpack.append(id)
+	run.experience.experience = 123456789
+	run.experience.level = 74
+	await _frames(4)
+	run.open_hero_screen()
+	await _shot("late")
+	var screen: Control = run._hero_screen
+	screen._backpack_from = 3
+	screen._build_backpack()
+	await _shot("late_backpack")
+	await _card(screen, screen.specialty_spot, "late_specialties")
+	for i in 4:
+		await _card(screen, screen.primary_spots[i], "late_primary_%d" % i)
+	await _free(run)
 
 
 # The end screen's pages and its statistics, for a long run and a short one. A run
@@ -357,8 +581,11 @@ func _set_end() -> void:
 	var run := await _run()
 	run._end_run("defeat")
 	await _frames(SETTLE_FRAMES)
+	# Day 1, over the run itself, with next to nothing to show.
+	await _shot("day_one")
 	var ended: Dictionary = run._end_screen.stats.duplicate(true)
 	await _free(run)
+	await _end_more(ended)
 	for length: String in ["long", "short"]:
 		var screen: Node = load("res://ui/defeat_screen.tscn").instantiate()
 		screen.stats = _end_stats(ended.duplicate(true), length == "short")
@@ -436,9 +663,89 @@ func _end_stats(stats: Dictionary, short: bool) -> Dictionary:
 	return stats
 
 
+# A Victory on the last Day with everything a run can have, then a goal missed,
+# a goal met in a lost run and a run quit on Day 3.
+func _end_more(ended: Dictionary) -> void:
+	var full := _end_stats(ended.duplicate(true), false)
+	full.merge({"hero": "sephinroth", "secondary_hero": "crag_hack", "days": 84, "level": 31, "creatures_defeated": 20314,
+			"difficulty": "Impossible+3", "mines_captured": 9, "scrolls_read": 6, "won_over": 41, "raised": 1204, "grail": "kept",
+			"resources": {"gold": 191250, "wood": 214, "ore": 188, "mercury": 61, "sulfur": 57, "crystal": 73, "gems": 66},
+			"mine_bonus": {"gold": 31875, "wood": 36, "ore": 31, "mercury": 6, "sulfur": 5, "crystal": 12, "gems": 6},
+			"mines_held": {"gold": {"mines": 2, "share": 0.2, "found": 159375}, "wood": {"mines": 2, "share": 0.2, "found": 178},
+					"ore": {"mines": 2, "share": 0.2, "found": 157}, "mercury": {"mines": 1, "share": 0.1, "found": 55},
+					"sulfur": {"mines": 1, "share": 0.1, "found": 52}, "crystal": {"mines": 2, "share": 0.2, "found": 61},
+					"gems": {"mines": 1, "share": 0.1, "found": 60}},
+			"goal": {"name": "Giant Killer", "text": "Defeat 150 creatures of level 5 or higher", "mode": "also", "met": true,
+					"won": true, "mult": 1.1, "gold": 17386, "progress": 150, "count": 150}}, true)
+	full["damage"] = {"creature/obsidian_gargoyle": 1284150.0, "spell/chain_lightning": 962400.0, "creature/titan": 648300.0,
+			"creature/master_genie": 210480.0, "ballista": 131900.0, "spell/meteor_shower": 98450.0, "creature/arch_mage": 77120.0,
+			"creature/naga_queen": 40210.0, "creature/iron_golem": 21400.0, "spell/magic_arrow": 9120.0,
+			"spell/protection_from_earth": 640.0, "catapult": 212.0}
+	full["excess_damage"] = {"creature/obsidian_gargoyle": 301200.0, "spell/chain_lightning": 412600.0, "creature/titan": 188800.0,
+			"creature/master_genie": 20300.0, "ballista": 11700.0, "spell/meteor_shower": 60180.0}
+	var taken := {}
+	for row: Array in [["creature/infernal_troglodyte", 1912.0, 146, 2210.0], ["creature/ancient_behemoth", 1204.0, 9, 860.0],
+			["creature/greater_basilisk", 640.0, 21, 512.0], ["creature/psychic_elemental", 588.0, 18, 402.0],
+			["creature/archer", 210.0, 88, 300.0], ["moat", 120.0, 4, 0.0], ["mine", 60.0, 2, 0.0], ["collision", 44.0, 0, 12.0]]:
+		taken[row[0]] = {"taken": row[1], "hits": row[2], "blocked": row[3], "prevented": 40.0, "contact": row[1],
+				"blocked_by": {"defense": row[3]}, "prevented_by": {"skill_resistance": 40.0}}
+	full["damage_taken"] = taken
+	full["healed"] = {"regeneration": 2210.0, "spell/cure": 1480.0, "level_up": 610.0, "first_aid": 304.0}
+	var history: Array[Dictionary] = []
+	for day in range(1, 85):
+		history.append({"day": day, "creatures": int(pow(day, 2.239)), "level": 1 + int(pow(day, 0.768)),
+				"hit_points": 100.0 - 7.0 * (day % 11), "gold": int(pow(day, 2.745))})
+	full["history"] = history
+	var build: Dictionary = full["end"] if full.has("end") else full["log"]["end"]
+	build["primary_skills"] = {"attack": 24, "defense": 21, "spell_power": 32, "knowledge": 19}
+	var screen: Node = load("res://ui/victory_screen.tscn").instantiate()
+	screen.stats = full
+	root.add_child(screen)
+	await _end_pages(screen, "victory")
+	var graphs: Node = screen.show_statistics()
+	for measure: String in graphs.measure_buttons:
+		graphs.measure_buttons[measure].grab_focus()
+		await _shot("victory_graph_" + measure)
+	graphs.close()
+	await _free(screen)
+	# Lost with the goal missed; lost with it met; quit on Day 3.
+	var missed := _end_stats(ended.duplicate(true), true)
+	missed.merge({"days": 61, "grail": "lost", "goal": {"name": "Acquire an Artifact", "text": "", "mode": "instead", "met": false,
+			"won": false, "mult": 1.0, "gold": 0, "progress": 1, "count": 3}, "resources": {"gold": 30120, "wood": 12}}, true)
+	var met := missed.duplicate(true)
+	met["goal"].merge({"met": true, "progress": 3}, true)
+	met["grail"] = ""
+	var left := ended.duplicate(true)
+	left.merge({"left": "quit", "days": 3, "level": 2, "creatures_defeated": 14, "damage": {"creature/skeleton": 212.0}}, true)
+	left["history"] = history.slice(0, 1)
+	for state: Array in [["goal_missed", missed, false], ["goal_met_lost", met, false], ["left", left, true]]:
+		var lost: Node = load("res://ui/defeat_screen.tscn").instantiate()
+		lost.stats = state[1]
+		lost.review = state[2]
+		root.add_child(lost)
+		await _end_pages(lost, state[0])
+		if state[2]:
+			lost.show_statistics()
+			await _shot("left_graph")
+		await _free(lost)
+
+
+# The end screen's tabs, each one a picture.
+func _end_pages(screen: Node, name: String) -> void:
+	await _shot(name)
+	for i in range(1, 4):
+		var tab: Node = screen.find_child("Tab%d" % i, true, false)
+		if tab != null:
+			tab.button_pressed = true
+			tab.pressed.emit()
+			await _frames(4)
+			_save(root.get_texture().get_image(), "%s_tab_%d" % [name, i])
+
+
 # New Game with two Towns' Heroes free, and each of its longer hints in the status bar.
 func _set_new_game() -> void:
 	var save := root.get_node("SaveData")
+	await _first_picks()
 	_do("unlock_all")
 	var heroes: Script = load("res://scripts/hero_data.gd")
 	for hero: Dictionary in heroes.all():
@@ -489,6 +796,101 @@ func _set_new_game() -> void:
 			_save(root.get_texture().get_image(), "hint_%02d" % count)
 			count += 1
 	await _free(screen)
+	await _new_game_chosen()
+
+
+# A new player's choices: the starting Town, its Hero, and New Game with one
+# Hero open: the pick window with Heroes and Towns still locked.
+func _first_picks() -> void:
+	var pick: Control = load("res://ui/town_pick.gd").new()
+	root.add_child(pick)
+	await _shot("first_town")
+	await _free(pick)
+	pick = load("res://ui/hero_pick.gd").new()
+	pick.town_id = "castle"
+	root.add_child(pick)
+	await _shot("first_hero")
+	await _free(pick)
+	var save := root.get_node("SaveData")
+	save.unlock_town("necropolis")
+	save.free_hero("sandro")
+	var screen: Node = load("res://ui/hero_select.tscn").instantiate()
+	root.add_child(screen)
+	await _shot("new_player")
+	screen.difficulty_spots["impossible"]._show_hint()
+	await _shot("new_player_locked_difficulty")
+	screen.open_picker()
+	await _shot("picker_locked")
+	screen.picker.hero_spots["vidomina"]._show_hint()
+	screen.picker.show_card("vidomina")
+	await _shot("picker_locked_hero")
+	screen.picker.town_spots["castle"]._show_hint()
+	await _shot("picker_locked_town")
+	await _free(screen)
+
+
+# Everything open and chosen: every Hero free, a Secondary Hero, all war machines
+# shown and some bought, the highest Impossible+ tier; then the loading screen.
+func _new_game_chosen() -> void:
+	var save := root.get_node("SaveData")
+	var settings := root.get_node("Settings")
+	var heroes: Script = load("res://scripts/hero_data.gd")
+	for hero: Dictionary in heroes.all():
+		save.free_hero(hero["id"])
+	for id: String in ["ballista", "ammo_cart", "first_aid_tent", "catapult"]:
+		save.set_war_machine_option(id, "in_new_run", true)
+	save.add_war_machine("ballista", {})
+	save.add_war_machine("first_aid_tent", {})
+	settings.difficulty = "normal"
+	save.mark_notice_seen("impossible_plus")
+	var screen: Node = load("res://ui/hero_select.tscn").instantiate()
+	root.add_child(screen)
+	await _shot("machines")
+	screen.machine_spots["ammo_cart"]._show_hint()
+	await _shot("machines_hint")
+	screen.open_picker()
+	await _shot("picker_every_hero")
+	screen.picker.close()
+	screen._begin()
+	await _shot("begin_without_goal")
+	await _free(screen)
+	_do("grail_buildings 6")
+	screen = load("res://ui/hero_select.tscn").instantiate()
+	root.add_child(screen)
+	await _shot("secondary_none")
+	var choices: Array = screen.secondary_choices()
+	screen.open_secondary_picker()
+	await _shot("secondary_picker")
+	screen.secondary_picker.close()
+	screen.choose_secondary(choices[0])
+	screen.toggle_joins()
+	await _shot("secondary_chosen")
+	await _made_card(screen, screen._secondary_card(), "secondary_card")
+	_do("impossible_plus 20")
+	screen._show_difficulty()
+	await _shot("everything")
+	screen.random_hero = true
+	screen.select(screen.selected_id)
+	await _shot("random")
+	await _free(screen)
+	for tier: int in [5, 10]:
+		_do("impossible_plus %d" % tier)
+		screen = load("res://ui/hero_select.tscn").instantiate()
+		root.add_child(screen)
+		await _shot("everything_plus_%d" % tier)
+		await _free(screen)
+	settings.impossible_plus = 0
+	settings.difficulty = "normal"
+	_do("grail_buildings 0")
+	var loading: Control = load("res://ui/loading_screen.gd").new()
+	loading.hero_id = "sandro"
+	root.add_child(loading)
+	loading.set_process(false)
+	for part: int in [0, 11, 20]:
+		for i in loading._blocks.size():
+			loading._blocks[i].visible = i < part
+		await _shot("loading_%02d" % part)
+	await _free(loading)
 
 
 # The Town screen and each of its windows, the Marketplace also with a trade picked.
@@ -536,6 +938,149 @@ func _set_town() -> void:
 		screen.call("close_" + window)
 		await _frames(3)
 	await _free(screen)
+	await _towns_bare()
+	await _towns_full()
+	await _town_shops()
+
+
+# The Town screen on that Town, over whatever the save holds.
+func _town_screen(town: String) -> Control:
+	root.get_node("SaveData").set_last_town(town)
+	var screen: Control = load("res://ui/towns.tscn").instantiate()
+	root.add_child(screen)
+	await _frames(3)
+	return screen
+
+
+# Opens one of the Town screen's windows (open_<window>), its picture, and closes it.
+func _town_window(screen: Control, window: String, name: String) -> void:
+	screen.call("open_" + window)
+	await _shot(name)
+	screen.call("close_" + window)
+	await _frames(2)
+
+
+# Every building of the Towns, paid for by nobody; with their Grail buildings or without.
+func _town_buildings(grail: bool) -> void:
+	var save := root.get_node("SaveData")
+	var rules: Script = load("res://scripts/town_rules.gd")
+	save.hold_saves(true)
+	for town: String in rules.town_ids():
+		for building: Dictionary in rules.buildings(town):
+			if grail or building["id"] != "grail":
+				save.add_building(town, building["id"], {})
+	save.hold_saves(false)
+
+
+# Every Town with nothing built and little to pay with: its picture and Town
+# Hall; one Town's Fort, Tavern, and build windows that wait or can't be paid.
+func _towns_bare() -> void:
+	var save := root.get_node("SaveData")
+	var rules: Script = load("res://scripts/town_rules.gd")
+	save.reset_progress()
+	for town: String in rules.town_ids():
+		save.unlock_town(town)
+	for resource: String in rules.RESOURCES:
+		save.add_resource(resource, -999999)
+	save.add_resource("gold", 1200)
+	save.add_resource("wood", 5)
+	for town: String in rules.town_ids():
+		var screen := await _town_screen(town)
+		await _shot("bare_" + town)
+		await _town_window(screen, "hall", "bare_hall_" + town)
+		if town == "castle":
+			await _town_window(screen, "fort", "bare_fort")
+			await _town_window(screen, "market", "bare_market")
+			await _town_window(screen, "blacksmith", "bare_blacksmith")
+			await _town_window(screen, "tavern", "bare_tavern")
+			for building: String in ["capitol", "dwelling_7", "city_hall", "grail", "mage_guild"]:
+				var window: Control = screen.show_building(building)
+				await _shot("bare_build_" + building)
+				window.queue_free()
+				await _frames(2)
+		await _free(screen)
+
+
+# Every Town fully built but for the Grail building, with as much of everything
+# as can be held: its picture, Town Hall, Fort and Mage Guild. Then with all the
+# Grail buildings, and so every Ultimate part.
+func _towns_full() -> void:
+	var save := root.get_node("SaveData")
+	var rules: Script = load("res://scripts/town_rules.gd")
+	for resource: String in rules.RESOURCES:
+		save.add_resource(resource, 999999)
+	for hero: Dictionary in load("res://scripts/hero_data.gd").all():
+		save.free_hero(hero["id"])
+	_town_buildings(false)
+	for town: String in rules.town_ids():
+		var screen := await _town_screen(town)
+		await _shot("full_" + town)
+		for window: String in ["hall", "fort", "mage_guild"]:
+			await _town_window(screen, window, "full_%s_%s" % [window, town])
+		await _free(screen)
+	_town_buildings(true)
+	for town: String in ["castle", "conflux"]:
+		var screen := await _town_screen(town)
+		await _shot("grail_" + town)
+		var window: Control = screen.show_building("grail")
+		await _shot("grail_build_" + town)
+		window.queue_free()
+		await _frames(2)
+		await _town_window(screen, "blacksmith", "grail_blacksmith_" + town)
+		screen.open_blacksmith()
+		for machine: String in screen._blacksmith.slots:
+			screen._blacksmith.pick(machine)
+			screen._blacksmith.buy()
+		await _shot("blacksmith_bought_" + town)
+		screen.close_blacksmith()
+		var goals: Array = ["take_castle", "find_grail", "clear_bank"] if town == "castle" \
+				else ["find_artifacts", "defeat_high_level", "take_castle"]
+		save.set_tavern_offers(goals)
+		screen.open_tavern()
+		screen._tavern.pick("take_castle")
+		await _shot("tavern_goals_" + town)
+		screen._tavern.choose()
+		await _shot("tavern_chosen_" + town)
+		screen.close_tavern()
+		var guild: Control = screen.open_mage_guild()
+		for skill: String in ["attack", "defense", "growth"]:
+			for point in 12:
+				guild.buy_upgrade(skill)
+		for research: String in ["reroll_1", "reroll_2", "banish_1"]:
+			guild.research(research)
+		await _shot("grail_guild_" + town)
+		# Bought as a player does: picked, then Buy in its window.
+		guild.research_buttons["scholar_start"].grab_focus()
+		guild.pick("scholar_start").ok_button.pressed.emit()
+		await _shot("guild_bought_" + town)
+		screen.close_mage_guild()
+		await _free(screen)
+
+
+# The windows that open during a run, on their own: the Artifact Merchants, the
+# recruit window, the University and Town Portal with every Town.
+func _town_shops() -> void:
+	var save := root.get_node("SaveData")
+	for resource: String in ["wood", "mercury", "ore", "sulfur", "crystal", "gems"]:
+		save.add_resource(resource, -999990)
+	var portal: Control = load("res://ui/town_portal_window.gd").new(save.towns_unlocked(), "necropolis")
+	root.add_child(portal)
+	await _shot("portal")
+	await _free(portal)
+	for place: String in ["freelancers_guild", "black_market", "university", "war_machine_factory", "trading_post"]:
+		for state: String in ["", "_poor"]:
+			save.add_resource("gold", 999999 if state.is_empty() else -999999)
+			save.add_resource("gold", 0 if state.is_empty() else 2500 if place == "black_market" else 50)
+			var run := await _run()
+			run.map_objects.place(run.map_objects.find(place), run.hero.position)
+			await _frames(6)
+			await _shot("shop_%s%s" % [place, state])
+			var shop: Node = run.places.place_shop()
+			if shop != null and place == "black_market":
+				var market: Control = shop.get_child(1).get_child(0)
+				market.pick_wanted(1)
+				await _shot("shop_%s%s_picked" % [place, state])
+			await _free(run)
 
 
 # Every map place's window (or the line it says instead), each in a run of its own.
@@ -546,6 +1091,7 @@ func _set_places() -> void:
 		await _place(entry["id"], false)
 	for id: String in PLACES_GIVEN:
 		await _place(id, true)
+	await _place_states()
 
 
 # Stands the Hero on that place; given: its guards count as beaten.
@@ -557,6 +1103,47 @@ func _place(id: String, given: bool) -> void:
 		site.state["beaten"] = true
 	await _frames(6)
 	await _shot(("given_" if given else "") + id)
+	await _free(run)
+
+
+# Places in states a first visit doesn't show: too little Gold, sold out, a full
+# army at the Hill Fort, some wishes granted, the "Don't show again" box ticked.
+func _place_states() -> void:
+	var save := root.get_node("SaveData")
+	var gold := int(save.resources().get("gold", 0))
+	save.add_resource("gold", -gold)
+	for id: String in ["school_of_war", "university"]:
+		await _place_in(id, "poor_" + id, func(_run_now: Node, _site: Variant) -> void: pass)
+	save.add_resource("gold", gold)
+	var month: int = root.get_node("Calendar").month
+	await _place_in("black_market", "sold_out_black_market", func(_run_now: Node, site: Variant) -> void:
+		site.state.merge({"month": month, "stock": []}, true))
+	await _place_in("freelancers_guild", "sold_out_freelancers_guild", func(_run_now: Node, site: Variant) -> void:
+		site.state["offers"] = [])
+	await _place_in("hill_fort", "full_hill_fort", func(_run_now: Node, _site: Variant) -> void:
+		for id: String in ["vampire", "lich", "black_knight", "bone_dragon"]:
+			_do("give_ally " + id))
+	await _place_in("market_of_wishes", "granted_market_of_wishes", func(run_now: Node, _site: Variant) -> void:
+		run_now.map_objects.wishes_granted.append_array(["weaponsmith", "university", "cartographer"]))
+	await _place_in("library_of_enlightenment", "level_library_of_enlightenment", func(run_now: Node, _site: Variant) -> void:
+		run_now.experience.level = 12)
+	var run := await _run()
+	run.map_objects.place(run.map_objects.find("mercenary_camp"), run.hero.position)
+	await _frames(6)
+	run.place_window().skip_button.button_pressed = true
+	await _shot("ticked_mercenary_camp")
+	await _free(run)
+	root.get_node("Settings").skill_place_windows = true
+
+
+# That place's window with the run or the place changed first (change takes the
+# run and the MapSite).
+func _place_in(id: String, name: String, change: Callable) -> void:
+	var run := await _run()
+	var site: Variant = run.map_objects.place(run.map_objects.find(id), run.hero.position)
+	change.call(run, site)
+	await _frames(6)
+	await _shot(name)
 	await _free(run)
 
 
@@ -577,6 +1164,7 @@ func _set_spell_book() -> void:
 	await _frames(20)
 	await _shot("ironfist")
 	await _free(run)
+	await _many_spells()
 	# A shrine for a Hero with two learned beside the Ironfist's four, and with six.
 	for learned: int in [2, 6]:
 		run = await _run()
@@ -593,12 +1181,45 @@ func _set_spell_book() -> void:
 	await _free(portal)
 
 
+# The book over two pairs of pages, one school's bookmark, and a school with nothing in it.
+func _many_spells() -> void:
+	var run := await _run()
+	for spell: String in ["magic_arrow", "haste", "bless", "lightning_bolt", "fireball", "slow", "stone_skin", "ice_bolt",
+			"cure", "shield", "titans_lightning_bolt", "protection_from_water", "destroy_undead", "chain_lightning",
+			"disrupting_ray", "town_portal", "earth_elemental", "water_elemental", "meteor_shower"]:
+		_do("give_spell " + spell)
+	run.open_spell_book()
+	await _frames(20)
+	await _shot("many")
+	var book: Control = run._spell_book
+	book.turn(1)
+	await create_timer(1.5, true, false, true).timeout
+	await _shot("many_second")
+	book.select("air")
+	await _shot("many_air")
+	await _card(book, book.spell_spots[0], "many_card")
+	# The pointer on the flag with the Spell Points.
+	_move_mouse(book._window.global_position + Vector2(435, 425))
+	await _shot("mana_flag")
+	_move_mouse(Vector2(20, 300))
+	await _free(run)
+	run = await _run()
+	run.open_spell_book()
+	await _frames(20)
+	run._spell_book.select("water")
+	await _shot("empty_school")
+	await _free(run)
+
+
 # The Artifacts screen with a few artifacts and with many, its slot filter, a
 # card, and the Artifact Forge before and after Ultimate's Forge is unlocked.
 func _set_artifacts() -> void:
 	var save := root.get_node("SaveData")
 	var rules: Script = load("res://scripts/town_rules.gd")
 	var town: String = rules.town_ids()[0]
+	var bare := await _artifacts_screen(town)
+	await _shot("none")
+	await _free(bare)
 	var working: Array = (JSON.parse_string(FileAccess.get_file_as_string("res://data/artifacts.json"))["artifacts"] as Array) \
 			.filter(func(entry: Dictionary) -> bool:
 				return entry.get("status", "working") == "working" and not entry.has("parts"))
@@ -679,6 +1300,34 @@ func _set_artifacts() -> void:
 			forge.remove_part(id)
 	await _shot("forge_quarter_long")
 	await _free(forge)
+	await _artifact_cards(working, tried[0][1])
+
+	# The Forge of a Town with no artifacts yet.
+	forge = load("res://ui/forge_window.gd").new()
+	forge.town_id = rules.town_ids()[1]
+	root.add_child(forge)
+	await _shot("forge_none")
+	await _free(forge)
+
+
+# The artifacts' right-click cards that say most: the ones with the most lines
+# and the longest name, a combination artifact's, and a Quarterfact's.
+func _artifact_cards(working: Array, quarter: Array) -> void:
+	var cards: GDScript = load("res://ui/info_cards.gd")
+	var over := Control.new()
+	over.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.add_child(over)
+	var by_text := working.duplicate()
+	by_text.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return "".join(cards.artifact_lines(a["id"])).length() > "".join(cards.artifact_lines(b["id"])).length())
+	var by_name := working.duplicate()
+	by_name.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["name"].length() > b["name"].length())
+	for entry: Dictionary in by_text.slice(0, 5) + by_name.slice(0, 2):
+		await _made_card(over, cards.artifact(entry["id"]), "card_" + entry["id"])
+	for id: String in ["angelic_alliance", "power_of_the_dragon_father"]:
+		await _made_card(over, cards.artifact(id), "card_" + id)
+	await _made_card(over, cards.artifact(load("res://scripts/artifact_forge.gd").forged_id(quarter)), "card_quarterfact")
+	await _free(over)
 
 
 # The Artifacts screen of that Town, as New Game opens it.
@@ -720,6 +1369,23 @@ func _set_options() -> void:
 	options.ask_reset()
 	await _shot("reset_ask")
 	await _free(options)
+	_do("grail_buildings 9")
+	options = load("res://ui/options.tscn").instantiate()
+	root.add_child(options)
+	await _shot("prestige_button")
+	options._button("uninstall", "Uninstall", "", options.UNINSTALL_SPOT.position, func() -> void: pass, options._inside,
+			options.UNINSTALL_SPOT.size)
+	await _shot("installed")
+	options.ask_prestige()
+	await _shot("prestige_ask")
+	await _free(options)
+	options = load("res://ui/options.tscn").instantiate()
+	root.add_child(options)
+	options._ask("Uninstall H3 Survivors?\n\nWhen the game closes, its files go to the Recycle Bin, with the art imported from HoMM3 and the Desktop shortcut:\nC:\\Games\\H3Survivors", Callable())
+	options.dialog.use_words("Uninstall", "Cancel")
+	await _shot("uninstall_ask")
+	await _free(options)
+	_do("grail_buildings 0")
 
 	root.get_node("SaveData").set_tavern_goal("defeat_creatures", "also")
 	var run := await _run()
@@ -778,6 +1444,30 @@ func _set_creatures() -> void:
 	backdrop.queue_free()
 	holder.queue_free()
 	await _frames(2)
+	await _creature_stacks()
+
+
+# The card of stacks late in a run: thousands strong, well raised, with spells
+# and enemy effects on them; and the same card as a window.
+func _creature_stacks() -> void:
+	var run := await _run()
+	for id: String in ["vampire", "lich", "black_knight", "bone_dragon"]:
+		_do("give_ally " + id)
+	for id: String in ["bless", "haste", "stone_skin", "bloodlust", "prayer"]:
+		_do("give_spell " + id)
+	run.hero.stats.set_primary_skills({"attack": 47, "defense": 38, "spell_power": 20, "knowledge": 20})
+	run.allies.add_creatures(1, 4321.0)
+	run.allies.add_creatures(7, 1234.0)
+	await _frames(6)
+	var hud: Control = run._hud
+	for index in hud._army.size():
+		await _card(hud, hud._army[index], "stack_%d" % index)
+	var ally: Object = run.allies.army_ally("bone_dragon")
+	var window: Control = load("res://ui/creature_window.gd").new("necropolis", "bone_dragon", run.hero.stats, ally)
+	hud.add_child(window)
+	await _shot("window_bone_dragon")
+	await _free(window)
+	await _free(run)
 
 
 # The spell browser's pages and the card of each kind of spell, and the skill
@@ -889,6 +1579,149 @@ func _set_menu() -> void:
 		await _shot("update_" + str(note.get_method()).trim_prefix("_tell_update").trim_prefix("_").rstrip("_") + "note")
 	check.free()
 	await _free(menu)
+	await _menu_updates()
+	await _menu_credits()
+	await _menu_install()
+	await _menu_without_art()
+
+
+# The menu while an update downloads and while art is imported, and with the
+# Ultimate Prestige's badge. Nothing goes online: the check is a stand-in.
+func _menu_updates() -> void:
+	var menu: Control = load("res://ui/main_menu.tscn").instantiate()
+	root.add_child(menu)
+	await _close_notes(menu)
+	var stand_in := GDScript.new()
+	stand_in.source_code = "extends \"res://scripts/update_check.gd\"\nfunc start_download(_file: String) -> String:\n\treturn \"\"\n" \
+			+ "func download_progress() -> float:\n\treturn 0.42\nfunc cancel_download() -> void:\n\tpass\n"
+	stand_in.reload()
+	var check: Node = stand_in.new()
+	check.download = {"name": "none.exe", "size": 1048576}
+	menu._download_update(check, "9.9.9", "https://example.invalid", func(_file: String) -> String: return "")
+	await _shot("update_downloading")
+	await _close_notes(menu)
+	menu._tell_checked("You have the newest version, %s." % ProjectSettings.get_setting("application/config/version", ""))
+	await _shot("update_newest")
+	await _close_notes(menu)
+	check.free()
+	root.get_node("SaveData").set_prestige(3)
+	menu._show_prestige()
+	await _shot("prestige")
+	root.get_node("SaveData").set_prestige(0)
+	await _free(menu)
+	menu = load("res://ui/main_menu.tscn").instantiate()
+	menu.importing = true
+	root.add_child(menu)
+	var importer: Node = load("res://scripts/background_import.gd").new()
+	root.add_child(importer)
+	importer.set_process(false)
+	importer._label.text = "Importing art: 1204 of 3187"
+	importer._label.show()
+	await _frames(2)
+	importer.place_line(importer._label, 0)
+	await _shot("importing")
+	await _free(importer)
+	await _free(menu)
+
+
+# Closes the menu's message boxes.
+func _close_notes(menu: Control) -> void:
+	for child in menu.get_children():
+		if child.has_method("use_words"):
+			child.queue_free()
+	await _frames(2)
+
+
+# The Credits: as they come up, the game's own, a licence, and the last line.
+func _menu_credits() -> void:
+	var credits: Control = load("res://ui/credits.gd").new()
+	root.add_child(credits)
+	credits.set_process(false)
+	await _frames(4)
+	var tall: float = credits.column.size.y
+	for place: Array in [["start", 420.0], ["ours", 0.0], ["game", -900.0], ["licences", -tall * 0.5], ["end", 300.0 - tall]]:
+		credits.column.position.y = roundf(place[1])
+		await _shot("credits_" + place[0])
+	await _free(credits)
+
+
+# The install screen's places and the window of an update installing itself.
+# Neither is ever let to install: no installer is given, and the update's window stands still.
+func _menu_install() -> void:
+	for existing: String in ["", "C:/Games/H3Survivors"]:
+		var install: Control = load("res://ui/install_place.gd").new()
+		install.look_for_install = false
+		install.existing = existing
+		install.can_install = true
+		root.add_child(install)
+		await _shot("install_new" if existing.is_empty() else "install_update")
+		if existing.is_empty():
+			for id: String in ["homm", "elsewhere"]:
+				install.choose(id)
+				await _shot("install_" + id)
+		await _free(install)
+	var update: Control = load("res://ui/update_finish.gd").new()
+	update.set_process(false)
+	root.add_child(update)
+	update.set_process(false)
+	await _shot("finish_waiting")
+	update._label.text = "Installing version 9.9.9: 42%"
+	await _shot("finish_installing")
+	update._fail("The old version is still running. Close it, then start the game again.")
+	await _shot("finish_failed")
+	await _free(update)
+
+
+# What a player sees before any art is imported: the import window, as found and
+# at work, the menu with only Import and Quit, and the install screen.
+func _menu_without_art() -> void:
+	var assets := root.get_node("AssetDB")
+	var kit: Script = load("res://ui/ui_kit.gd")
+	var usual: String = assets._roots[0]
+	assets._roots[0] = "res://assets/none/"
+	_drop_look(assets, kit)
+	var importer: Node = load("res://scripts/background_import.gd").new()
+	root.add_child(importer)
+	importer.set_process(false)
+	var first: Control = load("res://ui/first_run.tscn").instantiate()
+	first.importer = importer
+	root.add_child(first)
+	first._path.text = "C:\\GOG Games\\HoMM 3 Complete"
+	first._status.text = "Found an install. Your game files are only read, never changed."
+	await _shot("first_run")
+	first._path.text = ""
+	first._status.text = "Choose the folder of your HoMM3 Complete install."
+	await _shot("first_run_not_found")
+	first._path.text = "C:\\GOG Games\\HoMM 3 Complete"
+	first._set_busy(true)
+	first._show_progress({"done": 1204, "total": 3187, "current": "creature/necropolis/skeleton_warrior"})
+	await _shot("first_run_importing")
+	first._show_error("Heroes3.exe was not found in that folder")
+	await _shot("first_run_failed")
+	await _free(first)
+	await _free(importer)
+	var menu: Control = load("res://ui/main_menu.tscn").instantiate()
+	menu.needs_import = true
+	root.add_child(menu)
+	await _close_notes(menu)
+	await _shot("without_art")
+	await _free(menu)
+	var install: Control = load("res://ui/install_place.gd").new()
+	install.look_for_install = false
+	install.can_install = true
+	root.add_child(install)
+	await _shot("install_without_art")
+	await _free(install)
+	assets._roots[0] = usual
+	_drop_look(assets, kit)
+
+
+# Has the art looked up again and the theme made anew, as UIKit.reload() does. Not
+# called by that name on a loaded script: that would be the script's own reload.
+func _drop_look(assets: Node, kit: Script) -> void:
+	assets.clear_cache()
+	kit._theme = null
+	kit._share_fonts(null)
 
 
 # The High Scores and Recent Runs, empty and with runs of every kind: Victory
@@ -945,6 +1778,36 @@ func _set_scores() -> void:
 	recent = screen.open_recent_runs()
 	await _shot("recent_filled")
 	recent.close()
+	await _free(screen)
+	await _scores_more(save)
+
+
+# Every row filled, long names and long goals; Recent Runs past its ten rows; the
+# note after an export.
+func _scores_more(save: Node) -> void:
+	save._high_scores.clear()
+	save._recent_runs.clear()
+	var goals := ["Giant Killer", "", "Acquire an Artifact", "Slayer", "", "Clear the Skies", "", "", "Slayer", ""]
+	var heroes := ["sephinroth", "crag_hack", "lord_haart", "gurnisson", "theodorus", "darkstorn", "piquedram", "josephine", "sandro", "solmyr"]
+	for i in heroes.size():
+		var days: int = [84, 84, 84, 84, 77, 61, 40, 24, 9, 1][i]
+		var second: String = ["crag_hack", "", "", "rion", "", "", "", "", "", ""][i]
+		save.add_high_score(heroes[i], days, [120480, 20314, 15120, 9980, 7002, 4012, 2100, 940, 120, 3][i], 7, i < 4,
+				goals[i], (10 - i) * 9000, i == 5, second, "Impossible+12" if i == 0 else "Hard", {"hero": heroes[i], "days": days})
+	for i in 15:
+		save.add_recent_run({"hero": heroes[i % 10], "secondary_hero": "crag_hack" if i % 7 == 0 else "", "victory": i % 4 == 0,
+				"retreat": i % 5 == 1, "days": 84 if i % 4 == 0 else 5 * i, "level": 2 * i + 1,
+				"difficulty": ["Easy", "Normal", "Hard", "Expert", "Impossible+12"][i % 5],
+				"log": {"game_version": String(ProjectSettings.get_setting("application/config/version", ""))}})
+	var screen: Control = load("res://ui/high_scores.tscn").instantiate()
+	root.add_child(screen)
+	await _shot("full")
+	var recent: Control = screen.open_recent_runs()
+	await _shot("recent_full")
+	recent.close()
+	load("res://scripts/run_export.gd").folder_override = _out.path_join("exports")
+	screen.export_runs()
+	await _shot("export_note")
 	await _free(screen)
 
 

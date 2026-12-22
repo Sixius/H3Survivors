@@ -108,13 +108,17 @@ Raise `version` in `asset_map.json` after a change, so the game imports again on
 | `level_texts` | `id`, `source` (a table with Basic, Advanced and Expert text columns), `items: {key: name}` | `<id>.json` with each name's three texts |
 | `program_icon` | `id`, `source` (a program in the install, such as `Heroes3.exe`) | Its largest icon as `<id>.png` (the window's icon) |
 | `document` | `id`, `key`, `source` (a game text file) | The whole text as `<id>.json` under `key` |
-| `image` | `id`, `source` (PCX), optional `crop: [x, y, w, h]`, `clear_from: [x, y]` (empties the black area there), `player_color` | `<id>.png` |
-| `window_frame` | `def` with border pieces, `fill`, `margin` | Nine-slice `<id>.png` |
-| `bevel` | `fill`, `size`, `brightness`, `edge`, `border` | A button or panel image |
+| `image` | `id`, `source` (PCX), optional `crop: [x, y, w, h]`, `clear_from: [x, y]` (empties the black area there), `clear_tile: {fill, at, box, within}` (empties the bare leather in `box`), `player_color` | `<id>.png` |
+| `window_frame` | `def` with border pieces, `fill`, `margin`, optional `fill_like: {source, box, at}` (the fill in that window's colours) | Nine-slice `<id>.png` |
+| `recolored_tile` | `fill`, `source` (a PCX painted from it), `box` (a bare part of it), `at` | The whole `fill` in the colours of `source` |
+| `blank_buttons` | `def`, `fill`, `margin`, `box` (a bare part), `items: {id: [frame, at]}` | Nine-slice buttons without their word or sign |
+| `bevel` | `fill`, `margin`, `brightness`, `edge`, `border` | A nine-slice button or panel with the whole `fill` inside its `margin`, so it repeats without a seam |
 | `sounds` | `items: {id: sound name}` | `<id>.wav` |
 | `music` | `items: {id: MP3 name}` | `<id>.mp3` |
 
-The `margin` of `window_frame` and the sizes of `bevel` images must suit the `UIKit` margins in `ui/homm3_theme.tres`.
+The `margin` of `window_frame` and of `bevel` must be the `UIKit` margins in `ui/homm3_theme.tres`.
+
+HoMM3 painted its windows, brown and blue, from one 256x256 leather tile, `diboxbck.pcx`, each from another place in it. `at` is the tile's pixel in the picture's top left corner; with it the leather can be run on exactly where a box is covered or a window grows.
 
 For a new kind of asset, add a function to `converters.py` with `@converter("name")` and use that name as a job `type`.
 

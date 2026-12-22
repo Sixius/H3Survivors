@@ -900,17 +900,19 @@ func _test_mines(run: Node2D, places: Node, clock: Node) -> void:
 	_check(stats["mines_captured"] == 1 and stats["mine_bonus"].get("ore", 0) == roundi(ore * 0.1)
 			and stats["resources"]["ore"] == ore + roundi(ore * 0.1), "a mine adds to the run's ore: " + str(stats["mine_bonus"]))
 	var held: Dictionary = stats["mines_held"].get("ore", {})
-	var sum: Label = run._end_screen.mine_bonus_table().find_child("Scroll", true, false).get_child(0).get_child(1)
+	# A row of headings, then the ore's: picture, name, found, mines, bonus, in all.
+	var sum: Array = run._end_screen.mine_bonus_table().find_child("Table", true, false).get_children().slice(7).map(
+			func(cell: Label) -> String: return cell.text)
 	_check(held.get("mines") == 1 and is_equal_approx(held.get("share", 0.0), 0.1) and held.get("found") == ore
-			and sum.text == "%d found + 10%% from 1 mine = %d" % [ore, ore + roundi(ore * 0.1)],
-			"the end screen shows how the mine bonus is worked out: " + sum.text)
+			and sum == ["Ore", str(ore), "1", "+10%", str(ore + roundi(ore * 0.1))],
+			"the end screen shows how the mine bonus is worked out: " + str(sum))
 	_check(stats.has("damage"), "the end screen is given the run's damage")
 	run._end_screen.stats["damage"] = {"creature/skeleton": 20.0, "creature/skeleton_warrior": 10.0,
 			"spell/magic_arrow": 10.0}
 	# The run's own excess damage, where it has any on these rows, would add a column.
 	run._end_screen.stats["excess_damage"] = {}
 	var damage_scroll: ScrollContainer = run._end_screen.damage_table().find_child("Scroll", true, false)
-	var damage_grid: GridContainer = damage_scroll.get_child(0)
+	var damage_grid: GridContainer = damage_scroll.find_child("Table", true, false)
 	# A row of headings, then five cells a row.
 	var first_name: Label = damage_grid.get_child(6)
 	var first_share: Label = damage_grid.get_child(9)

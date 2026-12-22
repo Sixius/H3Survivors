@@ -48,7 +48,12 @@ func _init() -> void:
 		scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_ALWAYS
 		scroll.follow_focus = true
 		scroll.custom_minimum_size.y = ROWS * UIKit.size("button_height") + (ROWS - 1) * UIKit.size("separation")
-		scroll.add_child(list)
+		# The buttons stand clear of the scroll bar.
+		var room := MarginContainer.new()
+		room.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		room.add_theme_constant_override("margin_right", UIKit.size("separation"))
+		room.add_child(list)
+		scroll.add_child(room)
 		window.add_content(scroll)
 	elif not _runs.is_empty():
 		window.add_content(list)

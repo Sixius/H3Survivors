@@ -529,9 +529,11 @@ func _update() -> void:
 		for part: Control in _names[id]:
 			part.visible = not rolled
 		research_buttons[id].hint = "%s: %s" % [MageGuild.text("rolled_name") if rolled else MageGuild.find(id)["name"], state_text(id)]
+		research_buttons[id].refresh_hint()
 	for skill: String in upgrade_buttons:
 		_marks[UPGRADE_MARK + skill].texture = _mark_picture(UltimateUpgrades.status(_town_id, skill))
 		upgrade_buttons[skill].hint = "Ultimate %s: %s" % [_upgrade_title(skill), upgrade_text(skill)]
+		upgrade_buttons[skill].refresh_hint()
 		if skill == UltimateUpgrades.GROWTH:
 			_upgrade_points[skill].text = "%s +%d%%" % [_upgrade_title(skill), _growth_percent() * UltimateUpgrades.level(_town_id, skill)]
 		else:

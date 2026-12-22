@@ -7,8 +7,9 @@ extends SceneTree
 ## Needs a window (not --headless): screenshots need the renderer. Uses its own
 ## save and settings files, removed at the end.
 
-const SAVE_PATH := "user://window_shots_save.json"
-const SETTINGS_PATH := "user://window_shots_settings.json"
+# One of its own for each process: picture runs of several worktrees share user://.
+var _save_path := "user://window_shots_save_%d.json" % OS.get_process_id()
+var _settings_path := "user://window_shots_settings_%d.json" % OS.get_process_id()
 const SETTLE_FRAMES := 8
 
 var _out := ""
@@ -36,8 +37,8 @@ func _initialize() -> void:
 func _prepare() -> void:
 	await process_frame
 	var save := root.get_node("SaveData")
-	save.path = SAVE_PATH
-	save.settings_path = SETTINGS_PATH
+	save.path = _save_path
+	save.settings_path = _settings_path
 	_remove_files()
 	save.load_save()
 	# Loaded, not named: a script run this way can't name the game's classes.
@@ -193,6 +194,6 @@ func _frames(count: int) -> void:
 
 # Deletes this script's own save and settings files and their copies.
 func _remove_files() -> void:
-	for path: String in [SAVE_PATH, SAVE_PATH + ".bak", SETTINGS_PATH, SETTINGS_PATH + ".bak"]:
+	for path: String in [_save_path, _save_path + ".bak", _settings_path, _settings_path + ".bak"]:
 		if FileAccess.file_exists(path):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))

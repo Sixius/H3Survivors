@@ -26,6 +26,7 @@ var _marker := ""
 
 
 func _ready() -> void:
+	load("res://ui/hero_select.gd").add_backdrop(self)
 	var center := UIKit.center_window(self)
 	var window := HommWindow.new(UIText.t("Updating H3 Survivors"))
 	_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

@@ -29,7 +29,8 @@ func show_series(days: Array, values: Array) -> void:
 	var half: float = values.max() / 2.0 if not values.is_empty() else 0.0
 	_half.text = "" if half < 2.0 else str(int(half)) if is_equal_approx(half, floorf(half)) else "%.1f" % half
 	_first.text = "Day %d" % days.front() if not days.is_empty() else ""
-	_last.text = "Day %d" % days.back() if not days.is_empty() else ""
+	# One Day is named once.
+	_last.text = "Day %d" % days.back() if days.size() > 1 else ""
 	queue_redraw()
 
 

@@ -20,9 +20,12 @@ static var NAME: Rect2:
 	get: return WindowLayout.rect(LAYOUT, "name")
 static var CLASS_LINE: Rect2:
 	get: return WindowLayout.rect(LAYOUT, "class_line")
-## What the Hero's Town's Ultimate Upgrades add, between the class and the primary skills.
+## What the Hero's Town's Ultimate Upgrades add, under the class in the same box.
 static var TOWN_UPGRADES: Rect2:
 	get: return WindowLayout.rect(LAYOUT, "town_upgrades")
+## How far the name and the class move up to make room for it.
+const NAME_RAISE := 6.0
+const CLASS_RAISE := 9.0
 const PRIMARY_LEFT := 32.0
 const PRIMARY_STEP := 70.0
 const PRIMARY_NAME_TOP := 89.0
@@ -86,7 +89,7 @@ static var BACKPACK_ON: Rect2:
 ## The number of copies of a backpack artifact, in its box's lower right corner.
 static var BACKPACK_COUNT: Rect2:
 	get: return WindowLayout.rect(LAYOUT, "backpack_count")
-## Over the backpack's boxes: what they are, as nothing there can be clicked.
+## Over the backpack's first boxes, clear of the figure's foot: what they are, as nothing there can be clicked.
 static var BACKPACK_TITLE: Rect2:
 	get: return WindowLayout.rect(LAYOUT, "backpack_title")
 const BACKPACK_TEXT := "Found this run"
@@ -107,6 +110,8 @@ static var ARMY_SIZE: Vector2:
 	get: return WindowLayout.size(LAYOUT, "army_size")
 const ARMY_SLOTS := 7
 const ARMY_COUNT_HEIGHT := 16.0
+## Between the count and its plate's sides.
+const ARMY_COUNT_PADDING := 3.0
 static var EXIT: Rect2:
 	get: return WindowLayout.rect(LAYOUT, "exit")
 ## In the empty red stretch right of the army.
@@ -231,16 +236,34 @@ func _unhandled_input(event: InputEvent) -> void:
 func _build_header() -> void:
 	var data := HeroData.find(_hero.hero_id)
 	_picture("hero/%s/portrait" % _hero.hero_id, PORTRAIT)
-	_window.label(NAME, data.get("name", _hero.hero_id.capitalize()), &"HommTitle")
-	_window.label(CLASS_LINE, "Level %d %s" % [_experience.level, LevelUpPool.class_of(_hero).get("name", "")])
+	var name_at := NAME
+	var class_at := CLASS_LINE
+	if not UltimateUpgrades.bonus(_hero.town).is_empty():
+		# The Town's line goes under them.
+		name_at.position.y -= NAME_RAISE
+		class_at.position.y -= CLASS_RAISE
+		var line := _window.label(TOWN_UPGRADES, "")
+		line.text = _town_line(line)
+	_window.label(name_at, data.get("name", _hero.hero_id.capitalize()), &"HommTitle")
+	_window.label(class_at, "Level %d %s" % [_experience.level, LevelUpPool.class_of(_hero).get("name", "")])
 
 
-# The four primary skills, with the Town's Ultimate Upgrades above them.
+# "Town: +3 Attack, +1 Knowledge"; too long for the box, the four numbers in the
+# order of the skills under it.
+func _town_line(label: Label) -> String:
+	var full := "Town: " + UltimateUpgrades.bonus_text(_hero.town)
+	var font := label.get_theme_font("font")
+	if font == null or font.get_string_size(full, HORIZONTAL_ALIGNMENT_LEFT, -1,
+			label.get_theme_font_size("font_size")).x <= TOWN_UPGRADES.size.x:
+		return full
+	var points := UltimateUpgrades.bonus(_hero.town)
+	return "Town: " + " / ".join(InfoCards.PRIMARY.keys().map(func(id: String) -> String:
+		return "+%d" % int(points.get(id, 0))))
+
+
+# The four primary skills.
 func _build_primary() -> void:
 	var primary := _hero.stats.primary_skills()
-	var upgrades := UltimateUpgrades.bonus_text(_hero.town)
-	if not upgrades.is_empty():
-		_window.label(TOWN_UPGRADES, "Town: " + upgrades)
 	for i in InfoCards.PRIMARY.size():
 		var id: String = InfoCards.PRIMARY.keys()[i]
 		var left := PRIMARY_LEFT + i * PRIMARY_STEP
@@ -259,7 +282,7 @@ func _build_specialty() -> void:
 	var found := _hero.skills.specialties()
 	if found.is_empty():
 		return
-	var parts := _specialty_parts(found[0])
+	var parts := _specialty_parts(found[0], found.size() == 1)
 	if parts.is_empty():
 		return
 	if found.size() == 1:
@@ -268,14 +291,17 @@ func _build_specialty() -> void:
 		return
 	# Ultimate Heroes: the Secondary Hero's specialty counts as well; the box
 	# names both, its card tells what each does now.
-	var theirs := _specialty_parts(found[1])
+	var theirs := _specialty_parts(found[1], false)
 	if theirs.is_empty():
 		return
 	var lines: Array = []
 	for pair: Array in [[_hero.hero_id, parts], [_hero.secondary_id, theirs]]:
 		var who: String = HeroData.find(pair[0]).get("name", "")
-		lines.append("%s: %s" % [who, pair[1][1]])
+		lines.append(InfoCards.KEYWORD_OPEN + "%s: %s" % [who, pair[1][1]] + InfoCards.KEYWORD_CLOSE)
 		lines.append_array(pair[1][2])
+	# Said once for both.
+	if _grows_with_level(found[0]) or _grows_with_level(found[1]):
+		lines.append(SkillManager.level_note())
 	# One name a line: both don't fit on one.
 	specialty_spot = _box(SPECIALTY, parts[0], parts[1], theirs[1],
 			InfoCards.card.bind(UIText.t("Specialties"), AssetDB.get_texture(parts[0]), lines))
@@ -283,13 +309,17 @@ func _build_specialty() -> void:
 
 
 # A specialty as [art id, name, lines on what it does now], or [] for one unknown.
-# One that grows with the Hero's level also tells how late levels count.
-func _specialty_parts(entry: Dictionary) -> Array:
+# With noted, one that grows with the Hero's level also tells how late levels count.
+func _specialty_parts(entry: Dictionary, noted := true) -> Array:
 	var parts := _specialty_told(entry)
 	var note := SkillManager.level_note()
-	if not parts.is_empty() and not note.is_empty() and (entry.has("per_level") or entry.has("creature")):
+	if noted and not parts.is_empty() and not note.is_empty() and _grows_with_level(entry):
 		parts[2] = (parts[2] as Array) + [note]
 	return parts
+
+
+func _grows_with_level(entry: Dictionary) -> bool:
+	return entry.has("per_level") or entry.has("creature")
 
 
 func _specialty_told(entry: Dictionary) -> Array:
@@ -444,7 +474,7 @@ func _build_backpack() -> void:
 		child.queue_free()
 	backpack_spots.clear()
 	if not _hero.artifacts.backpack().is_empty():
-		_window.label(BACKPACK_TITLE, UIText.t(BACKPACK_TEXT), &"HommOutlinedLabel").reparent(_backpack)
+		_window.label(BACKPACK_TITLE, UIText.t(BACKPACK_TEXT), &"HommOutlinedLabel", HORIZONTAL_ALIGNMENT_LEFT).reparent(_backpack)
 	# Copies share one box, with their number.
 	var counts := {}
 	for id: String in _hero.artifacts.backpack():
@@ -551,13 +581,27 @@ func _build_army() -> void:
 		var rect := Rect2(ARMY_AT + Vector2(i * ARMY_STEP, 0), ARMY_SIZE)
 		_picture("ui/creature_big/" + creature, rect)
 		# The stack's count at the portrait's foot, as the panel's army row has it.
-		_window.label(Rect2(rect.position + Vector2(0.0, rect.size.y - ARMY_COUNT_HEIGHT), Vector2(rect.size.x - 3.0, ARMY_COUNT_HEIGHT)),
-				load("res://ui/hud.gd").stack_count_text(allies[i].count()), &"HommOutlinedLabel", HORIZONTAL_ALIGNMENT_RIGHT)
+		_army_count(rect, load("res://ui/hud.gd").stack_count_text(allies[i].count()))
 		# The status bar names the stack's Hold (Ally.defend).
 		var hint := UIText.t("%s, Hold %s") % [allies[i].raw["name"], InfoCards.short_number(roundf(allies[i].defend()))]
 		army_spots.append(_spot(rect, hint,
 				func() -> Control: return _army_card(creature),
 				open_creature.bind(creature)))
+
+
+# A stack's count in its portrait's lower right corner, on a dark plate: bones
+# and pale skin under it are as light as the digits.
+func _army_count(portrait: Rect2, text: String) -> void:
+	var plate := ColorRect.new()
+	plate.color = theme.get_color("dialog_dim", "UIKit")
+	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_window.add_child(plate)
+	var label := _window.label(Rect2(portrait.end - Vector2(portrait.size.x, ARMY_COUNT_HEIGHT),
+			Vector2(portrait.size.x - ARMY_COUNT_PADDING, ARMY_COUNT_HEIGHT)), text, &"HommOutlinedLabel", HORIZONTAL_ALIGNMENT_RIGHT)
+	var font := label.get_theme_font("font")
+	var wide := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size("font_size")).x if font != null else 0.0
+	plate.size = Vector2(minf(ceilf(wide) + ARMY_COUNT_PADDING * 2.0, portrait.size.x), ARMY_COUNT_HEIGHT)
+	plate.position = portrait.end - plate.size
 
 
 ## The creature's window, over the hero screen.

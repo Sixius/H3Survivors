@@ -5,6 +5,7 @@ extends Control
 
 signal closed
 
+const HERO_SELECT := preload("res://ui/hero_select.gd")
 const WINDOW_TITLE := "Locate your Heroes of Might and Magic III installation"
 
 ## Set before the screen enters the tree. It outlives the screen.
@@ -61,6 +62,7 @@ func _show_error(error: String) -> void:
 
 # The window: the folder line with Browse, the status line, Import and Skip.
 func _build() -> void:
+	HERO_SELECT.add_border(self)
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(center)

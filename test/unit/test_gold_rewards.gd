@@ -54,4 +54,4 @@ func test_the_game_sees_todays_numbers() -> void:
 func test_texts_take_gold_from_data() -> void:
 	for skill: Dictionary in SkillManager.all():
 		if skill["id"] == "estates":
-			assert_eq(SkillManager.level_text(skill, 2), "+10 gold each Day")
+			assert_eq(SkillManager.level_text(skill, 2), "+10 Gold each Day")

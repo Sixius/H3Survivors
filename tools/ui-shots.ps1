@@ -14,6 +14,8 @@
 #        the "before"); this one without it. The shot script is always this
 #        checkout's, so both sides are taken the same way. That checkout's
 #        tools/window_shots.gd must have _prepare (any from 2026-12-20 on).
+# -Art:  a folder made by the importer's --out, whose ui/ pictures stand in for
+#        the imported ones: new art seen before it is imported for every checkout.
 # -Seed: the run's seed, so the map under the windows is the same on both sides.
 
 [CmdletBinding()]
@@ -22,6 +24,7 @@ param(
     [string[]]$Sets = @(),
     [string]$Checkout,
     [string]$Out,
+    [string]$Art,
     [int]$Seed = 7,
     [int]$TimeoutSeconds = 900,
     [string]$Godot
@@ -42,7 +45,7 @@ $Log = Join-Path $Out 'ui_shots.log'
 # A fixed frame time: every picture is taken at the same moment of the game's
 # animations on both sides, so they differ only where the change is.
 $Arguments = @('--fixed-fps', '60', '--path', "`"$Checkout`"", '--position', '10,60', '--resolution', '1280x720',
-    '--script', "`"$PSScriptRoot\ui_shots.gd`"", '--', "`"$Out`"", "--seed=$Seed") + $Sets
+    '--script', "`"$PSScriptRoot\ui_shots.gd`"", '--', "`"$Out`"", "--seed=$Seed") + $(if ($Art) { "`"--art=$Art`"" }) + $Sets
 $Process = Start-Process $Godot -ArgumentList $Arguments -NoNewWindow -PassThru `
     -RedirectStandardOutput $Log -RedirectStandardError "$Log.err"
 # A script error leaves Godot waiting for ever: stopped after the time allowed.

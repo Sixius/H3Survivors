@@ -164,8 +164,8 @@ func _test_hero_select() -> void:
 	screen.town_spot.pressed.emit()
 	await _frames(1)
 	var castle: Control = screen.picker.town_spots["castle"]
-	_check(castle.disabled and castle.has_node("lock") and castle.hint.contains("unlocked later"),
-			"a Town not unlocked is greyed with a lock")
+	_check(castle.disabled and castle.has_node("lock") and castle.hint.contains("Take its castle"),
+			"a Town not unlocked is greyed with a lock and says how to open it")
 	screen.picker.close()
 	screen.queue_free()
 	save.unlock_town("castle")
@@ -206,7 +206,8 @@ func _test_hero_select() -> void:
 	screen.plus_up.pressed.emit()
 	screen.plus_down.pressed.emit()
 	_check(settings.impossible_plus == 1 and screen.plus_label.text == "+1 / %d" % settings.impossible_plus_open()
-			and (screen.find_child("difficulty", true, false) as Label).text == "Impossible+1"
+			and (screen.find_child("difficulty", true, false) as Label).text == "Impossible"
+			and details.text.begins_with("Difficulty: Impossible+1\n")
 			and settings.difficulty == "impossible", "+ raises Impossible+ and - lowers it")
 	screen.step_impossible_plus(-5)
 	_check(settings.impossible_plus == 0 and screen.plus_label.text == "+0 / %d" % settings.impossible_plus_open(),

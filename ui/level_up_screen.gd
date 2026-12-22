@@ -47,11 +47,10 @@ static var REROLL_BUTTON: Rect2:
 	get: return WindowLayout.rect(LAYOUT, "reroll_button")
 static var BANISH_BUTTON: Rect2:
 	get: return WindowLayout.rect(LAYOUT, "banish_button")
-## The check mark button's art, whose leather Reroll and Banish are cut from:
-## the columns left of the check, laid side by side, between its two ends.
-const OK_ART := "ui/ok_"
-const OK_LEATHER := Rect2i(4, 0, 14, 30)
-const OK_END := 4
+## Reroll's and Banish's art: the check mark button's without its check, and the
+## edge kept as it is (its margin in tools/importer/asset_map.json).
+const BLANK_ART := "ui/ok_blank_"
+const BLANK_MARGIN := 4.0
 ## show_offers' effects, and what each sounds like.
 const REROLL := "reroll"
 const BANISH := "banish"
@@ -285,12 +284,12 @@ func _ultimate_frame(card: ChoiceIcon, shown: Vector2) -> ReferenceRect:
 func _charge_button(rect: Rect2) -> HommButton:
 	var button := HommButton.new()
 	button.focus_mode = Control.FOCUS_NONE
-	var normal := _leather("normal", int(rect.size.x))
+	var normal := _leather("normal")
 	if normal != null:
-		var pressed_box := _leather("pressed", int(rect.size.x))
+		var pressed_box := _leather("pressed")
 		button.add_theme_stylebox_override("normal", normal)
 		button.add_theme_stylebox_override("disabled", normal)
-		button.add_theme_stylebox_override("hover", _leather("hover", int(rect.size.x)))
+		button.add_theme_stylebox_override("hover", _leather("hover"))
 		button.add_theme_stylebox_override("pressed", pressed_box)
 		button.add_theme_stylebox_override("hover_pressed", pressed_box)
 		button.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
@@ -303,25 +302,15 @@ func _charge_button(rect: Rect2) -> HommButton:
 	return button
 
 
-# The check mark button's picture for a state, without its check, at a width;
-# null without the art (or without a renderer to read it from).
-func _leather(state: String, width: int) -> StyleBoxTexture:
-	if not AssetDB.has_texture(OK_ART + state):
+# The check mark button's picture for a state, without its check; null without the art.
+func _leather(state: String) -> StyleBoxTexture:
+	if not AssetDB.has_texture(BLANK_ART + state):
 		return null
-	var source := AssetDB.get_texture(OK_ART + state).get_image()
-	if source == null or source.is_empty():
-		return null
-	if source.is_compressed():
-		source.decompress()
-	source.convert(Image.FORMAT_RGBA8)
-	var image := Image.create(width, source.get_height(), false, Image.FORMAT_RGBA8)
-	for x in range(0, width, OK_LEATHER.size.x):
-		image.blit_rect(source, OK_LEATHER, Vector2i(x, 0))
-	var ends := Vector2i(OK_END, source.get_height())
-	image.blit_rect(source, Rect2i(Vector2i.ZERO, ends), Vector2i.ZERO)
-	image.blit_rect(source, Rect2i(Vector2i(source.get_width() - OK_END, 0), ends), Vector2i(width - OK_END, 0))
 	var box := StyleBoxTexture.new()
-	box.texture = ImageTexture.create_from_image(image)
+	box.texture = AssetDB.get_texture(BLANK_ART + state)
+	box.set_texture_margin_all(BLANK_MARGIN)
+	box.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
+	box.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
 	return box
 
 

@@ -10,8 +10,9 @@ extends MapObjectBehavior
 ## "level_skill" (Diplomacy for the Library): its levels' Hero levels in turn.
 ## Too low a level, too little to pay, or declining leaves the place for later.
 ## "{gold}" in "poor_text" is the Gold the place costs.
-## A window that only tells of points given ("primary") can be ticked away for
-## good: its request names SKIP_SETTING (MapObjectWindow, Run).
+## A window that only tells of points given ("primary") needs no "text": it
+## shows the skill's picture over "+1 Attack", or all of them named. It can be
+## ticked away for good: its request names SKIP_SETTING (MapObjectWindow, Run).
 
 const ICON := "ui/primary/"
 const SKIP_SETTING := "skill_place_windows"
@@ -31,8 +32,8 @@ static func problems(effect: Dictionary) -> PackedStringArray:
 		for skill: String in gain:
 			if not NAMES.has(skill):
 				result.append(UIText.t("unknown primary skill '%s'") % skill)
-	if not effect.has("text"):
-		result.append(UIText.t("needs 'text'"))
+	if effect.has("choose") and not effect.has("text"):
+		result.append(UIText.t("'choose' needs 'text'"))
 	if effect.has("cost") and not effect.has("poor_text"):
 		result.append(UIText.t("needs 'poor_text' with 'cost'"))
 	if effect.has("min_level") and not effect.has("level_text"):
@@ -53,8 +54,10 @@ func visit(site: MapSite) -> Dictionary:
 		return shut
 	var cost: Dictionary = effect.get("cost", {})
 	if not can_pay(cost):
-		var poor := message(site, String(effect["poor_text"]).replace("{gold}", str(int(cost.get("gold", 0)))),
-				"", cost_line(cost))
+		# A text that names the Gold says the cost already.
+		var why := String(effect["poor_text"])
+		var poor := message(site, why.replace("{gold}", str(int(cost.get("gold", 0)))),
+				"", "" if "{gold}" in why else cost_line(cost))
 		poor["cost_caption"] = true
 		poor["decline"] = "Leave"
 		return poor
@@ -62,7 +65,10 @@ func visit(site: MapSite) -> Dictionary:
 		var gain: Dictionary = effect["primary"]
 		_take(site, gain)
 		var skills: Array = gain.keys()
-		var given := message(site, effect["text"], ICON + skills[0] if skills.size() == 1 else "", gain_line(gain))
+		var given := message(site, effect.get("text", ""), ICON + skills[0] if skills.size() == 1 else "", gain_line(gain))
+		if skills.size() > 1:
+			given["rewards"] = skills.map(func(skill: String) -> Dictionary:
+				return {"icon": ICON + skill, "caption": NAMES[skill]})
 		given["skip_setting"] = SKIP_SETTING
 		return given
 	var request := message(site, effect["text"], "", cost_line(cost))

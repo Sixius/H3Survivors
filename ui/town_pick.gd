@@ -68,7 +68,7 @@ func _build() -> void:
 		icons.add_child(_icon(town))
 	window.add_content(icons)
 	var warning := _text(UIText.t("Only the Town you choose is unlocked now. ")
-			+ UIText.t("The other Towns are locked and will have to be unlocked later."))
+			+ UIText.t("The other Towns are unlocked later, by taking their castles in a run."))
 	warning.add_theme_color_override("font_color", theme.get_color("font_color", "HommHeading"))
 	window.add_content(warning)
 

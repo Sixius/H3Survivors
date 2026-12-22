@@ -10,6 +10,8 @@ const TITLE := Rect2(20, 20, 258, 20)
 const STAGE := Rect2(21, 48, 100, 130)
 ## Within the stage.
 const FEET := Vector2(50, 112)
+## The room kept over a tall creature's head and under its feet.
+const STAGE_EDGE := 2.0
 const ROWS_TOP := 47.0
 const ROW_STEP := 19.0
 const ROW := Rect2(155, 0, 118, 18)
@@ -42,7 +44,7 @@ const HOLD_NEVER := "Never stopped: bosses, blue and red stacks, bank guards, ca
 ## The lines of hold_examples(): the heading with the Hold, a level's line, and
 ## the line for the levels it can't stop.
 const HOLD_STOPS := "Hold %s stops about:"
-const HOLD_LEVEL := "%d creatures of level %d"
+const HOLD_LEVEL := "%s creatures of level %d"
 const HOLD_ONE := "1 creature of level %d"
 const HOLD_TOO_STRONG := "Level %d and up: only slowed"
 const ROLE_RULE := "Shooters are Support. Others are Attackers with more Attack than Defense and Defenders with more Defense."
@@ -55,6 +57,13 @@ const DESCRIPTION_MARGIN := 10.0
 ## (red sides, plain middle) repeated to fill the room.
 const GROW_AT := 246.0
 const GROW_BAND := 10.0
+## The part under the cut without its bare leather, which is laid under it anew:
+## the box it is cut from, inside the red frame (as in tools/importer/asset_map.json), and the
+## leather's pixel in the art's top left corner.
+const FOOT := "ui/creature_card_foot"
+const LEATHER := "ui/leather"
+const LEATHER_BOX := Rect2(14, 246, 270, 34)
+const LEATHER_AT := Vector2i(226, 135)
 ## A window's OK button, at the right of the description, and the room between them.
 const OK := Rect2(230, 235, 48, 40)
 const OK_GAP := 6.0
@@ -89,7 +98,7 @@ func _init(town_id: String, creature_id: String, stats: StatBlock = null, ally: 
 	super(ART, SIZE)
 	var data := find(town_id, creature_id)
 	label(TITLE, data.get("name", creature_id.capitalize()), &"HommHeading")
-	add_child(stage(town_id, creature_id, STAGE, FEET))
+	add_child(stage(town_id, creature_id, STAGE, standing_at(creature_id)))
 	if data.is_empty():
 		return
 
@@ -294,9 +303,15 @@ func _fit_text() -> void:
 	band.position = Vector2(0.0, GROW_AT)
 	band.size = Vector2(SIZE.x, extra)
 	var bottom := TextureRect.new()
+	var pieces: Array[Control] = [bottom, band]
+	if AssetDB.has_texture(FOOT) and AssetDB.has_texture(LEATHER):
+		texture = AssetDB.get_texture(FOOT)
+		var under := LEATHER_BOX.grow_side(SIDE_BOTTOM, extra)
+		pieces.insert(1, UIKit.tiled(LEATHER, under, LEATHER_AT + Vector2i(under.position)))
 	bottom.texture = _region(texture, Rect2(0.0, GROW_AT, SIZE.x, SIZE.y - GROW_AT))
 	bottom.position = Vector2(0.0, GROW_AT + extra)
-	for piece: TextureRect in [band, bottom]:
+	# Each goes in under the one before: the foot on top.
+	for piece: Control in pieces:
 		piece.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(piece)
 		move_child(piece, 1)
@@ -317,6 +332,23 @@ static func find(town_id: String, creature_id: String) -> Dictionary:
 		if creature["id"] == creature_id:
 			return creature
 	return {}
+
+
+## Where the creature's feet stand on the card's stage: FEET, or as much lower
+## as the stage has room for when its head would be cut (the Psychic Elemental's).
+static func standing_at(creature_id: String) -> Vector2:
+	var frames := AssetDB.get_frames("creature/" + creature_id)
+	var anchor: Vector2 = frames.get_meta("anchors", {}).get("idle", Vector2.ZERO)
+	var above := 0.0
+	var below := 0.0
+	for i in frames.get_frame_count("idle"):
+		var frame := frames.get_frame_texture("idle", i) as AtlasTexture
+		if frame == null or anchor == Vector2.ZERO:
+			return FEET
+		above = maxf(above, anchor.y - frame.margin.position.y)
+		below = maxf(below, frame.margin.position.y + frame.region.size.y - anchor.y)
+	var lowest := STAGE.size.y - STAGE_EDGE - below
+	return Vector2(FEET.x, clampf(above + STAGE_EDGE, FEET.y, maxf(lowest, FEET.y)))
 
 
 ## The creature, animated, in front of its Town's backdrop.
@@ -346,11 +378,12 @@ static func stage(town_id: String, creature_id: String, rect: Rect2, feet: Vecto
 
 
 ## A damage range as the Damage row shows it, "2 - 3", with one decimal where
-## a bonus leaves a fraction ("2.5 - 3.8").
+## a bonus leaves a fraction ("2.5 - 3.8"); one number when both ends are alike
+## (an Angel's "50").
 static func damage_text(damage: Vector2) -> String:
 	var low := InfoCards.short_number(snappedf(damage.x, 0.1))
 	var high := InfoCards.short_number(snappedf(damage.y, 0.1))
-	return "%s - %s" % [low, high]
+	return low if low == high else "%s - %s" % [low, high]
 
 
 ## The Damage row: the creature's own range, and what it deals now in brackets
@@ -397,7 +430,7 @@ func _describe(data: Dictionary, hero_defense: float, ally: Ally = null) -> void
 				hold_examples(weight, int(data["level"])), UIText.t(HOLD_GROWS), UIText.t(HOLD_NEVER)]))
 		var line := UIText.t(": %s. Slows enemies %d%%.") if ally != null \
 				else UIText.t(": %s a creature. Slows enemies %d%%.")
-		_text.add(line % [InfoCards.short_number(roundf(weight)), roundi(slow * 100.0)])
+		_text.add(line % [Necromancy.grouped(roundi(weight)), roundi(slow * 100.0)])
 	else:
 		_text.add(UIText.t("Slows enemies %d%%.") % roundi(slow * 100.0))
 	# What it does when it comes against the Hero (EnemyAbilities).
@@ -419,7 +452,7 @@ static func hold_examples(hold: float, level: int) -> String:
 		if not by_level.has(int(creature["level"])):
 			by_level[int(creature["level"])] = []
 		by_level[int(creature["level"])].append(float(creature["hp"]))
-	var lines: Array[String] = [UIText.t(HOLD_STOPS) % InfoCards.short_number(roundf(hold))]
+	var lines: Array[String] = [UIText.t(HOLD_STOPS) % Necromancy.grouped(roundi(hold))]
 	var levels := by_level.keys()
 	levels.sort()
 	var top := level + int(AllyManager.rules()["defend"]["levels_above"])
@@ -430,7 +463,7 @@ static func hold_examples(hold: float, level: int) -> String:
 		if stopped < 1:
 			lines.append(UIText.t(HOLD_TOO_STRONG) % enemy_level)
 			break
-		lines.append(UIText.t(HOLD_ONE) % enemy_level if stopped == 1 else UIText.t(HOLD_LEVEL) % [stopped, enemy_level])
+		lines.append(UIText.t(HOLD_ONE) % enemy_level if stopped == 1 else UIText.t(HOLD_LEVEL) % [Necromancy.grouped(stopped), enemy_level])
 	return "\n".join(lines)
 
 

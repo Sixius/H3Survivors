@@ -16,10 +16,11 @@ const ROW_STEP := 50.0
 const ROW_HEIGHT := 26.0
 ## The art's rows.
 const ROWS := 11
-## The lettering of a column too long for the high scores' own, and the room
-## kept free at each side of a box.
-const SMALLER := &""
-const CELL_MARGIN := 0.0
+## The letterings of a column too long for the high scores' own, the first that
+## fits, and the room a smaller one keeps free at each side of its box (the
+## high scores' own may fill it, as Crag Hack's name does).
+const SMALLER: Array[StringName] = [&"", &"HommOutlinedLabel"]
+const CELL_MARGIN := 1.0
 const PORTRAIT := Vector2(670, 46)
 const PORTRAIT_SIZE := Vector2(40, 40)
 ## The Hero's and the Secondary Hero's portraits, from PORTRAIT moved by PAIR_OFFSET.
@@ -176,7 +177,8 @@ func export_runs() -> String:
 	UIKit.center_window(export_notice).add_child(window)
 	var text := Label.new()
 	text.text = UIText.t("The runs could not be written.") if file_path.is_empty() \
-			else UIText.t("%d runs written to\n%s") % [RunExport.written_runs, ProjectSettings.globalize_path(file_path)]
+			else _written(RunExport.written_runs) + "\n" + path_lines(ProjectSettings.globalize_path(file_path),
+			UIKit.size("dialog_width"))
 	text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	text.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
 	text.custom_minimum_size.x = UIKit.size("dialog_width")
@@ -196,6 +198,30 @@ func export_runs() -> String:
 	buttons.add_child(ok)
 	ok.grab_focus.call_deferred()
 	return file_path
+
+
+# The export notice's first line. The high scores go into every file.
+static func _written(runs: int) -> String:
+	if runs == 0:
+		return UIText.t("No new runs. The high scores were written to")
+	return UIText.t("1 run written to") if runs == 1 else UIText.t("%d runs written to") % runs
+
+
+## A file's path in lines no wider than width, broken only between folders, the
+## file's name on a line of its own.
+static func path_lines(path: String, width: float) -> String:
+	var font := UIKit.theme().get_font("font", "Label")
+	var font_size := UIKit.theme().get_font_size("font_size", "Label")
+	var lines: Array[String] = [""]
+	var parts := path.replace("\\", "/").split("/")
+	for i in parts.size() - 1:
+		var part := parts[i] + "/"
+		if not lines[-1].is_empty() \
+				and font.get_string_size(lines[-1] + part, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x > width:
+			lines.append("")
+		lines[-1] += part
+	lines.append(parts[-1])
+	return "\n".join(lines)
 
 
 # Closes the export notice; the Export button takes the keyboard again.
@@ -231,13 +257,20 @@ func _portrait(window: Control, hero_id: String, rect: Rect2) -> void:
 # A column whose longest text is wider than its box is written smaller, all of it,
 # so no cell is cut and the column stays even.
 static func _fit_column(cells: Array) -> void:
-	for cell: Label in cells:
-		var font := cell.get_theme_font(&"font")
-		var wide := font.get_string_size(cell.text, HORIZONTAL_ALIGNMENT_LEFT, -1, cell.get_theme_font_size(&"font_size")).x
-		if wide > cell.size.x - 2.0 * CELL_MARGIN:
-			for other: Label in cells:
-				other.theme_type_variation = SMALLER
+	var margin := 0.0
+	for smaller in SMALLER:
+		if cells.all(_fits.bind(margin)):
 			return
+		margin = CELL_MARGIN
+		for cell: Label in cells:
+			cell.theme_type_variation = smaller
+
+
+# Whether a cell's text fits its box with margin free at each side.
+static func _fits(cell: Label, margin: float) -> bool:
+	var wide := cell.get_theme_font(&"font").get_string_size(cell.text, HORIZONTAL_ALIGNMENT_LEFT, -1,
+			cell.get_theme_font_size(&"font_size")).x
+	return wide <= cell.size.x - 2.0 * margin
 
 
 # Its place for a record; an older game's run shows that game's version in its

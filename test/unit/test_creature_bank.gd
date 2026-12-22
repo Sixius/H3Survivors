@@ -535,6 +535,20 @@ func test_the_window_shows_a_row_of_rewards_with_their_amounts() -> void:
 	assert_true("2" in texts and "250" in texts)
 
 
+func test_a_full_army_of_rewards_stands_in_two_even_rows() -> void:
+	var window := MapObjectWindow.new()
+	var names: Array = ["Skeleton Warrior", "Zombie", "Wraith", "Vampire Lord", "Power Lich", "Dread Knight", "Ghost Dragon"]
+	window.setup({"title": "Hill Fort", "text": "", "rewards_per_row": 4, "rewards": names.map(
+			func(name: String) -> Dictionary: return {"icon": "ui/resource/gold", "caption": name})})
+	add_child_autofree(window)
+	await wait_process_frames(2)
+	var labels: Array = window.find_children("*", "Label", true, false).filter(func(label: Label) -> bool: return label.text in names)
+	var columns: Array = labels.map(func(label: Label) -> Control: return label.get_parent())
+	assert_eq(columns.map(func(column: Control) -> int: return column.get_parent().get_child_count()), [4, 4, 4, 4, 3, 3, 3])
+	for column: Control in columns:
+		assert_eq(column.size.x, columns[0].size.x, "each as wide as the widest")
+
+
 # A bank of a level (0 to 3), its guard not upgraded.
 func _bank(level: int, id := "griffin_conservatory") -> MapSite:
 	var site := manager.place(MapObjectManager.find(id), Vector2(600, 0))

@@ -25,15 +25,21 @@ const TAVERN_ART := "ui/map_object/tavern"
 ## How far the map's Tavern stands over the bonus box, above and below; it is
 ## moved from there by feel.json new_game.tavern.
 const TAVERN_OVER := 7.0
-## The right page's Hero, Victory and Loss boxes on its picture (info), and a
-## stretch of plain marble above them. feel.json new_game.goal_box_change makes
+## The right page's Hero, Victory and Loss boxes on its picture (info). feel.json new_game.goal_box_change makes
 ## the Victory and Loss boxes taller by that much each, the Hero box shorter by
 ## twice that; the boxes are then painted again from their pictures.
 const HERO_BOX := Rect2(17, 124, 338, 147)
 const VICTORY_BOX := Rect2(17, 276, 338, 57)
 const LOSS_BOX := Rect2(17, 332, 338, 58)
-const INFO_MARBLE := Rect2(17, 72, 338, 48)
 const BOX_MARGIN := 4
+## The marble both pages are painted from, plain and as inside their boxes, and
+## its pixel in the top left corner of each page's picture (options and info).
+const MARBLE := "ui/lobby/marble"
+const MARBLE_BOX := "ui/lobby/marble_box"
+const OPTIONS_MARBLE_AT := Vector2i(3, 6)
+const INFO_MARBLE_AT := Vector2i(95, 251)
+## How thick a box's line is: its marble starts inside it.
+const BOX_LINE := 2.0
 const SIZE := Vector2(763, 585)
 const INFO_AT := Vector2(393, 0)
 const TITLE := Rect2(55, 20, 334, 22)
@@ -58,10 +64,9 @@ const HERO_NAME := Rect2(183, 33, 72, 13)
 const ARROWS := {"town": [107.0, 168.0], "hero": [183.0, 244.0]}
 const ARROW := Vector2(11, 24)
 ## The turn timer's slider and the empty box beside it, painted on the picture
-## under the status line: painted over with the status box's own marble, so the
-## status line has the whole box. From the line between the two (row 548) down.
+## under the status line: painted over with the box's marble, so the status line
+## has the whole box. From the line between the two (row 548) down.
 const TIMER := Rect2(55, 548, 334, 20)
-const STATUS_MARBLE := Rect2(56, 531, 332, 17)
 const STATUS := Rect2(55, 529, 334, 39)
 const NAME := Rect2(419, 22, 318, 22)
 const CLASS := Rect2(419, 46, 318, 18)
@@ -160,6 +165,12 @@ const MACHINES_TOP := 292.0
 const MACHINES_MIDDLE := 222.0
 const MACHINES_STEP := 60.0
 const MACHINE_BOX := Vector2(44, 44)
+## The highest the difficulty's text may start with that row shown.
+const DIFFICULTY_UNDER_MACHINES := 340.0
+## With Random the right page's Hero box holds the dice and two lines, down its middle.
+const RANDOM_PICTURE := Vector2(554, 172)
+const RANDOM_HEADING := Rect2(411, 210, 335, 18)
+const RANDOM_TEXT := Rect2(411, 228, 335, 18)
 
 var selected_id := ""
 ## Set at the Tavern: Begin starts the run with a random Hero of the chosen
@@ -666,12 +677,18 @@ func _select_town(town_id: String) -> void:
 		select(own[0]["id"])
 
 
-## The main menu's art behind a screen, at the size and place it has there.
-static func add_backdrop(screen: Control) -> void:
+## The plain colour round the main menu's art, over the whole view: for a window
+## wider than that art, or shown before any art is imported.
+static func add_border(screen: Control) -> void:
 	var border := ColorRect.new()
 	border.color = UIKit.theme().get_color("menu_border", "UIKit")
 	border.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	screen.add_child(border)
+
+
+## The main menu's art behind a screen, at the size and place it has there.
+static func add_backdrop(screen: Control) -> void:
+	add_border(screen)
 	var backdrop := TextureRect.new()
 	backdrop.texture = AssetDB.get_texture("ui/main_menu_bg")
 	backdrop.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -729,7 +746,7 @@ func _build_options() -> void:
 		_build_secondary()
 	_build_war_machines()
 
-	_window.add_child(_piece_of(ART + "/options", STATUS_MARBLE, TIMER))
+	_window.add_child(_marble(MARBLE_BOX, TIMER, OPTIONS_MARBLE_AT))
 
 
 # A picture with its tick or cross for each war machine sold; _show_war_machines
@@ -799,6 +816,9 @@ func _show_war_machines() -> void:
 			spot.hint = UIText.t("%s: costs %s, more than you have. Click for the Blacksmith") % [entry["name"], cost]
 		else:
 			spot.hint = UIText.t("%s: buy it in the Blacksmith for %s") % [entry["name"], cost]
+	# Its text makes room for the row.
+	if not difficulty_spots.is_empty():
+		_show_difficulty()
 
 
 # "2500 Gold", then other resources' amounts and names.
@@ -808,6 +828,12 @@ func _cost_text(cost: Dictionary) -> String:
 		if cost.has(resource):
 			parts.append("%d %s" % [int(cost[resource]), resource.capitalize()])
 	return ", ".join(parts)
+
+
+# Marble over a rect of a page's picture, running on from the marble round it;
+# an empty Control without the art. page_at: the page's marble at its corner.
+func _marble(id: String, rect: Rect2, page_at: Vector2i) -> Control:
+	return UIKit.tiled(id, rect, page_at + Vector2i(rect.position)) if AssetDB.has_texture(id) else Control.new()
 
 
 # A part of a picture stretched over a rect of the window; an empty Control without the art.
@@ -854,6 +880,8 @@ func _step(kind: String, by: int) -> void:
 	elif kind == "hero":
 		var ids: Array = _playable_of(_town_of(selected_id)).map(
 				func(hero: Dictionary) -> String: return hero["id"])
+		# From Random, on to a Hero.
+		random_hero = false
 		select(ids[posmod(ids.find(selected_id) + by, ids.size())])
 
 
@@ -898,9 +926,14 @@ func _repaint_goal_boxes() -> void:
 	var hero := Rect2(HERO_BOX.position, HERO_BOX.size - Vector2(0, 2 * change))
 	var victory := Rect2(VICTORY_BOX.position - Vector2(0, 2 * change), VICTORY_BOX.size + Vector2(0, change))
 	var loss := Rect2(LOSS_BOX.position - Vector2(0, change), LOSS_BOX.size + Vector2(0, change))
-	_window.add_child(_piece_of(art, INFO_MARBLE, _on_info(whole)))
+	var marble := _marble(MARBLE, whole, INFO_MARBLE_AT)
+	marble.position += INFO_AT
+	_window.add_child(marble)
 	for pair: Array in [[HERO_BOX, hero], [VICTORY_BOX, victory], [LOSS_BOX, loss]]:
 		_window.add_child(_piece_of(art, pair[0], _on_info(pair[1]), BOX_MARGIN))
+		var inside := _marble(MARBLE_BOX, (pair[1] as Rect2).grow(-BOX_LINE), INFO_MARBLE_AT)
+		inside.position += INFO_AT
+		_window.add_child(inside)
 
 
 # A rect given on the right page's picture, on the window.
@@ -1031,9 +1064,9 @@ static func plus_lines(tier := Settings.plus_tier()) -> Array[String]:
 		var attack := EnemyFactory.plus_points(true, level, tier)
 		var defense := EnemyFactory.plus_points(false, level, tier)
 		if attack + defense > 0:
-			points.append("%d: +%d/+%d" % [level, attack, defense])
+			points.append(UIText.t("lv.%d: +%d/+%d") % [level, attack, defense])
 	if not points.is_empty():
-		lines.append(UIText.t("Attack/Defense by creature level:"))
+		lines.append(UIText.t("Creatures' Attack/Defense:"))
 		for first: int in range(0, points.size(), 4):
 			lines.append(", ".join(points.slice(first, first + 4)))
 	if Settings.plus_rule("faster_from", tier):
@@ -1063,20 +1096,40 @@ func _show_difficulty() -> void:
 		# Not shown at all until a Victory on Impossible.
 		plus_up.visible = Settings.impossible_plus_unlocked()
 		plus_down.visible = plus_up.visible
-	var title := Settings.difficulty_name()
-	(_window.get_node("difficulty") as Label).text = title
-	var details := _window.get_node("difficulty_details") as Label
-	details.text = "Difficulty: %s\n\n%s" % [title, "\n".join(difficulty_lines(Settings.difficulty))]
-	_fit_difficulty_text(details)
+	# The tier stands right of the pieces: with it the name would fill its box to the edges.
+	(_window.get_node("difficulty") as Label).text = Settings.difficulty_name().get_slice("+", 0)
+	_fit_difficulty_text(_window.get_node("difficulty_details") as Label)
 
 
-# Starts the difficulty's text at its usual top (feel.json
-# new_game.difficulty_text_y), or higher as far as a long text needs, up to
-# DIFFICULTY_TOP_MOST, so it ends inside its box.
+# What the chosen difficulty changes, under its name; short puts the numbers
+# every difficulty has two to a line and leaves out the empty line.
+func _difficulty_text(short: bool) -> String:
+	var title := "Difficulty: %s" % Settings.difficulty_name()
+	var lines := difficulty_lines(Settings.difficulty)
+	if not short:
+		return "%s\n\n%s" % [title, "\n".join(lines)]
+	var rules := plus_lines().size() if Settings.difficulty == "impossible" and Settings.plus_tier() > 0 else 0
+	var numbers := lines.slice(0, lines.size() - rules)
+	var rows: Array[String] = [title]
+	for first: int in range(0, numbers.size(), 2):
+		rows.append("   ".join(numbers.slice(first, first + 2)))
+	return "\n".join(rows + lines.slice(numbers.size()))
+
+
+# Writes the difficulty's text from its usual top (feel.json
+# new_game.difficulty_text_y), or higher as far as a long text needs, so it ends
+# inside its box: up to DIFFICULTY_TOP_MOST, or the war machines' row while that
+# shows. A text too long even so is written short.
 func _fit_difficulty_text(details: Label) -> void:
 	var usual := float(_layout.get("difficulty_text_y", DIFFICULTY_TEXT.position.y))
+	var top_most := DIFFICULTY_UNDER_MACHINES if _machines_heading != null and _machines_heading.visible \
+			else DIFFICULTY_TOP_MOST
+	details.text = _difficulty_text(false)
 	details.size.y = 0.0
-	var top := clampf(DIFFICULTY_BOTTOM - details.get_minimum_size().y, DIFFICULTY_TOP_MOST, usual)
+	if details.get_minimum_size().y > DIFFICULTY_BOTTOM - top_most:
+		details.text = _difficulty_text(true)
+		details.size.y = 0.0
+	var top := clampf(DIFFICULTY_BOTTOM - details.get_minimum_size().y, top_most, usual)
 	details.position.y = top
 	details.size.y = DIFFICULTY_BOTTOM - top
 
@@ -1087,7 +1140,7 @@ func _build_buttons() -> void:
 	tavern_button.pressed.connect(open_tavern)
 	blacksmith_button = _captioned("wide", UIText.t("Visit Blacksmith"), RANDOM_MAP, "")
 	blacksmith_button.pressed.connect(open_blacksmith)
-	mage_guild_button = _captioned("short", UIText.t("Visit\nMage Guild"), MAGE_GUILD_AT, "")
+	mage_guild_button = _captioned("tall", UIText.t("Visit\nMage Guild"), MAGE_GUILD_AT, "")
 	_fit(mage_guild_button, MAGE_GUILD_AT)
 	mage_guild_button.pressed.connect(open_mage_guild)
 	# The original's advanced options button opens the artifacts instead.
@@ -1327,8 +1380,8 @@ func _captioned(art: String, text: String, rect: Rect2, hint := "") -> HommButto
 	return button
 
 
-# Stretches a _captioned button's art to the rect, its border kept, and the
-# first `left` pixels too.
+# Fits a _captioned button's art to the rect: its border is kept, and the first
+# `left` pixels too; its marble is cut off or repeated, never stretched.
 func _fit(button: HommButton, rect: Rect2, left := 3.0) -> void:
 	if not button is HommImageButton:
 		return
@@ -1340,6 +1393,8 @@ func _fit(button: HommButton, rect: Rect2, left := 3.0) -> void:
 			box.set_texture_margin_all(3.0)
 			box.set_texture_margin(SIDE_LEFT, left)
 			box.set_content_margin_all(0.0)
+			box.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
+			box.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
 
 
 # The words written on a _captioned button.
@@ -1367,7 +1422,8 @@ func _small_button(text: String, rect: Rect2, hint: String) -> HommButton:
 			if box is StyleBoxTexture:
 				box.set_texture_margin_all(3.0)
 				box.set_content_margin_all(0.0)
-		button.add_theme_color_override("font_color", theme.get_color("font_color", "HommOutlinedLabel"))
+		# The outlined labels have no colour of their own: asked for theirs, the theme says black.
+		button.add_theme_color_override("font_color", theme.get_color("font_color", "Label"))
 	return button
 
 
@@ -1414,13 +1470,18 @@ func _show_detail(hero: Dictionary) -> void:
 			else:
 				_unused(arrow)
 
-	var title := _detail.label(NAME, hero["name"], &"HommTitle", HORIZONTAL_ALIGNMENT_LEFT)
+	_show_hunt(town_id)
+	var title := _detail.label(NAME, UIText.t(RANDOM) if random_hero else hero["name"], &"HommTitle",
+			HORIZONTAL_ALIGNMENT_LEFT)
 	title.name = "hero_name"
+	if random_hero:
+		_show_random_detail(town_id)
+		return
 	_detail.label(CLASS, ", ".join(HeroData.belonging(hero)) if hero["town"] != HeroData.home_town(hero)
 			else "%s of %s" % [String(hero["class"]).capitalize(), town_name],
 			&"HommOutlinedLabel", HORIZONTAL_ALIGNMENT_LEFT)
 
-	var secondary := {} if random_hero else SecondaryHero.chosen(id)
+	var secondary := SecondaryHero.chosen(id)
 	var both := SecondaryHero.combined(hero, secondary)
 	var primary: PackedStringArray = []
 	for key: String in InfoCards.PRIMARY:
@@ -1484,6 +1545,23 @@ func _show_detail(hero: Dictionary) -> void:
 			starts_line.text = plain
 		starts_line.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 
+
+# With random_hero the right page names no Hero, as none is drawn yet: the dice
+# and how many of the Town's Heroes it may be.
+func _show_random_detail(town_id: String) -> void:
+	specialty_spot = null
+	specialty_text = null
+	_detail.label(CLASS, UIText.t("A Hero of %s") % _town_name(town_id), &"HommOutlinedLabel", HORIZONTAL_ALIGNMENT_LEFT)
+	_detail.picture(RANDOM_ART, RANDOM_PICTURE)
+	var heading := _detail.label(RANDOM_HEADING, UIText.t("Drawn when the run begins"))
+	heading.add_theme_color_override("font_color", theme.get_color("font_color", "HommHeading"))
+	var count := _playable_of(town_id).size()
+	_detail.label(RANDOM_TEXT, UIText.t("One of your %d Heroes of %s") % [count, _town_name(town_id)] if count > 1
+			else UIText.t("Your only Hero of %s") % _town_name(town_id))
+
+
+# What the Town's Heroes hunt for, in the box under the goals.
+func _show_hunt(town_id: String) -> void:
 	var hunt: Array = HUNT_LINES[REVEAL_PUZZLE.hunt_kind(town_id)] if Settings.grail_hunt else HUNT_OFF
 	hunt_label = _detail.label(HUNT_TEXT, hunt[0])
 	hunt_label.tooltip_text = hunt[1]

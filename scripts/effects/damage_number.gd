@@ -163,6 +163,19 @@ func height() -> float:
 	return tallest * scale.y
 
 
+## Whether its words and another's would be written over each other.
+func lies_over(other: DamageNumber) -> bool:
+	var between := (position - other.position).abs()
+	return between.x < (_label.size.x * scale.x + other._label.size.x * other.scale.x) / 2.0 \
+			and between.y < (height() + other.height()) / 2.0
+
+
+## Starts that much higher.
+func lift(by: float) -> void:
+	_from.y -= by
+	_place(0.0)
+
+
 ## How far it has risen so far.
 func rise_so_far() -> float:
 	return _rise * clampf((GameClock.now() - _started) / _seconds, 0.0, 1.0)

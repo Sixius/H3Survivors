@@ -17,7 +17,7 @@ const XBR_LICENSE := """Permission is hereby granted, free of charge, to any per
 The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE."""
-const FROM_GAME := ["{Heroes of Might and Magic III}", "Art, sound and music from your own copy.", ""]
+const FROM_GAME := ["", "{Heroes of Might and Magic III}", "Art, sound and music from your own copy.", ""]
 
 var column := VBoxContainer.new()
 
@@ -143,5 +143,8 @@ func _add_line(line: String, width: float, align := HORIZONTAL_ALIGNMENT_CENTER)
 	label.theme_type_variation = &"HommHeading" if heading else &""
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if heading else align
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	# A centred line that wraps does so into even lines; the licences' paragraphs stay as they are.
+	if align == HORIZONTAL_ALIGNMENT_CENTER:
+		label.text = UIKit.balanced(label.text, width, label.theme_type_variation)
 	label.custom_minimum_size.x = width
 	column.add_child(label)

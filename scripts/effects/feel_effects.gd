@@ -25,6 +25,8 @@ var _shown_gains: Array[DamageNumber] = []
 ## order first picked up), at}, which the next pile of any resource is added to;
 ## empty with none.
 var _resource_gain: Dictionary = {}
+## Those of _shown_numbers that say what an enemy's ability left on someone.
+var _shown_words: Array[DamageNumber] = []
 var _shown_deaths: Array[Burst] = []
 var _shown_pops: Array[Burst] = []
 var _shown_rings: Array[Burst] = []
@@ -263,6 +265,7 @@ func _on_creature_affected(creature: Node2D, text: String) -> void:
 		_effect_word(text, creature.position)
 
 
+# Several at once stand in rows, not over each other.
 func _effect_word(text: String, at: Vector2) -> void:
 	if _rules.is_empty() or not _rules.has("hero_effect_text"):
 		return
@@ -270,6 +273,15 @@ func _effect_word(text: String, at: Vector2) -> void:
 	var number := _take_number()
 	number.show_text(text, at + Vector2.UP * float(rules["height"]),
 			Color(rules["color"] as String), rules["rise"], rules["seconds"], int(rules["scale"]))
+	var rows := 1
+	var others := _shown_words.duplicate()
+	# The lowest first: each row is put on top of the one it would lie over.
+	others.sort_custom(func(a: DamageNumber, b: DamageNumber) -> bool: return a.position.y > b.position.y)
+	for other: DamageNumber in others:
+		if rows < int(rules["rows"]) and number.lies_over(other):
+			number.lift(number.position.y - other.position.y + number.height())
+			rows += 1
+	_shown_words.append(number)
 	_shown_numbers.append(number)
 
 
@@ -303,7 +315,9 @@ func _number(amount: float, at: Vector2, color_key: String) -> void:
 # A free number, or the oldest shown one once damage_numbers.max are up.
 func _take_number() -> DamageNumber:
 	if _shown_numbers.size() >= int(_rules["damage_numbers"]["max"]):
-		return _shown_numbers.pop_front()
+		var oldest: DamageNumber = _shown_numbers.pop_front()
+		_shown_words.erase(oldest)
+		return oldest
 	return _numbers.take(self)
 
 
@@ -326,6 +340,7 @@ func _burst(shown: Array[Burst], kind: String, at: Vector2) -> void:
 func _process(_delta: float) -> void:
 	for i in range(_shown_numbers.size() - 1, -1, -1):
 		if not _shown_numbers[i].advance():
+			_shown_words.erase(_shown_numbers[i])
 			_numbers.release(_shown_numbers[i])
 			_shown_numbers.remove_at(i)
 	for shown: Array[Burst] in [_shown_deaths, _shown_pops, _shown_rings]:

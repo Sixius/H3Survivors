@@ -800,6 +800,77 @@ class ProgressFile(unittest.TestCase):
             self.assertTrue(json.loads(path.read_text(encoding="utf-8"))["finished"])
 
 
+class Bevel(unittest.TestCase):
+    def test_the_whole_texture_lies_inside_the_margin(self):
+        body = bytes(value for i in range(15 * 12) for value in (i, 0, 0))
+        stone = struct.pack("<III", len(body), 15, 12) + body
+        written = {}
+        game = type("Game", (), {"read": lambda self, kind, name: stone})()
+        output = type("Output", (), {"write": lambda self, name, data: written.update({name: data})})()
+        job = {"id": "ui/box", "fill": "stone.pcx", "margin": 6, "brightness": 1.0, "edge": "flat",
+               "border": [255, 255, 255]}
+        for _, work in CONVERTERS["bevel"](game, output, job):
+            work()
+        width, height = struct.unpack(">II", written["ui/box.png"][16:24])
+        self.assertEqual((width, height), (15 + 12, 12 + 12))
+
+
+class PaintedFromATile(unittest.TestCase):
+    """Pictures painted from a repeating texture, as HoMM3's windows are from diboxbck.pcx."""
+    AT = (3, 2)
+
+    def setUp(self):
+        self.tile = [[(20 * x + 7 * y,) * 3 for x in range(8)] for y in range(6)]
+        # The window: the tile from pixel AT on, recoloured, with a red word at (4, 4).
+        self.window = [[self.blue(self.at(x, y)) for x in range(12)] for y in range(10)]
+        self.window[4][4] = (250, 0, 0)
+
+    def at(self, x, y):
+        return self.tile[(y + self.AT[1]) % 6][(x + self.AT[0]) % 8]
+
+    @staticmethod
+    def blue(color):
+        return (color[0] // 2, color[0] // 2, color[0] // 2 + 60)
+
+    @staticmethod
+    def pcx(rows):
+        body = bytes(value for row in rows for pixel in row for value in reversed(pixel))
+        return struct.pack("<III", len(body), len(rows[0]), len(rows)) + body
+
+    def made(self, job, window):
+        files, written = {"tile.pcx": self.pcx(self.tile), "window.pcx": self.pcx(window)}, {}
+        game = type("Game", (), {"read": lambda self, kind, name: files[name]})()
+        output = type("Output", (), {"write": lambda self, name, data: written.update({name: data})})()
+        for _, work in CONVERTERS[job["type"]](game, output, job):
+            work()
+        png = written["ui/new.png"]
+        width, height = struct.unpack(">II", png[16:24])
+        at = png.index(b"IDAT")
+        rows = zlib.decompress(png[at + 4:at + 4 + struct.unpack(">I", png[at - 4:at])[0]])
+        stride = width * 4 + 1  # each row starts with its filter, always 0 here
+        return Image(width, height, bytearray(b"".join(rows[y * stride + 1:(y + 1) * stride] for y in range(height))))
+
+    def test_the_tile_takes_the_windows_colours(self):
+        job = {"type": "recolored_tile", "id": "ui/new", "fill": "tile.pcx", "source": "window.pcx",
+               "box": [0, 0, 12, 3], "at": self.AT}
+        art = self.made(job, self.window)
+        self.assertEqual((art.width, art.height), (8, 6))
+        for y in range(6):
+            for x in range(8):
+                got = art.pixels[(y * 8 + x) * 4:(y * 8 + x) * 4 + 3]
+                for a, b in zip(got, self.blue(self.tile[y][x])):
+                    self.assertLessEqual(abs(a - b), 1)
+
+    def test_only_the_bare_texture_is_emptied(self):
+        window = [[self.at(x, y) for x in range(12)] for y in range(10)]
+        window[4][4] = (250, 0, 0)
+        job = {"type": "image", "id": "ui/new", "source": "window.pcx",
+               "clear_tile": {"fill": "tile.pcx", "at": self.AT, "box": [2, 2, 6, 6], "within": 4}}
+        art = self.made(job, window)
+        clear = {(x, y) for y in range(10) for x in range(12) if art.pixels[(y * 12 + x) * 4 + 3] == 0}
+        self.assertEqual(clear, {(x, y) for y in range(2, 8) for x in range(2, 8)} - {(4, 4)})
+
+
 class LevelTexts(unittest.TestCase):
     def test_three_texts_without_their_headings(self):
         table = ('Name\tLevel\tNormal\tBasic\tAdvanced\tExpert\tAttributes\r\n'

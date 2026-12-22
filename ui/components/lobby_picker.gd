@@ -116,7 +116,9 @@ func show_choice(town_id: String, hero_id: String) -> void:
 		if id in _new_towns:
 			spot.hint = UIText.t("%s: pick its first Hero") % title
 		elif id in _locked_towns:
-			spot.hint = UIText.t("%s: unlocked later") % title
+			# How to open it; a Town no run lays siege to has no way yet.
+			spot.hint = (UIText.t("%s: locked. Take its castle in a run") if id in TownUnlocks.siegable()
+					else UIText.t("%s: unlocked later")) % title
 			_add_lock(spot)
 		spot.set_chosen(id == town_id)
 		if open:
@@ -129,7 +131,7 @@ func show_choice(town_id: String, hero_id: String) -> void:
 		var spot := _spot(_hero_panel, _cell(i, HERO_COLUMNS), "hero/%s/portrait_small" % id,
 				heroes[i]["name"], open)
 		if id in _locked:
-			spot.hint = UIText.t("%s: freed from a Prison") % heroes[i]["name"]
+			spot.hint = UIText.t("%s: locked. Free Heroes from Prisons in a run") % heroes[i]["name"]
 			_add_lock(spot)
 		elif not open:
 			# Not in the game yet: a small x, so it isn't taken for one to free.

@@ -330,9 +330,10 @@
     "hero_effect_text": {
       "type": "object",
       "description": "The word over the Hero when an enemy ability lands on them, and the Hero's tint while one lasts.",
-      "required": ["seconds", "rise", "height", "color", "scale", "tint"],
+      "required": ["seconds", "rise", "height", "color", "scale", "tint", "rows"],
       "additionalProperties": false,
       "properties": {
+        "rows": { "type": "integer", "minimum": 1, "description": "How many words that would lie over each other stand in rows instead; more than that do lie over each other." },
         "scale": { "type": "integer", "minimum": 1 },
         "seconds": { "type": "number", "minimum": 0.01 },
         "rise": { "type": "number", "minimum": 0 },
@@ -731,7 +732,8 @@
       "description": "Messages at the top of the screen: how long they stay, and how many show at once.",
       "type": "object",
       "required": [
-        "seconds"
+        "seconds",
+        "width"
       ],
       "additionalProperties": false,
       "properties": {
@@ -747,6 +749,11 @@
         "max_lines": {
           "type": "integer",
           "minimum": 1
+        },
+        "width": {
+          "type": "number",
+          "minimum": 1,
+          "description": "Pixels a line may be wide; a wider one breaks into even lines."
         }
       }
     },
@@ -872,7 +879,7 @@
         "ultimate_dim": {"type": "number", "minimum": 0}
       }
     },
-    "skill_effects": { "description": "Effects shown for Secondary skills: Resistance, the wind trail, Tactics, the white flag, Morale and Luck.","type": "object", "required": ["resist", "wind_trail", "tactics", "white_flag", "morale_luck"], "additionalProperties": false, "properties": {"resist": {"type": "object", "required": ["seconds", "color"], "additionalProperties": false, "properties": {"seconds": {"type": "number", "minimum": 0}, "color": {"type": "string", "pattern": "^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$"}}}, "wind_trail": {"type": "object", "required": ["seconds", "width", "color", "alpha", "min_wind"], "additionalProperties": false, "properties": {"seconds": {"type": "number", "minimum": 0}, "width": {"type": "number", "minimum": 0}, "color": {"type": "string", "pattern": "^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$"}, "alpha": {"type": "number", "minimum": 0, "maximum": 1}, "min_wind": {"type": "number", "minimum": 0}}}, "tactics": {"type": "object", "required": ["tint", "below"], "additionalProperties": false, "properties": {"tint": {"type": "string", "pattern": "^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$"}, "outline": {"type": "string", "pattern": "^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$", "description": "The line round a frozen creature without one of its own."}, "outline_width": {"type": "number", "minimum": 0}, "below": {"type": "number", "minimum": 0}}}, "white_flag": {"type": "object", "required": ["seconds", "height", "size"], "additionalProperties": false, "properties": {"seconds": {"type": "number", "minimum": 0}, "height": {"type": "number", "minimum": 0}, "size": {"type": "number", "minimum": 0}}}, "morale_luck": {"type": "object", "required": ["max", "height", "rise", "delay"], "additionalProperties": false, "properties": {"max": {"type": "integer", "minimum": 0}, "height": {"type": "number"}, "rise": {"type": "number", "minimum": 0, "description": "Pixels between the symbols of a Morale or Luck win that counts double or triple, shown in a column."}, "delay": {"type": "number", "minimum": 0, "description": "Seconds each of those symbols starts after the one under it."}, "colors": {"type": "array", "description": "The colours of the second and third of those symbols (option ultimate_procs_recoloured); a lone symbol takes the second's for a double win and the third's for a triple.", "items": {"type": "string", "pattern": "^[0-9a-fA-F]{6}$"}}, "sparks": {"type": "object", "description": "Where the sparks, which keep their colour, begin in each animation: pixels down from its middle.", "additionalProperties": {"type": "object", "required": ["white", "all"], "additionalProperties": false, "properties": {"white": {"type": "number", "description": "From here down white pixels are sparks."}, "all": {"type": "number", "description": "From here down every pixel is."}}}}}}}},
+    "skill_effects": { "description": "Effects shown for Secondary skills: Resistance, the wind trail, Tactics, the white flag, Morale and Luck.","type": "object", "required": ["resist", "wind_trail", "tactics", "white_flag", "morale_luck"], "additionalProperties": false, "properties": {"resist": {"type": "object", "required": ["seconds", "color"], "additionalProperties": false, "properties": {"seconds": {"type": "number", "minimum": 0}, "color": {"type": "string", "pattern": "^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$"}}}, "wind_trail": {"type": "object", "required": ["seconds", "width", "color", "alpha", "min_wind"], "additionalProperties": false, "properties": {"seconds": {"type": "number", "minimum": 0}, "width": {"type": "number", "minimum": 0}, "color": {"type": "string", "pattern": "^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$"}, "alpha": {"type": "number", "minimum": 0, "maximum": 1}, "min_wind": {"type": "number", "minimum": 0}}}, "tactics": {"type": "object", "required": ["tint", "above"], "additionalProperties": false, "properties": {"tint": {"type": "string", "pattern": "^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$"}, "outline": {"type": "string", "pattern": "^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$", "description": "The line round a frozen creature without one of its own."}, "outline_width": {"type": "number", "minimum": 0}, "above": {"type": "number", "minimum": 0, "description": "How far over the first line of the messages at the top of the map the countdown stands, in pixels."}}}, "white_flag": {"type": "object", "required": ["seconds", "height", "size"], "additionalProperties": false, "properties": {"seconds": {"type": "number", "minimum": 0}, "height": {"type": "number", "minimum": 0}, "size": {"type": "number", "minimum": 0}}}, "morale_luck": {"type": "object", "required": ["max", "height", "rise", "delay"], "additionalProperties": false, "properties": {"max": {"type": "integer", "minimum": 0}, "height": {"type": "number"}, "rise": {"type": "number", "minimum": 0, "description": "Pixels between the symbols of a Morale or Luck win that counts double or triple, shown in a column."}, "delay": {"type": "number", "minimum": 0, "description": "Seconds each of those symbols starts after the one under it."}, "colors": {"type": "array", "description": "The colours of the second and third of those symbols (option ultimate_procs_recoloured); a lone symbol takes the second's for a double win and the third's for a triple.", "items": {"type": "string", "pattern": "^[0-9a-fA-F]{6}$"}}, "sparks": {"type": "object", "description": "Where the sparks, which keep their colour, begin in each animation: pixels down from its middle.", "additionalProperties": {"type": "object", "required": ["white", "all"], "additionalProperties": false, "properties": {"white": {"type": "number", "description": "From here down white pixels are sparks."}, "all": {"type": "number", "description": "From here down every pixel is."}}}}}}}},
     "slowed": {
       "description": "The tint on a slowed creature.",
       "type": "object",

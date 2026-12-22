@@ -111,7 +111,7 @@ var _spawner := Spawner.new()
 var _events := WeekMonthEvents.new()
 ## Reads the art of the creatures to come before they come.
 var _art_ahead := ArtAhead.new(self, _spawner, _events)
-var _announcement := Label.new()
+var _announcement := RunMessage.new()
 ## A short word as plain text over the Hero's head (the Hill Fort's "No creatures to upgrade").
 var hero_note := HeroNote.new()
 ## The Hero has fallen and its last moment plays, before the Defeat screen.
@@ -215,10 +215,8 @@ func _ready() -> void:
 	necromancy.announce = announce
 	scrolls.announce = announce
 	diplomacy.dismiss = dismiss_creature
-	_announcement.theme = UIKit.theme()
-	_announcement.theme_type_variation = &"HommTitle"
-	_announcement.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_announcement.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	# Paused, a message's time stands still, so one a window hid comes back after.
+	_announcement.wanted = func() -> bool: return GameClock.now() < _announced_until and not _is_window_open()
 	_announcement.offset_top = 70.0
 	_ui.add_child(_announcement)
 	_ui.add_child(hero_note)
@@ -382,7 +380,8 @@ func _start_places() -> void:
 # The skills that act in the run and the war machines.
 func _start_skills_and_machines() -> void:
 	effects.setup(hero)
-	tactics.setup(hero, _ui, _announcement.offset_top + JsonFile.feel("skill_effects")["tactics"]["below"])
+	tactics.setup(hero, _ui, _announcement.offset_top - JsonFile.feel("skill_effects")["tactics"]["above"])
+	tactics.window_open = _is_window_open
 	scrolls.setup(hero, experience)
 	ballista.setup(hero)
 	ballista_2.setup(hero)
@@ -442,7 +441,8 @@ func _start_hud(data: Dictionary, ballista_refund: Dictionary) -> void:
 	_hud.minimap.areas = func() -> Array:
 		var shown: Array = JsonFile.feel("grail_puzzle")["seer_size"]
 		return map_objects.seer_areas(Vector2(float(shown[0]), float(shown[1])))
-	_announcement.offset_right = -covered.x
+	_announcement.keep_clear(covered.x)
+	tactics.keep_clear(covered.x)
 
 
 # The music, the Town's start bonuses, the run log and the first Day's sample.
@@ -479,11 +479,11 @@ func announce(text: String) -> void:
 	# a line under it instead of over it (the Warrior's Tomb's lost Morale and
 	# its find), keeping the last max_lines.
 	if now - _announced_at <= float(rules.get("stack_seconds", 0.0)) and now < _announced_until \
-			and not _announcement.text.is_empty() and text != _announcement.text:
-		var lines := Array(_announcement.text.split("\n"))
+			and not _announcement.said.is_empty() and text != _announcement.said:
+		var lines := Array(_announcement.said.split("\n"))
 		lines.append(text)
 		text = "\n".join(lines.slice(maxi(lines.size() - int(rules.get("max_lines", 3)), 0)))
-	_announcement.text = text
+	_announcement.say(text, float(rules["width"]))
 	_announced_at = now
 	_announced_until = now + float(rules["seconds"])
 
@@ -1348,8 +1348,8 @@ func _goal_stats(won: bool, mult: float, gold: int) -> Dictionary:
 			"mult": mult, "gold": gold, "progress": victory_goal.progress, "count": victory_goal.count()}
 
 
-# Each frame: the winning sweep, the goal, the siege and boss music, the
-# hoofbeats and the announcement's time on screen.
+# Each frame: the winning sweep, the goal, the siege and boss music and the
+# hoofbeats.
 func _process(_delta: float) -> void:
 	if _winning:
 		_sweep()
@@ -1360,7 +1360,6 @@ func _process(_delta: float) -> void:
 	_follow_town_siege()
 	music.follow_boss_music()
 	hoofbeats.follow()
-	_announcement.visible = GameClock.now() < _announced_until
 
 
 # The run's own keys, when no window holds the run: Hero screen, spell book,

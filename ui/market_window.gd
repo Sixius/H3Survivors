@@ -210,6 +210,14 @@ func _update() -> void:
 	trade_button.set_enabled(can_trade and slider.value > 0)
 
 
+## A price in red while it can't be paid, as at the Blacksmith.
+static func mark_short(price: Label, short: bool) -> void:
+	if short:
+		price.add_theme_color_override("font_color", UIKit.theme().get_color("town_unaffordable", "UIKit"))
+	else:
+		price.remove_theme_color_override("font_color")
+
+
 # A rect given from a slot's corner, on the window.
 func _in(origin: Vector2, rect: Rect2) -> Rect2:
 	return Rect2(origin + rect.position, rect.size)

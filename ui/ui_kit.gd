@@ -249,13 +249,34 @@ static func _add_fonts(result: Theme) -> void:
 		result.set_color("font_shadow_color", type, Color.TRANSPARENT)
 
 
+## A rect filled with a repeating texture whose pixel `at` lies in the rect's top
+## left corner, so that it runs on from art painted from the same texture.
+static func tiled(id: String, rect: Rect2, at: Vector2i) -> Control:
+	var cut := Control.new()
+	cut.clip_contents = true
+	cut.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cut.position = rect.position
+	cut.size = rect.size
+	var fill := TextureRect.new()
+	fill.texture = AssetDB.get_texture(id)
+	fill.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	fill.stretch_mode = TextureRect.STRETCH_TILE
+	fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var start := Vector2(at).posmodv(fill.texture.get_size())
+	fill.position = -start
+	fill.size = rect.size + start
+	cut.add_child(fill)
+	return cut
+
+
 # Nine-slice: the margin is both the fixed border and the space kept for content.
 static func _box(id: String, margin: int) -> StyleBoxTexture:
 	var box := StyleBoxTexture.new()
 	box.texture = AssetDB.get_texture(id)
 	box.set_texture_margin_all(margin)
 	box.set_content_margin_all(margin)
-	# Real textures such as leather must repeat, not stretch.
-	box.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_TILE_FIT
-	box.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_TILE_FIT
+	# Real textures such as leather repeat pixel for pixel, cut off where the box
+	# ends: stretched to fit a whole number of times, they blur.
+	box.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
+	box.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
 	return box

@@ -1,7 +1,7 @@
 extends ArtWindow
 ## The Black Market on the map, in HoMM3's Artifact Merchants window: pick one of
 ## your resources on the left (Gold at first) and an artifact on the right,
-## each priced in the resource picked, and Trade buys it. The art holds 7
+## each priced in the resource picked (red if it can't be paid), and Trade buys it. The art holds 7
 ## squares; the 8th and 9th (the Black Market's Relics) go either side of the
 ## 7th, framed with a copy of the art's own first square. Several may be bought
 ## in one visit; one sold leaves its square empty.
@@ -153,7 +153,9 @@ func _update() -> void:
 	for resource in give_slots:
 		_give_amounts[resource].text = str(int(owned.get(resource, 0)))
 	for i in _prices.size():
-		_prices[i].text = "" if String(_stock[i]).is_empty() else str(price(i, give))
+		var asked := price(i, give)
+		_prices[i].text = "" if String(_stock[i]).is_empty() else str(asked)
+		MARKET.mark_short(_prices[i], int(owned.get(give, 0)) < asked)
 	var cost := price(_stock.find(wanted), give) if not wanted.is_empty() else 0
 	var can_pay := cost > 0 and int(owned.get(give, 0)) >= cost
 	_showcases[0]["icon"].texture = AssetDB.get_texture("ui/resource/" + give) if not wanted.is_empty() else null

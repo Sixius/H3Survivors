@@ -13,7 +13,9 @@ const END_SOUND := "sfx/tactics_end"
 static var frozen_until := 0.0
 
 var _hero: Hero
-var _label := Label.new()
+var _label := RunMessage.new()
+## Whether a window holds the run now (set by the run): no countdown then.
+var window_open: Callable = func() -> bool: return false
 
 
 ## Whether the horde stands frozen now.
@@ -21,19 +23,20 @@ static func frozen() -> bool:
 	return GameClock.now() < frozen_until
 
 
-## The countdown goes in ui, under the Week's message.
+## The countdown goes in ui, over the Week's message, which has a line or several.
 func setup(hero: Hero, ui: Node, top: float) -> void:
 	_hero = hero
 	frozen_until = 0.0
-	_label.theme = UIKit.theme()
-	_label.theme_type_variation = &"HommTitle"
-	_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	_label.wanted = func() -> bool: return frozen() and not window_open.call()
 	_label.offset_top = top
-	_label.visible = false
 	if _label.get_parent() == null:
 		ui.add_child(_label)
 	set_process(false)
+
+
+## Centres the countdown on what the HUD leaves of the map.
+func keep_clear(right: float) -> void:
+	_label.keep_clear(right)
 
 
 ## The Week's call: freezes the horde for the Hero's Tactics. Week 1 is the
@@ -56,7 +59,6 @@ func freeze(seconds: float) -> void:
 # Counts the freeze down on screen; when it ends, hides the count and plays the end sound.
 func _process(_delta: float) -> void:
 	var left := frozen_until - GameClock.now()
-	_label.visible = left > 0.0
 	if left > 0.0:
 		_label.text = "Tactics: %d" % ceili(left)
 		return
@@ -64,6 +66,10 @@ func _process(_delta: float) -> void:
 	AudioDB.play_sfx(END_SOUND)
 
 
-# No freeze carries over to the next run.
+# No freeze carries over to the next run; the countdown, which asks this node
+# whether to show, goes with it.
 func _exit_tree() -> void:
 	frozen_until = 0.0
+	if is_instance_valid(_label):
+		_label.set_process(false)
+		_label.queue_free()

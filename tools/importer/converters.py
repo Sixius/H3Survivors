@@ -1225,9 +1225,22 @@ def image(game, output, job):
             picture = clear_from(picture, *job["clear_from"])
         if job.get("paint_markers"):
             picture = paint_markers(picture)
+        if "clear_tile" in job:
+            _clear_tile(game, picture, job["clear_tile"])
         output.write(f"{job['id']}.png", picture.to_png())
 
     yield job["id"], work
+
+
+def _clear_tile(game, picture, job):
+    """Empties the pixels of a box that show the bare texture the picture was painted from."""
+    tile = decode_pcx(game.read("bitmaps", job["fill"]), job["fill"])
+    left, top, width, height = job["box"]
+    for y in range(top, top + height):
+        for x in range(left, left + width):
+            to, i = (y * picture.width + x) * 4, _tile_pixel(tile, job["at"], x, y)
+            if all(abs(picture.pixels[to + n] - tile.pixels[i + n]) <= job["within"] for n in range(3)):
+                picture.pixels[to + 3] = 0
 
 
 def _tile(texture, width, height):
@@ -1240,18 +1253,87 @@ def _tile(texture, width, height):
     return out
 
 
+def _tile_pixel(tile, at, x, y):
+    """Where in the tile's pixels a picture painted from it takes its pixel (x, y);
+    "at" is the tile's pixel in the picture's top left corner."""
+    return ((y + at[1]) % tile.height * tile.width + (x + at[0]) % tile.width) * 4
+
+
+def _recolored(tile, picture, box, at):
+    """The tile in the colours a picture painted from it has in a bare box: for each
+    channel the straight line from the tile's brightness that fits the box best."""
+    light = lambda i: 0.299 * tile.pixels[i] + 0.587 * tile.pixels[i + 1] + 0.114 * tile.pixels[i + 2]
+    left, top, width, height = box
+    spots = [(light(_tile_pixel(tile, at, x, y)), (y * picture.width + x) * 4)
+             for y in range(top, top + height) for x in range(left, left + width)]
+    mean = sum(value for value, _ in spots) / len(spots)
+    spread = sum((value - mean) ** 2 for value, _ in spots) or 1.0
+    lines = []
+    for channel in range(3):
+        middle = sum(picture.pixels[i + channel] for _, i in spots) / len(spots)
+        slope = sum((value - mean) * picture.pixels[i + channel] for value, i in spots) / spread
+        lines.append((slope, middle - slope * mean))
+    out = Image(tile.width, tile.height)
+    for i in range(0, len(tile.pixels), 4):
+        value = light(i)
+        out.pixels[i:i + 4] = bytes([*(max(0, min(255, round(a * value + b))) for a, b in lines), 255])
+    return out
+
+
+@converter("recolored_tile")
+def recolored_tile(game, output, job):
+    """A repeating texture in the colours of a window HoMM3 painted from it."""
+    def work():
+        tile = decode_pcx(game.read("bitmaps", job["fill"]), job["fill"])
+        picture = decode_pcx(game.read("bitmaps", job["source"]), job["source"])
+        output.write(f"{job['id']}.png", _recolored(tile, picture, job["box"], job["at"]).to_png())
+
+    yield job["id"], work
+
+
+@converter("blank_buttons")
+def blank_buttons(game, output, job):
+    """Nine-slice buttons without a word or sign, from ones painted from a repeating
+    texture: their edges round the whole texture in their own colours."""
+    def work(asset_id, index, at):
+        art = _load_def(game, job["def"])
+        art = art.frame(0, index, sprite_colors(art.palette))
+        tile = decode_pcx(game.read("bitmaps", job["fill"]), job["fill"])
+        margin, (left, top, width, height) = job["margin"], job["box"]
+        fill = _recolored(tile, art, job["box"], at)
+        out = Image(tile.width + 2 * margin, tile.height + 2 * margin)
+        far_x, far_y = out.width - margin, out.height - margin
+        for y in range(out.height):
+            for x in range(out.width):
+                # An edge takes the bare box's columns or rows in turn, the corners stay.
+                if margin <= x < far_x and margin <= y < far_y:
+                    source, i = fill, _tile_pixel(tile, at, x, y)
+                else:
+                    from_x = x if x < margin else x - out.width + art.width if x >= far_x else left + (x - margin) % width
+                    from_y = y if y < margin else y - out.height + art.height if y >= far_y else top + (y - margin) % height
+                    source, i = art, (from_y * art.width + from_x) * 4
+                to = (y * out.width + x) * 4
+                out.pixels[to:to + 4] = source.pixels[i:i + 4]
+        output.write(f"{asset_id}.png", out.to_png())
+
+    for asset_id, (index, at) in job["items"].items():
+        yield asset_id, lambda i=asset_id, n=index, a=at: work(i, n, a)
+
+
 @converter("window_frame")
 def window_frame(game, output, job):
     """A nine-slice window from the dialog border pieces around a tiled fill.
-    "fill_crop" takes the fill from part of a picture."""
+    "fill_like" gives the fill the colours of a window painted from it."""
     def work():
         sprite = _load_def(game, job["def"])
         palette = _player_palette(game, sprite.palette, job.get("player_color", 0))
         colors = sprite_colors(palette)
         margin = job["margin"]
         fill = decode_pcx(game.read("bitmaps", job["fill"]), job["fill"])
-        if "fill_crop" in job:
-            fill = fill.crop(*job["fill_crop"])
+        if "fill_like" in job:
+            like = job["fill_like"]
+            picture = decode_pcx(game.read("bitmaps", like["source"]), like["source"])
+            fill = _recolored(fill, picture, like["box"], like["at"])
         size = fill.width + 2 * margin
         out = _tile(fill, size, size)
         piece = lambda index: sprite.frame(0, index, colors)
@@ -1279,10 +1361,11 @@ def window_frame(game, output, job):
 
 @converter("bevel")
 def bevel(game, output, job):
-    """A button or panel made from a game texture: the game has no blank ones."""
+    """A button or panel made from a game texture: the game has no blank ones. Inside
+    "margin" (the nine-slice's) lies the whole texture once: its edges meet only then."""
     def work():
         fill = decode_pcx(game.read("bitmaps", job["fill"]), job["fill"])
-        width, height = job["size"]
+        width, height = fill.width + 2 * job["margin"], fill.height + 2 * job["margin"]
         out = _tile(fill, width, height)
         pixels = out.pixels
         light = {"raised": 1.7, "sunken": 0.5, "flat": 1.0}[job["edge"]]

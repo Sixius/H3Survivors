@@ -33,7 +33,7 @@
     "view_dash": 2
   },
   "immune_text": {"text": "Immune", "every": 1.0, "seconds": 1.2, "rise": 24, "height": 56, "color": "7fe4ff", "scale": 2},
-  "hero_effect_text": {"seconds": 1.4, "rise": 28, "height": 64, "color": "c8ff7a", "scale": 2, "tint": "c9e89a"},
+  "hero_effect_text": {"seconds": 1.4, "rise": 28, "height": 64, "color": "c8ff7a", "scale": 2, "tint": "c9e89a", "rows": 5},
   "hero_block": {"share": 0.5, "least": 4, "every": 0.6, "sound": "sfx/creature/crusader/defend", "seconds": 0.9, "rise": 22, "height": 30, "aside": 46, "color": "a9bfd6", "scale": 1},
   "damage_numbers": {"enabled": true, "seconds": 0.7, "rise": 30, "height": 44, "spread": 12, "color": "ffe45a", "hero_color": "ff6050", "max": 60,
     "scale": 1.5, "pop": 1.6, "pop_seconds": 0.12},
@@ -53,7 +53,7 @@
     "terrain": {"grass": "music/grass", "dirt": "music/dirt", "sand": "music/sand", "rough": "music/rough", "swamp": "music/swamp", "snow": "music/snow", "lava": "music/lava", "subterranean": "music/underground"}, "terrain_linger": 2.0, "terrain_fade": 2.0},
   "hero_note": {"seconds": 2.5, "fade": 0.4, "above": 70},
   "towns_glow": {"pulse_seconds": 1.4, "strength": 0.6, "color": "#ffd860", "halo": 10},
-  "announcement": {"seconds": 4.0, "stack_seconds": 0.5, "max_lines": 3},
+  "announcement": {"seconds": 4.0, "stack_seconds": 0.5, "max_lines": 3, "width": 640},
   "hero_death": {"seconds": 2.05, "time_scale": 0.2, "zoom": 1.8, "tint": [1.0, 0.4, 0.4]},
   "hero_victory": {"seconds": 1.85, "time_scale": 0.3, "zoom": 1.6, "tint": [1.0, 0.92, 0.55], "sweep_seconds": 0.9, "sweep_hold": 0.9, "sweep_margin": 0},
   "popup_input_guard": {"seconds": 0.25},
@@ -71,7 +71,7 @@
   "skill_effects": {
     "resist": {"seconds": 0.25, "color": "b8e4ffd0"},
     "wind_trail": {"seconds": 0.3, "width": 9, "color": "e8f4ff", "alpha": 0.4, "min_wind": 0.05},
-    "tactics": {"tint": "b4b4c4", "outline": "e8f0ff", "outline_width": 1, "below": 64},
+    "tactics": {"tint": "b4b4c4", "outline": "e8f0ff", "outline_width": 1, "above": 30},
     "white_flag": {"seconds": 1.0, "height": 34, "size": 10},
     "morale_luck": {"max": 4, "height": 30, "rise": 24, "delay": 0.14, "colors": ["59a6ff", "ff3329"],
       "sparks": {"good_morale": {"white": -42, "all": -20}, "good_luck": {"white": -14, "all": -8}}}

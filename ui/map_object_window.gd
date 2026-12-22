@@ -8,7 +8,8 @@ extends Control
 ## request: {title, text, icon (asset id or ""), caption, decline (button text,
 ## "" for none), choices: [{id, icon, name, detail, description}]}, and maybe
 ## rewards: [{icon, caption}], a row of what is given (a creature bank's
-## resources), each picture with its amount under it, as in HoMM3; and maybe
+## resources), each picture with its amount under it, as in HoMM3, with
+## rewards_per_row at most that many a row, shared out evenly; and maybe
 ## skip_setting: a switch of Settings that shows such windows. The window then
 ## has a "Don't show again" box, and closing it ticked turns that switch off;
 ## on_skip: a Callable called in that switch's place, for a box of other meaning;
@@ -18,7 +19,7 @@ extends Control
 ## magic skill of a spell's school.
 ## A choice's price, when it has one, is written under its name but left out of
 ## its right-click card (costs stay out of those cards). per_row: at most that
-## many cards a row, more rows below.
+## many cards a row, more rows below, shared out evenly.
 
 ## A choice's id, or "" for OK or Decline.
 signal chosen(choice: String)
@@ -77,6 +78,7 @@ func _ready() -> void:
 func _add_message(window: HommWindow) -> void:
 	var text := Label.new()
 	text.text = _request.get("text", "")
+	text.visible = not text.text.is_empty()
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	text.custom_minimum_size.x = UIKit.size("dialog_width")
@@ -87,6 +89,8 @@ func _add_message(window: HommWindow) -> void:
 		window.add_content(_picture(icon))
 	if not _request.get("caption", "").is_empty():
 		var caption := _centered_label(_request["caption"])
+		# As wide as the text, which may be left out.
+		caption.custom_minimum_size.x = UIKit.size("dialog_width")
 		# A cost is written in the headings' gold.
 		if _request.get("cost_caption", false):
 			caption.add_theme_color_override("font_color", UIKit.theme().get_color("font_color", "HommHeading"))
@@ -98,10 +102,8 @@ func _add_rewards(window: HommWindow) -> void:
 	var rewards: Array = _request.get("rewards", [])
 	if rewards.is_empty():
 		return
-	var given := HBoxContainer.new()
-	given.alignment = BoxContainer.ALIGNMENT_CENTER
-	given.add_theme_constant_override("separation", UIKit.size("separation") * 4)
-	window.add_content(given)
+	var given: HBoxContainer
+	var per_row := _per_row(rewards.size(), "rewards_per_row")
 	# Every picture gets the same cell, so the amounts under them line up.
 	var pictures: Array[TextureRect] = []
 	var cell := Vector2.ZERO
@@ -110,12 +112,37 @@ func _add_rewards(window: HommWindow) -> void:
 		pictures.append(picture)
 		if picture.texture != null:
 			cell = cell.max(picture.texture.get_size())
+	var columns: Array[Control] = []
 	for i in rewards.size():
+		if i % per_row == 0:
+			given = HBoxContainer.new()
+			given.alignment = BoxContainer.ALIGNMENT_CENTER
+			given.add_theme_constant_override("separation", UIKit.size("separation") * 4)
+			window.add_content(given)
 		pictures[i].custom_minimum_size = cell
 		var column := VBoxContainer.new()
+		columns.append(column)
 		column.add_child(pictures[i])
 		column.add_child(_centered_label(rewards[i]["caption"]))
 		given.add_child(column)
+	_even_columns(columns)
+
+
+# How many of count stand in a row, with at most the request's field of them:
+# shared out evenly, so no row has one alone under a full one.
+func _per_row(count: int, field: String) -> int:
+	var most := maxi(int(_request.get(field, count)), 1)
+	return maxi(ceili(count / ceilf(count / float(most))), 1) if count > 0 else 1
+
+
+# Makes the columns of a row (or of several) as wide as the widest, so they
+# stand evenly apart and the middle one under the middle of the text.
+static func _even_columns(columns: Array[Control]) -> void:
+	var widest := 0.0
+	for column in columns:
+		widest = maxf(widest, column.get_combined_minimum_size().x)
+	for column in columns:
+		column.custom_minimum_size.x = widest
 
 
 # The cards to pick from, each with its name and detail under it.
@@ -123,13 +150,16 @@ func _add_choices(window: HommWindow) -> void:
 	var choices: Array = _request.get("choices", [])
 	if choices.is_empty():
 		return
-	var per_row := int(_request.get("per_row", choices.size()))
+	var per_row := _per_row(choices.size(), "per_row")
+	# Several rows stand closer, or the window gets too wide.
+	var gap := UIKit.size("separation") * (6 if per_row >= choices.size() else 3)
 	var row: HBoxContainer
+	var columns: Array[Control] = []
 	for choice: Dictionary in choices:
 		if row == null or row.get_child_count() >= per_row:
 			row = HBoxContainer.new()
 			row.alignment = BoxContainer.ALIGNMENT_CENTER
-			row.add_theme_constant_override("separation", UIKit.size("separation") * 6)
+			row.add_theme_constant_override("separation", gap)
 			window.add_content(row)
 		var column := VBoxContainer.new()
 		var card := ChoiceIcon.new(_trimmed(AssetDB.get_texture(choice["icon"])), BOX, choice.get("description", ""))
@@ -149,7 +179,9 @@ func _add_choices(window: HommWindow) -> void:
 				detail.theme_type_variation = &"HommHeading"
 				column.add_child(detail)
 		row.add_child(column)
+		columns.append(column)
 		cards[choice["id"]] = card
+	_even_columns(columns)
 
 
 # The "Don't show again" box of a window that can be left out from now on.
@@ -309,7 +341,7 @@ func _decline() -> void:
 func _link_focus() -> void:
 	var row: Array = cards.values()
 	var below: Control = skip_button if skip_button != null else (ok_button if ok_button != null else decline_button)
-	var per_row := maxi(int(_request.get("per_row", row.size())), 1)
+	var per_row := _per_row(row.size(), "per_row")
 	for i in row.size():
 		var card: ChoiceIcon = row[i]
 		card.focus_neighbor_left = card.get_path_to(row[maxi(i - 1, 0)])

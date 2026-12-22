@@ -338,6 +338,10 @@ static func ultimate_marked(expert: String, ultimate: String) -> String:
 			added.append(true)
 			i += 1
 	_slide_to_phrases(fresh, added)
+	# An old word alone between two new ones is gold too, so "1.25 Hit Points" has no white Hit.
+	for k in range(1, fresh.size() - 1):
+		if added[k - 1] and added[k + 1] and not "\n" in [fresh[k - 1], fresh[k], fresh[k + 1]]:
+			added[k] = true
 	for k in fresh.size():
 		added[k] = added[k] and fresh[k] != "\n"
 	var words: Array[String] = []
@@ -348,7 +352,8 @@ static func ultimate_marked(expert: String, ultimate: String) -> String:
 		if added[k] and (k == fresh.size() - 1 or not added[k + 1]):
 			word += KEYWORD_CLOSE
 		words.append(word)
-	return " ".join(words).replace(" \n ", "\n")
+	# Each break loses its own spaces, so an empty line leaves none before the next words.
+	return "\n".join(Array(" ".join(words).split("\n")).map(func(line: String) -> String: return line.strip_edges()))
 
 
 # A run of added words that can shift along repeated words ("and your own
@@ -585,8 +590,7 @@ static func artifact_lines(id: String) -> Array:
 	var entries := ArtifactManager.contents(id)
 	entries.reverse()
 	if not parts.is_empty():
-		lines.append(UIText.t("Made of: %s") % ", ".join(parts.map(func(part: String) -> String:
-				return ArtifactManager.find(part).get("name", part))))
+		lines.append(_made_of(parts))
 		var own := _gift_lines([data])
 		if own.is_empty():
 			lines.append(UIText.t("Combined, it adds nothing more than its parts give."))
@@ -602,6 +606,22 @@ static func artifact_lines(id: String) -> Array:
 	if not ArtifactManager.is_working(id):
 		lines.append(UIText.t("Not working yet in this game"))
 	return lines
+
+
+# "Made of:" and the parts under it, no name torn over two lines at a card's width.
+static func _made_of(parts: Array) -> String:
+	var names := ""
+	var whole: Array[Vector2i] = []
+	for part: String in parts:
+		if not names.is_empty():
+			names += ", "
+		var name := String(ArtifactManager.find(part).get("name", part))
+		whole.append(Vector2i(names.length(), names.length() + name.length()))
+		names += name
+	var theme := UIKit.theme()
+	names = TermText.even_lines(names, UIKit.size("info_width"), theme.get_font("font", &"Label"),
+			theme.get_font_size("font_size", &"Label"), whole, true)
+	return UIText.t("Made of:\n%s") % names
 
 
 # What these artifact entries give together, a line each: the same kinds added up.
@@ -638,8 +658,10 @@ static func _gift_lines(entries: Array) -> Array:
 		for spell: String in entry.get("casts_spells", []):
 			named.append(("%s %s" % [LevelUpPool.LEVEL_NAMES[int(entry["casts_level"]) - 1], SpellData.find(spell)["name"]])
 					if entry.has("casts_level") else String(SpellData.find(spell)["name"]))
-	for skill: String in bonuses:
-		lines.append("%+d %s" % [int(bonuses[skill]), PRIMARY[skill][0]])
+	# In the primary skills' own order, whichever part comes first.
+	for skill: String in PRIMARY:
+		if bonuses.has(skill):
+			lines.append("%+d %s" % [int(bonuses[skill]), PRIMARY[skill][0]])
 	for key: String in effects:
 		lines.append(_effect_line(effects[key]))
 	for field: String in income:
@@ -657,7 +679,7 @@ static func _gift_lines(entries: Array) -> Array:
 	return lines
 
 
-# One effect as a line: "Luck +1", "Spells: damage: +10%".
+# One effect as a line: "Luck +1", "Spell duration: +10%", "Fire spells: +50% damage".
 static func _effect_line(effect: Dictionary) -> String:
 	var label: String = EFFECT_NAMES.get(effect["stat"], effect["stat"])
 	var school: String = effect.get("filter", {}).get("school", "")
@@ -669,7 +691,9 @@ static func _effect_line(effect: Dictionary) -> String:
 		var cut := roundi(value * 100.0)
 		return UIText.t("%s: don't slow you") % label if cut >= 100 else UIText.t("%s: slow you %d%% less") % [label, cut]
 	if effect["kind"] == "percent" or effect["stat"] in PERCENT_STATS:
-		return "%s: %+d%%" % [label, roundi(value * 100.0)]
+		var percent := "%+d%%" % roundi(value * 100.0)
+		# Whom it helps comes first, then how much of what: no second colon.
+		return label.replace(": ", ": %s " % percent) if ": " in label else "%s: %s" % [label, percent]
 	if is_equal_approx(value, roundf(value)):
 		return "%s %+d" % [label, roundi(value)]
 	return "%s: %+.1f" % [label, value]
@@ -708,20 +732,21 @@ static func minimap() -> HommWindow:
 
 static func primary(id: String, value: int, hero: Hero = null) -> HommWindow:
 	var lines: Array = [PRIMARY[id][1]]
+	var town_points := int(UltimateUpgrades.bonus(hero.town).get(id, 0)) if hero != null else 0
 	if hero != null and id in ["attack", "defense"]:
-		lines.append_array(primary_totals(id, hero.stats))
+		lines.append_array(primary_totals(id, hero.stats, town_points))
 	if hero != null and id == "knowledge":
-		lines.append_array(knowledge_totals(hero.stats))
+		lines.append_array(knowledge_totals(hero.stats, town_points))
 	return card("%s: %d" % [PRIMARY[id][0], value], AssetDB.get_texture("ui/primary/" + id), lines)
 
 
 ## How the Hero's mana each second is worked out, as [what, how much] rows:
 ## where the Knowledge comes from, the mana each point gives, what else adds
-## mana, and the sum.
-static func knowledge_totals(stats: StatBlock) -> Array:
+## mana, and the sum. town_points as primary_totals()'s.
+static func knowledge_totals(stats: StatBlock, town_points := 0) -> Array:
 	var own := int(stats.base_primary_skills().get("knowledge", 0))
 	var points := int(stats.primary_skills().get("knowledge", 0))
-	var rows: Array = [[UIText.t("The Hero's own"), str(own)]]
+	var rows: Array = _own_rows(own, town_points)
 	if points != own:
 		rows.append([UIText.t("From artifacts"), "%+d" % (points - own)])
 	var from_knowledge := 0.0
@@ -753,11 +778,12 @@ static func short_number(value: float) -> String:
 
 
 ## What the Hero's Attack or Defense gives in all, as [what, how much] rows:
-## where the points come from, then each bonus they make.
-static func primary_totals(id: String, stats: StatBlock) -> Array:
+## where the points come from, then each bonus they make. town_points: how many
+## of the Hero's own are the Town's Ultimate Upgrades'.
+static func primary_totals(id: String, stats: StatBlock, town_points := 0) -> Array:
 	var own := int(stats.base_primary_skills().get(id, 0))
 	var worn := int(stats.primary_skills().get(id, 0)) - own
-	var rows: Array = [[UIText.t("The Hero's own"), str(own)]]
+	var rows: Array = _own_rows(own, town_points)
 	if worn != 0:
 		rows.append([UIText.t("From artifacts"), "%+d" % worn])
 	# The stat counts what else adds to it too, such as a specialty.
@@ -789,6 +815,14 @@ static func primary_totals(id: String, stats: StatBlock) -> Array:
 	var slow := points * float(rules["slow_per_defense"])
 	rows.append([UIText.t("Enemies they touch: slower"), "%+d%%" % roundi(slow * 100.0)])
 	rows.append([UIText.t("Touching defenders: slower"), "%+d%%" % roundi(slow * float(rules["defender_slow_bonus"]) * 100.0)])
+	return rows
+
+
+# The Hero's own points, those the Town's upgrades gave on a row of their own.
+static func _own_rows(own: int, town_points: int) -> Array:
+	var rows: Array = [[UIText.t("The Hero's own"), str(own - town_points)]]
+	if town_points > 0:
+		rows.append([UIText.t("From Town upgrades"), "+%d" % town_points])
 	return rows
 
 

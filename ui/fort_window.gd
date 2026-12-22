@@ -69,7 +69,7 @@ func _init(town_id: String) -> void:
 		picture("ui/town/stat_icons", at + STAT_ICONS)
 		if not data.is_empty():
 			var stats: Array = [["Attack", data["att"]], ["Defense", data["def"]],
-					["Damage", "%d-%d" % [data["dmg_min"], data["dmg_max"]]], ["Health", data["hp"]],
+					["Damage", _damage(int(data["dmg_min"]), int(data["dmg_max"]))], ["Health", data["hp"]],
 					["Speed", data["speed"]],
 					["Growth", "+" + AllyGrowth.text(AllyGrowth.weekly(town_id, int(data["level"])))]]
 			for row in stats.size():
@@ -110,6 +110,11 @@ static func _growth_card(town_id: String, tier: int, creature_name: String) -> H
 		return "%s: +%s" % [source["name"], AllyGrowth.text(source["amount"])])
 	lines.append(UIText.t("Each Week: +%s") % AllyGrowth.text(AllyGrowth.weekly(town_id, tier)))
 	return InfoCards.card("%s growth" % creature_name, null, lines)
+
+
+# "2-3", or "50" for one that always deals the same.
+static func _damage(low: int, high: int) -> String:
+	return str(low) if low == high else "%d-%d" % [low, high]
 
 
 # A box placed within a dwelling's box.

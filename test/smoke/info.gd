@@ -78,7 +78,7 @@ func _test_info() -> void:
 	await _right_click(run._hud._army[0])
 	shown = _popups()[0].find_children("*", "Control", true, false).filter(
 			func(c: Node) -> bool: return c.get("values") != null) if _popups().size() == 1 else []
-	_check(shown.size() == 1 and shown[0].values["Attack"] == "5 (8)" and shown[0].values["Damage"] == "1-3 (3-3)",
+	_check(shown.size() == 1 and shown[0].values["Attack"] == "5 (8)" and shown[0].values["Damage"] == "1-3 (3)",
 			"an army slot shows what the stack fights with now: spells on it too")
 	await _info(false)
 	run.allies.all()[0].remove_buff("smoke_bless")
@@ -132,6 +132,8 @@ func _test_info() -> void:
 		_check(book.spell_spots[0].hint.ends_with(line), "a spell's hint says what it does at the Hero's level")
 	book.select("fire")
 	_check(book.spell_spots.is_empty(), "a bookmark shows one school's")
+	book.select("all")
+	_check(book.spell_spots[0].has_focus(), "the first spell takes the keyboard when the pages change")
 	await _action("ui_cancel")
 	_check(not paused and run._spell_book == null, "closing it resumes the run")
 	run.open_hero_screen()

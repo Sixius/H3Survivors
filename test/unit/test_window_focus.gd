@@ -8,6 +8,7 @@ const BLACKSMITH := preload("res://ui/blacksmith_window.gd")
 const TAVERN := preload("res://ui/tavern_window.gd")
 const ARTIFACT_MARKET := preload("res://ui/artifact_market_window.gd")
 const UNIVERSITY := preload("res://ui/university_window.gd")
+const MAGE_GUILD := preload("res://ui/mage_guild_window.gd")
 
 
 func before_each() -> void:
@@ -126,3 +127,31 @@ func test_the_universitys_hint_follows_the_purchase() -> void:
 	assert_eq(bar.get_hint(), "Learn Basic Wisdom for 2000 Gold")
 	assert_true(window.buy("wisdom"))
 	assert_eq(bar.get_hint(), "Wisdom: learned")
+
+
+func test_a_mage_guilds_hint_follows_the_research() -> void:
+	SaveData.add_building("castle", "mage_guild", {})
+	for resource: String in TownRules.RESOURCES:
+		SaveData.add_resource(resource, 100000)
+	var window: Control = add_child_autofree(MAGE_GUILD.new("castle"))
+	window.research_buttons["reroll_1"].grab_focus()
+	var bar: StatusBar = window.find_children("*", "StatusBar", true, false)[0]
+	assert_string_contains(bar.get_hint(), "Costs")
+	assert_true(window.research("reroll_1"))
+	assert_eq(bar.get_hint(), "Reroll: Researched.")
+
+
+func test_prices_that_cannot_be_paid_are_red() -> void:
+	SaveData.add_resource("gold", 10)
+	var market: Control = add_child_autofree(ARTIFACT_MARKET.new({"title": "Black Market",
+			"stock": ["centaurs_axe", "helm_of_the_alabaster_unicorn"],
+			"price": func(id: String, _resource: String) -> int: return 10 if id == "centaurs_axe" else 11,
+			"buy": func(_id: String, _resource: String) -> bool: return true}))
+	assert_false(market._prices[0].has_theme_color_override("font_color"), "can be paid")
+	assert_true(market._prices[1].has_theme_color_override("font_color"), "too dear")
+	var offers := [{"town": "castle", "id": "pikeman", "name": "Pikemen", "available": 3, "price": 10},
+			{"town": "castle", "id": "archer", "name": "Archers", "available": 3, "price": 11}]
+	var guild: Control = add_child_autofree(RECRUIT.new({"offers": offers}))
+	assert_false(guild._costs[0].has_theme_color_override("font_color"), "can be paid")
+	guild.pick(1)
+	assert_true(guild._costs[0].has_theme_color_override("font_color"), "too dear")
