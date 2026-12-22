@@ -101,6 +101,14 @@ func test_an_artifact_is_compared_with_the_one_worn_in_its_slot() -> void:
 	await wait_process_frames(1)
 
 
+func test_a_compared_card_may_go_before_its_columns_are_shared_out() -> void:
+	var card := InfoCards.artifact_compared("necklace_of_dragonteeth", ["celestial_necklace_of_bliss"])
+	add_child(card)
+	card.free()
+	await wait_process_frames(1)
+	assert_false(is_instance_valid(card), "gone, with no error")
+
+
 func test_a_buildings_own_description_stands_in_for_the_fixed_words() -> void:
 	var entry := TownRules.building("castle", "marketplace")
 	assert_true(InfoCards.building_notes("castle", "marketplace").has(MarketRules.DESCRIPTION))

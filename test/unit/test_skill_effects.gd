@@ -973,6 +973,26 @@ func test_the_hill_fort_makes_gogs_magogs_for_the_week() -> void:
 	assert_eq(allies.in_tier(2).creature_id, "gog", "back to Gogs a Week after the visit")
 
 
+func test_the_spells_on_a_stack_last_through_an_upgrade_and_back() -> void:
+	hero.town = "inferno"
+	var allies: AllyManager = add_child_autofree(AllyManager.new())
+	allies.setup(hero, add_child_autofree(Node2D.new()))
+	assert_eq(allies.add("gog"), "")
+	var stack := allies.in_tier(2)
+	stack.position = Vector2(70, 40)
+	stack.add_buff("spell_bless", {"max_damage": 1.0}, 1000.0)
+	assert_has(allies.upgrade_until_week(), "magog")
+	stack = allies.in_tier(2)
+	assert_eq(stack.creature_id, "magog")
+	assert_eq(stack.buff("max_damage"), 1.0, "Bless lasts on")
+	assert_eq(stack.position, Vector2(70, 40), "where it stood")
+	allies.end_week_upgrades()
+	stack = allies.in_tier(2)
+	assert_eq(stack.creature_id, "gog")
+	assert_eq(stack.raw["id"], "gog")
+	assert_eq(stack.buff("max_damage"), 1.0, "and through the way back")
+
+
 func test_gogs_and_magogs_lob_level_shots_in_a_small_arc() -> void:
 	assert_gt(ShotArt.arc("magog", 0.5, Vector2.RIGHT), 0.0, "highest in the middle")
 	assert_almost_eq(ShotArt.arc("magog", 0.0, Vector2.LEFT), 0.0, 0.001, "from the launch point")

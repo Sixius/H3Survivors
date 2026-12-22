@@ -646,18 +646,33 @@ def tallies(runs):
         print("\n=== Hatred, all runs: creature, its multiplier, damage added, blows")
         for name, (blows, damage, mult) in sorted(hated.items(), key=lambda kv: -kv[1][1]):
             print("  %-20s x%s %6d %5d" % (name, mult, damage, blows))
-    counted = collections.defaultdict(lambda: [0, 0, 0.0, 0])
+    # What leaves an effect is counted apart from the tally: `landed` on the Hero, `landed_creatures`
+    # on their creatures. Older logs lack some of the three.
+    counted = collections.defaultdict(lambda: {"creatures": 0, "times": 0, "amount": 0.0, "hero": 0, "army": 0, "runs": 0})
     for run in runs:
-        for name, entry in ((run.get("log") or {}).get("enemy_abilities", {}).get("tally", {})).items():
-            counted[name][0] += entry["creatures"]
-            counted[name][1] += entry["times"]
-            counted[name][2] += entry["amount"]
-            counted[name][3] += 1
+        abilities = (run.get("log") or {}).get("enemy_abilities") or {}
+        tally = abilities.get("tally") or {}
+        on_hero = abilities.get("landed") or {}
+        on_army = abilities.get("landed_creatures") or {}
+        for name, entry in tally.items():
+            for key in ("creatures", "times", "amount"):
+                counted[name][key] += entry[key]
+        for name, count in on_hero.items():
+            counted[name]["hero"] += count
+        for name, count in on_army.items():
+            counted[name]["army"] += count
+        for name in {*tally, *on_hero, *on_army}:
+            counted[name]["runs"] += 1
     if counted:
-        print("\n=== Enemy abilities, all runs: creatures with it, times it did something, how much, runs it was in")
-        print("    (how much: Hit Points added to blows, healed, taken or kept off; mana; spells ended; creatures struck)")
-        for name, (creatures, times, amount, in_runs) in sorted(counted.items(), key=lambda kv: -kv[1][1]):
-            print("  %-26s %6d %6d %8d %4d" % (name, creatures, times, amount, in_runs))
+        print("\n=== Enemy abilities, all runs: creatures with it, times it did something, how much,"
+              " landings on the Hero and on their creatures, runs it was in")
+        print("    (how much: Hit Points added to blows, healed, taken or kept off; mana; spells ended; creatures struck."
+              " - for an ability that only leaves an effect: see its landings)")
+        print("  %-26s %8s %6s %8s %6s %9s %4s" % ("", "with it", "times", "how much", "Hero", "creatures", "runs"))
+        for name, row in sorted(counted.items(), key=lambda kv: (-max(kv[1]["times"], kv[1]["hero"] + kv[1]["army"]), kv[0])):
+            only_lands = not row["times"] and row["hero"] + row["army"]
+            print("  %-26s %8d %6s %8s %6d %9d %4d" % (name, row["creatures"], "-" if only_lands else row["times"],
+                  "-" if only_lands else "%d" % row["amount"], row["hero"], row["army"], row["runs"]))
     print("\n=== Taken when offered against something else (taken/offered)")
     for name, count in sorted(offered.items(), key=lambda kv: (-taken[kv[0]] / kv[1], -kv[1])):
         print("  %-24s %2d/%2d" % (short(name), taken[name], count))

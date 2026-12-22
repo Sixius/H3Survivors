@@ -8,6 +8,7 @@
 #   tools\autoplay-repeat.ps1 -Every 0.01          # a trace line each frame (default 0.5 s)
 #   tools\autoplay-repeat.ps1 -Difficulty hard -Town built -Extra '--hero=orrin'   # as autoplay-seeds.ps1
 #
+# With H3_GODOT_SLOTS set, no more Godots than that at once (tools\godot-pool.ps1).
 # Exits with 1 when any seed's runs differ. Godot is found by tools\find-godot.ps1.
 
 param(
@@ -24,24 +25,22 @@ $ErrorActionPreference = 'Stop'
 $Seeds = @($Seeds | ForEach-Object { $_ -split ',' } | Where-Object { $_ } | ForEach-Object { [int]$_ })
 $Root = (Resolve-Path "$PSScriptRoot\..").Path
 $Godot = & "$PSScriptRoot\find-godot.ps1" $Godot
+. "$PSScriptRoot\godot-pool.ps1"
 $Logs = Join-Path ([IO.Path]::GetTempPath()) "h3-repeat-$PID"
 New-Item -ItemType Directory -Force $Logs | Out-Null
 $Trace = [string]::Format([Globalization.CultureInfo]::InvariantCulture, '{0}', $Every)
 
-$Runs = foreach ($Seed in $Seeds) {
+$Jobs = foreach ($Seed in $Seeds) {
     foreach ($Try in 1, 2) {
         $Arguments = @('--headless', '--fixed-fps', '60', '--path', '.', '--', "--autoplay=$Months", "--seed=$Seed",
             "--slot=repeat$Seed-$Try-$PID", "--trace=$Trace")
         if ($Difficulty) { $Arguments += "--difficulty=$Difficulty" }
         if ($Town) { $Arguments += "--town=$Town" }
         $Arguments += $Extra
-        $Process = Start-Process $Godot -ArgumentList $Arguments -WorkingDirectory $Root -NoNewWindow -PassThru `
-            -RedirectStandardOutput "$Logs\$Seed-$Try.out" -RedirectStandardError "$Logs\$Seed-$Try.err"
-        $null = $Process.Handle
-        [pscustomobject]@{ Seed = $Seed; Try = $Try; Process = $Process }
+        @{ Name = "$Seed-$Try"; Arguments = $Arguments }
     }
 }
-$Runs | ForEach-Object { $_.Process.WaitForExit() }
+$null = Invoke-GodotPool $Godot $Root $Logs @($Jobs) -Unshared:(-not $env:H3_GODOT_SLOTS)
 
 $Differ = @()
 foreach ($Seed in $Seeds) {

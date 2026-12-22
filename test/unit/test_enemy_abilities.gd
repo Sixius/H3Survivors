@@ -396,6 +396,31 @@ func test_fear_holds_and_curse_weakens_the_heros_creatures() -> void:
 	assert_gt(range(20).map(func(_i: int) -> int: return living._roll()).max(), lowest, "and rolls higher uncursed")
 
 
+func test_an_azure_dragons_rounds_frighten_the_army_for_a_while() -> void:
+	army._hero = hero
+	var dragon := _enemy("azure_dragon")
+	var stack := _stack("pikeman", Vector2(200, 0))
+	var foe := _enemy("ogre")
+	foe.max_hp = 1000000.0
+	foe.hp = foe.max_hp
+	foe.move_to(stack.position + Vector2(stack.radius + foe.radius, 0))
+	var rounds := 0
+	while not hero.effects.has("fear") and rounds < 300:
+		assert_eq(stack._attacks, rounds, "unafraid, it strikes each round")
+		GameClock._elapsed = maxf(dragon.ability_next, stack._next_attack) + 0.01
+		EnemyAbilities.update(dragon)
+		if not hero.effects.has("fear"):
+			stack._fight()
+			rounds += 1
+	assert_true(hero.effects.has("fear"), "one of its rounds frightens the army")
+	GameClock._elapsed += EnemyAbilities.seconds("fear") - 0.05
+	stack._fight()
+	assert_eq(stack._attacks, rounds, "no strike until the fear has run out")
+	GameClock._elapsed += 0.1
+	stack._fight()
+	assert_eq(stack._attacks, rounds + 1, "then it strikes again")
+
+
 func test_an_ogre_mage_casts_bloodlust_on_a_friend() -> void:
 	var mage := _enemy("ogre_mage", Vector2(5000, 0))
 	var ogre := _enemy("ogre", Vector2(5030, 0))

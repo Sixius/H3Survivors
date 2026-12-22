@@ -165,7 +165,8 @@ func _hud_cards(run: Node) -> void:
 	for control: Control in hud.find_children("*", "Control", true, false):
 		if control.has_meta(&"info_content") and not control in wanted.values() \
 				and not control.get_parent() in [hud.spell_row, hud.skill_row] \
-				and not control in hud._army and not control in hud.resource_bar.spots:
+				and not hud._army.any(func(box: Control) -> bool: return box == control) \
+				and not control in hud.resource_bar.spots:
 			wanted["other_%d" % others] = control
 			others += 1
 	for name: String in wanted:

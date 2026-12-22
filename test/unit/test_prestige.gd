@@ -126,3 +126,19 @@ func test_escape_after_it_leaves_the_town_as_ok_does() -> void:
 	screen.prestige_question.cancelled.emit()
 	await wait_process_frames(2)
 	assert_signal_emitted(screen, "closed")
+
+
+func test_options_drop_the_prestige_button_and_the_ultimate_settings_afterwards() -> void:
+	for ask: String in ["ask_prestige", "ask_reset"]:
+		DebugConsole.execute("unlock_all")
+		var options: Control = add_child_autofree(load("res://ui/options.tscn").instantiate())
+		await wait_process_frames(2)
+		var switches: int = options.switch_spots.size()
+		assert_has(options.buttons, options.PRESTIGE)
+		options.call(ask)
+		for question in 2:
+			options.dialog.confirmed.emit()
+			await wait_process_frames(2)
+		assert_false(Ultimate.is_unlocked("prestige"), ask)
+		assert_does_not_have(options.buttons, options.PRESTIGE, ask)
+		assert_lt(options.switch_spots.size(), switches, "%s: Ultimate's settings are gone" % ask)

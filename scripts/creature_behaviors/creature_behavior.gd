@@ -146,7 +146,7 @@ func flee(creature: Creature, delta: float) -> void:
 	var away := creature.target.position.direction_to(creature.position)
 	if away.is_zero_approx():
 		away = Vector2.RIGHT
-	_move(creature, away * _speed(creature) * _ground(creature), delta)
+	_move(creature, away * _speed(creature) * _ground(creature), delta, INF)
 
 
 # update() with the creature's contact spot already worked out.
@@ -414,7 +414,9 @@ func rampage(creature: Creature, delta: float) -> void:
 
 # Moves the creature: the hop under way, or its walk with the crowd's push,
 # waiting behind those in front, kept out of the Hero's space and off walls.
-func _move(creature: Creature, velocity: Vector2, delta: float) -> void:
+# to_go: how far it is going, which a Devil's jump never passes; below 0 as far
+# as the Hero.
+func _move(creature: Creature, velocity: Vector2, delta: float, to_go := -1.0) -> void:
 	if _hop_done >= 0.0:
 		_hop(creature, delta)
 		return
@@ -426,7 +428,9 @@ func _move(creature: Creature, velocity: Vector2, delta: float) -> void:
 		_blink_checked = true
 		_blink = Blink.new(creature.creature_id, creature.serial) if Blink.can(creature.sprite) else null
 	if _blink != null:
-		var limit := creature.position.distance_to(creature.contact_spot(creature.target)) - _reach(creature)
+		var limit := to_go
+		if limit < 0.0:
+			limit = creature.position.distance_to(creature.contact_spot(creature.target)) - _reach(creature)
 		velocity = _blink.velocity(creature.sprite, velocity * (1.0 - waiting), limit, delta)
 		waiting = 0.0
 		# Not shoved along while fading in or out, or it would be seen to slide.

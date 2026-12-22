@@ -98,7 +98,8 @@ func test_every_siegable_castle_can_be_rolled_and_taken_whichever_town_came_firs
 					"%s first: no run in %d seeds lays a %s castle" % [first, SEEDS, town])
 			var rules := SiegeRules.read(town)
 			assert_eq(rules.get("town"), town, "%s: siege.json reads its castle" % town)
-			assert_true(String(rules["keep"]["won_text"]).contains("%s"), "%s: a won message" % town)
+			var article := "an" if town[0] in "aeiou" else "a"
+			assert_string_contains(String(rules["keep"]["won_text"]), " %s %%s" % article, "%s: a won message" % town)
 			assert_true(String(rules["keep"]["unlocked_text"]).contains("%s"), "%s: an unlocked message" % town)
 			# What Run._on_castle_taken does when the flag goes up.
 			SaveData.reset_towns_unlocked()

@@ -330,7 +330,7 @@
       "courtyard": {"art": "ui/siege/inferno/background"},
       "dwellings": {"flipped": [4], "spots": [[540, 134], [911, 166], [592, 376], [928, 344], [650, 448], [848, 416], [737, 60]]},
       "ground": {"gates": [{"section": "gate", "box": [470, 295, 75, 60]}]},
-      "keep": {"pole": [800, 207]},
+      "keep": {"pole": [800, 207], "won_text": "You captured an %s!"},
       "garrison": {
         "door": [800, 465],
         "towers": {

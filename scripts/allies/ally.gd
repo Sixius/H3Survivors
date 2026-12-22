@@ -411,10 +411,11 @@ func _process(delta: float) -> void:
 		_defend()
 		return
 	AllyAbilities.update(self, _hero)
-	# Given up whole, it has nobody left to finish a blow or shot begun; a shooter
-	# would stand waiting for it.
+	# Given up whole, it has nobody left to finish a blow, shot or charge begun; a
+	# shooter would stand waiting for it.
 	if fighting <= 0:
 		_drop_begun()
+		_ram = {}
 	if not _ram.is_empty():
 		_ride_through(delta)
 		_climb(delta)

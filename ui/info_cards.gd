@@ -509,9 +509,13 @@ static func more_worn_card(count: int) -> HommWindow:
 # Moves the worn cards of artifact_compared() into as many columns as the
 # screen's height needs, in order, while the screen's width has room for them
 # beside the artifact's own card; the rest give way to more_worn_card().
-static func _share_out(own: Control, columns: HBoxContainer) -> void:
-	if not is_instance_valid(columns) or not columns.is_inside_tree():
+# Untyped: called deferred, when the card may be gone already, and a freed node
+# can't be passed as a Control.
+static func _share_out(own_card: Variant, into: Variant) -> void:
+	if not is_instance_valid(into) or not is_instance_valid(own_card) or not into.is_inside_tree():
 		return
+	var own: Control = own_card
+	var columns: HBoxContainer = into
 	var room := columns.get_viewport_rect().size - Vector2.ONE * InfoPopup.MARGIN * 2.0
 	var column: VBoxContainer = columns.get_child(0)
 	var cards := column.get_children()

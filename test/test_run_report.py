@@ -266,6 +266,22 @@ class NewTallies(unittest.TestCase):
             self.assertNotIn("Hit Points by", bosses.splitlines()[1])
             self.assertRegex(text, r"%s +100/100\*" % upgrade)
 
+    def test_enemy_abilities_show_what_landed(self):
+        runs, _spell, _upgrade = self.runs()
+        runs[0]["log"]["enemy_abilities"] = {
+            "hatred": {}, "landed": {"curse": 3, "dispel": 2}, "landed_creatures": {"curse": 4, "disease": 1},
+            "tally": {"curse": {"creatures": 9, "times": 0, "amount": 0}, "breath": {"creatures": 5, "times": 6, "amount": 7},
+                      "dispel": {"creatures": 8, "times": 2, "amount": 5}, "morale": {"creatures": 2, "times": 0, "amount": 0}}}
+        # An older log: no tally and nothing on the Hero's creatures.
+        runs[1]["log"]["enemy_abilities"] = {"hatred": {}, "landed": {"curse": 1}}
+        text = self.report(runs, "--brief")
+        table = text[text.index("=== Enemy abilities, all runs"):text.index("=== Taken when offered")]
+        rows = {line.split()[0]: line.split()[1:] for line in table.splitlines()[3:] if line.strip()}
+        self.assertEqual(rows, {"curse": ["9", "-", "-", "4", "4", "2"], "breath": ["5", "6", "7", "0", "0", "1"],
+                                "dispel": ["8", "2", "5", "2", "0", "1"], "disease": ["0", "-", "-", "0", "1", "1"],
+                                "morale": ["2", "0", "0", "0", "0", "1"]})
+        self.assertEqual(list(rows)[:2], ["curse", "breath"], "what lands counts as much as what is tallied")
+
     def test_old_runs_and_help(self):
         out = io.StringIO()
         argv = sys.argv

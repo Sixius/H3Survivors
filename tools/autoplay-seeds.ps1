@@ -11,7 +11,9 @@
 #   tools\autoplay-seeds.ps1 -Export .runs\bot        # each run also written there, for tools/run_report.py
 #
 # The runs go at the same time, each with a save folder of its own (the bot's
-# --slot option), so the whole set takes about as long as its longest run.
+# --slot option), so the whole set takes about as long as its longest run. With the
+# environment variable H3_GODOT_SLOTS set (3, say) no more than that many run at once,
+# the checks' Godots counted in (tools\godot-pool.ps1).
 # Godot is found by tools\find-godot.ps1. Exits with 1 when a run gives no report
 # or prints an error (push_error, the engine's, a script error; see tools\godot-errors.ps1).
 
@@ -30,33 +32,26 @@ $ErrorActionPreference = 'Stop'
 $Seeds = @($Seeds | ForEach-Object { $_ -split ',' } | Where-Object { $_ } | ForEach-Object { [int]$_ })
 $Root = (Resolve-Path "$PSScriptRoot\..").Path
 $Godot = & "$PSScriptRoot\find-godot.ps1" $Godot
+. "$PSScriptRoot\godot-pool.ps1"
 $Logs = Join-Path ([IO.Path]::GetTempPath()) "h3-autoplay-$PID"
 New-Item -ItemType Directory -Force $Logs | Out-Null
 
-$Watch = [Diagnostics.Stopwatch]::StartNew()
-$Runs = foreach ($Seed in $Seeds) {
+$Jobs = foreach ($Seed in $Seeds) {
     $Arguments = @('--headless', '--fixed-fps', '60', '--path', '.', '--', '--autoplay', "--seed=$Seed", "--slot=seed$Seed-$PID")
     if ($Difficulty) { $Arguments += "--difficulty=$Difficulty" }
     if ($Town) { $Arguments += "--town=$Town" }
     if ($Export) {
         $Folder = if ([IO.Path]::IsPathRooted($Export)) { $Export } else { Join-Path $Root $Export }
-        # Quoted: Start-Process joins the arguments with spaces, and the folder may hold one.
-        $Arguments += "`"--export=$([IO.Path]::GetFullPath($Folder))`""
+        $Arguments += "--export=$([IO.Path]::GetFullPath($Folder))"
     }
     $Arguments += $Extra
-    $Process = Start-Process $Godot -ArgumentList $Arguments -WorkingDirectory $Root -NoNewWindow -PassThru `
-        -RedirectStandardOutput "$Logs\$Seed.out" -RedirectStandardError "$Logs\$Seed.err"
-    [pscustomobject]@{ Seed = $Seed; Process = $Process }
+    @{ Name = "$Seed"; Arguments = $Arguments }
 }
 
 $Broken = $false
-foreach ($Run in $Runs) {
-    # A run that never ends (a script error leaves the game idling) is stopped.
-    $Left = [Math]::Max(1000, [int](($Minutes * 60 - $Watch.Elapsed.TotalSeconds) * 1000))
-    if (-not $Run.Process.WaitForExit($Left)) { $Run.Process.Kill(); $Run.Process.WaitForExit() }
-    $Seed = $Run.Seed
-    $Out = @(Get-Content "$Logs\$Seed.out" -ErrorAction SilentlyContinue)
-    $Err = @(Get-Content "$Logs\$Seed.err" -ErrorAction SilentlyContinue)
+# A run that never ends (a script error leaves the game idling) is stopped.
+foreach ($Run in Invoke-GodotPool $Godot $Root $Logs @($Jobs) -Minutes $Minutes -Unshared:(-not $env:H3_GODOT_SLOTS)) {
+    $Seed, $Out, $Err = $Run.Name, $Run.Out, $Run.Err
     # A push_error(), an engine error or a script error is a bug even when the run ended.
     $Errors = @(& "$PSScriptRoot\godot-errors.ps1" ($Out + $Err))
     $Errors += @(($Out + $Err) | Where-Object { $_ -match '^SCRIPT ERROR' } | ForEach-Object { $_.Trim() })

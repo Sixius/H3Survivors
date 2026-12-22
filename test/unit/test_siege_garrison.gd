@@ -267,3 +267,51 @@ func test_a_castle_shot_keeps_to_the_heros_limits() -> void:
 			shots._process(0.02)
 		assert_lt(hero.hp, hero.max_hp())
 		assert_gte(hero.hp, hero.max_hp() - hero.most_blow() - 0.001, "no more than one shot may take")
+
+
+func test_a_devil_sent_home_jumps_to_its_post_and_not_past_it() -> void:
+	var hero: Hero = _hero_and_shots()[0]
+	# The Hero far off, then right beside it.
+	for to_hero: Vector2 in [Vector2(-3000, 0), Vector2(-30, 0)]:
+		var devil: Creature = add_child_autofree(CREATURE.instantiate())
+		devil.launch(EnemyFactory.create(EnemyAbilities.raw_of("devil")), hero, null)
+		devil.set_process(false)
+		if not Blink.can(devil.sprite):
+			pending("needs the imported Devil art")
+			return
+		var from := hero.position - to_hero
+		var post := from + Vector2(300, 0)
+		devil.move_to(from)
+		devil.speed = 1000.0
+		devil.behavior = GarrisonBehavior.new(garrison, devil.flags, post)
+		var furthest := from.x
+		for step in 200:
+			GameClock._elapsed += 0.05
+			devil.behavior.update(devil, 0.05)
+			if devil.sprite.current_group() in ["vanish", "appear"] and step % 5 == 4:
+				devil.sprite._sprite.stop()
+				devil.sprite._on_animation_finished()
+			furthest = maxf(furthest, devil.position.x)
+		assert_true(devil.behavior.at_post(devil), "home, with the Hero %s away" % to_hero)
+		assert_lte(furthest, post.x + 1.0, "and never past it")
+
+
+func test_a_devil_in_fear_beside_the_hero_jumps_away() -> void:
+	var hero: Hero = _hero_and_shots()[0]
+	var devil: Creature = add_child_autofree(CREATURE.instantiate())
+	devil.launch(EnemyFactory.create(EnemyAbilities.raw_of("devil")), hero, null)
+	devil.set_process(false)
+	if not Blink.can(devil.sprite):
+		pending("needs the imported Devil art")
+		return
+	devil.move_to(hero.position + Vector2(30, 0))
+	# The first step only shoves it out of the Hero's space.
+	devil.behavior.flee(devil, 0.05)
+	var was := devil.position.distance_to(hero.position)
+	for step in 40:
+		GameClock._elapsed += 0.05
+		devil.behavior.flee(devil, 0.05)
+		if devil.sprite.current_group() in ["vanish", "appear"] and step % 5 == 4:
+			devil.sprite._sprite.stop()
+			devil.sprite._on_animation_finished()
+	assert_gt(devil.position.distance_to(hero.position), was + 20.0)

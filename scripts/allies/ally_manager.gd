@@ -181,9 +181,7 @@ func upgrade_until_week() -> Array[String]:
 		if ally.raw["upgraded"] or better.is_empty():
 			continue
 		var base_id := ally.creature_id
-		var at := ally.position
 		if add(better["id"]).is_empty():
-			_allies[tier].position = at
 			_until_week[tier] = base_id
 			_upgrade_ends[tier] = Calendar.day + Calendar.DAYS_PER_WEEK
 			result.append(better["id"])
@@ -208,10 +206,9 @@ func end_week_upgrades(day := -1) -> void:
 			continue
 		var present: Ally = _allies.get(tier)
 		if present != null and present.raw["upgraded"]:
-			var at := present.position
-			remove(present.creature_id)
-			if add(_until_week[tier]).is_empty():
-				_allies[tier].position = at
+			for creature: Dictionary in ContentFilter.creatures(_hero.town):
+				if creature["id"] == _until_week[tier]:
+					_become(present, creature)
 		_until_week.erase(tier)
 		_upgrade_ends.erase(tier)
 
@@ -348,7 +345,8 @@ func add(creature_id: String) -> String:
 				return UIText.t("already with you")
 			if not creature["upgraded"]:
 				return UIText.t("%s is already upgraded") % present.raw["name"]
-			remove(present.creature_id)
+			_become(present, creature)
+			return ""
 		var ally: Ally = ALLY.instantiate()
 		ally.position = _hero.position + Vector2.from_angle(tier) * rules()["follow_distance"]
 		_world.add_child(ally)
@@ -358,6 +356,13 @@ func add(creature_id: String) -> String:
 		_assign_slots()
 		return ""
 	return UIText.t("not a creature of %s") % _hero.town.capitalize()
+
+
+# The stack becomes another creature of its tier where it stands. It stays the
+# same Ally, so the spells on it last on, and the spells still know it.
+func _become(ally: Ally, creature: Dictionary) -> void:
+	ally.setup(creature, _hero, self)
+	_changed()
 
 
 ## Takes a creature's stack out of the army (the count stays with its tier).

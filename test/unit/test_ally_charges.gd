@@ -119,6 +119,18 @@ func test_a_stack_given_up_shows_again_when_it_grows() -> void:
 	assert_eq(stack.modulate.a, 1.0)
 
 
+func test_a_stack_given_up_rides_no_further() -> void:
+	var first := _enemy("swordsman", Vector2(30, 60))
+	var second := _enemy("swordsman", Vector2(90, 60))
+	var champion := _charged_champion(first)
+	assert_false(champion._ram.is_empty(), "the charge carries on")
+	champion.add_buff("spell_sacrifice", {"raised": -float(champion.own_count())}, 10.0)
+	for i in 20:
+		champion._process(0.02)
+	assert_true(champion._ram.is_empty(), "nobody is left to ride on")
+	assert_eq(second.hp, second.max_hp, "the one behind is unhurt")
+
+
 func test_a_blow_begun_is_lost_when_the_stack_is_held() -> void:
 	var stack := _stack("pikeman")
 	var enemy := _enemy("swordsman", Vector2(30, 60))

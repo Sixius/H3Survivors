@@ -42,7 +42,7 @@ python -B -m unittest discover test                       # importer tests
 
 Unit tests are in `test/unit/` and run with [GUT](https://github.com/bitwes/Gut) 9.7.1 (MIT, in `addons/gut/`). None of the checks touch your save or settings files.
 
-The Godots of `tools\smoke.ps1` and `tools\unit.ps1` share a set number of slots with every other session's (half the logical processors; `H3_GODOT_SLOTS` sets another number), so checks started side by side wait for each other rather than overload the PC (`tools/godot-pool.ps1`).
+The Godots of `tools\smoke.ps1` and `tools\unit.ps1` share a set number of slots with every other session's (half the logical processors; `H3_GODOT_SLOTS` sets another number), so checks started side by side wait for each other rather than overload the PC (`tools/godot-pool.ps1`). The bot's runs (`tools\autoplay-seeds.ps1`, `tools\autoplay-repeat.ps1`) all start at once and take no slots, unless `H3_GODOT_SLOTS` is set: then they wait for slots too.
 
 `tools\check.ps1 -Changed` runs only the tests that cover what changed since main, for while working: those that name a changed file, and smoke groups by the folder it lies in; a game file no smoke group covers brings them all (`tools/changed-tests.ps1`). Run the full check before merging.
 

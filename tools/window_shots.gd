@@ -191,6 +191,6 @@ func _frames(count: int) -> void:
 
 # Deletes this script's own save and settings files and their copies.
 func _remove_files() -> void:
-	for path: String in [SAVE_PATH, SAVE_PATH + ".bak", SETTINGS_PATH]:
+	for path: String in [SAVE_PATH, SAVE_PATH + ".bak", SETTINGS_PATH, SETTINGS_PATH + ".bak"]:
 		if FileAccess.file_exists(path):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))

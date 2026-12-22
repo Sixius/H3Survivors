@@ -127,7 +127,7 @@ func _go_home(creature: Creature, delta: float) -> void:
 		creature.sprite.position.y = move_toward(creature.sprite.position.y, -height, rules()["fly_climb_speed"] * delta)
 	# Nobody stands in its way home: no waiting behind those nearer the Hero.
 	_detour = true
-	_move(creature, velocity, delta)
+	_move(creature, velocity, delta, creature.position.distance_to(post))
 
 
 # Whether a flyer may come down where it is (not on a wall).

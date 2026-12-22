@@ -54,6 +54,68 @@ func test_a_creature_gets_its_points_speed_and_hit_points() -> void:
 	assert_almost_eq(float(harder["hit_points"]), (float(pikeman["hp"]) + 5.0) * float(rules["hp_scale"]), 0.001)
 
 
+func test_each_tier_brings_more_creatures() -> void:
+	var plus: Dictionary = JsonFile.load_field("res://data/balance.json", "difficulties")["impossible"]["plus"]
+	Settings.impossible_plus = 0
+	var plain := [Settings.heads(5), Settings.heads(5, "normal"), Spawner.wave_worth(5), _wave_budget_spent()]
+	Settings.impossible_plus = 3
+	var more := pow(float(plus["heads_mult"]), 3)
+	assert_gt(more, 1.0)
+	assert_almost_eq(Settings.heads(5), plain[0] * more, 0.001, "compounding, a tier at a time")
+	assert_almost_eq(Settings.heads(5, "normal"), plain[1], 0.001, "another difficulty's measure stays")
+	assert_almost_eq(Spawner.wave_worth(5), plain[2] * more, 0.01, "a bank's guard is measured in as many")
+	assert_almost_eq(_wave_budget_spent(), plain[3] * more, 0.01, "and a wave spends as much more")
+	Settings.difficulty = "expert"
+	var expert := Settings.heads(5)
+	Settings.impossible_plus = 0
+	assert_eq(Settings.heads(5), expert, "nothing extra on Expert")
+
+
+# What one wave on Day 1 may spend, in AI value.
+func _wave_budget_spent() -> float:
+	var waves: BudgetSpy = autofree(BudgetSpy.new())
+	waves.setup(null, func(_stats: Dictionary, _at: Vector2) -> void: pass)
+	waves.week_creature = _raw("pikeman")
+	waves.map = Grassland.new()
+	waves._hero = autofree(HERO.instantiate())
+	waves._wave()
+	return waves.spent
+
+
+## Grass everywhere, with no land to make.
+class Grassland extends WorldMap:
+	func terrain_of(_cell: Vector2i) -> String:
+		return "grass"
+
+
+## A Spawner that only notes what a wave may spend.
+class BudgetSpy extends Spawner:
+	var spent := 0.0
+
+	func _buy(budget: float, _terrain: String) -> void:
+		spent += budget
+
+
+func test_each_tier_gives_bosses_and_stacks_more_hit_points() -> void:
+	var plus: Dictionary = JsonFile.load_field("res://data/balance.json", "difficulties")["impossible"]["plus"]
+	var ogre := _raw("ogre")
+	var made := func() -> Dictionary: return {
+			"a Month's boss": EnemyFactory.create_boss(ogre, 1, false, 4),
+			"a mini boss": EnemyFactory.create_mini_boss(ogre, 2),
+			"a blue stack": EnemyFactory.create_stack(ogre, "blue", 5, ogre),
+			"a red stack": EnemyFactory.create_stack(ogre, "red", 20, ogre),
+			"a plain creature": EnemyFactory.create(ogre)}
+	Settings.impossible_plus = 0
+	var plain: Dictionary = made.call()
+	Settings.impossible_plus = 3
+	var harder: Dictionary = made.call()
+	var more := pow(float(plus["bordered_hp_mult"]), 3)
+	assert_gt(more, 1.0)
+	for kind: String in plain:
+		var expected: float = plain[kind]["hit_points"] * (1.0 if kind == "a plain creature" else more)
+		assert_almost_eq(float(harder[kind]["hit_points"]), expected, expected * 0.0001, kind)
+
+
 func test_only_the_slowest_third_is_faster() -> void:
 	Settings.impossible_plus = 5
 	var top := EnemyFactory.slow_speed_top()
