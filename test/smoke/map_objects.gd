@@ -80,6 +80,7 @@ func _test_siege(run: Node2D, save: Node) -> void:
 	var week_was: int = calendar.week
 	_test_siege_walls(run, ground)
 	_test_catapults(run)
+	_test_bot_besieges(run, ground)
 	_test_garrison(run, ground)
 	_test_siege_win(run, save)
 	calendar.week = week_was
@@ -118,6 +119,58 @@ func _test_siege_walls(run: Node2D, ground: SiegeGround) -> void:
 	run._siege.set_state("gate_west", 0)
 	_check(not ground.is_open("gate_west") and run._siege.sections_of("west")[0] == "gate_west",
 			"a mended gate shuts again; a side's gate is aimed at first")
+
+
+# The bot rides for a catapult once it has one and its level and the Week allow, and finds
+# its way round the walls and the moat.
+func _test_bot_besieges(run: Node2D, ground: SiegeGround) -> void:
+	var catapults: Node = run._siege.catapults
+	var calendar: Node = _node("Calendar")
+	var bot := AutoplayBot.new()
+	bot._run = run
+	bot._rules = (JsonFile.load_field("res://data/balance.json", "autoplay") as Dictionary).duplicate(true)
+	bot._rules["siege_level"] = run.experience.level
+	run.hero.position = catapults.site_points()[0] + Vector2(0, 200)
+	calendar.week = 2
+	# The catapults' test broke walls: the bot rides in by them. Mended for the rest.
+	var states := {}
+	for side: String in ["west", "east"]:
+		for section: String in run._siege.sections_of(side):
+			states[section] = run._siege.state_of(section)
+	_check(ground.is_breached() and bot._siege_goal() != Vector2.INF and not bot._siege_goal() in catapults.site_points(),
+			"the bot rides in through a breach")
+	for section: String in states:
+		run._siege.set_state(section, 0)
+	_check(bot._siege_goal() == Vector2.INF, "no siege without a catapult")
+	run.hero.skills.acquire("ballistics")
+	_check(bot._siege_goal() in catapults.site_points(), "the bot rides for a catapult's place")
+	calendar.week = 1
+	_check(bot._siege_goal() == Vector2.INF, "not in Week 1")
+	calendar.week = 2
+	bot._rules["siege_level"] = run.experience.level + 1
+	_check(bot._siege_goal() == Vector2.INF, "nor below siege_level")
+	var door: Vector2 = run._siege.garrison.door
+	_check(ground.is_inside(door) and bot._behind_walls(door) and not bot._behind_walls(run.hero.position),
+			"what lies behind the walls is not worth riding for from outside")
+	run.hero.position = door
+	_check(not bot._behind_walls(door), "but is from inside")
+	var none: Array[Vector2] = []
+	var from: Vector2 = catapults.site_points()[0]
+	var to: Vector2 = catapults.site_points()[catapults.site_points().size() - 1]
+	run.hero.position = from
+	bot._next_on_route(to, none, 0.0)
+	var walled := 0
+	for point in bot._route:
+		if ground.is_blocked(point) or ground.is_inside(point) or ground.is_moat(point):
+			walled += 1
+	_check(bot._route.size() > 2 and bot._route[-1].distance_to(to) < 64.0 and walled == 0,
+			"the bot's route to the castle's other side goes round the walls and the moat (%d of %d points in them)" % [
+			walled, bot._route.size()])
+	run.hero.skills._levels.erase("ballistics")
+	bot.free()
+	for section: String in states:
+		run._siege.set_state(section, states[section])
+	run.hero.position = Vector2(100000, 0)
 
 
 # Catapults wait for Week 2 and Ballistics, then aim, throw and reload.

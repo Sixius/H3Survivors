@@ -684,6 +684,42 @@ func _test_effects() -> void:
 	await _frames(1)
 
 
+# The bot prices places and lying Experience by what they bring now, and takes a
+# shrine's best spell, never Town Portal.
+func _test_bot_prices_goals() -> void:
+	_remove_save()
+	_node("SaveData").load_save()
+	var run: Node2D = load("res://scenes/run.tscn").instantiate()
+	root.add_child(run)
+	run.start("sandro")
+	run.set_spawning(false)
+	for part: Node in [run.resources, run.experience, run.chests, run.map_objects]:
+		part.set_process(false)
+	run.hero.invulnerable = true
+	var bot := AutoplayBot.new()
+	bot._run = run
+	bot._rules = (JsonFile.load_field("res://data/balance.json", "autoplay") as Dictionary).duplicate(true)
+	var none: Array[Creature] = []
+	var at: Vector2 = run.hero.position
+	run.map_objects.sites.clear()
+	_check(bot._goal(none) == Vector2.INF, "nothing to ride for on an empty map")
+	var stone: MapSite = run.map_objects.place(MapObjectManager.find("learning_stone"), at + Vector2(200, 0))
+	_check(bot._site_worth(stone) == 0.0, "a Learning Stone is worth nothing with no Experience lying")
+	var need := int(run.experience.threshold(2))
+	run.experience.drop(need, at + Vector2(-600, 0))
+	_check(bot._site_worth(stone) > 0.0, "and something with some")
+	var library: MapSite = run.map_objects.place(MapObjectManager.find("library_of_enlightenment"), at + Vector2(0, 300))
+	_check(bot._site_worth(library) == 0.0, "the Library is worth nothing below its Hero level")
+	var arena: MapSite = run.map_objects.place(MapObjectManager.find("arena"), at + Vector2(0, -300))
+	var camp: MapSite = run.map_objects.place(MapObjectManager.find("mercenary_camp"), at + Vector2(300, 300))
+	_check(is_equal_approx(bot._site_worth(arena), 2.0 * bot._site_worth(camp)), "two points are worth twice one")
+	_check(bot._best_card(["town_portal", "slow", "chain_lightning"]) == "chain_lightning", "the best spell is taken")
+	_check(bot._best_card(["town_portal"]) == "", "never Town Portal")
+	bot.free()
+	run.queue_free()
+	await _frames(2)
+
+
 # The bot gives up loot it can't get nearer to (it stood behind a rock for as long as
 # nothing came, wanting what lay on the other side) and rides for the next instead.
 func _test_bot_gives_up() -> void:
@@ -704,7 +740,8 @@ func _test_bot_gives_up() -> void:
 	# Never in the tree, so it only chooses; the Hero stays where they are.
 	var bot := AutoplayBot.new()
 	bot._run = run
-	bot._rules = JsonFile.load_field("res://data/balance.json", "autoplay")
+	bot._rules = (JsonFile.load_field("res://data/balance.json", "autoplay") as Dictionary).duplicate(true)
+	bot._rules["place_worth"] = {}
 	var none: Array[Creature] = []
 	_check(bot._goal(none).is_equal_approx(near), "the bot wants the nearest loot")
 	var patience: float = bot._rules["goal_patience"]

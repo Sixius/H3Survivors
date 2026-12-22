@@ -915,7 +915,7 @@
     "autoplay": {
       "description": "The test bot that plays runs by itself (tools/autoplay-seeds.ps1): how often it thinks, how far it looks and what it avoids.",
       "type": "object",
-      "required": ["think_interval", "sight", "look_ahead", "far_ahead", "directions", "safe_gap", "danger_weight", "crowd_radius", "crowd_weight", "shot_seconds", "shot_gap", "shot_weight", "slow_weight", "edge_margin", "edge_weight", "goal_weight", "goal_clear", "crowd_cost", "pickup_first", "place_range", "retry_seconds", "visit", "hold_weight", "keep_weight", "defender_weight", "defender_near", "picks", "stress_seconds", "warmup_seconds", "target_fps"],
+      "required": ["think_interval", "sight", "look_ahead", "far_ahead", "directions", "safe_gap", "danger_weight", "crowd_radius", "crowd_weight", "shot_seconds", "shot_gap", "shot_weight", "slow_weight", "edge_margin", "edge_weight", "goal_weight", "goal_clear", "crowd_cost", "place_range", "retry_seconds", "place_worth", "stone_most", "low_health", "low_health_mult", "mine_gap", "mine_weight", "moat_weight", "route_ahead", "route_seconds", "route_bank", "siege_worth", "siege_level", "siege_health", "siege_patience", "siege_near", "hold_weight", "keep_weight", "defender_weight", "defender_near", "picks", "stress_seconds", "warmup_seconds", "target_fps"],
       "additionalProperties": false,
       "properties": {
         "note": { "type": "string" },
@@ -931,7 +931,9 @@
         "slowed_weight": { "type": "number", "minimum": 0, "description": "How much the bot wants to ride away from the enemies touching the Hero, times the share of slow_limit their molasses takes." },
         "defender_weight": { "type": "number", "minimum": 0, "description": "With enemies in sight, how much the bot minds riding further than defender_near from the middle of its defenders, a step's worth for each defender_near past it (up to twice), so their Defend stands between it and the crowd." },
         "defender_near": { "type": "number", "minimum": 1, "description": "Pixels from the middle of its defenders within which the bot rides freely." },
-        "worth_pull": { "type": "number", "minimum": 0, "description": "How much nearer lying Experience counts for what it is worth: its distance is divided by 1 plus this times its share of what the next level still needs (at most the whole)." },
+        "worth_pull": { "type": "number", "minimum": 0, "description": "How much nearer lying Experience counts for what it is worth: its distance is divided by crumb_worth plus this for each level the heap it lies in would bring (up to stone_most)." },
+        "crumb_worth": { "type": "number", "minimum": 0.01, "description": "What lying Experience is worth to the bot however little it brings, as place_worth; a chest or a pile is worth 1." },
+        "heap_size": { "type": "number", "minimum": 1, "description": "Pixels along the side of the squares by which Experience lying together counts as one heap." },
         "goal_keep": { "type": "number", "minimum": 0.01, "maximum": 1, "description": "What the distance of the thing the bot already rides for is multiplied by, so it turns to another only when that is clearly nearer." },
         "goal_same": { "type": "number", "minimum": 0, "description": "Pixels within which a thing to fetch counts as the one the bot rode for at its last think." },
         "goal_progress": { "type": "number", "minimum": 0, "description": "Pixels nearer to the loot or place it rides for that count as getting on." },
@@ -957,20 +959,35 @@
         "goal_weight": { "type": "number", "minimum": 0 },
         "goal_clear": { "type": "number", "minimum": 0 },
         "crowd_cost": { "type": "number", "minimum": 0 },
-        "pickup_first": { "type": "number", "minimum": 0 },
         "place_range": { "type": "number", "minimum": 1 },
         "retry_seconds": { "type": "number", "minimum": 0 },
-        "visit": { "type": "array", "items": { "type": "string" } },
+        "place_worth": { "type": "object", "additionalProperties": { "type": "number", "minimum": 0 }, "description": "What a map place is worth to the bot by its effect type in map_objects.json: the pixels to it are divided by this, and the cheapest of loot and places is ridden for. A primary skill place counts for each point it gives, a Learning Stone for each level the Experience lying about would bring. Types left out are never visited, nor is a place that would do nothing for the Hero now." },
+        "stone_most": { "type": "number", "minimum": 0, "description": "The most levels of lying Experience a Learning Stone, or a heap to ride for, counts for." },
+        "low_health": { "type": "number", "minimum": 0, "maximum": 1, "description": "The share of the Hero's Hit Points under which places that heal or shield them count for more." },
+        "low_health_mult": { "type": "number", "minimum": 0, "description": "How many times more a place that heals or shields the Hero is worth under low_health." },
+        "mine_gap": { "type": "number", "minimum": 0, "description": "Pixels the bot keeps from a land mine before the enemy castle's walls." },
+        "mine_weight": { "type": "number", "minimum": 0, "description": "How much the bot minds a step that passes within mine_gap of a land mine." },
+        "moat_weight": { "type": "number", "minimum": 0, "description": "What a step into the enemy castle's moat costs the bot, unless it besieges the castle and there is a way in." },
+        "route_ahead": { "type": "number", "minimum": 0, "description": "Pixels along its route to a goal the bot makes for at a time: the fastest route over the map's tiles, round mountains, lakes, castle and guarded banks. 0: straight at the goal." },
+        "route_seconds": { "type": "number", "minimum": 0, "description": "Seconds before the bot finds its route anew." },
+        "route_bank": { "type": "number", "minimum": 1, "description": "How many times slower ground near a bank whose guard sleeps counts as when finding a route." },
+        "siege_worth": { "type": "number", "minimum": 0, "description": "What the enemy castle is worth to the bot, as place_worth: the pixels to its catapults' places, or to its keep once there is a way in, are divided by this. 0: it never besieges." },
+        "siege_level": { "type": "integer", "minimum": 1, "description": "The Hero level from which the bot besieges the enemy castle." },
+        "siege_health": { "type": "number", "minimum": 0, "maximum": 1, "description": "The share of the Hero's Hit Points under which the bot leaves the enemy castle for retry_seconds." },
+        "siege_patience": { "type": "number", "minimum": 1, "description": "Seconds the bot besieges the enemy castle before it leaves it for retry_seconds." },
+        "siege_near": { "type": "number", "minimum": 1, "description": "Pixels from where it besieges from within which the bot minds only the danger." },
         "hold_weight": { "type": "number", "minimum": 0 },
         "keep_weight": { "type": "number", "minimum": 0 },
         "picks": {
           "type": "object",
-          "required": ["damage_spell", "other_spell", "new_spell", "first_skill", "skill_step", "unlisted_skill", "skills"],
+          "required": ["first_spell", "spell_step", "unlisted_spell", "known_spell", "spells", "first_skill", "skill_step", "unlisted_skill", "skills"],
           "additionalProperties": false,
           "properties": {
-            "damage_spell": { "type": "number", "minimum": 0 },
-            "other_spell": { "type": "number", "minimum": 0 },
-            "new_spell": { "type": "number", "minimum": 0 },
+            "first_spell": { "type": "number", "minimum": 0, "description": "What the first of spells is worth." },
+            "spell_step": { "type": "number", "minimum": 0, "description": "How much less each spell further down spells is worth." },
+            "unlisted_spell": { "type": "number", "minimum": 0, "description": "What a spell not in spells is worth." },
+            "known_spell": { "type": "number", "minimum": 0, "description": "How much more raising a spell the Hero knows is worth than learning it new." },
+            "spells": { "type": "array", "items": { "type": "string" }, "description": "The spells the bot wants, best first." },
             "first_skill": { "type": "number", "minimum": 0 },
             "skill_step": { "type": "number", "minimum": 0 },
             "unlisted_skill": { "type": "number", "minimum": 0 },
@@ -985,7 +1002,7 @@
           "type": "object",
           "additionalProperties": {
             "type": "object",
-            "required": ["towns_unlocked", "buildings", "artifacts"],
+            "required": ["towns_unlocked", "buildings", "artifacts", "war_machines"],
             "additionalProperties": false,
             "properties": {
               "towns_unlocked": {
@@ -1002,6 +1019,11 @@
                 "type": "array",
                 "items": { "type": "string" },
                 "description": "Artifact ids put in the Town's collection and worn as its chosen preset."
+              },
+              "war_machines": {
+                "type": "array",
+                "items": { "type": "string" },
+                "description": "War machine ids bought at the Town's Blacksmith for the run."
               }
             }
           }

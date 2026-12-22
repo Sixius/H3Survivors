@@ -49,7 +49,7 @@ const ACTIONS: Array[String] = ["move_left", "move_right", "move_up", "move_down
 ## How far from a bank with a sleeping guard the bot keeps, times the guard's
 ## wake distance, and how strongly.
 const BANK := preload("res://scripts/map_objects/behaviors/creature_bank.gd")
-const BANK_BERTH := 1.5
+const BANK_BERTH := 1.15
 const BANK_AVOID := 10.0
 ## Seconds of play each frame-time measurement covers.
 const WINDOW_SECONDS := 1.0
@@ -57,6 +57,8 @@ const WINDOW_SECONDS := 1.0
 const FPS_SLACK := 0.5
 ## How much farther than a creature's reach still counts as a touch, in the report.
 const TOUCH_SLACK := 6.0
+## The fastest road's speed, for weighing routes: no tile may weigh less than 1.
+const ROUTE_BEST_SPEED := 1.5
 ## Pixels past the edge of the Hero's clearance at which an enemy counts as
 ## dragging the Hero, for riding away from the crowd (Hero.molasses's margin and a
 ## little more).
@@ -113,6 +115,22 @@ var _goal_nearest := INF
 var _goal_nearer_at := 0.0
 ## Loot and places it couldn't get nearer to and leaves alone for now: {at, until}.
 var _given_up: Array[Dictionary] = []
+## It rode for the enemy castle at its last think; seconds spent besieging it, and
+## when at the last think; the time before which it leaves the castle alone.
+var _besieges := false
+var _siege_spent := 0.0
+var _siege_thought := 0.0
+var _siege_after := 0.0
+## The map as a grid of tiles for finding routes, each weighed by how slowly the Hero
+## rides there; the tiles kept clear of round guarded banks, by bank; the route now
+## ridden, the goal it leads to and when it is found anew.
+var _routes: AStarGrid2D = null
+var _bank_tiles: Dictionary = {}
+var _route := PackedVector2Array()
+var _route_goal := Vector2.INF
+var _route_until := 0.0
+## Where banks stood at the last think whose guards sleep.
+var _asleep: Array[Vector2] = []
 ## The way it last rode round a crowd to its goal, ZERO before any.
 var _way := Vector2.ZERO
 ## Experience the defeated enemies dropped in the run.
@@ -292,9 +310,9 @@ func _begin() -> void:
 
 
 # The Town as the profile has it (autoplay.towns), in the bot's own save: its
-# buildings, its artifacts found and worn as the chosen preset, and the Towns
-# unlocked. Buildings the Town doesn't have (another Town's own) are left out,
-# and said so.
+# buildings, its artifacts found and worn as the chosen preset, its war machines
+# bought for the run, and the Towns unlocked. Buildings the Town doesn't have
+# (another Town's own) are left out, and said so.
 func _build_town(town: String, profile: String) -> void:
 	var entry: Dictionary = _rules["towns"][profile]
 	var skipped: Array = []
@@ -307,6 +325,8 @@ func _build_town(town: String, profile: String) -> void:
 		SaveData.add_artifact(town, artifact)
 	var preset := SaveData.chosen_artifact_preset(town)
 	SaveData.set_artifact_preset(town, preset, entry["artifacts"])
+	for machine: String in entry["war_machines"]:
+		SaveData.add_war_machine(machine, {})
 	for unlocked in towns_to_unlock(town, int(entry["towns_unlocked"]), Rng.current_seed):
 		SaveData.unlock_town(unlocked)
 	print("Town %s as '%s': %d buildings, %d artifacts, %d Towns unlocked%s" % [town, profile,
@@ -373,9 +393,7 @@ func _process(delta: float) -> void:
 		_run.answer_place("")
 	var place: MapObjectWindow = _run.place_window()
 	if place != null:
-		# The first card, never Town Portal (a shrine always offers it; it ends the run).
-		var cards := place.cards.keys().filter(func(id: String) -> bool: return id != "town_portal")
-		_run.answer_place(cards[0] if not cards.is_empty() else "")
+		_run.answer_place(_best_card(place.cards.keys()))
 	if _run.place_shop() != null:
 		# A University: the first skill it can pay for, as a player would, then leave.
 		var shop: Control = _run.place_shop()
@@ -400,8 +418,7 @@ func _process(delta: float) -> void:
 			_report("%.0f seconds done" % seconds)
 
 
-# What a player would take: a spell that deals damage, then the skills in the
-# order the settings give, then the other spells.
+# What a player would take: the level-up card worth most by the settings' picks.
 func _pick(offers: Array) -> Dictionary:
 	var best: Dictionary = offers[0]
 	for offer: Dictionary in offers:
@@ -410,16 +427,39 @@ func _pick(offers: Array) -> Dictionary:
 	return best
 
 
+# The card to take in a place's window, "" for none: the spell worth most (never
+# Town Portal: a shrine always offers it, and it ends the run), or the first card.
+func _best_card(ids: Array) -> String:
+	var best := ""
+	var best_worth := -1.0
+	for id: String in ids:
+		var worth := 0.0 if SpellData.find(id).is_empty() else _spell_worth(id)
+		if worth > best_worth:
+			best = id
+			best_worth = worth
+	return best
+
+
+# How much the bot wants a spell, or a level more of one it knows: by its place
+# among the settings' spells, and more for one it knows (a few spells raised high
+# beat many at Basic).
+func _spell_worth(id: String) -> float:
+	# Town Portal ends the run at once.
+	if id == "town_portal":
+		return -1.0
+	var picks: Dictionary = _rules["picks"]
+	var place: int = (picks["spells"] as Array).find(id)
+	var worth: float = picks["unlisted_spell"]
+	if place >= 0:
+		worth = float(picks["first_spell"]) - float(picks["spell_step"]) * place
+	return worth + (float(picks["known_spell"]) if id in _run.hero.spellbook.ids() else 0.0)
+
+
 # How much the bot wants a level-up card, by the settings' picks.
 func _worth(offer: Dictionary) -> float:
 	var picks: Dictionary = _rules["picks"]
 	if offer["kind"] == "spell":
-		# Town Portal ends the run at once.
-		if offer["id"] == "town_portal":
-			return -1.0
-		var base: Dictionary = SpellData.find(offer["id"]).get("base", {})
-		var worth: float = picks["damage_spell"] if base.has("damage") else picks["other_spell"]
-		return worth + (float(picks["new_spell"]) if offer["from"] == 0 else 0.0)
+		return _spell_worth(offer["id"])
 	var place: int = (picks["skills"] as Array).find(offer["id"])
 	if place < 0:
 		return picks["unlisted_skill"]
@@ -434,6 +474,7 @@ func _best_direction() -> Vector2:
 	var hero := _run.hero
 	var threats := SpatialGrid.in_radius(hero.position, _rules["sight"])
 	var banks := _guarded_banks()
+	_asleep = banks
 	var keep_off := float(BANK.for_difficulty(_run.map_objects.rules()["bank"], Settings.difficulty)["wake"]) * BANK_BERTH
 	var goal := _goal(threats)
 	var count := int(_rules["directions"])
@@ -443,7 +484,7 @@ func _best_direction() -> Vector2:
 	var open := PackedFloat32Array()
 	for i in count:
 		open.append(_open_way(Vector2.from_angle(TAU * i / count), wall_reach))
-	_way = _way_round(goal, threats, open) if goal != Vector2.INF else Vector2.ZERO
+	_way = _way_round(_next_on_route(goal, banks, keep_off), threats, open) if goal != Vector2.INF else Vector2.ZERO
 	var ahead: float = _rules["look_ahead"]
 	var far: float = _rules["far_ahead"]
 	var crowd_radius: float = _rules["crowd_radius"]
@@ -481,6 +522,17 @@ func _best_direction() -> Vector2:
 		hard.append(clampf(share / float(_rules["hard_share"]), 0.0, 1.0))
 	var hard_berth: float = _rules["hard_berth"]
 	var hard_more: float = _rules["hard_more"]
+	# Land mines before the enemy castle's walls near enough to ride onto.
+	var mine_gap: float = _rules["mine_gap"]
+	var mines: Array[Vector2] = []
+	if _run.siege_castle() != null:
+		for spot in _run.siege_castle().mines.points():
+			if spot.distance_to(hero.position) < ahead + mine_gap:
+				mines.append(spot)
+	# The moat too, unless it is on its way in through a breach.
+	var moat := hero.map.siege_ground if hero.map != null else null
+	if moat != null and _besieges and moat.is_breached():
+		moat = null
 	var best := Vector2.ZERO
 	var best_score := -INF
 	for i in count + 1:
@@ -525,6 +577,11 @@ func _best_direction() -> Vector2:
 		# The edge is a trap: creatures close in from every other side.
 		if hero.map != null and not inside.has_point(probe):
 			score -= float(_rules["edge_weight"])
+		for spot in mines:
+			if Geometry2D.get_closest_point_to_segment(spot, hero.position, probe).distance_to(spot) < mine_gap:
+				score -= float(_rules["mine_weight"])
+		if moat != null and moat.is_moat(probe):
+			score -= float(_rules["moat_weight"])
 		# A guard asleep by its bank is out of SpatialGrid, but a player sees it
 		# and keeps clear; the nearer its bank, the worse.
 		for bank in banks:
@@ -544,6 +601,112 @@ func _best_direction() -> Vector2:
 		print("think %.3f goal %s shots %d %.2f,%.2f banks %d threats %d best %.4f" % [GameClock.now(), goal,
 				shots.size(), shot_sum.x, shot_sum.y, banks.size(), threats.size(), best_score])
 	return best
+
+
+# The point to make for on the way to goal: route_ahead pixels along the fastest route
+# there, which goes round mountains, lakes, the enemy castle and guarded banks, and
+# along roads. The goal itself when it is near or no route is found.
+func _next_on_route(goal: Vector2, banks: Array[Vector2], keep_off: float) -> Vector2:
+	var hero := _run.hero
+	var map := hero.map
+	var reach: float = _rules["route_ahead"]
+	if map == null or reach <= 0.0 or hero.position.distance_to(goal) <= float(map.tile) * 1.5:
+		return goal
+	if _routes == null:
+		_lay_routes()
+	_mark_banks(banks, keep_off)
+	if GameClock.now() >= _route_until or _route_goal.distance_to(goal) > float(map.tile):
+		_route_until = GameClock.now() + float(_rules["route_seconds"])
+		_route_goal = goal
+		var from := map.cell_at(hero.position)
+		var to := map.cell_at(map.clamp_inside(goal, map.tile))
+		_route = _routes.get_point_path(from, to, true) if _routes.is_in_boundsv(from) and _routes.is_in_boundsv(to) \
+				else PackedVector2Array()
+	if _route.size() < 2:
+		return goal
+	# From the point of the route nearest the Hero, on by reach.
+	var nearest := 0
+	for i in _route.size():
+		if hero.position.distance_squared_to(_route[i]) < hero.position.distance_squared_to(_route[nearest]):
+			nearest = i
+	var ahead := nearest
+	while ahead < _route.size() - 1 and hero.position.distance_to(_route[ahead]) < reach:
+		ahead += 1
+	return goal if ahead == _route.size() - 1 and hero.position.distance_to(_route[ahead]) < reach else _route[ahead]
+
+
+# The whole map's tiles, each weighed by the best speed anywhere over its own.
+func _lay_routes() -> void:
+	var map := _run.hero.map
+	_routes = AStarGrid2D.new()
+	_routes.region = Rect2i(map.cell_at(map.bounds.position + Vector2.ONE), Vector2i(map.size, map.size))
+	_routes.cell_size = Vector2(map.tile, map.tile)
+	_routes.offset = map.middle_of(Vector2i.ZERO)
+	_routes.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE
+	_routes.default_estimate_heuristic = AStarGrid2D.HEURISTIC_OCTILE
+	_routes.update()
+	_bank_tiles = {}
+	for cell in _route_cells(_routes.region):
+		_routes.set_point_weight_scale(cell, _tile_weight(cell))
+		if map.siege_ground != null:
+			var at := map.middle_of(cell)
+			_routes.set_point_solid(cell, map.siege_ground.is_blocked(at) or map.siege_ground.is_inside(at))
+
+
+# How much slower than on the best road the Hero rides over a tile, the moat more.
+func _tile_weight(cell: Vector2i) -> float:
+	var map := _run.hero.map
+	var at := map.middle_of(cell)
+	var slow := 10.0 if map.siege_ground != null and map.siege_ground.is_moat(at) else 1.0
+	return slow * ROUTE_BEST_SPEED / maxf(map.speed_factor(at), 0.05)
+
+
+func _route_cells(area: Rect2i) -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	for y in range(area.position.y, area.end.y):
+		for x in range(area.position.x, area.end.x):
+			cells.append(Vector2i(x, y))
+	return cells
+
+
+# Tiles round a bank whose guard sleeps cost route_bank times as much, until it wakes.
+func _mark_banks(banks: Array[Vector2], keep_off: float) -> void:
+	var changed := false
+	for bank: Vector2 in _bank_tiles.keys():
+		if not bank in banks:
+			for cell: Vector2i in _bank_tiles[bank]:
+				_routes.set_point_weight_scale(cell, _tile_weight(cell))
+			_bank_tiles.erase(bank)
+			changed = true
+	var map := _run.hero.map
+	for bank in banks:
+		# One whose tiles were freed with another's gets them back.
+		if _bank_tiles.has(bank) and not changed:
+			continue
+		var corner := map.cell_at(bank - Vector2(keep_off, keep_off))
+		var end := map.cell_at(bank + Vector2(keep_off, keep_off)) + Vector2i.ONE
+		var cells: Array[Vector2i] = []
+		for cell in _route_cells(Rect2i(corner, end - corner).intersection(_routes.region)):
+			if map.middle_of(cell).distance_to(bank) < keep_off:
+				cells.append(cell)
+				_routes.set_point_weight_scale(cell, _tile_weight(cell) * float(_rules["route_bank"]))
+		_bank_tiles[bank] = cells
+
+
+# Whether a point lies too near a bank whose guard sleeps to ride there.
+func _by_guarded_bank(at: Vector2) -> bool:
+	for bank in _asleep:
+		if at.distance_to(bank) < float(BANK.for_difficulty(_run.map_objects.rules()["bank"], Settings.difficulty)["wake"]):
+			return true
+	return false
+
+
+# Whether a point lies behind the enemy castle's walls or in its moat while the Hero is
+# outside: Experience there keeps coming, and none of it can be had.
+func _behind_walls(at: Vector2) -> bool:
+	var ground := _run.hero.map.siege_ground if _run.hero.map != null else null
+	return ground != null and not ground.is_inside(_run.hero.position) \
+			and (ground.is_inside(at) or ground.is_blocked(at) or ground.is_moat(at))
 
 
 # The way to ride for the goal: straight at it, or the nearest way to that with
@@ -643,8 +806,8 @@ func _guarded_banks() -> Array[Vector2]:
 
 
 # What to ride for: Experience, a chest or a resource pile with few creatures
-# on it, or a place worth a visit when nothing lies near. INF for nothing.
-# Experience counts as nearer the more of the next level it brings, and what
+# on it, or a place, whichever is nearest for its worth. INF for nothing.
+# Experience counts as nearer the more levels its heap brings, and what
 # the bot already rides for as nearer too, so it doesn't turn at every step.
 func _goal(threats: Array[Creature]) -> Vector2:
 	var hero_at := _run.hero.position
@@ -657,17 +820,23 @@ func _goal(threats: Array[Creature]) -> Vector2:
 	var sight: float = _rules["sight"]
 	var keep: float = _rules["goal_keep"]
 	var need := maxf(_run.experience.threshold(_run.experience.level + 1) - _run.experience.experience, 1.0)
+	# Experience lying together is worth riding for as one heap.
+	var heap: float = _rules["heap_size"]
+	var heaps: Dictionary[Vector2i, float] = {}
+	for i in worths.size():
+		var cell := Vector2i((places[i] / heap).floor())
+		heaps[cell] = heaps.get(cell, 0.0) + worths[i]
 	var best := Vector2.INF
 	var best_cost := INF
 	_given_up = _given_up.filter(func(entry: Dictionary) -> bool: return GameClock.now() < entry["until"])
 	for i in places.size():
 		var place := places[i]
-		if _is_given_up(place):
+		if _is_given_up(place) or _by_guarded_bank(place) or _behind_walls(place):
 			continue
 		var away := hero_at.distance_to(place)
 		var cost := away
 		if i < worths.size():
-			cost /= 1.0 + float(_rules["worth_pull"]) * minf(worths[i] / need, 1.0)
+			cost /= float(_rules["crumb_worth"]) + float(_rules["worth_pull"]) * minf(heaps[Vector2i((place / heap).floor())] / need, float(_rules["stone_most"]))
 		# Lying Experience is dragged along with the view, so the same piece has moved a little.
 		if _goal_site == null and place.distance_to(_goal_at) < float(_rules["goal_same"]):
 			cost *= keep
@@ -681,14 +850,26 @@ func _goal(threats: Array[Creature]) -> Vector2:
 		if cost < best_cost:
 			best = place
 			best_cost = cost
-	var site := _site_goal()
+	var siege := _siege_goal()
+	if siege != Vector2.INF:
+		var cost := hero_at.distance_to(siege) / float(_rules["siege_worth"]) * (keep if _besieges else 1.0)
+		if cost < best_cost:
+			if _besieges:
+				_siege_spent += GameClock.now() - _siege_thought
+			_siege_thought = GameClock.now()
+			_besieges = true
+			_goal_site = null
+			_goal_at = siege
+			return siege if hero_at.distance_to(siege) > float(_rules["siege_near"]) else Vector2.INF
+	_besieges = false
+	var site := _site_goal(threats)
 	if site != null:
 		if site != _goal_site:
 			_site_since = GameClock.now()
 		if site.touches(_run.map_objects.hero_touch_box(hero_at)) \
 				or (site == _goal_site and GameClock.now() - _site_since > float(_rules["site_patience"])):
 			_tried[site] = GameClock.now()
-		elif best_cost > float(_rules["pickup_first"]) * (keep if site == _goal_site else 1.0):
+		elif best_cost > _site_cost(site, threats):
 			_watch_progress(_site_at(site), site == _goal_site)
 			_goal_site = site
 			_goal_at = _site_at(site)
@@ -696,6 +877,41 @@ func _goal(threats: Array[Creature]) -> Vector2:
 	_watch_progress(best, _goal_site == null and best.distance_to(_goal_at) < float(_rules["goal_same"]))
 	_goal_site = null
 	_goal_at = best
+	return best
+
+
+# Where to ride to besiege the enemy castle: a catapult's place (to set one up, or to
+# have it throw), and the keep once there is a way in. INF when it is taken, the Hero
+# isn't up to it (siege_level, siege_health), has no catapult, or the siege has gone
+# on for siege_patience seconds this time (then it rests for retry_seconds).
+func _siege_goal() -> Vector2:
+	var castle := _run.siege_castle()
+	var hero := _run.hero
+	if float(_rules["siege_worth"]) <= 0.0 or castle == null or castle.is_taken() or hero.map.siege_ground == null \
+			or GameClock.now() < _siege_after or _run.experience.level < int(_rules["siege_level"]):
+		return Vector2.INF
+	if hero.hp < hero.max_hp() * float(_rules["siege_health"]) or _siege_spent > float(_rules["siege_patience"]):
+		if _siege_spent > 0.0:
+			_siege_after = GameClock.now() + float(_rules["retry_seconds"])
+			_siege_spent = 0.0
+		return Vector2.INF
+	var ground := hero.map.siege_ground
+	var door := castle.garrison.door
+	if ground.is_breached() and (ground.is_inside(hero.position) or ground.can_reach(hero.position, door)):
+		if castle.keep.at_keep():
+			return hero.position
+		var to := hero.position.direction_to(door)
+		return hero.position + ground.steer(hero.position, door, to, true) * minf(hero.position.distance_to(door), 100.0)
+	var catapults := castle.catapults
+	if not catapults.in_season() or catapults.allowed() <= 0:
+		return Vector2.INF
+	var points := catapults.site_points()
+	var best := Vector2.INF
+	for i in points.size():
+		# One set up already, or a place for one more.
+		if (catapults.has_catapult(i) or catapults.placed() < catapults.allowed()) \
+				and hero.position.distance_squared_to(points[i]) < hero.position.distance_squared_to(best):
+			best = points[i]
 	return best
 
 
@@ -727,22 +943,100 @@ func _is_given_up(place: Vector2) -> bool:
 	return false
 
 
-# The nearest place the settings say is worth a visit, not used up and not
-# tried a moment ago (a School the Hero can't pay stays as it is).
-func _site_goal() -> MapSite:
-	var types: Array = _rules["visit"]
+# The place cheapest to ride for (_site_cost), not used up and not tried a moment
+# ago (a School the Hero can't pay stays as it is); null for none.
+func _site_goal(threats: Array[Creature]) -> MapSite:
 	var best: MapSite = null
-	var best_away: float = _rules["place_range"]
+	var best_cost := INF
 	for site in _run.map_objects.sites:
-		if site.used or site.waiting or not site.entry["effect"]["type"] in types:
+		if site.used or site.waiting:
 			continue
-		if GameClock.now() - float(_tried.get(site, -INF)) < float(_rules["retry_seconds"]) or _is_given_up(_site_at(site)):
+		if GameClock.now() - float(_tried.get(site, -INF)) < float(_rules["retry_seconds"]) or _is_given_up(_site_at(site)) \
+				or _by_guarded_bank(_site_at(site)):
 			continue
-		var away := _run.hero.position.distance_to(site.position)
-		if away < best_away:
+		var cost := _site_cost(site, threats)
+		if cost < best_cost:
 			best = site
-			best_away = away
+			best_cost = cost
 	return best
+
+
+# The pixels to a place divided by its worth, so it can be set beside loot; more
+# with creatures on it, less when the bot rides for it already. INF for a place
+# too far away or of no use now.
+func _site_cost(site: MapSite, threats: Array[Creature]) -> float:
+	var at := _site_at(site)
+	var away := _run.hero.position.distance_to(at)
+	if away > float(_rules["place_range"]):
+		return INF
+	var worth := _site_worth(site)
+	if worth <= 0.0:
+		return INF
+	var cost := away / worth
+	if site == _goal_site:
+		cost *= float(_rules["goal_keep"])
+	if away < float(_rules["sight"]):
+		for creature in threats:
+			if creature.position.distance_to(at) < float(_rules["goal_clear"]):
+				cost += float(_rules["crowd_cost"])
+	return cost
+
+
+# What a place is worth to the Hero now, by the kind of thing it does
+# (place_worth): 0 when it would do nothing.
+func _site_worth(site: MapSite) -> float:
+	var hero := _run.hero
+	var effect: Dictionary = site.entry["effect"]
+	var worth := float((_rules["place_worth"] as Dictionary).get(effect["type"], 0.0))
+	if worth <= 0.0:
+		return 0.0
+	match effect["type"]:
+		"learn_spell":
+			return worth if _can_learn(int(effect["spell_level"])) else 0.0
+		"raise_spell":
+			return worth if hero.spellbook.ids().any(func(id: String) -> bool: return _can_rise(id)) else 0.0
+		"raise_primary":
+			var behavior := _run.map_objects.behavior_of(site)
+			if _run.experience.level < int(behavior.required_level(effect)) or not behavior.can_pay(effect.get("cost", {})):
+				return 0.0
+			var gain: Dictionary = effect["primary"] if effect.has("primary") else effect["choose"][0]
+			var points := 0
+			for skill: String in gain:
+				points += int(gain[skill])
+			return worth * points
+		"learn_skill":
+			if hero.skills.ids().size() >= LevelUpPool.skill_cap(hero):
+				return 0.0
+			var cost: Dictionary = effect.get("cost", {})
+			return worth if cost.is_empty() or MapObjectManager.BEHAVIORS["raise_primary"].can_pay(cost) else 0.0
+		"pull_experience":
+			var lying := 0
+			for value in _run.experience.pickup_values():
+				lying += value
+			var need := maxf(_run.experience.threshold(_run.experience.level + 1) - _run.experience.experience, 1.0)
+			return worth * minf(lying / need, float(_rules["stone_most"]))
+		"timed_boost":
+			if effect.get("stat", "") == "invulnerable" or effect.has("regen"):
+				if hero.hp < hero.max_hp() * float(_rules["low_health"]):
+					return worth * float(_rules["low_health_mult"])
+	return worth
+
+
+# Whether a shrine of that level has a spell to teach or raise.
+func _can_learn(spell_level: int) -> bool:
+	var hero := _run.hero
+	if hero.spellbook.ids().any(func(id: String) -> bool:
+			return int(SpellData.find(id).get("spell_level", 0)) == spell_level and _can_rise(id)):
+		return true
+	return spell_level <= int(hero.stats.get_stat("max_spell_level")) \
+			and hero.spellbook.learned_count() < int(JsonFile.load_dict(LevelUpPool.PATH)["spell_cap"])
+
+
+# Whether a spell the Hero knows can still rise a level.
+func _can_rise(id: String) -> bool:
+	var spell := _run.hero.spellbook.get_spell(id)
+	return spell.level < SpellBase.top_level(spell.data) and not SpellData.is_name_only(spell.data) \
+			and not SpellData.is_artifact_only(spell.data)
 
 
 # Holds the movement actions as a stick pushed that way would.

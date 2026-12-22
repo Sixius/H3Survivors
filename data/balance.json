@@ -413,7 +413,7 @@
   "damage_formula": {"per_attack": 0.05, "max_bonus": 3.0, "per_defense": 0.025, "max_reduction": 0.7},
   "spatial_grid": { "cell_size": 64 },
   "autoplay": {
-    "note": "How the balance bot plays. Every number is made up (2026-12-02), tuned until the bot played about as a first-time player does. On Normal with a new Town 16 seeds end between Day 42 and Victory, half of them by Day 56. Movement: it tries `directions` ways `look_ahead` pixels on, and standing still. Only creatures that would come within `safe_gap` of striking the Hero by then count as danger (`danger_weight`), so the Hero's creatures fight beside them; a creature whose blow takes `hard_share` of the Hit Points left or more is kept `hard_berth` pixels farther off and counts 1 plus `hard_more` times, lesser blows in proportion; a shot that would pass within `shot_gap` of the Hero in the next `shot_seconds` costs up to `shot_weight`, so it steps aside; a crowd within `crowd_radius` of the point `far_ahead` on costs `crowd_weight` a creature; slow ground costs `slow_weight`, the map's last `edge_margin` pixels `edge_weight`. It rides for the nearest Experience, chest or pile (`goal_weight`), each creature within `goal_clear` of one counting as `crowd_cost` pixels more; Experience counts as nearer the more of the next level it brings (`worth_pull`), and what it already rides for as nearer too (`goal_keep`, the same thing within `goal_same` pixels). What it gets no `goal_progress` pixels nearer to for `goal_patience` seconds it leaves alone for `goal_retry` seconds. With nothing nearer than `pickup_first` it rides for a place of a kind in `visit` within `place_range`, trying one again after `retry_seconds`, and giving one up after `site_patience` seconds on the way. It rides round creatures standing in the way of its goal: each within `round_reach` and `round_width` of a way counts as `round_block` radians of turning, and turning from the way ridden last as `round_keep` a radian. It sees the enemy castle's walls `wall_reach` pixels ahead: a step a wall cuts short costs up to `wall_weight`, a wall across a way to the goal `wall_block` radians. With nothing to fetch it stands by its creatures (`hold_weight`). Dragged by the enemies touching the Hero, it rides away from them, by up to `slowed_weight` at the most they may slow it. With enemies in sight it keeps within `defender_near` of the middle of its defenders, minding each such distance past it by `defender_weight` (up to twice), so their Defend stands between it and the crowd. Level-ups (`picks`): a spell that deals damage is worth `damage_spell`, another `other_spell`, a new one `new_spell` more; skills are worth `first_skill` less `skill_step` for each place down `skills`, others `unlisted_skill`.",
+    "note": "How the balance bot plays. Every number is made up (2026-12-02), tuned until the bot played about as a first-time player does. On Normal with a new Town 16 seeds end between Day 52 and Victory, half of them by Day 81. Movement: it tries `directions` ways `look_ahead` pixels on, and standing still. Only creatures that would come within `safe_gap` of striking the Hero by then count as danger (`danger_weight`), so the Hero's creatures fight beside them; a creature whose blow takes `hard_share` of the Hit Points left or more is kept `hard_berth` pixels farther off and counts 1 plus `hard_more` times, lesser blows in proportion; a shot that would pass within `shot_gap` of the Hero in the next `shot_seconds` costs up to `shot_weight`, so it steps aside; a crowd within `crowd_radius` of the point `far_ahead` on costs `crowd_weight` a creature; slow ground costs `slow_weight`, the map's last `edge_margin` pixels `edge_weight`. It rides for the nearest Experience, chest or pile (`goal_weight`), each creature within `goal_clear` of one counting as `crowd_cost` pixels more; Experience counts as nearer the more levels the heap it lies in brings (`worth_pull` a level, up to `stone_most`; a heap is what lies in one square of `heap_size` pixels, and counts `crumb_worth` before its levels, so a low one leaves crumbs for heaps and places), and what it already rides for as nearer too (`goal_keep`, the same thing within `goal_same` pixels). What it gets no `goal_progress` pixels nearer to for `goal_patience` seconds it leaves alone for `goal_retry` seconds. A place within `place_range` counts as nearer by its worth (`place_worth`, by the kind of thing it does): a primary skill place for each point it gives, a Learning Stone for each level the Experience lying about would bring (up to `stone_most`), places that heal or shield `low_health_mult` times as much under `low_health` of the Hit Points; one that would do nothing now is left alone. What lies behind the enemy castle's walls or in its moat it leaves alone while it is outside. It tries a place again after `retry_seconds`, and gives one up after `site_patience` seconds on the way. It rides round creatures standing in the way of its goal: each within `round_reach` and `round_width` of a way counts as `round_block` radians of turning, and turning from the way ridden last as `round_keep` a radian. It sees the enemy castle's walls `wall_reach` pixels ahead: a step a wall cuts short costs up to `wall_weight`, a wall across a way to the goal `wall_block` radians. A step within `mine_gap` of a land mine costs `mine_weight`, one into the moat `moat_weight` unless it rides in through a breach. It rides by a route laid over the ground every `route_seconds` seconds, each kind of ground costing what it slows, a sleeping bank's guards `route_bank` times as much, and heads for the point `route_ahead` pixels along it. With `siege_worth` over 0 it besieges the enemy castle from level `siege_level` on, while it has a catapult and over `siege_health` of its Hit Points: it counts as that many times nearer, it stands within `siege_near` pixels of the catapult or the flag, and after `siege_patience` seconds it rests from it for `retry_seconds`. With nothing to fetch it stands by its creatures (`hold_weight`). Dragged by the enemies touching the Hero, it rides away from them, by up to `slowed_weight` at the most they may slow it. With enemies in sight it keeps within `defender_near` of the middle of its defenders, minding each such distance past it by `defender_weight` (up to twice), so their Defend stands between it and the crowd. Level-ups and shrines (`picks`): a spell is worth `first_spell` less `spell_step` for each place down `spells`, others `unlisted_spell`, and `known_spell` more when the Hero knows it (never Town Portal); skills are worth `first_skill` less `skill_step` for each place down `skills`, others `unlisted_skill`.",
     "think_interval": 0.1,
     "sight": 320,
     "look_ahead": 60,
@@ -426,22 +426,22 @@
     "shot_seconds": 1.2,
     "shot_gap": 26,
     "shot_weight": 8.0,
-    "slow_weight": 2.0,
+    "slow_weight": 0.6,
     "edge_margin": 200,
     "edge_weight": 3.0,
-    "goal_weight": 0.8,
+    "goal_weight": 2.0,
     "goal_clear": 70,
     "crowd_cost": 150,
-    "pickup_first": 300,
+    "stone_most": 3.0, "low_health": 0.5, "low_health_mult": 3.0, "mine_gap": 30, "mine_weight": 10.0, "moat_weight": 3.0, "route_ahead": 120, "route_seconds": 0.5, "route_bank": 8.0, "siege_worth": 4.0, "siege_level": 8, "siege_health": 0.6, "siege_patience": 150, "siege_near": 30, 
     "place_range": 1500,
     "retry_seconds": 600,
-    "visit": ["learn_spell", "raise_primary", "timed_boost", "pull_experience", "upgrade_allies", "loot", "give_resources", "raise_spell"],
+    "place_worth": {"learn_spell": 5, "raise_spell": 5, "raise_primary": 5, "learn_skill": 4, "upgrade_allies": 4, "pull_experience": 3, "timed_boost": 1.5, "loot": 2, "give_resources": 1},
     "hold_weight": 0.3,
     "keep_weight": 0.2,
     "slowed_weight": 2.0,
     "defender_weight": 1.0,
     "defender_near": 110,
-    "worth_pull": 3.0,
+    "worth_pull": 5.0, "heap_size": 96, "crumb_worth": 0.3,
     "goal_keep": 0.7,
     "goal_same": 40,
     "goal_progress": 20,
@@ -459,29 +459,32 @@
     "hard_berth": 40,
     "hard_more": 1.0,
     "picks": {
-      "damage_spell": 100, "other_spell": 40, "new_spell": 5,
+      "first_spell": 100, "spell_step": 2, "unlisted_spell": 20, "known_spell": 12,
+      "spells": ["chain_lightning", "meteor_shower", "implosion", "inferno", "lightning_bolt", "death_ripple", "fireball", "frost_ring", "ice_bolt", "magic_arrow", "animate_dead", "resurrection", "haste", "slow", "bloodlust", "bless", "stone_skin", "cure", "prayer", "mirth", "slayer", "blind", "precision", "shield", "clone", "teleport"],
       "first_skill": 90, "skill_step": 3, "unlisted_skill": 10,
-      "skills": ["necromancy", "wisdom", "offense", "archery", "leadership", "sorcery", "intelligence", "armorer", "air_magic", "earth_magic", "fire_magic", "water_magic", "logistics", "luck", "learning", "tactics", "mysticism", "artillery", "resistance", "first_aid", "diplomacy", "ballistics", "pathfinding", "scouting", "estates", "scholar", "eagle_eye"]
+      "skills": ["learning", "wisdom", "necromancy", "ballistics", "leadership", "logistics", "offense", "sorcery", "archery", "intelligence", "armorer", "air_magic", "earth_magic", "fire_magic", "water_magic", "luck", "tactics", "mysticism", "artillery", "resistance", "first_aid", "diplomacy", "pathfinding", "scouting", "estates", "scholar", "eagle_eye"]
     },
     "stress_seconds": 30,
     "warmup_seconds": 1.0,
     "target_fps": 60,
     "towns": {
-      "new": { "towns_unlocked": 1, "buildings": [], "artifacts": [] },
+      "new": { "towns_unlocked": 1, "buildings": [], "artifacts": [], "war_machines": [] },
       "half": {
         "towns_unlocked": 3,
         "buildings": ["dwelling_2", "dwelling_3", "dwelling_4", "citadel", "tavern", "blacksmith", "town_hall", "mage_guild", "city_hall", "dwelling_5", "dwelling_5_upgraded"],
-        "artifacts": []
+        "artifacts": [], "war_machines": []
       },
       "built": {
         "towns_unlocked": 6,
         "buildings": ["dwelling_2", "dwelling_3", "dwelling_4", "citadel", "tavern", "blacksmith", "town_hall", "mage_guild", "city_hall", "dwelling_5", "dwelling_5_upgraded", "unearthed_graves", "dwelling_3_upgraded", "dwelling_1_upgraded", "dwelling_2_upgraded", "dwelling_4_upgraded", "dwelling_6", "dwelling_7", "dwelling_6_upgraded", "castle", "capitol", "mage_guild_2", "mage_guild_3"],
-        "artifacts": ["legs_of_legion", "armor_of_wonder", "vampires_cowl", "skull_helmet", "quiet_eye_of_the_dragon", "boots_of_speed", "red_dragon_flame_tongue", "head_of_legion"]
+        "artifacts": ["legs_of_legion", "armor_of_wonder", "vampires_cowl", "skull_helmet", "quiet_eye_of_the_dragon", "boots_of_speed", "red_dragon_flame_tongue", "head_of_legion"],
+        "war_machines": ["first_aid_tent", "catapult"]
       },
       "built_finds": {
         "towns_unlocked": 9,
         "buildings": ["dwelling_2", "dwelling_3", "dwelling_4", "citadel", "tavern", "blacksmith", "town_hall", "mage_guild", "city_hall", "dwelling_5", "dwelling_5_upgraded", "unearthed_graves", "dwelling_3_upgraded", "dwelling_1_upgraded", "dwelling_2_upgraded", "dwelling_4_upgraded", "dwelling_6", "dwelling_7", "dwelling_6_upgraded", "castle", "capitol", "mage_guild_2", "mage_guild_3", "dwelling_7_upgraded"],
-        "artifacts": ["legs_of_legion", "armor_of_wonder", "vampires_cowl", "skull_helmet", "quiet_eye_of_the_dragon", "red_dragon_flame_tongue", "head_of_legion", "angel_feather_arrows", "necklace_of_swiftness", "sentinels_shield", "ring_of_life", "orb_of_tempestuous_fire", "dead_mans_boots"]
+        "artifacts": ["legs_of_legion", "armor_of_wonder", "vampires_cowl", "skull_helmet", "quiet_eye_of_the_dragon", "red_dragon_flame_tongue", "head_of_legion", "angel_feather_arrows", "necklace_of_swiftness", "sentinels_shield", "ring_of_life", "orb_of_tempestuous_fire", "dead_mans_boots"],
+        "war_machines": ["first_aid_tent", "catapult"]
       }
     }
   },
@@ -490,11 +493,11 @@
     "good_players": ["e8953e6fd03bc8a7"],
     "seeds": 10,
     "by_difficulty": {
-      "easy": { "towns": ["new"], "alive_last_month": null, "low_hit_points": null, "low_days": null, "danger_months": [], "boss_seconds": null, "wins": 0.8, "bot": { "wins_gap": 0.0, "lowest_gap": 0.0, "days_today": 83.5 } },
-      "normal": { "towns": ["new"], "alive_last_month": 150, "low_hit_points": 0.5, "low_days": 1, "danger_months": [3], "boss_seconds": [60, 120], "wins": 0.5, "bot": { "wins_gap": 0.0, "lowest_gap": -0.18, "days_today": 62 } },
-      "hard": { "towns": ["half"], "alive_last_month": 300, "low_hit_points": 0.3, "low_days": 2, "danger_months": [2, 3], "boss_seconds": [45, 90], "wins": 0.5, "bot": { "wins_gap": -0.6, "lowest_gap": 0.35, "days_today": 54.5 } },
-      "expert": { "towns": ["built"], "alive_last_month": 450, "low_hit_points": 0.3, "low_days": 3, "danger_months": [1, 2, 3], "boss_seconds": [45, 90], "wins": 0.33, "bot": { "wins_gap": -0.4, "lowest_gap": 0.56, "days_today": 58 } },
-      "impossible": { "towns": ["built_finds"], "alive_last_month": 600, "low_hit_points": 0.3, "low_days": 2, "danger_months": [2, 3], "boss_seconds": [60, 90], "wins": 0.2, "bot": { "wins_gap": -1.0, "lowest_gap": 0.0, "days_today": 53.5 } }
+      "easy": { "towns": ["new"], "alive_last_month": null, "low_hit_points": null, "low_days": null, "danger_months": [], "boss_seconds": null, "wins": 0.8, "bot": { "wins_gap": 0.0, "lowest_gap": 0.0, "days_today": 84 } },
+      "normal": { "towns": ["new"], "alive_last_month": 150, "low_hit_points": 0.5, "low_days": 1, "danger_months": [3], "boss_seconds": [60, 120], "wins": 0.5, "bot": { "wins_gap": 0.0, "lowest_gap": -0.18, "days_today": 81 } },
+      "hard": { "towns": ["half"], "alive_last_month": 300, "low_hit_points": 0.3, "low_days": 2, "danger_months": [2, 3], "boss_seconds": [45, 90], "wins": 0.5, "bot": { "wins_gap": -0.6, "lowest_gap": 0.35, "days_today": 55 } },
+      "expert": { "towns": ["built"], "alive_last_month": 450, "low_hit_points": 0.3, "low_days": 3, "danger_months": [1, 2, 3], "boss_seconds": [45, 90], "wins": 0.33, "bot": { "wins_gap": -0.4, "lowest_gap": 0.56, "days_today": 66.5 } },
+      "impossible": { "towns": ["built_finds"], "alive_last_month": 600, "low_hit_points": 0.3, "low_days": 2, "danger_months": [2, 3], "boss_seconds": [60, 90], "wins": 0.2, "bot": { "wins_gap": -1.0, "lowest_gap": 0.0, "days_today": 60.5 } }
     }
   },
   "specialties": { "full_levels": 30, "past_share": 0.5, "mines": { "skill": "intelligence", "share": 1.0 } },
