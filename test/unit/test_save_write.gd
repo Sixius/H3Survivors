@@ -173,3 +173,18 @@ func test_a_setting_of_the_wrong_kind_is_passed_over_and_the_rest_read() -> void
 	assert_false(FileAccess.file_exists(SaveData.settings_path + SaveData.RESET_BACKUP), "the file is not reset for it")
 	Settings.music_volume = volume
 	SaveData.save_settings()
+
+
+func test_many_changes_in_one_save_write_the_file_once() -> void:
+	SaveData.add_resource("gold", 5)
+	var before := FileAccess.get_file_as_string(SaveData.path)
+	SaveData.save_once(func() -> void:
+		SaveData.add_resource("gold", 7)
+		SaveData.save_once(func() -> void: SaveData.add_resource("wood", 3))
+		assert_eq(FileAccess.get_file_as_string(SaveData.path), before, "nothing is written until the last change"))
+	assert_eq(FileAccess.get_file_as_string(SaveData.path + SaveData.BACKUP), before, "one write: the copy is the save before")
+	var saved: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(SaveData.path))
+	assert_eq([int(saved["resources"]["gold"]), int(saved["resources"]["wood"])], [12, 3])
+	SaveData.add_resource("gold", 1)
+	assert_ne(FileAccess.get_file_as_string(SaveData.path), JSON.stringify(saved, "\t"), "and later changes save at once again")
+	assert_eq(int(JSON.parse_string(FileAccess.get_file_as_string(SaveData.path))["resources"]["gold"]), 13)

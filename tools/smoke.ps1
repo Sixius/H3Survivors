@@ -1,4 +1,5 @@
-# The game smoke tests, every group at the same time (one Godot each).
+# The game smoke tests, the groups at the same time (one Godot each, as many at
+# once as tools\godot-pool.ps1 has slots for).
 #
 #   tools\smoke.ps1                      # all groups
 #   tools\smoke.ps1 run,towns            # only these
@@ -22,6 +23,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $Root = (Resolve-Path "$PSScriptRoot\..").Path
 $Godot = & "$PSScriptRoot\find-godot.ps1" $Godot
+. "$PSScriptRoot\godot-pool.ps1"
 $Known = Get-ChildItem "$Root\test\smoke\*.gd" | ForEach-Object BaseName | Where-Object { $_ -ne 'smoke_group' }
 # "a,b" arrives as one string when called through powershell -File.
 $Groups = @($Groups | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
@@ -33,22 +35,21 @@ foreach ($Group in $Groups) {
 $Logs = Join-Path ([IO.Path]::GetTempPath()) "h3-smoke-$PID"
 New-Item -ItemType Directory -Force $Logs | Out-Null
 $Watch = [Diagnostics.Stopwatch]::StartNew()
-# Starts one Godot for a group; its output goes to files (try 1, or 2 for a rerun).
-function Start-Group([string]$Group, [int]$Try) {
-    $Arguments = @('--headless', '--fixed-fps', '60', '--path', '.', '--script', 'test/smoke.gd', '--', "--group=$Group")
-    if ($Times) { $Arguments += '--times' }
-    $Process = Start-Process $Godot -ArgumentList $Arguments -WorkingDirectory $Root -NoNewWindow -PassThru `
-        -RedirectStandardOutput "$Logs\$Group-$Try.out" -RedirectStandardError "$Logs\$Group-$Try.err"
-    # Without the handle held, a finished process has no exit code to read.
-    $null = $Process.Handle
-    [pscustomobject]@{ Group = $Group; Try = $Try; Process = $Process }
+# Runs groups, each in its own Godot, as tools\godot-pool.ps1 has slots free (try 1,
+# or 2 for a rerun).
+function Invoke-Groups([string[]]$Names, [int]$Try) {
+    $Jobs = foreach ($Name in $Names) {
+        $Arguments = @('--headless', '--fixed-fps', '60', '--path', '.', '--script', 'test/smoke.gd', '--', "--group=$Name")
+        if ($Times) { $Arguments += '--times' }
+        @{ Name = "$Name-$Try"; Arguments = $Arguments }
+    }
+    Invoke-GodotPool $Godot $Root $Logs $Jobs | ForEach-Object { Read-Group ($_.Name -replace '-\d$', '') $_ }
 }
 
-# Waits for a group and reads it: Passed, the FAIL lines, the summary, its lines.
-function Read-Group($Run) {
-    $Run.Process.WaitForExit()
-    $Out = @(Get-Content "$Logs\$($Run.Group)-$($Run.Try).out" -ErrorAction SilentlyContinue)
-    $Err = @(Get-Content "$Logs\$($Run.Group)-$($Run.Try).err" -ErrorAction SilentlyContinue)
+# Reads a finished group: Passed, the FAIL lines, the summary, its lines.
+function Read-Group([string]$Group, $Run) {
+    $Out = $Run.Out
+    $Err = $Run.Err
     $Summary = $Out | Where-Object { $_ -match '^smoke ' } | Select-Object -Last 1
     $Fails = @($Err | Where-Object { $_ -match '^FAIL' })
     # A script error stops the test it happens in without failing a check, so
@@ -62,31 +63,28 @@ function Read-Group($Run) {
     $ScriptErrors += @(& "$PSScriptRoot\godot-errors.ps1" $All | ForEach-Object { "FAIL: $_" })
     $ScriptErrors = @($ScriptErrors | Select-Object -Unique)
     $Fails += $ScriptErrors
-    $Passed = $Run.Process.ExitCode -eq 0 -and $Summary -and -not $ScriptErrors
+    $Passed = $Run.Code -eq 0 -and $Summary -and -not $ScriptErrors
     if (-not $Passed -and -not $Fails) {
         # Stopped without a failed check: a script error, most likely.
-        $Fails = @("FAIL: $($Run.Group) stopped (exit code $($Run.Process.ExitCode)); its last lines:") + ($All | Select-Object -Last 15)
+        $Fails = @("FAIL: $Group stopped (exit code $($Run.Code)); its last lines:") + ($All | Select-Object -Last 15)
     }
-    [pscustomobject]@{ Passed = $Passed; Fails = $Fails; Summary = $Summary; Out = $Out }
+    [pscustomobject]@{ Group = $Group; Passed = $Passed; Fails = $Fails; Summary = $Summary; Out = $Out }
 }
-
-$Runs = foreach ($Group in $Groups) { Start-Group $Group 1 }
 
 # A group that fails is run once more on its own (a fresh seed): failing again is a
 # failure; passing then is reported as flaky, with what failed the first time.
 $Failed = @()
 $Flaky = @()
-foreach ($Run in $Runs) {
-    $Result = Read-Group $Run
+foreach ($Result in @(Invoke-Groups $Groups 1)) {
     if (-not $Result.Passed) {
-        $Again = Read-Group (Start-Group $Run.Group 2)
+        $Again = Invoke-Groups $Result.Group 2
         if ($Again.Passed) {
-            $Flaky += $Run.Group
-            "FLAKY: $($Run.Group) failed once and passed when run again; the first time:"
+            $Flaky += $Result.Group
+            "FLAKY: $($Result.Group) failed once and passed when run again; the first time:"
             $Result.Fails | ForEach-Object { "  $_" }
             $Result = $Again
         } else {
-            $Failed += $Run.Group
+            $Failed += $Result.Group
             $Result.Fails
         }
     }

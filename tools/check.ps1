@@ -7,7 +7,8 @@
 #   tools\check.ps1 -Godot C:\path\to\godot_console.exe
 #
 # Prints "checks passed" when all did; otherwise the failing lines of each check
-# that failed, and exits with 1. Unit and smoke tests run at the same time.
+# that failed, and exits with 1. Unit and smoke tests run at the same time, as many
+# Godots at once as tools\godot-pool.ps1 lets every session have together.
 # Godot is found by tools\find-godot.ps1. A stale class list (after a merge with new
 # classes) is noticed and refreshed with one `godot --import` before the Godot checks.
 
@@ -28,42 +29,16 @@ New-Item -ItemType Directory -Force $Logs | Out-Null
 $Watch = [Diagnostics.Stopwatch]::StartNew()
 
 # -Changed: the files changed since this branch left main (committed or not), and
-# the unit tests and smoke groups that name them: a test file that changed, one
-# named after a changed script or naming its class_name or file name, and a smoke
-# group naming the same. A changed data file brings the tests naming that file.
+# the unit tests and smoke groups that cover them (tools\changed-tests.ps1).
 $UnitTests = @()
 $SmokeGroups = @()
 if ($Changed) {
     $Base = git -C $Root merge-base main HEAD
     $Files = @(@(git -C $Root diff --name-only $Base) + @(git -C $Root ls-files --others --exclude-standard) |
         Where-Object { $_ } | Select-Object -Unique)
-    $Words = @()
-    foreach ($File in $Files) {
-        if ($File -match '^test/unit/.+\.gd$') { $UnitTests += "res://$File"; continue }
-        if ($File -match '^test/smoke/(\w+)\.gd$' -and $Matches[1] -ne 'smoke_group') { $SmokeGroups += $Matches[1]; continue }
-        if ($File -match '\.gd$' -and (Test-Path (Join-Path $Root $File))) {
-            $Words += [IO.Path]::GetFileName($File)
-            $Class = Select-String -Path (Join-Path $Root $File) -Pattern '^class_name\s+(\w+)' -List
-            if ($Class) { $Words += $Class.Matches[0].Groups[1].Value }
-        } elseif ($File -match '^data/(\w+)\.json$') {
-            $Words += "$($Matches[1]).json"
-        }
-    }
-    if ($Words) {
-        $Pattern = ($Words | Select-Object -Unique | ForEach-Object { '\b' + [regex]::Escape($_) + '\b' }) -join '|'
-        $UnitRoot = Join-Path $Root 'test\unit'
-        foreach ($Test in Get-ChildItem $UnitRoot -Recurse -Filter 'test_*.gd') {
-            $Named = $Words | Where-Object { $Test.BaseName -eq "test_$([IO.Path]::GetFileNameWithoutExtension($_))" }
-            if ($Named -or (Select-String -Path $Test.FullName -Pattern $Pattern -List)) {
-                $UnitTests += 'res://test/unit/' + ($Test.FullName.Substring($UnitRoot.Length + 1) -replace '\\', '/')
-            }
-        }
-        foreach ($Group in Get-ChildItem (Join-Path $Root 'test\smoke') -Filter '*.gd' | Where-Object { $_.BaseName -ne 'smoke_group' }) {
-            if (Select-String -Path $Group.FullName -Pattern $Pattern -List) { $SmokeGroups += $Group.BaseName }
-        }
-    }
-    $UnitTests = @($UnitTests | Select-Object -Unique)
-    $SmokeGroups = @($SmokeGroups | Select-Object -Unique)
+    $Tests = & "$PSScriptRoot\changed-tests.ps1" $Files
+    $UnitTests = @($Tests.Unit)
+    $SmokeGroups = @($Tests.Smoke)
     if (-not $UnitTests) { $Skip += 'unit' }
     if (-not $SmokeGroups) { $Skip += 'smoke' }
     "      changed since main: $($Files.Count) file(s); unit test files: $($UnitTests.Count); smoke: $(if ($SmokeGroups) { $SmokeGroups -join ', ' } else { 'none' })"
@@ -134,17 +109,9 @@ function Show-Result([string]$Label, [bool]$Passed, [string]$Summary, [string[]]
 
 # The slow ones start first and run beside the quick ones.
 $Unit = if ($Skip -notcontains 'unit') {
-    $GutArguments = @('--headless', '--path', '.', '-s', 'addons/gut/gut_cmdln.gd')
-    if ($Changed) {
-        # The project's config with only the chosen test files (its dirs would add all).
-        $Config = Get-Content (Join-Path $Root '.gutconfig.json') -Raw | ConvertFrom-Json
-        $Config.dirs = @()
-        $Config | Add-Member -NotePropertyName tests -NotePropertyValue $UnitTests -Force
-        $ConfigPath = Join-Path $Logs 'gutconfig.json'
-        [IO.File]::WriteAllText($ConfigPath, ($Config | ConvertTo-Json -Depth 5), (New-Object Text.UTF8Encoding $false))
-        $GutArguments += "-gconfig=$ConfigPath"
-    }
-    Start-Check 'unit' $Godot $GutArguments
+    $UnitArguments = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "$PSScriptRoot\unit.ps1", '-Godot', $Godot)
+    if ($Changed) { $UnitArguments += @('-Files', ($UnitTests -join ',')) }
+    Start-Check 'unit' 'powershell' $UnitArguments
 }
 $Smoke = if ($Skip -notcontains 'smoke') {
     $SmokeArguments = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "$PSScriptRoot\smoke.ps1", '-Godot', $Godot)
@@ -173,28 +140,8 @@ if ($Skip -notcontains 'importer') {
 }
 if ($Unit) {
     $Result = Wait-Check $Unit
-    $Count = @{}
-    foreach ($Line in $Result.Lines) {
-        if ($Line -match '^(Passing Tests|Failing Tests|Risky/Pending)\s+(\d+)') { $Count[$Matches[1]] = [int]$Matches[2] }
-    }
-    $Summary = "$([int]$Count['Passing Tests']) passed"
-    if ($Count['Failing Tests']) { $Summary += ", $($Count['Failing Tests']) failed" }
-    if ($Count['Risky/Pending']) { $Summary += ", $($Count['Risky/Pending']) pending" }
-    # GUT skips a test file it can't load (a parse error) with only a warning, and
-    # still exits 0: its tests would silently not run.
-    $Unloaded = @($Result.Lines | ForEach-Object { $_ -replace '\x1b\[[\d;]*m', '' } |
-        Where-Object { $_ -match 'Ignoring script (\S+) because it does not extend GutTest' } | ForEach-Object { $Matches[1] })
-    if ($Unloaded) { $Summary += ", not loaded: $($Unloaded -join ', ')" }
-    $Passed = $Result.Code -eq 0 -and $Count.ContainsKey('Passing Tests') -and -not $Count['Failing Tests'] -and -not $Unloaded
-    # A failed test's name is the "- test_..." line above its [Failed] line.
-    $Detail = @()
-    for ($i = 0; $i -lt $Result.Lines.Count; $i++) {
-        if ($Result.Lines[$i] -match '\[Failed\]|SCRIPT ERROR|Parse Error') {
-            $Detail += ($Result.Lines[[Math]::Max(0, $i - 1)..[Math]::Min($Result.Lines.Count - 1, $i + 2)] -replace '\x1b\[[\d;]*m', '')
-        }
-    }
-    if (-not $Passed -and -not $Detail) { $Detail = $Result.Lines | Select-Object -Last 15 }
-    Show-Result 'unit tests' $Passed $Summary $Detail
+    $Summary = "$($Result.Lines | Where-Object { $_ -match '^unit: ' } | Select-Object -Last 1)" -replace '^unit: ', ''
+    Show-Result 'unit tests' ($Result.Code -eq 0 -and $Summary) $Summary ($Result.Lines | Where-Object { $_ -notmatch '^unit: ' })
 }
 if ($Smoke) {
     $Result = Wait-Check $Smoke

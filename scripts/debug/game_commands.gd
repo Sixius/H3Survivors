@@ -155,22 +155,21 @@ static func _register_progress() -> void:
 	DebugConsole.register_command("unlock_all", func() -> String:
 		var working: Array = ArtifactManager.all().filter(func(artifact: Dictionary) -> bool:
 			return ArtifactManager.is_working(artifact["id"]))
-		for town_id: String in TownRules.town_ids():
-			SaveData.unlock_town(town_id)
-			for building: Dictionary in TownRules.buildings(town_id):
-				if not TownRules.is_built(town_id, building["id"]):
-					SaveData.add_building(town_id, building["id"], {})
-			for entry: Dictionary in MageGuild.all():
-				SaveData.add_research(town_id, entry["id"], {})
-			for artifact: Dictionary in working:
-				if int(SaveData.artifacts(town_id).get(artifact["id"], 0)) < 1:
-					SaveData.add_artifact(town_id, artifact["id"])
-		for resource: String in TownRules.RESOURCES:
-			SaveData.add_resource(resource, UNLOCK_ALL_AMOUNT)
-		for id: String in Settings.difficulty_ids():
-			SaveData.unlock_difficulty(id)
-		# The difficulties wait for the next save, and so do the resources during a run.
-		SaveData.save()
+		SaveData.save_once(func() -> void:
+			for town_id: String in TownRules.town_ids():
+				SaveData.unlock_town(town_id)
+				for building: Dictionary in TownRules.buildings(town_id):
+					if not TownRules.is_built(town_id, building["id"]):
+						SaveData.add_building(town_id, building["id"], {})
+				for entry: Dictionary in MageGuild.all():
+					SaveData.add_research(town_id, entry["id"], {})
+				for artifact: Dictionary in working:
+					if int(SaveData.artifacts(town_id).get(artifact["id"], 0)) < 1:
+						SaveData.add_artifact(town_id, artifact["id"])
+			for resource: String in TownRules.RESOURCES:
+				SaveData.add_resource(resource, UNLOCK_ALL_AMOUNT)
+			for id: String in Settings.difficulty_ids():
+				SaveData.unlock_difficulty(id))
 		return "every Town unlocked, built (the Grail too), researched and holding every working artifact; +%d of each resource; every difficulty open" % (
 				UNLOCK_ALL_AMOUNT))
 	DebugConsole.register_command("unlock_difficulties", func() -> String:

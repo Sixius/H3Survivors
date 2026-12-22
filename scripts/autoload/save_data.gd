@@ -183,6 +183,8 @@ var _newer_version := 0
 ## True when the settings file is a newer game's: then it isn't written.
 var _settings_newer := false
 var _holding := false
+## While save_once() makes its changes: save() leaves the writing to its end.
+var _saving_once := false
 ## Time.get_ticks_msec() of the first change not saved yet while holding; -1 for none.
 var _held_since := -1
 ## The held save being written on a worker thread (WorkerThreadPool's task id), -1 for none.
@@ -744,8 +746,22 @@ func _empty_presets() -> Array:
 ## Writes the whole save (not the settings) to `path`, safely: see _write_json.
 ## Every method that changes progress calls it, unless it says otherwise.
 func save() -> void:
+	if _saving_once:
+		return
 	_held_since = -1
 	_write_json(path, _save_data())
+
+
+## Makes many changes that would each save (unlock_all), and saves once, after
+## the last. They must all be made before `changes` returns: nothing to await.
+func save_once(changes: Callable) -> void:
+	if _saving_once:
+		changes.call()
+		return
+	_saving_once = true
+	changes.call()
+	_saving_once = false
+	save()
 
 
 # A held save during a run (hold_saves): made ready here, written to disk on a

@@ -34,12 +34,17 @@ python tools/check_names.py                               # names in docs/SHARED
 godot --headless --path . --import                         # once after cloning
 godot --headless --path . --script tools/validate_data.gd
 godot --headless --path . -s addons/gut/gut_cmdln.gd      # unit tests (GUT)
+tools\unit.ps1                                            # the same, shared out over four Godots (`-Times` lists the slowest files)
 godot --headless --fixed-fps 60 --path . --script test/smoke.gd   # game smoke tests, one after another
-tools\smoke.ps1 -Godot <path to godot>                     # the same, every group at once (much quicker)
+tools\smoke.ps1 -Godot <path to godot>                     # the same, the groups at once (much quicker)
 python -B -m unittest discover test                       # importer tests
 ```
 
 Unit tests are in `test/unit/` and run with [GUT](https://github.com/bitwes/Gut) 9.7.1 (MIT, in `addons/gut/`). None of the checks touch your save or settings files.
+
+The Godots of `tools\smoke.ps1` and `tools\unit.ps1` share a set number of slots with every other session's (half the logical processors; `H3_GODOT_SLOTS` sets another number), so checks started side by side wait for each other rather than overload the PC (`tools/godot-pool.ps1`).
+
+`tools\check.ps1 -Changed` runs only the tests that cover what changed since main, for while working: those that name a changed file, and smoke groups by the folder it lies in; a game file no smoke group covers brings them all (`tools/changed-tests.ps1`). Run the full check before merging.
 
 To repeat a run's random sequence, launch with `-- --seed=<number>`.
 
