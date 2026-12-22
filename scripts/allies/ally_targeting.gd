@@ -68,7 +68,9 @@ static func taken(ally: Ally) -> Array[Creature]:
 ## it already, unless it is a boss or a bordered stack. For an attacker the
 ## strongest of the candidates counts allies.strong_first.pull nearer, the
 ## others by their share of its Hit Points (attackers go for
-## the stronger enemies first).
+## the stronger enemies first). A flyer goes first for one it can strike from
+## where it stands, then for one a slide away, others on it or not, and only then
+## flies to one further off (at_hand_pull).
 static func pick(ally: Ally, candidates: Array[Creature], from: Vector2, penalty: float) -> Creature:
 	var hero := ally.hero()
 	var manager := ally.manager()
@@ -95,8 +97,11 @@ static func pick(ally: Ally, candidates: Array[Creature], from: Vector2, penalty
 		# Each ally already on it counts again, times allies.taken_mult, so even
 		# strong enemies, stacks and bosses don't draw them all.
 		var score := from.distance_to(creature.position)
-		if creature.is_guarded() or creature.position.distance_to(hero.position) >= all_within:
-			score += penalty * taken_mult * others.count(creature)
+		var at_hand := at_hand_pull(ally, creature)
+		if at_hand > 0.0:
+			score -= at_hand
+		elif creature.is_guarded() or creature.position.distance_to(hero.position) >= all_within:
+			score += penalty * taken_mult * others.count(creature) - guarded_pull(ally, creature)
 		if creature in felled or manager.doomed(creature):
 			score += overkill
 		if shot_at > 0.0:
@@ -108,7 +113,7 @@ static func pick(ally: Ally, candidates: Array[Creature], from: Vector2, penalty
 		var threat := hero_threat(ally, creature)
 		score -= threat + strong_pull(ally, creature, top)
 		# Not kept off the crowd at the Hero by the others fighting it.
-		if within > 0.0 and not creature in others \
+		if within > 0.0 and at_hand <= 0.0 and not creature in others \
 				and (threat <= 0.0 or creature.position.distance_to(hero.position) >= threat_within):
 			for other in others:
 				var gap := creature.position.distance_to(other.position)
@@ -142,6 +147,34 @@ static func strong_pull(ally: Ally, enemy: Creature, top: float) -> float:
 	if ally.role != "attacker" or rules.is_empty() or top <= 0.0 or enemy == null:
 		return 0.0
 	return float(rules["pull"]) * minf(enemy.max_hp / top, 1.0)
+
+
+## How much nearer an enemy counts to a flyer for being at hand: allies.stand_pull
+## when its blow reaches it from where it stands, allies.slide_pull when it is a
+## slide away. 0 for those on foot and shooters.
+static func at_hand_pull(ally: Ally, enemy: Creature) -> float:
+	if ally.role == "support" or not ally.is_flying():
+		return 0.0
+	var rules := AllyManager.rules()
+	var room := gap(ally, enemy)
+	if room <= float(rules["melee_reach"]):
+		return float(rules["stand_pull"])
+	return float(rules["slide_pull"]) if room <= float(rules["slide_distance"]) else 0.0
+
+
+## How much nearer a boss or a bordered stack counts to a flyer from afar: as much
+## as one at hand, so weak ones beside it don't keep it from the strong.
+static func guarded_pull(ally: Ally, enemy: Creature) -> float:
+	if ally.role != "attacker" or not ally.is_flying() or not enemy.is_guarded():
+		return 0.0
+	return float(AllyManager.rules()["stand_pull"])
+
+
+## The room between a stack and an enemy, body to body; INF without a living one.
+static func gap(ally: Ally, enemy: Creature) -> float:
+	if not alive(enemy):
+		return INF
+	return ally.position.distance_to(enemy.position) - ally.radius - enemy.radius
 
 
 ## The enemy a defender guards against: of those within guard_radius of the

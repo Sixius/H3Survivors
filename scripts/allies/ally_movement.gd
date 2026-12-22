@@ -20,6 +20,8 @@ var return_until := 0.0
 ## For art that vanishes and appears instead of walking (Devils); null otherwise.
 var blink: Blink
 
+## Whether a flyer stands at its enemy, striking from there (_stands).
+var _standing := false
 ## Since when a castle wall has cut it off from the Hero; negative when not.
 var _cut_off_since := -1.0
 ## When an attacker next looks for a nearer enemy (retarget_seconds).
@@ -43,6 +45,7 @@ func begin(hero: Hero, manager: AllyManager) -> void:
 	moved_at = -INF
 	last_motion = Vector2.RIGHT
 	return_until = 0.0
+	_standing = false
 
 
 ## One frame's move: each role decides where it wants to be; walk takes it there.
@@ -105,9 +108,9 @@ func hunt(delta: float) -> void:
 			var at := _ally.position
 			var top := maxf(other.max_hp, target.max_hp)
 			var nearer := at.distance_to(other.position) - AllyTargeting.hero_threat(_ally, other) \
-					- AllyTargeting.strong_pull(_ally, other, top)
+					- AllyTargeting.strong_pull(_ally, other, top) - _pull(other)
 			if nearer + margin < at.distance_to(target.position) - AllyTargeting.hero_threat(_ally, target) \
-					- AllyTargeting.strong_pull(_ally, target, top):
+					- AllyTargeting.strong_pull(_ally, target, top) - _pull(target):
 				_ally.target = other
 	var prey := _ally.target
 	if prey == null:
@@ -116,8 +119,25 @@ func hunt(delta: float) -> void:
 	if charge_short():
 		walk(_run_up_spot(), delta, null, true)
 		return
+	if _stands(prey):
+		walk(_ally.position, delta, prey)
+		return
 	var goal := prey.position + prey.position.direction_to(_ally.position) * (_ally.radius + prey.radius)
 	walk(goal, delta, prey)
+
+
+# How much nearer an enemy counts to a flyer for being at hand, or strong.
+func _pull(enemy: Creature) -> float:
+	return maxf(AllyTargeting.at_hand_pull(_ally, enemy), AllyTargeting.guarded_pull(_ally, enemy))
+
+
+# Whether a flyer strikes enemy from where it stands: from touching it until it
+# is out of reach, so it doesn't follow a slow one's every step.
+func _stands(enemy: Creature) -> bool:
+	var rules := AllyManager.rules()
+	var most: float = rules["melee_reach"] if _standing else rules["arrive_distance"]
+	_standing = _ally.is_flying() and AllyTargeting.gap(_ally, enemy) <= most
+	return _standing
 
 
 ## Whether a jousting stack that takes a run-up (jousting.ram.run_up) has ridden too
@@ -138,6 +158,9 @@ func guard(delta: float) -> void:
 	_ally.target = AllyTargeting.pick_threat(_ally)
 	if _ally.target == null:
 		walk(formation_spot(), delta, null, trailing())
+		return
+	if _hero.moving_for() <= 0.0 and _stands(_ally.target):
+		walk(_ally.position, delta, _ally.target)
 		return
 	# Left behind, it gets back to its guard first and strikes after.
 	walk(guard_spot(_ally.target), delta, null if trailing() else _ally.target, trailing())
@@ -325,10 +348,15 @@ func _take_off_or_land(left: float, enemy: Creature) -> void:
 	var airborne := _ally.airborne
 	var resting: bool = _hero.still_for() >= float(rules["land_after_still"])
 	var held: float = rules["min_air_seconds"] if airborne else rules["min_ground_seconds"]
-	var near := _gap_to(enemy)
+	var near := AllyTargeting.gap(_ally, enemy)
 	if near <= float(rules["slide_distance"]) and _clear_of_castle():
 		if airborne and near <= float(rules["melee_reach"]) and GameClock.now() >= airborne_changed + held:
 			set_airborne(false)
+		return
+	# With the Hero standing, any enemy in reach will do: it strikes from the ground.
+	if airborne and _hero.moving_for() <= 0.0 and GameClock.now() >= airborne_changed + held \
+			and _clear_of_castle() and _any_in_reach():
+		set_airborne(false)
 		return
 	if GameClock.now() >= airborne_changed + held:
 		if not airborne and GameClock.now() >= grounded_until \
@@ -338,11 +366,10 @@ func _take_off_or_land(left: float, enemy: Creature) -> void:
 			set_airborne(false)
 
 
-# The room between the stack and an enemy, body to body; INF without a living one.
-func _gap_to(enemy: Creature) -> float:
-	if not AllyTargeting.alive(enemy):
-		return INF
-	return _ally.position.distance_to(enemy.position) - _ally.radius - enemy.radius
+# Whether the stack's blow reaches any enemy from where it is.
+func _any_in_reach() -> bool:
+	return SpatialGrid.overlap_circle(_ally.position, _ally.radius + float(AllyManager.rules()["melee_reach"])) \
+			.any(func(enemy: Creature) -> bool: return enemy.is_alive())
 
 
 # Off the castle's ground: on it a flyer that came down could be shut in.
@@ -357,7 +384,7 @@ func _clear_of_castle() -> bool:
 func _slides(enemy: Creature) -> bool:
 	return _ally.is_flying() and not _ally.airborne and blink == null \
 			and _ally.sprite.current_group() not in ["move", "move_start"] \
-			and _gap_to(enemy) <= float(AllyManager.rules()["slide_distance"])
+			and AllyTargeting.gap(_ally, enemy) <= float(AllyManager.rules()["slide_distance"])
 
 
 # Shows the step just taken, at moved pixels a second: walking, standing, or

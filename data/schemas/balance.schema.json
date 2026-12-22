@@ -2024,6 +2024,8 @@
         "takeoff_after_moving",
         "min_air_seconds",
         "slide_distance",
+        "stand_pull",
+        "slide_pull",
         "min_ground_seconds",
         "still_speed"
       ],
@@ -2348,6 +2350,8 @@
           "minimum": 0,
           "description": "A flying ally that took off stays up at least this many seconds."
         },
+        "stand_pull": {"type": "number", "minimum": 0, "description": "Pixels nearer an enemy counts to a flying ally that can strike it from where it stands, choosing whom to go for; other allies on that enemy don't count against it either. A boss or bordered stack counts as much nearer from afar. Above slide_pull. 0 for no pull."},
+        "slide_pull": {"type": "number", "minimum": 0, "description": "As stand_pull, for an enemy within slide_distance."},
         "slide_distance": {"type": "number", "minimum": 0, "description": "A flying ally on the ground slides, without its flying frames, after an enemy no further from it than this many pixels, body to body; beside its enemy it comes down and stays down that long."},
         "min_ground_seconds": {
           "type": "number",

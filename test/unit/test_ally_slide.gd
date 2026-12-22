@@ -80,3 +80,71 @@ func test_it_comes_down_beside_its_enemy_and_stays_down_while_the_hero_rides() -
 	assert_false(griffin.airborne, "down beside its enemy")
 	_step(griffin, float(rules["min_ground_seconds"]))
 	assert_false(griffin.airborne, "and it stays down")
+
+
+func test_it_comes_down_beside_any_enemy_while_the_hero_stands() -> void:
+	var pair := _griffin_and_prey(0.0)
+	var griffin: Ally = pair[0]
+	griffin.target = null
+	griffin.movement.set_airborne(true)
+	GameClock._elapsed += float(rules["min_air_seconds"])
+	griffin.movement._take_off_or_land(100.0, null)
+	assert_false(griffin.airborne, "it can strike from the ground")
+
+
+func test_it_stands_until_a_slow_enemy_is_out_of_reach() -> void:
+	var pair := _griffin_and_prey(float(rules["arrive_distance"]) - 2.0)
+	var griffin: Ally = pair[0]
+	var prey: Creature = pair[1]
+	var from := griffin.position
+	_step(griffin)
+	prey.move_to(prey.position + Vector2(float(rules["melee_reach"]) - float(rules["arrive_distance"]), 0))
+	_step(griffin)
+	assert_eq(griffin.position, from, "it can strike from here")
+	prey.move_to(prey.position + Vector2(6.0, 0))
+	_step(griffin)
+	assert_gt(griffin.position.x, from.x, "out of reach it goes after it")
+
+
+func test_it_strikes_the_one_beside_it_though_another_ally_is_on_it() -> void:
+	var pair := _griffin_and_prey(2.0)
+	var griffin: Ally = pair[0]
+	var beside: Creature = pair[1]
+	var far: Creature = add_child_autofree(CREATURE.instantiate())
+	far.launch(EnemyFactory.create(ContentFilter.creatures("castle")[0]), hero, null)
+	far.set_process(false)
+	far.move_to(griffin.position + Vector2(-120, 0))
+	assert_eq(allies.add("swordsman"), "", "a Swordsman joins")
+	var swordsman := allies.army_ally("swordsman")
+	swordsman.set_process(false)
+	swordsman.role = "attacker"
+	swordsman.target = beside
+	# Too tough for one blow, or it would be left to the Swordsman (allies.overkill).
+	for creature: Creature in [beside, far]:
+		creature.max_hp = 500.0
+		creature.hp = 500.0
+	var both: Array[Creature] = [beside, far]
+	hero.position = griffin.position + Vector2(0, 400)
+	assert_eq(AllyTargeting.pick(griffin, both, griffin.position, 240.0), beside, "a flyer stays where it can strike")
+	swordsman.position = griffin.position
+	swordsman.target = null
+	griffin.target = beside
+	assert_eq(AllyTargeting.pick(swordsman, both, griffin.position, 240.0), far, "one on foot spreads out as before")
+
+
+func test_it_rather_stands_than_slides_and_slides_than_flies() -> void:
+	var griffin: Ally = _griffin_and_prey(2.0)[0]
+	hero.position = griffin.position + Vector2(0, 400)
+	var by_gap := {}
+	for gap: float in [2.0, float(rules["slide_distance"]) - 2.0, float(rules["slide_distance"]) + 30.0]:
+		var enemy: Creature = add_child_autofree(CREATURE.instantiate())
+		enemy.launch(EnemyFactory.create(ContentFilter.creatures("castle")[0]), hero, null)
+		enemy.set_process(false)
+		enemy.move_to(griffin.position + Vector2(0, griffin.radius + enemy.radius + gap))
+		by_gap[gap] = AllyTargeting.at_hand_pull(griffin, enemy)
+	var pulls: Array = by_gap.values()
+	assert_gt(pulls[0], pulls[1], "standing before sliding")
+	assert_gt(pulls[1], pulls[2], "sliding before flying")
+	assert_eq(pulls[2], 0.0)
+	griffin.role = "support"
+	assert_eq(AllyTargeting.at_hand_pull(griffin, griffin.target), 0.0, "not for shooters")
