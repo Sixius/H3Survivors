@@ -6,20 +6,23 @@ A Survivors-like built on Heroes of Might and Magic III (HoMM3): its Heroes, Tow
 
 ## The game
 
-Pick a Town and a Hero, and survive 90 Days (about 16 minutes) as the Weeks bring stronger creatures. Your Spells strike on their own; you move, pick up what the fallen leave and choose at each level-up, with HoMM3's odds for skills and Spells.
+Pick a Town and a Hero, and survive 84 Days (about 15 minutes) as the Weeks bring stronger creatures. Your Spells strike on their own; you move, pick up what the fallen leave and choose at each level-up, with HoMM3's odds for skills and Spells.
 
 - **9 Towns and 119 Heroes,** each with their specialty and starting Spell
 - **All 141 creatures** as enemies, in Weeks, waves and as bosses, and your own creatures fighting beside you
 - **Spells and skills** at Basic, Advanced and Expert; artifacts, morale and luck, war machines
 - **Map places** to visit: mines, shrines, creature banks, the Prison and the Grail
+- **Sieges:** a castle on the map, in the style of one of the 9 Towns, with its walls, moat and garrison; take it for gold and artifacts
+- **Victory goals** from the Tavern, such as raiding creature banks or capturing a Town, beside surviving or in place of it
 - **Between runs,** spend what you found on your Town: buildings, dwellings, the Mage Guild and more
 - **5 difficulty levels**
+- **Keyboard and mouse, or a gamepad**
 
-![A run in Month 1: Orrin and an Angel as the horde arrives](docs/screenshots/run_early.png)
+![Month 1: Orrin's army meets a wave of undead](docs/screenshots/run_early.png)
 
-![Month 2: deep in the horde](docs/screenshots/run_horde.png)
+![Month 2: deep in the horde, with a Hydra boss closing in](docs/screenshots/run_horde.png)
 
-![Castle, fully built](docs/screenshots/town_castle.png)
+![Castle, built up](docs/screenshots/town_castle.png)
 
 The screenshots show HoMM3's art as the game converts it from your copy; it is not part of this repository's licence.
 
@@ -68,20 +71,24 @@ No HoMM3 game files, or anything extracted from them, belong in this repo, apart
 
 ## Kitbashed art
 
-Some art the game needs, HoMM3 never drew. Nothing is drawn by hand or by AI to fill the gaps: the importer kitbashes it from HoMM3's own pictures as it converts your copy, so no art is committed.
+The game needs a few pictures that HoMM3 doesn't have. They are kitbashed: put together from pieces of HoMM3's own pictures. Nothing is drawn by hand or by AI. The importer does this on your PC as it converts your copy of HoMM3.
 
-**Siege castles.** HoMM3's siege battle shows only the castle's front, cut off at the battlefield's bottom edge. A castle that stands on the map needs corners and a closing wall, which are built from each Town's own siege pictures. Some examples:
+**Siege castles.** In HoMM3's siege battles, the bottom of the screen cuts the castle off. In this game the whole castle stands on the map, so its bottom corners and bottom wall had to be added.
 
-- **Corner towers:** in HoMM3 the bottom tower is only its cap. Rampart, Necropolis and Tower get the top tower's round body stacked under the cap. Castle has no clean round body to use, so it stacks the straight wall's stone courses and shades them so they read as a cylinder.
-- **Walls that reach the ground:** the slanted bottom wall's last rows are laid again where its stones repeat (Castle: every 18 pixels across and 27 down) until the wall meets the tower's foot.
-- **Moats round the corner:** a straight stretch of moat is turned a quarter and laid under the closing wall. Castle's water is refilled from unturned patches so its ripples stay level. Necropolis's bones and Inferno's lava look the same either way round, so they need no refill.
-- **Dungeon's earth mound** stays whole only near the oil and fades into the map's ground beyond it.
+![Castle's bottom-left corner: in HoMM3 (left) and in this game (right)](docs/screenshots/siege_kitbash.png)
 
-![Castle's bottom-left corner: as HoMM3's battle pictures leave it (left) and kitbashed (right)](docs/screenshots/siege_kitbash.png)
+This is the same castle taken apart. **Gold** outlines mark HoMM3's originals. **Blue** outlines mark the parts that were added. Each one is a copy of a piece of the original: the dashed blue line with the same number shows where it was copied from.
 
-**Main menu.** The Towns and Options buttons are HoMM3's Load Game and Credits buttons, relettered with letters cut from the menu's buttons: N and W from New Game, O from Load Game, I and P from High Score, S and T from Credits.
+![Castle taken apart: the original in gold, the added parts in blue, and arrows from each place copied to its copy](docs/screenshots/siege_exploded.png)
 
-![HoMM3's Load Game and Credits buttons (left) and the relettered Towns and Options (right)](docs/screenshots/menu_kitbash.png)
+1. **Tower:** HoMM3 shows only the top of this tower. The rest is copied from the castle's top wall (1a and 1b are stones, 1c is the pale edge at the foot) and darkened towards the sides so the tower looks round. In the other eight Towns it is copied from the tower at the top of the castle.
+2. **Side wall:** the wall stopped too early, so its last piece is repeated until it reaches the foot of the tower.
+3. **Bottom wall:** a copy of the castle's top wall.
+4. **Moat:** three pieces of the side moat and its stones (4a to 4c), continued around the corner and along the bottom wall. 4b is bent to go round the corner, because HoMM3 has no corner piece. Tower's castle has no moat, so it needs none.
+
+**Main menu.** HoMM3 has no Towns or Options button. They are made from its Load Game and Credits buttons, with the words replaced. The new letters are copied from HoMM3's other menu buttons: the N and W, for example, come from New Game.
+
+![HoMM3's Load Game and Credits buttons (left) and the Towns and Options buttons made from them (right)](docs/screenshots/menu_kitbash.png)
 
 The recipes are the `kitbash` and `menu_words` jobs in [tools/importer/asset_map.json](tools/importer/asset_map.json), and [the importer's README](tools/importer/README.md#job-types) explains their steps.
 
