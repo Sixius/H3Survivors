@@ -56,7 +56,7 @@ func setup(castle: SiegeCastle, map: WorldMap, hero: Hero, siege_rules: Dictiona
 	var height := float(rules["pole_height"])
 	# In front of every strip the pole and flag stand over, as a tower's shooter,
 	# but behind any shooter drawn over them (the keep's).
-	var reach := Vector2(AssetDB.get_texture(rules["flag"]).get_width() + 2.0, height)
+	var reach := Vector2(AssetDB.get_texture(rules["flag"]).get_width() * float(rules["flag_scale"]) + 2.0, height)
 	var covered := Rect2(pole - Vector2(reach.x, reach.y), reach + Vector2(2.0, 0.0))
 	var foot := minf(castle.front_foot(covered), castle.garrison.behind_shooters(covered))
 	_pole.position = map.siege_point(Vector2(pole.x, foot))
@@ -218,7 +218,7 @@ func _draw_glow() -> void:
 	var middle := _flag.position + (frame.get_size() * _flag.scale / 2.0 if frame != null else Vector2.ZERO)
 	var parts: Array = shows["glow_color"]
 	var radius := float(shows["glow_radius"])
-	const RINGS := 5
+	const RINGS := 22
 	for i in RINGS:
 		var share := 1.0 - float(i) / RINGS
 		_pole.draw_circle(middle, radius * share, Color(parts[0], parts[1], parts[2], float(parts[3]) * strength / RINGS))

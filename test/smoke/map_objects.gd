@@ -362,7 +362,8 @@ func _test_siege_win(run: Node2D, save: Node) -> void:
 	_check(absf(half - 0.5) < 0.02 and keep._flag.visible, "five seconds at the keep raise the flag halfway")
 	_check(keep.zone_shown() == 1.0, "the line has faded in while the flag rises")
 	var shooter_node: Node2D = keep_tower["sprite"].get_parent().get_parent()
-	_check(keep._pole.get_parent() == shooter_node.get_parent() and keep._pole.position.y < shooter_node.position.y,
+	_check(keep._pole.get_parent() == shooter_node.get_parent() and keep._pole.position.y < shooter_node.position.y
+			and not is_equal_approx(keep._pole.position.y, shooter_node.position.y),
 			"the flag and pole are drawn behind the keep's shooter")
 	run.debug._command_siege()
 	for step in 20:

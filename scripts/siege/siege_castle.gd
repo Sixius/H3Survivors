@@ -28,8 +28,10 @@ extends Node2D
 ## battle stays in front.
 
 const PATH := "res://data/siege.json"
-## How far a strip is pushed below one it must cover, in battlefield pixels.
-const IN_FRONT := 0.01
+## How far a strip is pushed below one it must cover, in battlefield pixels. Half
+## of it must still count at the map's edge: Godot sorts two positions as equal
+## when they differ by less than a 100,000th of their distance from the middle.
+const IN_FRONT := 0.1
 ## Above units and effects.
 const CELLS_Z := 100
 ## A gate's or section's look, from its hit points.

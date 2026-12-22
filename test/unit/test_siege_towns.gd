@@ -105,6 +105,15 @@ func test_every_shooter_is_cut_at_its_battlement() -> void:
 			assert_lt(float(post["cut"]), float(post["stand"][1]), "%s: cut above the feet" % town)
 
 
+func test_what_is_in_front_stays_in_front_at_the_maps_edge() -> void:
+	# Godot sorts by y with is_equal_approx, which allows more the further out.
+	var map: Dictionary = JsonFile.load_field("res://data/balance.json", "map")
+	var edge := float(map["size"]) * float(map["tile"]) / 2.0
+	var least := SiegeCastle.IN_FRONT / 2.0 * float(SiegeRules.read()["scale"])
+	assert_false(is_equal_approx(edge, edge - least), "the flagpole, half a step behind the keep's shooter")
+	assert_false(is_equal_approx(-edge, -edge + least), "and at the north edge")
+
+
 func test_a_short_shooter_stands_higher_in_a_tower() -> void:
 	assert_eq(SiegeGarrison.own_raise(40.0, 80.0, 80.0), 0.0, "as tall as the garrison's")
 	assert_almost_eq(SiegeGarrison.own_raise(40.0, 60.0, 80.0), 10.0, 0.0001, "half of either body is hidden")
