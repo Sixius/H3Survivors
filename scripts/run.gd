@@ -578,9 +578,10 @@ func banish_level_up(index: int) -> bool:
 ## Finds an artifact of the class: it hops out at `at` (by the Hero when left
 ## out) and lies there, as the Artifact hunt's do, until picked up; then it goes
 ## to the Hero's Town's collection, kept between runs, and on the Hero if it is
-## wanted. False when the class has none that work.
-func give_artifact(artifact_class: String, at := Vector2.INF) -> bool:
-	var id := hero.artifacts.pick(artifact_class)
+## wanted. place is the id of the map place giving it, for the artifacts found
+## only there. False when the class has none that work.
+func give_artifact(artifact_class: String, at := Vector2.INF, place := "") -> bool:
+	var id := hero.artifacts.pick(artifact_class, [], place)
 	if id.is_empty():
 		return false
 	var ids: Array[String] = [id]

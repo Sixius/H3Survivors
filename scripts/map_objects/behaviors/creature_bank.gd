@@ -339,7 +339,7 @@ func visit(site: MapSite) -> Dictionary:
 	for artifact_class: String in level.get("artifacts", {}):
 		for i in int(level["artifacts"][artifact_class]):
 			if manager.give_artifact.is_valid():
-				manager.give_artifact.call(artifact_class, site.position)
+				manager.give_artifact.call(artifact_class, site.position, site.entry["id"])
 	return request
 
 

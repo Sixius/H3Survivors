@@ -7,7 +7,7 @@ const Form = (() => {
   // hint(key, value): a few words shown after a number, such as the game's own value.
   // showHelp: each field's schema description written under it, not only on hover.
   const api = {changed: () => {}, art: id => 'art/' + id + '.png', hint: () => '', showHelp: false};
-  const LONG = ['text', 'description', 'note', 'flavor'];
+  const LONG = ['text', 'description', 'note'];
   const PICTURE = ['icon', 'art', 'picture', 'portrait'];
   const el = (tag, props = {}, ...kids) => { const n = document.createElement(tag); Object.assign(n, props); n.append(...kids); return n; };
 

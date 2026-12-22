@@ -283,11 +283,12 @@ func find_one(artifact_class: String) -> String:
 ## it yet, leaving out the ids in leave_out. One not worn, carried or chosen
 ## before in this run comes first; a repeat only once the class has no other.
 ## "" when the class has none. Combination artifacts are never found: they are
-## only forged from their parts.
-func pick(artifact_class: String, leave_out: Array = []) -> String:
+## only forged from their parts. One with a found_in comes
+## only from that map place: place is the id of the one giving it, if any.
+func pick(artifact_class: String, leave_out: Array = [], place := "") -> String:
 	var choices := all().filter(func(a: Dictionary) -> bool:
 		return a["class"] == artifact_class and a.get("status", "") == WORKING and not a["id"] in leave_out \
-				and is_offered(a) and a.get("parts", []).is_empty())
+				and is_offered(a) and a.get("parts", []).is_empty() and a.get("found_in", place) == place)
 	var number := _found
 	_found += 1
 	if choices.is_empty():

@@ -32,7 +32,6 @@ static func find(skill_id: String) -> Dictionary:
 
 ## What the skill does at a level (1 to 3), or "" when the level has no text.
 ## "{gold}" in it is the gold that level gives (a stat starting with "gold_").
-## The flavor line (description) is never shown for now.
 static func level_text(skill: Dictionary, at_level: int) -> String:
 	var texts: Array = skill.get("level_descriptions", [])
 	if at_level < 1 or at_level > texts.size():

@@ -20,7 +20,6 @@
           "name",
           "status",
           "max_level",
-          "description",
           "level_descriptions",
           "levels"
         ],
@@ -44,9 +43,6 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 4
-          },
-          "description": {
-            "type": "string"
           },
           "level_descriptions": {
             "type": "array",

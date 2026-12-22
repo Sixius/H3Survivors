@@ -44,8 +44,7 @@
         "type": "give_resources",
         "resources": ["ore", "mercury", "gems", "sulfur", "crystal"],
         "amount": [2, 4],
-        "refresh": "week",
-        "text": "The keeper of the mill has ground a good store this Week, and it is yours."
+        "refresh": "week"
       }
     },
     {
@@ -61,8 +60,7 @@
       "sound": "sfx/water_wheel", "ambient": "sfx/ambient/mill",
       "effect": {
         "type": "give_resources",
-        "gold": [500, 500],
-        "text": "The miller shares the wheel's takings with you."
+        "gold": [500, 500]
       }
     },
     {

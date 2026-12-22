@@ -51,7 +51,7 @@ func visit(site: MapSite) -> Dictionary:
 		manager.announce.call(told % int(boost["days"]) if "%d" in told else told)
 	var outcome: Dictionary = outcomes[index]
 	if outcome.has("artifact"):
-		if manager.give_artifact.is_valid() and manager.give_artifact.call(outcome["artifact"], site.position):
+		if manager.give_artifact.is_valid() and manager.give_artifact.call(outcome["artifact"], site.position, site.entry["id"]):
 			return {}
 		# Nothing of that class left: the first resource outcome stands in.
 		for other: Dictionary in outcomes:

@@ -70,7 +70,7 @@ def _spells(spells: list) -> list:
 
 def _skills(skills: list) -> list:
     return [_item(s["id"], s["name"], "skill/" + s["id"], ["Not built yet."],
-                  [["What it does", s.get("description")]],
+                  [["What it does", next(iter(s.get("level_descriptions", [])), "")]],
                   ["skill/" + s["id"] + "_advanced", "skill/" + s["id"] + "_expert"], "", ["not built"])
             for s in skills if s["status"] not in WORKING]
 

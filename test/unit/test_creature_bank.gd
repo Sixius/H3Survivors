@@ -339,7 +339,7 @@ func test_a_crypts_mixed_guard_stands_around_it_and_all_must_be_beaten() -> void
 	kept.set_process(false)
 	manager.resources = add_child_autofree(kept)
 	var given: Array[String] = []
-	manager.give_artifact = func(artifact_class: String, _at: Vector2) -> bool:
+	manager.give_artifact = func(artifact_class: String, _at: Vector2, _place: String) -> bool:
 		given.append(artifact_class)
 		return true
 	var site := _bank(2, "crypt")
@@ -374,8 +374,11 @@ func test_a_crypts_mixed_guard_stands_around_it_and_all_must_be_beaten() -> void
 
 func test_a_utopia_has_five_times_homm3s_dragons_and_gives_its_artifacts() -> void:
 	var given: Array[String] = []
-	manager.give_artifact = func(artifact_class: String, _at: Vector2) -> bool:
+	var places: Array = []
+	manager.give_artifact = func(artifact_class: String, _at: Vector2, place: String) -> bool:
 		given.append(artifact_class)
+		if not place in places:
+			places.append(place)
 		return true
 	var site := _bank(1, "dragon_utopia")
 	manager.behavior_of(site).spawn_guard(site)
@@ -387,6 +390,7 @@ func test_a_utopia_has_five_times_homm3s_dragons_and_gives_its_artifacts() -> vo
 		guard.take_damage(guard.hp, true)
 	manager.behavior_of(site).visit(site)
 	assert_eq(given, ["minor", "major", "relic", "relic"] as Array[String])
+	assert_eq(places, ["dragon_utopia"], "it says where they come from, for those found only there")
 
 
 func test_a_utopias_dragons_turn_home_sooner_unless_they_keep_being_hurt() -> void:

@@ -50,7 +50,6 @@ HommSmallButton/base_type = &"HommButton"
 HommSmallButton/font_sizes/font_size = 12
 HommTooltip/base_type = &"PanelContainer"
 UIKit/colors/dialog_dim = Color(0, 0, 0, 0.55)
-UIKit/colors/info_flavor = Color(0.72, 0.66, 0.5, 1)
 UIKit/colors/image_disabled = Color(1, 1, 1, 0.5)
 UIKit/colors/lobby_unused = Color(0.6, 0.6, 0.6, 1)
 UIKit/colors/lobby_slot = Color(0, 0, 0, 0.25)

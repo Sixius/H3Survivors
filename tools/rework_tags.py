@@ -87,7 +87,7 @@ def state(switches: dict) -> dict:
     items = {group["id"]: group["items"] for group in switches["groups"]}
     items["skills"] = [_item("skills", s["id"], s["name"], "skill/" + s["id"],
                              "" if s["status"] in unused_content.WORKING else "Not built yet",
-                             [["What it does", s.get("description")]]) for s in skills]
+                             [["What it does", next(iter(s.get("level_descriptions", [])), "")]]) for s in skills]
     items["specialties"] = []
     for hero in read(DATA / "heroes.json")["heroes"]:
         specialty = unused_content._specialty_text(hero["specialty"], names)

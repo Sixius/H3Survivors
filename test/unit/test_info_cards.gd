@@ -1,6 +1,6 @@
 extends GutTest
-## What the right-click cards say: Attack's and Defense's totals, and skills
-## without their flavor lines.
+## What the right-click cards say: Attack's and Defense's totals, and what each
+## skill does at a level.
 
 
 # A Hero's stats with that Attack and Defense, and what artifacts add.
@@ -59,12 +59,11 @@ func test_defense_names_armorer_when_it_cuts_damage() -> void:
 	assert_eq(_row(rows, "Armorer and the like"), "-10%")
 
 
-func test_skills_show_no_flavor() -> void:
+func test_every_skill_level_says_what_it_does() -> void:
 	for skill: Dictionary in SkillManager.all():
 		for level in range(1, 4):
-			var text := SkillManager.level_text(skill, level)
-			assert_ne(text, skill.get("description", ""), "%s level %d" % [skill["id"], level])
-	assert_eq(SkillManager.level_text({"description": "Flavor only."}, 1), "", "a skill without level lines shows nothing")
+			assert_ne(SkillManager.level_text(skill, level), "", "%s level %d" % [skill["id"], level])
+	assert_eq(SkillManager.level_text({}, 1), "", "a skill without level lines shows nothing")
 
 
 func test_a_buildings_card_names_no_cost_requirements_or_built_state() -> void:

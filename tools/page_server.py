@@ -299,7 +299,7 @@ def write(path: Path, data: dict) -> None:
 # ---------------------------------------------------------------- texts, changed in place
 
 # The fields whose words the game shows: tooltips, cards, windows.
-TEXT_KEYS = {"description", "text", "level_descriptions", "advanced_one_target", "flavor"}
+TEXT_KEYS = {"description", "text", "level_descriptions", "advanced_one_target"}
 
 
 def is_text_key(key) -> bool:

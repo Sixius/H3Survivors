@@ -140,7 +140,7 @@ func _add_choices(window: HommWindow) -> void:
 		var lines: Array = [choice.get("detail", ""), choice.get("description", "")].filter(
 				func(line: String) -> bool: return not line.is_empty())
 		InfoPopup.attach(card, InfoCards.card.bind(choice["name"], AssetDB.get_texture(choice["icon"]), lines,
-				"", 0, choice.get("mark", "")))
+				0, choice.get("mark", "")))
 		column.add_child(card)
 		column.add_child(_centered_label(choice["name"]))
 		for line: String in [choice.get("detail", ""), choice.get("price", "")]:

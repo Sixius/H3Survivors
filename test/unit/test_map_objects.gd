@@ -906,7 +906,7 @@ func test_a_wagon_holds_an_artifact_resources_or_nothing() -> void:
 		site.number = number
 		var manager: MapObjectManager = setup[0].manager
 		manager.resources = resources
-		manager.give_artifact = func(_class: String, _at: Vector2) -> bool:
+		manager.give_artifact = func(_class: String, _at: Vector2, _place: String) -> bool:
 			found["artifact"] += 1
 			return true
 		manager.announce = func(_text: String) -> void: found["empty"] += 1
@@ -1028,6 +1028,22 @@ func test_artifacts_found_in_a_run_dont_repeat_while_the_class_has_others() -> v
 		assert_false(seen.has(id), "no repeat before every Treasure artifact came once")
 		seen[id] = true
 	assert_ne(artifacts.pick("treasure"), "", "then repeats are allowed")
+
+
+func test_artifacts_found_in_one_place_come_only_from_it() -> void:
+	var only := ["armageddons_blade", "vial_of_dragon_blood"]
+	for id: String in only:
+		var place: String = ArtifactManager.find(id)["found_in"]
+		assert_eq(place, "dragon_utopia")
+		assert_false(MapObjectManager.find(place).is_empty(), "a place there is")
+	# Each relic comes once before any repeats, so this many picks go through them all.
+	for place: String in ["", "crypt", "dragon_utopia"]:
+		var artifacts := ArtifactManager.new()
+		artifacts.setup(StatBlock.new())
+		var found: Array = range(ArtifactManager.all().size()).map(func(_i: int) -> String:
+			return artifacts.pick("relic", [], place))
+		for id: String in only:
+			assert_eq(id in found, place == "dragon_utopia", "%s from '%s'" % [id, place])
 
 
 # A tile a place could stand on, near the map's middle.
@@ -1265,7 +1281,7 @@ func test_a_skeleton_seldom_holds_an_artifact() -> void:
 	for number in 200:
 		var setup := _site("skeleton")
 		setup[1].number = number
-		setup[0].manager.give_artifact = func(_class: String, _at: Vector2) -> bool:
+		setup[0].manager.give_artifact = func(_class: String, _at: Vector2, _place: String) -> bool:
 			found["artifact"] += 1
 			return true
 		setup[0].manager.announce = func(_text: String) -> void: found["empty"] += 1
@@ -1282,7 +1298,7 @@ func test_the_warriors_tomb_gives_an_artifact_and_costs_morale_for_three_days() 
 	manager.hero = hero
 	var classes: Array[String] = []
 	var announced: Array[String] = []
-	manager.give_artifact = func(artifact_class: String, _at: Vector2) -> bool:
+	manager.give_artifact = func(artifact_class: String, _at: Vector2, _place: String) -> bool:
 		classes.append(artifact_class)
 		return true
 	manager.announce = func(text: String) -> void: announced.append(text)

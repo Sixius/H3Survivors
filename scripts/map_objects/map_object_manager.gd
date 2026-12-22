@@ -56,8 +56,9 @@ var note: Callable = func(_text: String) -> void: pass
 ## Run.spawn_creature. Creature banks set their guards with it; unset, they have none.
 var spawn: Callable
 ## Finds an artifact of a class for the Hero, hopping out at a spot on the map:
-## func(artifact_class: String, at: Vector2) -> bool, as Run.give_artifact. The
-## Wagon uses it; unset, its artifacts are passed by.
+## func(artifact_class: String, at: Vector2, place: String) -> bool, as
+## Run.give_artifact. The Wagon and the creature banks use it; unset, their
+## artifacts are passed by.
 var give_artifact: Callable
 ## Sets resource piles springing out of a hole to be picked up:
 ## func(piles: Array[Dictionary], at: Vector2, number: int), piles as

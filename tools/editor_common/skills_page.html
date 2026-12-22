@@ -84,7 +84,6 @@ Entries.init({
   sub: s => `${s.id} · ${s.status} · up to ${LEVELS[(s.max_level || 3) - 1]}`,
   blank: id => ({name: id.replace(/_/g, ' '), status: 'unbuilt', max_level: 3, level_descriptions: ['', '', ''], levels: [[], [], []]}),
   texts: s => [{label: 'name', help: 'the Heroes III name', path: ['name']},
-    {label: 'description', help: 'the flavour line', path: ['description']},
     ...(s.level_descriptions || []).map((t, i) => ({label: LEVELS[i], help: i === 3 ? 'shown once Ultimate Skills are unlocked' : '', path: ['level_descriptions', i]}))],
   // As InfoCards.skill: one card a level.
   cards: s => (s.level_descriptions || []).map((t, i) => ({title: LEVELS[i] + ' card',

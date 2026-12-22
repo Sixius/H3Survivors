@@ -106,7 +106,7 @@ def _entries() -> list:
     for skill in read(SKILLS)["skills"]:
         levels = skill.get("levels", [])
         out.append({"key": "skill:" + skill["id"], "kind": "skill", "id": skill["id"], "name": skill["name"],
-                    "status": skill.get("status", ""), "tag": "skill", "description": skill.get("description", ""),
+                    "status": skill.get("status", ""), "tag": "skill",
                     "lines": skill.get("level_descriptions", []), "has_ultimate": len(levels) >= 4,
                     "levels": levels})
     for unlock in read(ULTIMATE)["unlocks"]:

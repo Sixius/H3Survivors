@@ -133,6 +133,7 @@
               "planned"
             ]
           },
+          "found_in": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$", "description": "The id of the only map place (map_objects.json) whose reward can be this artifact, among the others of its class; no other source finds it. Left out, any source can." },
           "not_offered": { "type": "boolean", "description": "True switches the artifact off: it is never found in a run nor forged from its parts. Copies already owned still work." },
           "effects": {
             "type": "array",

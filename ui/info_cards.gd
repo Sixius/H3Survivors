@@ -40,11 +40,9 @@ const PERCENT_STATS: Array[String] = ["raise_percent", "resist_chance", "scroll_
 ## A framed window with a title, a picture and lines of text. A line can also be
 ## a [left, right] row: rows next to each other make a table. Empty lines are
 ## left out. A line with {keywords} has those written in the headings' gold
-## (keyword_label()). Flavor goes below a rule, in its own color,
-## so it can't be read as part of what the thing does. width is that of the
-## text; 0 for the usual one. mark is a small picture for the icon's corner.
-static func card(title: String, icon: Texture2D, lines: Array, flavor := "", width := 0,
-		mark := "") -> HommWindow:
+## (keyword_label()). width is that of the text;
+## 0 for the usual one. mark is a small picture for the icon's corner.
+static func card(title: String, icon: Texture2D, lines: Array, width := 0, mark := "") -> HommWindow:
 	var window := HommWindow.new(title)
 	window.wrap_title(width if width > 0 else UIKit.size("info_width"))
 	if icon != null:
@@ -71,11 +69,6 @@ static func card(title: String, icon: Texture2D, lines: Array, flavor := "", wid
 			rows.append(line)
 		elif line is String and not line.is_empty():
 			words.append(line)
-	if not flavor.is_empty():
-		window.add_content(HSeparator.new())
-		var aside := _text(flavor, width)
-		aside.add_theme_color_override("font_color", UIKit.theme().get_color("info_flavor", "UIKit"))
-		window.add_content(aside)
 	return window
 
 
@@ -231,7 +224,7 @@ static func _text(content: String, width := 0) -> Label:
 	return text
 
 
-## A spell at a level: what it does at that level, no flavor. With a Hero who
+## A spell at a level: what it does at that level. With a Hero who
 ## knows it at that level, the cost and damage are the Hero's own. width as card()'s.
 static func spell(id: String, level: int, hero: Hero = null, width := 0) -> HommWindow:
 	var data := SpellData.find(id)
@@ -253,7 +246,7 @@ static func spell(id: String, level: int, hero: Hero = null, width := 0) -> Homm
 			lines.append("Damage: %d" % roundi(known.stat("damage")))
 	else:
 		lines.append(UIText.t("Spell Points: %d") % roundi(data["mana_cost"] * SpellManager.cost_mult()))
-	return card(data["name"], AssetDB.get_texture("spell/" + id), lines, "", width, LevelUpPool.school_mark(id, hero))
+	return card(data["name"], AssetDB.get_texture("spell/" + id), lines, width, LevelUpPool.school_mark(id, hero))
 
 
 ## Sets a small picture in the bottom right corner of a larger one that shows
@@ -305,7 +298,7 @@ static func spell_reference(id: String) -> HommWindow:
 	for i in levels.size():
 		paragraphs.append("%s\n%s" % [LevelUpPool.LEVEL_NAMES[i], levels[i]])
 	var width := UIKit.size("reference_width")
-	var window := card(data["name"], AssetDB.get_texture("spell/" + id), lines, "", width)
+	var window := card(data["name"], AssetDB.get_texture("spell/" + id), lines, width)
 	for text: String in paragraphs:
 		window.add_content(keyword_label(text, width) if KEYWORD_OPEN in text else _text(UIText.t(text), width))
 	if data["status"] == "enabled" and SpellData.power_note(data) != "":
@@ -432,7 +425,7 @@ static func skill(id: String, level: int, width := 0) -> HommWindow:
 	return card("%s %s" % [LevelUpPool.LEVEL_NAMES[level - 1], data["name"]],
 			AssetDB.get_texture("skill/" + id + LevelUpPool.SKILL_ICON_SUFFIXES[level - 1]),
 			[text,
-			"" if data["status"] == "enabled" else UIText.t("Not in the game yet: it does nothing for now.")], "", width)
+			"" if data["status"] == "enabled" else UIText.t("Not in the game yet: it does nothing for now.")], width)
 
 
 ## A level-up choice. width as card()'s.
@@ -442,7 +435,7 @@ static func offer(entry: Dictionary, hero: Hero, width := 0) -> HommWindow:
 			return spell(entry["id"], entry["to"], hero, width)
 		"skill":
 			return skill(entry["id"], entry["to"], width)
-	return card(entry["name"], AssetDB.get_texture(entry["icon"]), [entry["description"]], "", width)
+	return card(entry["name"], AssetDB.get_texture(entry["icon"]), [entry["description"]], width)
 
 
 ## An artifact's card: what it does, a line each.
