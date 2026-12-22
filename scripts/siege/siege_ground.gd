@@ -127,8 +127,12 @@ func build(map: WorldMap, siege_rules: Dictionary, pieces: Array[Dictionary]) ->
 			var bit := STATIC if piece.get("static", false) else WALL
 			if piece.has("section"):
 				bit = _bit(piece["section"] + "_" + side)
-			for i in _solid_cells(map, piece, feet.get(_foot_key(piece), {})):
-				_bits[i] |= bit
+			var foot: Dictionary = feet.get(_foot_key(piece), {})
+			var aside := 0 if foot.is_empty() else ceili(float(rules["base_only"].get("side_margin", 0.0)) * scale / cell)
+			for i in _solid_cells(map, piece, foot):
+				var column := i % _columns
+				for x in range(maxi(0, column - aside), mini(_columns, column + aside + 1)):
+					_bits[i - column + x] |= bit
 	for gate: Dictionary in rules["gates"]:
 		var box: Array = gate["box"]
 		for mirrored: bool in [false, true]:
@@ -233,6 +237,12 @@ func outside_point(pos: Vector2) -> Vector2:
 		if not covers(at) or (not is_inside(at) and not is_blocked(at)):
 			return at
 	return at
+
+
+## Whether both points lie inside the walls: only the keep stands between them,
+## which is walked round, never climbed.
+func both_inside(a: Vector2, b: Vector2) -> bool:
+	return is_inside(a) and is_inside(b)
 
 
 ## Where a unit on foot moving from from to to ends up: it slides along a wall
@@ -503,7 +513,8 @@ func _foot_key(piece: Dictionary) -> String:
 
 
 # For each base_only group and side: battlefield column -> the lowest solid row
-# of any of its pieces there, the group's foot.
+# of any of its pieces there, the group's foot. Columns hanging more than
+# base_only's overhang above the group's lowest row have none.
 func _group_feet(pieces: Array[Dictionary]) -> Dictionary:
 	var feet := {}
 	var solid := int(SOLID_ALPHA * 255.0)
@@ -524,6 +535,15 @@ func _group_feet(pieces: Array[Dictionary]) -> Dictionary:
 					var column := int(corner.x) + (width - 1 - x if piece["mirrored"] else x)
 					feet[key][column] = maxf(float(feet[key].get(column, -INF)), corner.y + y)
 					break
+	var overhang := float(rules.get("base_only", {}).get("overhang", INF))
+	for key: String in feet:
+		var columns: Dictionary = feet[key]
+		if columns.is_empty():
+			continue
+		var lowest := float(columns.values().max())
+		for column: int in columns.keys():
+			if float(columns[column]) < lowest - overhang:
+				columns.erase(column)
 	return feet
 
 

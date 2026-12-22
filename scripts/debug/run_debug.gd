@@ -635,10 +635,14 @@ func _command_siege_reward(action: String = "status") -> String:
 	if action == "drop":
 		var id := run._drop_siege_reward()
 		return "dropped %s at the keep" % id if id != "" else "the Hero carries every artifact of %s" % ", ".join(classes)
+	if action == "gold":
+		return "dropped %d Gold at the keep" % run.resources.worth("gold", run._drop_siege_gold())
 	if action != "status":
-		return "siege_reward status|drop"
-	return "Week %d: %s first (then %s)" % [Calendar.week, classes[0] if not classes.is_empty() else "none",
-			", ".join(classes.slice(1))]
+		return "siege_reward status|drop|gold"
+	var value := run._siege.garrison.guarded_value
+	return "Week %d: %s first (then %s); %d Gold for a garrison worth %d" % [Calendar.week,
+			classes[0] if not classes.is_empty() else "none", ", ".join(classes.slice(1)),
+			run.resources.worth("gold", SiegeRules.gold_for(run._siege.rules(), value)), roundi(value)]
 
 
 # The dwellings in the castle's courtyard: which stand, or with "all" every
@@ -666,8 +670,10 @@ func _command_garrison(action: String) -> String:
 		garrison.wake()
 	elif action == "clear":
 		garrison.clear()
+	elif action == "refresh":
+		garrison.refresh(true)
 	elif action != "status":
-		return "garrison status|wake|clear"
+		return "garrison status|wake|clear|refresh"
 	var roles := {GarrisonBehavior.SHOOTER: 0, GarrisonBehavior.FLYER: 0, GarrisonBehavior.WALKER: 0}
 	for creature in garrison.members():
 		roles[(creature.behavior as GarrisonBehavior).role] += 1

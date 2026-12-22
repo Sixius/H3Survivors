@@ -64,14 +64,14 @@ func spawn_grail(from: Vector2, run_seed: int) -> void:
 
 ## Resource piles springing out of the hole at from, in order, by the run's
 ## seed and key: piles as [{resource, amount}]. Nearer and quicker one after
-## another than artifacts (pile_distance, pile_spread).
-func spawn_piles(from: Vector2, piles: Array, run_seed: int, key := "") -> void:
+## another than artifacts (pile_distance, pile_spread). toward: as in spawn().
+func spawn_piles(from: Vector2, piles: Array, run_seed: int, key := "", toward := Vector2.ZERO) -> void:
 	var drops: Array[Dictionary] = []
 	for pile: Dictionary in piles:
 		drops.append({"resource": pile["resource"], "amount": int(pile["amount"]),
 				"art": PILE_ART + String(pile["resource"])})
 	_spring(from, drops, run_seed, "piles" + key, _feel.get("pile_distance", [1.8, 3.4]),
-			float(_feel.get("pile_spread", 0.06)))
+			float(_feel.get("pile_spread", 0.06)), toward)
 
 
 # Sets drops (each with its art id) hopping off round from, evenly round the

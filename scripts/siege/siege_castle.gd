@@ -575,9 +575,13 @@ func _cut(pieces: Array, width: int, laid: Array[Dictionary]) -> Array:
 	var texture := ImageTexture.create_from_image(picture)
 	var mine: Array[Dictionary] = []
 	var sprites: Array[Sprite2D] = []
+	var cuts: Array[Array] = []
+	for left in range(0, picture.get_width(), width):
+		cuts.append(_rows(picture, left, mini(left + width, picture.get_width())))
+	_stand_overhangs(cuts, String(pieces[0].get("group", "")))
 	for left in range(0, picture.get_width(), width):
 		var right := mini(left + width, picture.get_width())
-		var rows := _rows(picture, left, right)
+		var rows: Array = cuts[left / width]
 		if rows.is_empty():
 			continue
 		var x := Vector2(corner.x + left, corner.x + right)
@@ -599,6 +603,25 @@ func _cut(pieces: Array, width: int, laid: Array[Dictionary]) -> Array:
 		_strips.add_child(sprite)
 		sprites.append(sprite)
 	return [mine, sprites]
+
+
+# A strip of a tower's battlement hanging out over open ground (SiegeGround's
+# base_only.overhang) sorts by the foot of the nearest strip that stands on the
+# ground, or a unit behind the tower would be drawn over it and under the next.
+func _stand_overhangs(cuts: Array[Array], group: String) -> void:
+	var base: Dictionary = _rules["ground"].get("base_only", {})
+	if not group in base.get("groups", []) or not base.has("overhang"):
+		return
+	var feet := cuts.map(func(rows: Array) -> int: return -1 if rows.is_empty() else int(rows[2]))
+	var least: float = feet.max() - float(base["overhang"])
+	for i in cuts.size():
+		if cuts[i].is_empty() or feet[i] >= least:
+			continue
+		for away in range(1, cuts.size()):
+			var near := maxi(feet[i - away] if i >= away else -1, feet[i + away] if i + away < feet.size() else -1)
+			if near >= least:
+				cuts[i][2] = near
+				break
 
 
 # [first row, last row, foot row] with anything drawn between the columns, the

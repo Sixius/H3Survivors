@@ -2,8 +2,8 @@
   "_meta": {
     "sources": "Piece spots, gates and tower shooters: VCMI's config/factions/<town>.json, read as facts (HoMM3's 800x556 battlefield). Catapult accuracy and stones per throw: BALLIST.TXT; wall toughness: WALLS.TXT (2 points); the middle catapult site: HoMM3's catapult hex 52. The flag: cmflagl.def. Music: HoMM3's Defend Castle and Win Battle.",
     "homm3": "The sources above; HoMM3 lays 10 land mines of 150 damage (here more, shown, only the Hero sets them off).",
-    "design": "Castle's garrison roster; the garrison of 16 + 6 a Week, at most 90; 3 catapult sites a side, catapults per Ballistics level, 4 s reload and 4 s aim; release 0.2 s; drawn size 0.7; no catapults before Week 2; catapult.bought; 10 s at the keep raise the flag, sinking at half speed away, reach about 60 px, only the Hero counts, no ring or bar; a flag twice its art's size with a stronger glow, on a pole a few px taller (80 on Stronghold's and Fortress's keeps, over their big shooters); the bottom wall as tall as the top one; fireworks when taken; moat_cost (a little averse); the south margin 5; dwellings inside the castle (the flipped list, Rampart's on its lawns, blue flags) sending out their own level's defenders; own_side; tower shooters fitted to the battlements (Castle's keep 14 px lower, Tower's bottom Mages 6 px higher, Rampart's keep shooter at 800, Stronghold's at 775); each castle on its Town's native terrain; Tower's mines; one treasury artifact at the keep's door; the siege music's linger and again_after; the garrison's level by the difficulty's Week pace, with higher creatures from the start on higher difficulties, its size by the difficulty's heads, more of it upgraded.",
-    "made_up": "Every other number: garrison.level_by_difficulty, top_level_least, medium, upgraded_by_difficulty, heads_power, size_cap; reaches, timings and heights of the stone's flight, the miss spread, trickle_unbreached, unbreached_xp, gate boxes, road ends, covers' rows, the zone's fade, the flag's glow and the pole's height, garrison.towers.own (the taken castle's towers manned by the Hero's own Town's shooter).",
+    "design": "the most gold for taking the castle (1500 in the game on Normal, 2026-12-21); Castle's garrison roster; the garrison of 16 + 6 a Week, at most 90; 3 catapult sites a side, catapults per Ballistics level, 4 s reload and 4 s aim; release 0.2 s; drawn size 0.7; no catapults before Week 2; catapult.bought; 10 s at the keep raise the flag, sinking at half speed away, reach about 60 px, only the Hero counts, no ring or bar; a flag twice its art's size with a stronger glow, on a pole a few px taller (80 on Stronghold's and Fortress's keeps, over their big shooters); the bottom wall as tall as the top one; fireworks when taken; moat_cost (a little averse); the south margin 5; dwellings inside the castle (the flipped list, Rampart's on its lawns, blue flags) sending out their own level's defenders; own_side; tower shooters fitted to the battlements (Castle's keep 14 px lower, Tower's bottom Mages 6 px higher, Rampart's keep shooter at 800, Stronghold's at 775); each castle on its Town's native terrain; Tower's mines; one treasury artifact at the keep's door; the siege music's linger and again_after; the garrison's level by the difficulty's Week pace, with higher creatures from the start on higher difficulties, its size by the difficulty's heads, more of it upgraded.",
+    "made_up": "Every other number: reward.gold's least, full_gold_at, ground.base_only.overhang (real feet of the keeps end at most 60 up, overhangs start at 89), ground.base_only.side_margin, garrison.level_by_difficulty, top_level_least, medium, low_share (a third from Hard up, and Impossible's level 7 from Day 1, are the choice), refresh, start_by_difficulty, upgraded_by_difficulty, heads_power, size_cap; reaches, timings and heights of the stone's flight, the miss spread, trickle_unbreached, unbreached_xp, gate boxes, road ends, covers' rows, the zone's fade, the flag's glow and the pole's height, garrison.towers.own (the taken castle's towers manned by the Hero's own Town's shooter).",
     "history": "Why a number is what it is: git log of this file."
   },
   "town": "castle",
@@ -29,7 +29,7 @@
     "margin": 96,
     "gates": [{"section": "gate", "box": [470, 270, 75, 60]}],
     "static_give": 3,
-    "base_only": {"groups": ["keep"], "depth": 40},
+    "base_only": {"groups": ["keep"], "depth": 40, "overhang": 75, "side_margin": 16},
     "route_every": 0.25,
     "route_cells_a_frame": 1500,
     "slide_min": 0.2,
@@ -118,6 +118,8 @@
     "won_dip_fade": 0.6
   },
   "reward": {
+    "gold": [5000, 15000],
+    "full_gold_at": 30000,
     "artifact_by_week": [
       {"from": 2, "class": "treasure"},
       {"from": 5, "class": "minor"},
@@ -141,8 +143,17 @@
     "upgraded_per_week": 0.06,
     "upgraded_most": 0.6,
     "level_by_difficulty": {"hard": 1, "expert": 2, "impossible": 2},
-    "top_level_least": {"hard": 4, "expert": 5, "impossible": 6},
+    "top_level_least": {"hard": 4, "expert": 5, "impossible": 7},
+    "start_by_difficulty": {"impossible": 1.6},
+    "flyers_wait_from_level": 7,
     "medium": {"levels": [3, 5], "by_difficulty": {"hard": 1.3, "expert": 1.7, "impossible": 2.2}},
+    "low_share": {"up_to_level": 2, "by_difficulty": {"normal": 0.65, "hard": 0.33, "expert": 0.33, "impossible": 0.33}},
+    "refresh": {
+      "normal": {"swap": 0.5, "grow": 0},
+      "hard": {"swap": 1, "grow": 1},
+      "expert": {"swap": 1, "grow": 1},
+      "impossible": {"swap": 1, "grow": 1}
+    },
     "upgraded_by_difficulty": {"hard": 0.1, "expert": 0.2, "impossible": 0.3},
     "heads_power": 1,
     "size_cap": 240,

@@ -70,6 +70,16 @@ var _next_trickle := 0.0
 ## creature level, and the game time they were last moved on (below 0: not yet).
 var _dwelling_progress: Dictionary[int, float] = {}
 var _dwellings_at := -1.0
+## The Week and full size the garrison was last filled for, and whether the Hero
+## has been away from the castle since (refresh()).
+var _filled_week := 0
+var _filled_size := 0
+var _left := false
+## The AI value of all who have held the castle, slain or not, and of each
+## defender: the Gold for taking it goes by it. Those sent out during the siege
+## don't count, or they could be waited for.
+var guarded_value := 0.0
+var _values: Dictionary[Creature, float] = {}
 ## Of {"at": Vector2, "next": float, "sprite": UnitSprite, "pending": bool,
 ## "aim": Node2D or null}: where each tower shoots from, when next, and its
 ## shooter; pending while its shooting plays up to the frame its arrow leaves
@@ -166,21 +176,27 @@ func wave_share() -> float:
 
 
 ## Whether a defender should be out after the Hero rather than at its post:
-## the Hero within the leash, and for one on foot a way to them.
+## the Hero within the leash, and for one on foot a way to them. The highest
+## flyers (flyers_wait_from_level) wait for a breach, or for the Hero inside.
 func engaged(creature: Creature, role: String) -> bool:
 	if _hero == null or not _hero.is_alive() or _from_walls(_hero.position) > float(rules["leash"]):
+		return false
+	if role == GarrisonBehavior.FLYER and creature.level >= int(rules.get("flyers_wait_from_level", 8)) \
+			and not _breached() and not _map.siege_ground.is_inside(_hero.position):
 		return false
 	if role != GarrisonBehavior.WALKER or _map.siege_ground == null:
 		return true
 	return _map.siege_ground.can_reach(creature.position, _hero.position)
 
 
-## The garrison's full size for the run's Week: grown by the Towns unlocked and
+## The garrison's full size for the run's Week: the first Week's times
+## start_by_difficulty and more each Week, grown by the Towns unlocked and
 ## by the difficulty's heads (heads_factor()), within size_cap.
 func full_size() -> int:
 	var size: Array = rules["size"]
 	var grow := (1.0 + _by_towns("size")) * heads_factor()
-	var full := mini(roundi((int(size[0]) + int(size[1]) * (Calendar.curve_week() - 1)) * grow), roundi(int(size[2]) * grow))
+	var start := int(size[0]) * float(rules.get("start_by_difficulty", {}).get(Settings.difficulty, 1.0))
+	var full := mini(roundi((start + int(size[1]) * (Calendar.curve_week() - 1)) * grow), roundi(int(size[2]) * grow))
 	return mini(full, int(rules.get("size_cap", full)))
 
 
@@ -250,11 +266,50 @@ func wake() -> void:
 	for i in _towers.size():
 		_towers[i]["next"] = GameClock.now() + interval * (i + 1) / _towers.size()
 	_prune()
+	_filled_week = Calendar.week
+	_filled_size = full_size()
+	_fill(_filled_size - _members.size())
+
+
+## The Hero is back in a later Week: the weakest defenders give way, unseen, to
+## as many of this Week's, and the Week's growth joins them (refresh, by
+## difficulty). Those slain stay dead. now: whatever the Week (console).
+func refresh(now := false) -> void:
+	if not _awake or _fallen or (Calendar.week <= _filled_week and not now):
+		return
+	var grown := maxi(full_size() - _filled_size, 0)
+	_filled_week = Calendar.week
+	_filled_size = full_size()
+	var rule: Dictionary = rules.get("refresh", {}).get(Settings.difficulty, {})
+	if rule.is_empty():
+		return
+	var weakest := members().duplicate()
+	weakest.sort_custom(func(a: Creature, b: Creature) -> bool:
+		return a.level < b.level if a.level != b.level else a.serial < b.serial)
+	weakest.resize(roundi(weakest.size() * float(rule["swap"])))
+	for creature: Creature in weakest:
+		guarded_value -= _values.get(creature, 0.0)
+		creature.vanish()
+	_prune()
+	_fill(mini(weakest.size() + roundi(grown * float(rule["grow"])), _filled_size - _members.size()))
+
+
+# That many more at their posts: one of each level it may field, the highest
+# first, then any.
+func _fill(count: int) -> void:
 	var top := top_level()
-	for i in full_size() - _members.size():
-		if _add(null, maxi(top - i, 0)) == null and i < top:
+	for i in count:
+		var creature := _add(null, maxi(top - i, 0))
+		if creature == null and i < top:
 			# No such level in this Town's roster: any other instead.
-			_add(null)
+			creature = _add(null)
+		if creature != null:
+			guarded_value += creature_value(creature)
+
+
+## The AI value a defender counts for in guarded_value.
+func creature_value(creature: Creature) -> float:
+	return _values.get(creature, 0.0)
 
 
 ## Takes every defender off the field without a death (console).
@@ -273,10 +328,15 @@ func _process(_delta: float) -> void:
 		return
 	if not near():
 		_dwellings_at = -1.0
+		_left = true
 		return
 	if not _awake:
 		wake()
+		_left = false
 		return
+	if _left:
+		_left = false
+		refresh()
 	var now := GameClock.now()
 	var sending := _sending_levels()
 	if not sending.is_empty():
@@ -308,10 +368,12 @@ func _run_dwellings(levels: Array[int], now: float) -> void:
 	var held := keep != null and keep.at_keep()
 	var growth: Dictionary[int, float] = {}
 	var all := 0.0
-	for creature: Dictionary in ContentFilter.creatures(_town):
-		if not creature["upgraded"] and int(creature["level"]) in levels:
-			growth[int(creature["level"])] = _weight(creature)
-			all += _weight(creature)
+	var sent := ContentFilter.creatures(_town).filter(func(creature: Dictionary) -> bool:
+		return not creature["upgraded"] and int(creature["level"]) in levels)
+	var weights := _weights(sent)
+	for i in sent.size():
+		growth[int(sent[i]["level"])] = weights[i]
+		all += weights[i]
 	for level in levels:
 		if growth.get(level, 0.0) <= 0.0:
 			continue
@@ -362,6 +424,7 @@ func _add(from: Variant, level := 0) -> Creature:
 	if creature == null:
 		return null
 	creature.behavior = GarrisonBehavior.new(self, creature.flags, post)
+	_values[creature] = float(raw["ai_value"]) if raw.get("ai_value") != null and from == null else 0.0
 	if from == null and creature.airborne:
 		# Already at its post, down on the ground.
 		creature.set_airborne(false)
@@ -380,7 +443,7 @@ func _roll(level := 0) -> Dictionary:
 				and (level <= 0 or int(creature["level"]) == level))
 	if plain.is_empty():
 		return {}
-	var picked: Dictionary = Rng.pick_weighted(plain, plain.map(_weight))
+	var picked: Dictionary = Rng.pick_weighted(plain, _weights(plain))
 	var upgraded := minf(float(rules["upgraded_per_week"]) * (paced_week() - 1), float(rules["upgraded_most"])) \
 			+ _by_towns("upgraded") + float(rules.get("upgraded_by_difficulty", {}).get(Settings.difficulty, 0.0))
 	if Rng.randf() < upgraded:
@@ -388,6 +451,32 @@ func _roll(level := 0) -> Dictionary:
 			if creature["upgraded"] and creature["level"] == picked["level"]:
 				return creature
 	return picked
+
+
+# How often each of these comes: _weight, the low levels' cut together so they
+# make up no more than the difficulty's share (low_share). Without higher levels
+# to take their place they are left as they are.
+func _weights(creatures: Array) -> Array:
+	var weights := creatures.map(_weight)
+	var rule: Dictionary = rules.get("low_share", {})
+	var most := float(rule.get("by_difficulty", {}).get(Settings.difficulty, 1.0))
+	if most >= 1.0:
+		return weights
+	var up_to := int(rule["up_to_level"])
+	var low := 0.0
+	var high := 0.0
+	for i in weights.size():
+		if int(creatures[i]["level"]) <= up_to:
+			low += weights[i]
+		else:
+			high += weights[i]
+	if high <= 0.0 or low <= most * (low + high):
+		return weights
+	var cut := most * high / (low * (1.0 - most))
+	for i in weights.size():
+		if int(creatures[i]["level"]) <= up_to:
+			weights[i] *= cut
+	return weights
 
 
 # How often a creature comes against the others: its growth, times the

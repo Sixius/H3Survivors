@@ -231,6 +231,7 @@
       {"file": "map_objects.json", "path": "objects.*.effect.levels.*.resources.gold", "scale": "default"},
       {"file": "map_objects.json", "path": "objects.*.effect.gold.*", "scale": "default"},
       {"file": "map_objects.json", "path": "objects.*.effect.outcomes.*.gold.*", "scale": "default"},
+      {"file": "siege.json", "path": "reward.gold.*", "scale": "default"},
       {"file": "buildings.json", "path": "towns.*.buildings.*.gold_per_day", "scale": "town_building"}
     ],
     "not_rewards": [

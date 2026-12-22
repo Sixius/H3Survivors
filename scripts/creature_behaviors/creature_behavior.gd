@@ -405,6 +405,9 @@ func _past_walls(creature: Creature, next: Vector2, delta: float) -> Vector2:
 		if may_climb:
 			_watch_jam(creature, ground, delta)
 		return next if ground.far_from(next) else ground.slide(creature.position, next)
+	# Over the wall and in with the Hero: round the keep on foot from here.
+	if _climbing and ground.both_inside(creature.position, creature.target.position):
+		_stop_climbing()
 	if ground.is_blocked(creature.position) or not may_climb:
 		_hop_wait = 0.0
 		return ground.slide(creature.position, next)
@@ -458,7 +461,9 @@ func _watch_jam(creature: Creature, ground: SiegeGround, _delta: float) -> void:
 	if GameClock.now() < _watched_since + window:
 		return
 	var could := _speed(creature) * window / ground.cell * SiegeGround.STRAIGHT
-	if _steps_then - steps < could * float(ground.rules["jam_pace"]):
+	# Inside with the Hero no opening is jammed: it waits its turn in the crowd.
+	if _steps_then - steps < could * float(ground.rules["jam_pace"]) \
+			and not ground.both_inside(creature.position, creature.target.position):
 		_climbing = true
 	_steps_then = steps
 	_watched_since = GameClock.now()

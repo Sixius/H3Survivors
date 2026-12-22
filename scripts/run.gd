@@ -1012,6 +1012,17 @@ func _on_castle_taken() -> void:
 	AudioDB.play_jingle_over(siege_music["won"], float(siege_music["won_dip_db"]), float(siege_music["won_dip_fade"]))
 	music.follow_siege_music()
 	_drop_siege_reward()
+	_drop_siege_gold()
+
+
+# A stack of Gold beside the artifacts, by how strong the garrison was
+# (SiegeRules.gold_for). The amount, before the difficulty's part.
+func _drop_siege_gold() -> int:
+	var amount := SiegeRules.gold_for(_siege.rules(), _siege.garrison.guarded_value)
+	if amount > 0:
+		artifact_drops.spawn_piles(_siege.garrison.door, [{"resource": "gold", "amount": amount}], Rng.current_seed,
+				"siege", Vector2.DOWN)
+	return amount
 
 
 # Stage 6: artifacts from the castle's treasury, ranked by the Week, hop out

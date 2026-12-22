@@ -6,6 +6,12 @@ extends GutTest
 ## not imported is skipped.
 
 
+## How far above the keep's lowest pixel a real foot column ends at most (Fortress's 60).
+const TALLEST_FOOT := 60.0
+## Room kept beside the keep's foot, at least this many battlefield pixels.
+const ROOM_BESIDE := 16.0
+
+
 func after_each() -> void:
 	SiegeRules.town_choice = ""
 
@@ -45,6 +51,9 @@ func test_each_towns_castle_is_sealed_and_each_section_opens_it() -> void:
 			assert_false(ground.is_blocked(road_end), town + ": the road ends on open ground")
 			assert_false(ground.is_inside(road_end), town + ": the road ends outside the walls")
 
+		_check_behind_the_keep(town, ground, map, rules)
+		_check_keep_sorts_by_its_foot(town, castle)
+		_check_room_beside_the_keep(town, castle, ground, map, rules)
 		if rules["pieces"].any(func(piece: Dictionary) -> bool: return piece.get("moat", false)):
 			var bridged := 0
 			var wet := 0
@@ -57,3 +66,64 @@ func test_each_towns_castle_is_sealed_and_each_section_opens_it() -> void:
 			assert_gt(bridged, 0, town + ": a drawbridge lies over the moat")
 	if built == 0:
 		pending("needs the castles' art imported")
+
+
+# Every strip of the keep sorts by a foot on the ground, its overhanging
+# battlement too: a creature behind the tower isn't drawn over some strips only.
+func _check_keep_sorts_by_its_foot(town: String, castle: SiegeCastle) -> void:
+	var highest := INF
+	var lowest := -INF
+	for strip: Dictionary in castle._group_laid[castle._keep_group]:
+		highest = minf(highest, strip["foot"])
+		lowest = maxf(lowest, strip["foot"])
+	assert_lte(lowest - highest, TALLEST_FOOT, town + ": every strip of the keep sorts by its foot")
+
+
+# The keep blocks a little to the left and right of its foot too, so a wide
+# creature beside it doesn't stand half inside its picture.
+func _check_room_beside_the_keep(town: String, castle: SiegeCastle, ground: SiegeGround, map: WorldMap, rules: Dictionary) -> void:
+	var bare_rules := rules.duplicate(true)
+	bare_rules["ground"]["base_only"]["side_margin"] = 0
+	var pieces := castle._with_mirrored(bare_rules["pieces"], bare_rules["mirror_x"])
+	for piece in pieces:
+		piece["image"] = AssetDB.get_texture(piece["art"]).get_image()
+	var bare := SiegeGround.new()
+	bare.build(map, bare_rules, pieces)
+	var box := castle.keep_box()
+	var foot := 0
+	var tight := 0
+	for y in range(int(box.end.y) - 60, int(box.end.y), 8):
+		for x in range(int(box.position.x), int(box.end.x), 8):
+			var at := map.siege_point(Vector2(x, y))
+			if not bare.is_blocked(at):
+				continue
+			foot += 1
+			for side: float in [-ROOM_BESIDE, ROOM_BESIDE]:
+				if not ground.is_blocked(at + Vector2(side, 0.0)):
+					tight += 1
+	assert_gt(foot, 0, town + ": the keep has a foot")
+	assert_eq(tight, 0, town + ": room is kept beside the keep's foot")
+
+
+# The keep blocks at its foot only: the courtyard behind its tower is open, with
+# no wall standing where the battlement is wider than the foot.
+func _check_behind_the_keep(town: String, ground: SiegeGround, map: WorldMap, rules: Dictionary) -> void:
+	var base: Dictionary = rules["ground"]["base_only"]
+	var top := INF
+	var lowest := -INF
+	var left := INF
+	for piece: Dictionary in rules["pieces"]:
+		if piece.get("group", "") != "keep":
+			continue
+		var used := AssetDB.get_texture(piece["art"]).get_image().get_used_rect()
+		top = minf(top, float(piece["at"][1]) + used.position.y)
+		left = minf(left, float(piece["at"][0]) + used.position.x)
+		lowest = maxf(lowest, float(piece["at"][1]) + used.end.y)
+	var right := float(rules["mirror_x"]) * 2.0 - left
+	var foot := lowest - float(base["depth"]) - TALLEST_FOOT - ground.cell
+	var blocked := 0
+	for y in range(int(maxf(top, foot - 100.0)), int(foot), 4):
+		for x in range(int(left), int(right), 4):
+			if ground.is_blocked(map.siege_point(Vector2(x, y))):
+				blocked += 1
+	assert_eq(blocked, 0, town + ": the ground behind the keep's tower is open")

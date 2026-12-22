@@ -79,11 +79,13 @@
         "base_only": {
           "type": "object",
           "description": "Pieces of these groups block only near their foot: in each column of a piece's picture, the solid pixels within depth of its lowest solid one. Above that, units walk behind and under the picture. Left out: every solid pixel blocks.",
-          "required": ["groups", "depth"],
+          "required": ["groups", "depth", "overhang"],
           "additionalProperties": false,
           "properties": {
             "groups": {"type": "array", "items": {"type": "string"}, "description": "The pieces' group names, such as keep."},
-            "depth": {"type": "number", "minimum": 0, "description": "How far up from a column's lowest solid pixel the piece still blocks, in battlefield pixels."}
+            "depth": {"type": "number", "minimum": 0, "description": "How far up from a column's lowest solid pixel the piece still blocks, in battlefield pixels."},
+            "overhang": {"type": "number", "minimum": 0, "description": "A column whose lowest solid pixel is more than this above the group's lowest one hangs over open ground (a tower's battlement wider than its foot) and blocks nothing, in battlefield pixels."},
+            "side_margin": {"type": "number", "minimum": 0, "description": "How far to the left and right of its foot the piece blocks too, in battlefield pixels, so wide creatures don't stand half inside the picture. Left out: 0."}
           }
         },
         "static_give": {"type": "integer", "minimum": 0, "description": "A static wall's cells within this many cells of a breakable section give way with it, so the static wall drawn behind a breach doesn't plug it. 0 or left out: only where the two overlap."},
@@ -268,6 +270,8 @@
       "required": ["artifact_by_week"],
       "additionalProperties": false,
       "properties": {
+        "gold": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "number", "minimum": 0}, "description": "The least and the most Gold dropped at the keep, in HoMM3's amounts (scaled by balance.json's gold_rewards, then by the difficulty as all Gold found), by how strong the garrison was. Left out: none."},
+        "full_gold_at": {"type": "number", "minimum": 1, "description": "The garrison's AI value at which the most Gold is given; below it, that share of the most, never under the least. Counted as the garrison wakes and as a later Week's defenders join, not those sent out during the siege."},
         "artifact_by_week": {
           "type": "array",
           "minItems": 1,
@@ -313,6 +317,10 @@
         "level_by_difficulty": {"type": "object", "additionalProperties": {"type": "integer", "minimum": 0, "maximum": 6}, "description": "Difficulty id -> creature levels added to the garrison's highest (up to 7); a difficulty left out adds none."},
         "top_level_least": {"type": "object", "additionalProperties": {"type": "integer", "minimum": 1, "maximum": 7}, "description": "Difficulty id -> the garrison's highest creature level is never below this, from the first Day on; a difficulty left out has no such least."},
         "medium": {"type": "object", "required": ["levels", "by_difficulty"], "additionalProperties": false, "description": "Medium creatures come sooner on harder difficulties: how often they are drawn for the garrison, and how fast their dwellings send one, is this many times as much, the other levels that much less, so no more come in all.", "properties": {"levels": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "integer", "minimum": 1, "maximum": 7}, "description": "The lowest and highest medium creature level."}, "by_difficulty": {"type": "object", "additionalProperties": {"type": "number", "minimum": 0}, "description": "Difficulty id -> the multiplier; 1 for a difficulty left out."}}},
+        "low_share": {"type": "object", "required": ["up_to_level", "by_difficulty"], "additionalProperties": false, "description": "The most the low creature levels may make up of the defenders drawn and sent out; the higher levels take the rest. Not while the garrison may field none higher.", "properties": {"up_to_level": {"type": "integer", "minimum": 1, "maximum": 6, "description": "The highest level that counts as low."}, "by_difficulty": {"type": "object", "additionalProperties": {"type": "number", "minimum": 0.01, "maximum": 1}, "description": "Difficulty id -> the low levels' most, as a share of all; a difficulty left out has no limit."}}},
+        "refresh": {"type": "object", "description": "Difficulty id -> what happens to a garrison already awake when the Hero comes back in a later Week, before it is in sight; a difficulty left out: nothing. The slain stay dead.", "additionalProperties": {"type": "object", "required": ["swap", "grow"], "additionalProperties": false, "properties": {"swap": {"type": "number", "minimum": 0, "maximum": 1, "description": "The share of the defenders still standing, the lowest levels first, replaced by as many of the Week's own."}, "grow": {"type": "number", "minimum": 0, "maximum": 1, "description": "The share of the full size's growth since the last fill that joins them."}}}},
+        "start_by_difficulty": {"type": "object", "additionalProperties": {"type": "number", "minimum": 0.1}, "description": "Difficulty id -> what the first Week's part of the full size (size) is multiplied by; what each Week adds is left as it is, and so is a difficulty left out."},
+        "flyers_wait_from_level": {"type": "integer", "minimum": 1, "maximum": 8, "description": "Flyers of this creature level and up stay at their posts until a gate or wall section is open or the Hero is inside the walls. Left out: every flyer comes out over the walls."},
         "upgraded_by_difficulty": {"type": "object", "additionalProperties": {"type": "number", "minimum": 0, "maximum": 1}, "description": "Difficulty id -> added to the chance a defender is upgraded; a difficulty left out adds none."},
         "heads_power": {"type": "number", "minimum": 0, "description": "The garrison's size and its most grow by the difficulty's heads over Normal's (balance.json difficulties.<id>.heads) to this power, never shrinking below Normal's; 0 or left out: no growth by heads."},
         "size_cap": {"type": "integer", "minimum": 1, "description": "The garrison's full size never goes past this, whatever the heads and Towns. Left out: no cap."},

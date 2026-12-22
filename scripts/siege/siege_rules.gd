@@ -56,6 +56,17 @@ static func reward_classes(rules: Dictionary, week: int) -> Array[String]:
 	return result
 
 
+## The Gold taking a castle gives whose garrison was worth that much AI value
+## (reward.gold, reward.full_gold_at), before the difficulty's part.
+static func gold_for(rules: Dictionary, garrison_value: float) -> int:
+	var reward: Dictionary = rules.get("reward", {})
+	if not reward.has("gold"):
+		return 0
+	var least := float(reward["gold"][0])
+	var most := float(reward["gold"][1])
+	return roundi(clampf(most * garrison_value / float(reward["full_gold_at"]), least, most))
+
+
 ## What taking the castle drops on a difficulty: {artifacts, weeks_ahead}
 ## (reward.by_difficulty); one artifact by the real Week where it isn't listed.
 static func reward_on(rules: Dictionary, difficulty: String) -> Dictionary:

@@ -379,10 +379,19 @@ func _test_siege_win(run: Node2D, save: Node) -> void:
 	for step in 100:
 		keep._process(0.1)
 	var reward_spots: PackedVector2Array = run.artifact_drops.spots()
-	_check(run.artifact_drops.count() == drops_before + 1
-			and reward_spots[reward_spots.size() - 1].distance_to(garrison.door) < 200.0,
-			"taking the castle drops one treasury artifact at the keep")
-	var reward_id: String = run.artifact_drops._drops.back()["id"]
+	_check(run.artifact_drops.count() == drops_before + 2
+			and reward_spots[reward_spots.size() - 1].distance_to(garrison.door) < 200.0
+			and reward_spots[reward_spots.size() - 2].distance_to(garrison.door) < 200.0,
+			"taking the castle drops one treasury artifact and a stack of Gold at the keep")
+	var reward_gold: Dictionary = run.artifact_drops._drops.back()
+	_check(garrison.guarded_value > 0.0 and reward_gold.get("resource") == "gold"
+			and int(reward_gold["amount"]) == siege_rules_script.gold_for(siege_rules, garrison.guarded_value),
+			"the Gold goes by the garrison's strength")
+	var gold_had := int(run.resources.collected.get("gold", 0))
+	run.artifact_drops.collect_pile.call("gold", int(reward_gold["amount"]))
+	_check(int(run.resources.collected["gold"]) == gold_had + run.resources.worth("gold", int(reward_gold["amount"])),
+			"picked up, it is the Hero's, by the difficulty")
+	var reward_id: String = run.artifact_drops._drops[-2]["id"]
 	_check(str(load("res://scripts/artifact_manager.gd").find(reward_id)["class"]) \
 				== siege_rules_script.reward_classes(siege_rules, calendar.week)[0],
 			"the treasury artifact's class fits the Week")
