@@ -4,7 +4,7 @@
     "version": "Raise it after editing, so the game offers to import again.",
     "player_color": "Art with \"player_color\": 0 is in the first player's colour (red). The importer also makes it for players 1 to 7 (blue, tan, green, orange, purple, teal, pink) as <id>_player<n>, which the game shows for Settings.player_color. Another number (the lobby's blue frame) is made in that colour only. The Hero's crest has a frame per player, listed by hand."
   },
-  "version": 145,
+  "version": 146,
 
   "install": {
     "candidates": [
@@ -1238,6 +1238,7 @@
       "items": {
         "ui/siege/castle/bridge": "sgcsdrw2.pcx",
         "ui/siege/castle/top_wall": "sgcstpwl.pcx",
+        "ui/siege/castle/south_wall": "sgcstpwl.pcx",
         "ui/siege/castle/top_tower": "sgcstw21.pcx",
         "ui/siege/castle/top_tower_roof": "sgcstw2c.pcx",
         "ui/siege/castle/bottom_tower_roof": "sgcstw1c.pcx",
@@ -1259,7 +1260,7 @@
     },
     {
       "type": "kitbash",
-      "about": "The bottom corners of the castle, which the battle cut off at its bottom edge (docs/SIEGE-PLAN.md, Kitbashing missing art). The bottom tower's cap (sgcstw11) gets a body of the straight wall's stone courses down to the ground; the bottom wall runs on past the edge by its own last 27 rows, twice, shifted along its slope (18, 27: where its stones repeat; not the destroyed one, a gap to the ground, whose last rows hold loose rubble), and what would lie behind the tower is erased; the static wall loses its loose bits below the edge. The moat and its bank run on down the same way, then turn east under the closing wall: their straightest stretch (battlefield y 270-400) turned a quarter left, so the bank is on the outside, laid again mirrored, with the water refilled from three unturned patches of the moat so its ripples stay level; settle then lays its outer bank straight and the water is laid at three depths so the channel is as even as the front. The closing wall (south_wall) is the top wall with four of its own brick courses put in above the foot (mortar every 6 rows), so it reaches down to the moat like the towers. The boxes go with the tower's spot in data/siege.json.",
+      "about": "The bottom corners of the castle, which the battle cut off at its bottom edge (docs/SIEGE-PLAN.md, Kitbashing missing art). The bottom tower's cap (sgcstw11) gets a body of the straight wall's stone courses down to the ground; the bottom wall runs on past the edge by its own last 27 rows, twice, shifted along its slope (18, 27: where its stones repeat; not the destroyed one, a gap to the ground, whose last rows hold loose rubble), and what would lie behind the tower is erased; the static wall loses its loose bits below the edge. The moat and its bank run on down the same way, then turn east under the closing wall: their straightest stretch (battlefield y 270-400) turned a quarter left, so the bank is on the outside, laid again mirrored, with the water refilled from three unturned patches of the moat so its ripples stay level; settle then lays its outer bank straight and the water is laid at three depths so the channel is as even as the front. The closing wall (south_wall) is the top wall as it is, its foot at the moat. The boxes go with the tower's spot in data/siege.json.",
       "items": {
         "ui/siege/castle/moat": {"base": "sgcsmoat.pcx", "size": [390, 580], "steps": [
           {"do": "paste", "source": "sgcsmoat.pcx", "box": [0, 406, 213, 60], "at": [36, 466]},
@@ -1290,12 +1291,6 @@
           {"do": "paste", "source": "sgcstw11.pcx", "box": [26, 19, 48, 33], "at": [0, 0]},
           {"do": "round_foot", "columns": [2, 45], "sag": 6}
         ]},
-        "ui/siege/castle/south_wall": {"base": "sgcstpwl.pcx", "size": [200, 104], "steps": [
-          {"do": "paste", "source": "sgcstpwl.pcx", "box": [0, 37, 200, 6], "at": [0, 61]},
-          {"do": "paste", "source": "sgcstpwl.pcx", "box": [0, 49, 200, 6], "at": [0, 67]},
-          {"do": "paste", "source": "sgcstpwl.pcx", "box": [0, 43, 200, 6], "at": [0, 73]},
-          {"do": "paste", "source": "sgcstpwl.pcx", "box": [0, 55, 200, 25], "at": [0, 79]}
-        ]},
         "ui/siege/castle/lower_static_wall": {"base": "sgcswa2.pcx", "steps": [{"do": "erase", "boxes": [[0, 209, 151, 44]]}]},
         "ui/siege/castle/bottom_wall": {"base": "sgcswa11.pcx", "size": [186, 260], "steps": [
           {"do": "paste", "source": "sgcswa11.pcx", "box": [0, 179, 150, 27], "at": [18, 206]},
@@ -1312,14 +1307,15 @@
     },
 
     {"type": "image", "id": "ui/siege/rampart/background", "source": "sgrmback.pcx"},
-    {"type": "sprites", "items": {"ui/siege/rampart/bridge": "sgrmdrw2.pcx", "ui/siege/rampart/top_wall": "sgrmtpw1.pcx", "ui/siege/rampart/top_tower": "sgrmtw21.pcx", "ui/siege/rampart/top_tower_roof": "sgrmtw2c.pcx", "ui/siege/rampart/bottom_tower_roof": "sgrmtw1c.pcx", "ui/siege/rampart/upper_wall": "sgrmwa61.pcx", "ui/siege/rampart/upper_static_wall": "sgrmwa5.pcx", "ui/siege/rampart/upper_gate_wall": "sgrmwa41.pcx", "ui/siege/rampart/arch": "sgrmarch.pcx", "ui/siege/rampart/lower_gate_wall": "sgrmwa31.pcx", "ui/siege/rampart/keep": "sgrmman1.pcx", "ui/siege/rampart/keep_roof": "sgrmmanc.pcx", "ui/siege/rampart/lower_static_wall": "sgrmwa2.pcx", "ui/siege/rampart/upper_wall_damaged": "sgrmwa62.pcx", "ui/siege/rampart/upper_wall_destroyed": "sgrmwa63.pcx", "ui/siege/rampart/upper_gate_wall_damaged": "sgrmwa42.pcx", "ui/siege/rampart/upper_gate_wall_destroyed": "sgrmwa43.pcx", "ui/siege/rampart/lower_gate_wall_damaged": "sgrmwa32.pcx", "ui/siege/rampart/lower_gate_wall_destroyed": "sgrmwa33.pcx", "ui/siege/rampart/gate_destroyed": "sgrmdrw3.pcx", "ui/siege/rampart/bottom_wall_destroyed": "sgrmwa13.pcx"}},
-    {"type": "kitbash", "about": "Rampart's bottom corners, by the method in docs/SIEGE-PLAN.md (Kitbashing missing art). The corner tower's body is the clean round body under the top tower's battlement front (sgrmtw2c rows 36-63, already lit as a cylinder), stacked under the bottom tower's cap (sgrmtw11) at its battle spot down to the ground. The bottom wall repeats every 35 across and 64 down; one run of its rows 41-104 reaches the tower's foot, and what lies right of and below the tower is erased. The closing wall is the straight top wall (sgrmtpw1) made 10 rows deeper, its stone rows 35-44 put in shifted 10 to the right. The moat is brambles, not water, so the turned stretch (moat rows 250-329, battlefield y 327-406) needs no retexture; the bank is laid 20 rows down so it shares the moat's spot (410, 77) and turns with the same boxes. The boxes go with the tower's spot in data/siege.json.", "items": {"ui/siege/rampart/moat": {"base": "sgrmmoat.pcx", "size": [390, 616], "steps": [{"do": "paste", "source": "sgrmmoat.pcx", "box": [0, 419, 168, 60], "at": [33, 479]}, {"do": "paste", "source": "sgrmmoat.pcx", "box": [0, 250, 96, 80], "turn": 3, "at": [150, 508]}, {"do": "paste", "source": "sgrmmoat.pcx", "box": [0, 250, 96, 80], "turn": 3, "at": [230, 508], "flip": true}, {"do": "paste", "source": "sgrmmoat.pcx", "box": [0, 250, 96, 80], "turn": 3, "at": [310, 508]}, {"do": "settle", "area": [150, 508, 240, 96], "line": 600, "ramp": 30, "smooth": 20}, {"do": "paste", "source": "sgrmmoat.pcx", "box": [0, 250, 96, 80], "turn": 3, "at": [150, 508]}, {"do": "paste", "source": "sgrmmoat.pcx", "box": [0, 250, 96, 80], "turn": 3, "at": [230, 508], "flip": true}, {"do": "paste", "source": "sgrmmoat.pcx", "box": [0, 250, 96, 80], "turn": 3, "at": [310, 508]}]}, "ui/siege/rampart/bank": {"size": [390, 616], "steps": [{"do": "paste", "source": "sgrmmlip.pcx", "box": [0, 0, 176, 459], "at": [0, 20]}, {"do": "paste", "source": "sgrmmlip.pcx", "box": [0, 399, 176, 60], "at": [33, 479]}, {"do": "paste", "source": "sgrmmlip.pcx", "box": [0, 230, 96, 80], "turn": 3, "at": [150, 508]}, {"do": "paste", "source": "sgrmmlip.pcx", "box": [0, 230, 96, 80], "turn": 3, "at": [230, 508], "flip": true}, {"do": "paste", "source": "sgrmmlip.pcx", "box": [0, 230, 96, 80], "turn": 3, "at": [310, 508]}]}, "ui/siege/rampart/corner_tower": {"size": [56, 92], "steps": [{"do": "stack", "source": "sgrmtw2c.pcx", "boxes": [[7, 36, 42, 28], [7, 38, 42, 24]], "at": [7, 40]}, {"do": "round_foot", "columns": [7, 48], "sag": 5}, {"do": "paste", "source": "sgrmtw11.pcx", "box": [0, 0, 56, 42], "at": [0, 0]}]}, "ui/siege/rampart/south_wall": {"base": "sgrmtpw1.pcx", "size": [192, 73], "steps": [{"do": "paste", "source": "sgrmtpw1.pcx", "box": [0, 45, 192, 18], "at": [0, 55]}, {"do": "paste", "source": "sgrmtpw1.pcx", "box": [0, 35, 182, 10], "at": [10, 45]}, {"do": "paste", "source": "sgrmtpw1.pcx", "box": [182, 35, 10, 10], "at": [0, 45]}]}, "ui/siege/rampart/bottom_wall": {"base": "sgrmwa11.pcx", "size": [108, 169], "steps": [{"do": "paste", "source": "sgrmwa11.pcx", "box": [0, 41, 73, 64], "at": [35, 105]}, {"do": "erase", "boxes": [[97, 0, 11, 169], [52, 152, 56, 17]]}]}, "ui/siege/rampart/bottom_wall_damaged": {"base": "sgrmwa12.pcx", "size": [108, 169], "steps": [{"do": "paste", "source": "sgrmwa12.pcx", "box": [0, 41, 73, 64], "at": [35, 105]}, {"do": "erase", "boxes": [[97, 0, 11, 169], [52, 152, 56, 17]]}]}}},
+    {"type": "sprites", "items": {"ui/siege/rampart/bridge": "sgrmdrw2.pcx", "ui/siege/rampart/top_wall": "sgrmtpw1.pcx", "ui/siege/rampart/south_wall": "sgrmtpw1.pcx", "ui/siege/rampart/top_tower": "sgrmtw21.pcx", "ui/siege/rampart/top_tower_roof": "sgrmtw2c.pcx", "ui/siege/rampart/bottom_tower_roof": "sgrmtw1c.pcx", "ui/siege/rampart/upper_wall": "sgrmwa61.pcx", "ui/siege/rampart/upper_static_wall": "sgrmwa5.pcx", "ui/siege/rampart/upper_gate_wall": "sgrmwa41.pcx", "ui/siege/rampart/arch": "sgrmarch.pcx", "ui/siege/rampart/lower_gate_wall": "sgrmwa31.pcx", "ui/siege/rampart/keep": "sgrmman1.pcx", "ui/siege/rampart/keep_roof": "sgrmmanc.pcx", "ui/siege/rampart/lower_static_wall": "sgrmwa2.pcx", "ui/siege/rampart/upper_wall_damaged": "sgrmwa62.pcx", "ui/siege/rampart/upper_wall_destroyed": "sgrmwa63.pcx", "ui/siege/rampart/upper_gate_wall_damaged": "sgrmwa42.pcx", "ui/siege/rampart/upper_gate_wall_destroyed": "sgrmwa43.pcx", "ui/siege/rampart/lower_gate_wall_damaged": "sgrmwa32.pcx", "ui/siege/rampart/lower_gate_wall_destroyed": "sgrmwa33.pcx", "ui/siege/rampart/gate_destroyed": "sgrmdrw3.pcx", "ui/siege/rampart/bottom_wall_destroyed": "sgrmwa13.pcx"}},
+    {"type": "kitbash", "about": "Rampart's bottom corners, by the method in docs/SIEGE-PLAN.md (Kitbashing missing art). The corner tower's body is the clean round body under the top tower's battlement front (sgrmtw2c rows 36-63, already lit as a cylinder), stacked under the bottom tower's cap (sgrmtw11) at its battle spot down to the ground. The bottom wall runs on to the tower's foot by its last 20 rows, three times, 11 across and 20 down each (the slope of its rails); the rows above them hold the wooden side of the gate's building, which must not repeat, and what lies right of and below the tower is erased. The closing wall is the straight top wall (sgrmtpw1) as it is. The moat is brambles, not water, so the turned stretch (moat rows 250-329, battlefield y 327-406) needs no retexture; the bank is laid 20 rows down so it shares the moat's spot (410, 77) and turns with the same boxes. The boxes go with the tower's spot in data/siege.json.", "items": {"ui/siege/rampart/moat": {"base": "sgrmmoat.pcx", "size": [390, 616], "steps": [{"do": "paste", "source": "sgrmmoat.pcx", "box": [0, 419, 168, 60], "at": [33, 479]}, {"do": "paste", "source": "sgrmmoat.pcx", "box": [0, 250, 96, 80], "turn": 3, "at": [150, 508]}, {"do": "paste", "source": "sgrmmoat.pcx", "box": [0, 250, 96, 80], "turn": 3, "at": [230, 508], "flip": true}, {"do": "paste", "source": "sgrmmoat.pcx", "box": [0, 250, 96, 80], "turn": 3, "at": [310, 508]}, {"do": "settle", "area": [150, 508, 240, 96], "line": 600, "ramp": 30, "smooth": 20}, {"do": "paste", "source": "sgrmmoat.pcx", "box": [0, 250, 96, 80], "turn": 3, "at": [150, 508]}, {"do": "paste", "source": "sgrmmoat.pcx", "box": [0, 250, 96, 80], "turn": 3, "at": [230, 508], "flip": true}, {"do": "paste", "source": "sgrmmoat.pcx", "box": [0, 250, 96, 80], "turn": 3, "at": [310, 508]}]}, "ui/siege/rampart/bank": {"size": [390, 616], "steps": [{"do": "paste", "source": "sgrmmlip.pcx", "box": [0, 0, 176, 459], "at": [0, 20]}, {"do": "paste", "source": "sgrmmlip.pcx", "box": [0, 399, 176, 60], "at": [33, 479]}, {"do": "paste", "source": "sgrmmlip.pcx", "box": [0, 230, 96, 80], "turn": 3, "at": [150, 508]}, {"do": "paste", "source": "sgrmmlip.pcx", "box": [0, 230, 96, 80], "turn": 3, "at": [230, 508], "flip": true}, {"do": "paste", "source": "sgrmmlip.pcx", "box": [0, 230, 96, 80], "turn": 3, "at": [310, 508]}]}, "ui/siege/rampart/corner_tower": {"size": [56, 92], "steps": [{"do": "stack", "source": "sgrmtw2c.pcx", "boxes": [[7, 36, 42, 28], [7, 38, 42, 24]], "at": [7, 40]}, {"do": "round_foot", "columns": [7, 48], "sag": 5}, {"do": "paste", "source": "sgrmtw11.pcx", "box": [0, 0, 56, 42], "at": [0, 0]}]}, "ui/siege/rampart/bottom_wall": {"base": "sgrmwa11.pcx", "size": [108, 169], "steps": [{"do": "paste", "source": "sgrmwa11.pcx", "box": [0, 85, 73, 20], "at": [11, 105]}, {"do": "paste", "source": "sgrmwa11.pcx", "box": [0, 85, 73, 20], "at": [22, 125]}, {"do": "paste", "source": "sgrmwa11.pcx", "box": [0, 85, 73, 20], "at": [33, 145]}, {"do": "erase", "boxes": [[97, 0, 11, 169], [52, 152, 56, 17]]}]}, "ui/siege/rampart/bottom_wall_damaged": {"base": "sgrmwa12.pcx", "size": [108, 169], "steps": [{"do": "paste", "source": "sgrmwa12.pcx", "box": [0, 85, 73, 20], "at": [11, 105]}, {"do": "paste", "source": "sgrmwa12.pcx", "box": [0, 85, 73, 20], "at": [22, 125]}, {"do": "paste", "source": "sgrmwa12.pcx", "box": [0, 85, 73, 20], "at": [33, 145]}, {"do": "erase", "boxes": [[97, 0, 11, 169], [52, 152, 56, 17]]}]}}},
     {"type": "image", "id": "ui/siege/necropolis/background", "source": "sgncback.pcx"},
     {
       "type": "sprites",
       "items": {
         "ui/siege/necropolis/bridge": "sgncdrw2.pcx",
         "ui/siege/necropolis/top_wall": "sgnctpw1.pcx",
+        "ui/siege/necropolis/south_wall": "sgnctpw1.pcx",
         "ui/siege/necropolis/top_tower": "sgnctw21.pcx",
         "ui/siege/necropolis/top_tower_roof": "sgnctw2c.pcx",
         "ui/siege/necropolis/bottom_tower_roof": "sgnctw1c.pcx",
@@ -1343,7 +1339,7 @@
     },
     {
       "type": "kitbash",
-      "about": "Necropolis's bottom corners, by the same method as Castle's (docs/SIEGE-PLAN.md, Kitbashing missing art), with two changes the town's art allowed. The corner tower's body is the top tower's own round body (sgnctw21, its clean rows 38-56 above a crack), already lit as a cylinder, so no shade_round. The moat is bones, not water, so the turned stretch (battlefield y 332-412, the moat and bank share one spot) needs no retexture; settle lays its outer edge straight and the bones are laid again over the settled ones, so the channel has no hole. The bottom wall repeats every 19 across and 34 down. The closing wall (south_wall) is the top wall with 8 more rows of its upright arcade, so its foot reaches the moat. The boxes go with the tower's spot in data/siege.json.",
+      "about": "Necropolis's bottom corners, by the same method as Castle's (docs/SIEGE-PLAN.md, Kitbashing missing art), with two changes the town's art allowed. The corner tower's body is the top tower's own round body (sgnctw21, its clean rows 38-56 above a crack), already lit as a cylinder, so no shade_round. The moat is bones, not water, so the turned stretch (battlefield y 332-412, the moat and bank share one spot) needs no retexture; settle lays its outer edge straight and the bones are laid again over the settled ones, so the channel has no hole. The bottom wall repeats every 19 across and 34 down. The closing wall (south_wall) is the top wall as it is, its foot at the moat. The boxes go with the tower's spot in data/siege.json.",
       "items": {
         "ui/siege/necropolis/moat": {"base": "sgncmoat.pcx", "size": [394, 605], "steps": [
           {"do": "paste", "source": "sgncmoat.pcx", "box": [0, 419, 214, 60], "at": [33, 479]},
@@ -1369,9 +1365,6 @@
           {"do": "round_foot", "columns": [11, 50], "sag": 5},
           {"do": "paste", "source": "sgnctw11.pcx", "box": [0, 0, 63, 44], "at": [0, 0]}
         ]},
-        "ui/siege/necropolis/south_wall": {"base": "sgnctpw1.pcx", "size": [196, 70], "steps": [
-          {"do": "paste", "source": "sgnctpw1.pcx", "box": [0, 34, 196, 28], "at": [0, 42]}
-        ]},
         "ui/siege/necropolis/bottom_wall": {"base": "sgncwa11.pcx", "size": [132, 159], "steps": [
           {"do": "paste", "source": "sgncwa11.pcx", "box": [0, 77, 94, 34], "at": [19, 111]},
           {"do": "paste", "source": "sgncwa11.pcx", "box": [0, 77, 94, 34], "at": [38, 145]},
@@ -1391,6 +1384,7 @@
       "items": {
         "ui/siege/tower/bridge": "sgtwdrw2.pcx",
         "ui/siege/tower/top_wall": "sgtwtpwl.pcx",
+        "ui/siege/tower/south_wall": "sgtwtpwl.pcx",
         "ui/siege/tower/top_tower": "sgtwtw21.pcx",
         "ui/siege/tower/top_tower_roof": "sgtwtw2c.pcx",
         "ui/siege/tower/bottom_tower_roof": "sgtwtw1c.pcx",
@@ -1414,17 +1408,12 @@
     },
     {
       "type": "kitbash",
-      "about": "Tower's bottom corners, by the method in docs/SIEGE-PLAN.md (Kitbashing missing art). Tower has no moat, so only the corner is built. The corner tower's body is the clean round body under the top tower's battlement front (sgtwtw2c rows 33-55, already lit as a cylinder), stacked under the bottom tower's cap (sgtwtw11) at its battle spot down to the ground. The bottom wall repeats every 13 across and 25 down; its last 25 rows run on three times to the tower's foot, and what lies right of the tower is erased. The closing wall is the straight top wall (sgtwtpwl) made 14 rows deeper: its rows 12-25 put in at its mortar line (row 39), shifted 10 to the right so no course repeats straight under itself; the wrap's seam lies behind the tower.",
+      "about": "Tower's bottom corners, by the method in docs/SIEGE-PLAN.md (Kitbashing missing art). Tower has no moat, so only the corner is built. The corner tower's body is the clean round body under the top tower's battlement front (sgtwtw2c rows 33-55, already lit as a cylinder), stacked under the bottom tower's cap (sgtwtw11) at its battle spot down to the ground. The bottom wall repeats every 13 across and 25 down; its last 25 rows run on three times to the tower's foot, and what lies right of the tower is erased. The closing wall is the straight top wall (sgtwtpwl) as it is.",
       "items": {
         "ui/siege/tower/corner_tower": {"size": [41, 92], "steps": [
           {"do": "stack", "source": "sgtwtw2c.pcx", "boxes": [[7, 33, 31, 23], [7, 36, 31, 17]], "at": [5, 38]},
           {"do": "round_foot", "columns": [5, 35], "sag": 5},
           {"do": "paste", "source": "sgtwtw11.pcx", "box": [0, 0, 41, 40], "at": [0, 0]}
-        ]},
-        "ui/siege/tower/south_wall": {"base": "sgtwtpwl.pcx", "size": [185, 66], "steps": [
-          {"do": "paste", "source": "sgtwtpwl.pcx", "box": [0, 39, 185, 13], "at": [0, 53]},
-          {"do": "paste", "source": "sgtwtpwl.pcx", "box": [0, 12, 175, 14], "at": [10, 39]},
-          {"do": "paste", "source": "sgtwtpwl.pcx", "box": [175, 12, 10, 14], "at": [0, 39]}
         ]},
         "ui/siege/tower/bottom_wall": {"base": "sgtwwa11.pcx", "size": [128, 156], "steps": [
           {"do": "paste", "source": "sgtwwa11.pcx", "box": [0, 79, 74, 25], "at": [13, 104]},
