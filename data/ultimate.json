@@ -18,6 +18,7 @@
   "scroll_look": {
     "scale": 2.0,
     "read_scale": 3.0,
+    "glow": 0.22,
     "bob_height": 5,
     "bob_seconds": 1.6,
     "spots": [

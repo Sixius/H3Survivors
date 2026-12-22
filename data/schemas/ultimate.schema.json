@@ -53,7 +53,8 @@
         "bob_height",
         "bob_seconds",
         "spots",
-        "read_scale"
+        "read_scale",
+        "glow"
       ],
       "additionalProperties": false,
       "properties": {
@@ -96,6 +97,12 @@
         "read_scale": {
           "type": "number",
           "minimum": 0.01
+        },
+        "glow": {
+          "description": "How much paler the parchment is behind a scroll's words, so they stand out: 0 not at all, 1 a flat pale patch.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
         }
       }
     },

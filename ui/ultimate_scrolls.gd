@@ -18,6 +18,10 @@ const WORDS := Rect2(12, 9, 59, 43)
 const READ_FONT := "ui/font/big"
 const LOG_FONT := "ui/font/medium"
 const GAP := 16.0
+const GLOW := preload("res://ui/scroll_glow.gdshader")
+## Darker than HommBookInk: the fonts carry a black shadow, which would show as
+## specks round brown letters.
+const INK := Color(0.19, 0.085, 0.018)
 
 ## The scrolls shown, in order, for tests.
 var scrolls: Array[Control] = []
@@ -85,9 +89,14 @@ static func scroll(entry: Dictionary, to_read := false) -> Control:
 	paper.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	paper.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	paper.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var glow := ShaderMaterial.new()
+	glow.shader = GLOW
+	glow.set_shader_parameter("strength", float(look.get("glow", 0.0)))
+	paper.material = glow
 	sheet.add_child(paper)
 	var words := Label.new()
 	words.theme_type_variation = &"HommBookInk"
+	words.add_theme_color_override("font_color", INK)
 	var font := AssetDB.get_font(READ_FONT if to_read else LOG_FONT)
 	if font != null:
 		words.add_theme_font_override("font", font)

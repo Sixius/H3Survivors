@@ -49,6 +49,14 @@ func test_the_scrolls_to_read_lie_in_a_row_and_the_log_lies_strewn() -> void:
 	assert_eq(turned.size(), 3, "each lies a little turned")
 
 
+func test_the_parchment_is_paler_behind_the_words() -> void:
+	for to_read: bool in [true, false]:
+		var sheet := UltimateScrolls.scroll({"id": "a", "scroll": "ONE"}, to_read)
+		autofree(sheet)
+		var paper: ShaderMaterial = sheet.get_child(0).material
+		assert_eq(paper.get_shader_parameter("strength"), Ultimate.scroll_look()["glow"])
+
+
 # A holder of HoMM3's screen size, as the Town screen's stage is.
 func _screen() -> Control:
 	var holder := Control.new()

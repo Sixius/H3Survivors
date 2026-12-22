@@ -22,7 +22,8 @@
   .k { color: #f0c040; }
   .scroll { position: absolute; cursor: grab; touch-action: none; }
   .scroll img { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-  .scroll .words { position: absolute; display: flex; align-items: center; justify-content: center; text-align: center; color: #3a2410; font-weight: bold; font-family: Georgia, serif; white-space: pre-wrap; line-height: 1.05; pointer-events: none; overflow: hidden; }
+  .scroll .glow { position: absolute; inset: 0; pointer-events: none; }
+  .scroll .words { position: absolute; display: flex; align-items: center; justify-content: center; text-align: center; color: #1a0a03; font-weight: bold; font-family: Georgia, serif; white-space: pre-wrap; line-height: 1.05; pointer-events: none; overflow: hidden; }
   .scroll.sel { outline: 2px solid #ffd040; }
   .scroll .n { position: absolute; left: -8px; top: -8px; background: #8a6a2a; color: #fff; font: 11px sans-serif; border-radius: 8px; padding: 0 5px; }
   #sheet { position: absolute; inset: 0; background: rgba(0, 0, 0, .75); display: none; }
@@ -121,7 +122,10 @@ function scroll(u, scale) {
   const text = el('div', {className: 'words', textContent: u.scroll || ''});
   Object.assign(text.style, {left: WORDS[0] * scale + 'px', top: WORDS[1] * scale + 'px', width: WORDS[2] * scale + 'px', height: WORDS[3] * scale + 'px',
     fontSize: (scale >= 2.5 ? 9 : 7) * scale + 'px'});
-  node.append(el('img', {src: art('ui/mage_guild/scroll')}), text);
+  // As ui/scroll_glow.gdshader draws it.
+  const glow = el('div', {className: 'glow'});
+  glow.style.background = `radial-gradient(46% 50% at center, rgba(230,204,153,${U().scroll_look.glow}) 20%, rgba(230,204,153,0) 100%)`;
+  node.append(el('img', {src: art('ui/mage_guild/scroll')}), glow, text);
   return node;
 }
 function stage() {
@@ -226,6 +230,7 @@ function side() {
 
   const look = U().scroll_look;
   $('look').replaceChildren('Size round the window', num(look, 'scale', {step: 0.1}), 'Size to read', num(look, 'read_scale', {step: 0.1}),
+    'Paler behind the words (0 to 1)', num(look, 'glow', {step: 0.05}),
     'Floating scroll: rise (pixels)', num(look, 'bob_height'), 'Floating scroll: seconds', num(look, 'bob_seconds', {step: 0.1}));
   $('spots').replaceChildren(...(look.spots || []).map((spot, i) => {
     const del = el('button', {className: 'small', textContent: '✕', title: 'Delete this spot'});
