@@ -19,6 +19,8 @@ tools/main_editor.py (python tools/main_editor.py assets).
   (scrambled ones) are named on the page. A map picture among them names what
   was imported for the same object (by OBJECTS.TXT's class and subtype), such as
   an artifact's icon or a creature's battle animation.
+- Categories and their groups, for imported and not imported files alike:
+  editor_common/asset_groups.js.
 - Not in H3 Survivors yet: HoMM3's spells, skills, artifacts, Heroes,
   specialties, creatures and Town buildings the game doesn't use, from the
   data files (tools/unused_content.py).
@@ -1221,6 +1223,8 @@ def _link_same_things(items: list) -> None:
 
 # The strip of one group's frames, side by side, kept no wider than this.
 STRIP_WIDTH = 16384
+# The colour HoMM3 leaves out when it draws a picture.
+SEE_THROUGH = bytes((0, 255, 255))
 
 
 @lru_cache(maxsize=64)
@@ -1233,6 +1237,30 @@ def _decoded(path: str):
     """raw() for a picture drawn from a DEF or PCX, kept: the list asks for the same
     ones each time it is drawn. A rescan forgets them."""
     return raw(path)
+
+
+def _bmp(data: bytes):
+    """An uncompressed BMP of 8, 24 or 32 bits as an Image with HoMM3's cyan see-through;
+    None for any other, which the browser then draws as it is."""
+    if len(data) < 54 or data[:2] != b"BM":
+        return None
+    start, header, width, height, _planes, bits, packed = struct.unpack_from("<IIiiHHI", data, 10)
+    step, tall = (width * bits // 8 + 3) // 4 * 4, abs(height)
+    if packed or bits not in (8, 24, 32) or header < 40 or width <= 0 or not tall or len(data) < start + step * tall:
+        return None
+    lines = [data[start + step * row:start + step * row + width * bits // 8] for row in range(tall)]
+    body = b"".join(reversed(lines) if height > 0 else lines)
+    pixels = bytearray(b"\xff" * (width * tall * 4))
+    if bits == 8:
+        table = data[14 + header:start].ljust(1024, b"\0")
+        blue, green, red = (body.translate(table[channel:1024:4]) for channel in range(3))
+    else:
+        blue, green, red = (body[channel::bits // 8] for channel in range(3))
+    pixels[0::4], pixels[1::4], pixels[2::4] = red, green, blue
+    for at, color in enumerate(zip(red, green, blue)):
+        if color == tuple(SEE_THROUGH):
+            pixels[at * 4 + 3] = 0
+    return Image(width, tall, pixels)
 
 
 def raw(path: str):
@@ -1275,13 +1303,14 @@ def raw(path: str):
             return sprite.frame(int(parts[2]), int(parts[3].split(".")[0]), colors).to_png(), "image/png"
         return None
     if ext == "pcx":
-        return importer.decode_pcx(data, name).to_png(), "image/png"
+        return importer.decode_pcx(data, name, key=SEE_THROUGH).to_png(), "image/png"
     if ext == "wav":
         return importer.to_pcm_wav(data), "audio/wav"
     if ext in ("txt", "msg"):
         return data.decode("latin-1").encode("utf-8"), "text/plain; charset=utf-8"
     if ext == "bmp":
-        return data, "image/bmp"
+        picture = _bmp(data)
+        return (picture.to_png(), "image/png") if picture else (data, "image/bmp")
     if ext == "png":
         return data, "image/png"
     return None

@@ -686,6 +686,77 @@ class AssetNames(unittest.TestCase):
                                 capture_output=True, text=True, timeout=30)
         self.assertEqual(dict(zip(asked, json.loads(answer.stdout or answer.stderr))), asked)
 
+    def test_asset_groups(self):
+        import subprocess
+        install = {"kind": "picture", "status": "not imported", "ext": "pcx", "origin": "HoMM3"}
+        asked = [
+            ({"id": "ui/scenery/avlrr05", "status": "used", "kind": "picture"}, ["Map objects", "Scenery"]),
+            ({"id": "town/castle/icon/fort", "status": "used", "kind": "picture"}, ["Towns", "Castle"]),
+            ({"id": "ui/siege/tower/keep_roof", "status": "used", "kind": "picture"}, ["Battlefields", "Siege: Tower"]),
+            ({"id": "ui/luck_small/0", "status": "used", "kind": "picture"}, ["Interface", "Luck"]),
+            ({"id": "sfx/creature/imp/attack", "status": "used", "kind": "sound"}, ["Sounds", "Creatures"]),
+            ({**install, "id": "avmgold.def", "def_type": "map object", "object": "Gold Mine (Mine)"}, ["Map objects", "Mines"]),
+            ({**install, "id": "AVLfake.def", "def_type": "map object"}, ["Map objects", "No name in HoMM3"]),
+            ({**install, "id": "ara_cobl.pcx"}, ["Campaigns", "Map regions"]),
+            ({**install, "id": "n1cd_co.pcx"}, ["Campaigns", "Map regions"]),
+            ({**install, "id": "Boart000.pcx"}, ["Campaigns", "Starting bonuses"]),
+            ({**install, "id": "box46x32.pcx"}, ["Interface", "Other, not imported"]),
+            ({**install, "id": "obdino1.def", "def_type": "interface"}, ["Battlefields", "Obstacles"]),
+            ({**install, "id": "camp1fwx.pcx", "origin": "HD mod"}, ["Interface", "HD mod"]),
+            ({**install, "id": "game.pal", "kind": "other", "ext": "pal"}, ["Other files", "Pal"]),
+        ]
+        script = "const {CATS, placeOf} = require(process.argv[1]); const items = JSON.parse(require('fs').readFileSync(0, 'utf8'));" \
+            "console.log(JSON.stringify([CATS, items.map(placeOf)]))"
+        answer = subprocess.run(["node", "-e", script, str(REPO / "tools" / "editor_common" / "asset_groups.js")],
+                                input=json.dumps([item for item, _ in asked]), capture_output=True, text=True, timeout=30)
+        self.assertEqual(answer.returncode, 0, answer.stderr)
+        categories, places = json.loads(answer.stdout)
+        for (item, wanted), place in zip(asked, places):
+            self.assertEqual(place, wanted, item["id"])
+            self.assertIn(place[0], categories)
+
+    def test_asset_names_and_colours(self):
+        import subprocess
+        install = {"kind": "picture", "status": "not imported", "top": "Data/H3bitmap.lod", "w": 48, "h": 88}
+        imported = {"kind": "picture", "status": "used", "top": "ui", "w": 8, "h": 8}
+        asked = [
+            ({**imported, "id": "ui/market/bg"}, "Market: background"),
+            ({**imported, "id": "ui/market/bg_player3", "status": "played"}, "Market: background, green"),
+            ({**imported, "id": "ui/market/bg_player4", "status": "unused"}, "Market: background, orange"),
+            ({**imported, "id": "ui/creature_big/red_dragon"}, "Red dragon"),
+            ({**imported, "id": "town/castle/icon/town_hall"}, "Castle: town hall, icon"),
+            ({**imported, "id": "ui/scenery/avlct5d0", "object": "Crater"}, "Crater"),
+            ({**install, "id": "ara_core.pcx"}, "Region ARA, conquered, red"),
+            ({**install, "id": "ara_cobl.pcx"}, "Region ARA, conquered, blue"),
+            ({**install, "id": "ara_cogr.pcx", "w": 9}, "Region ARA, conquered, green"),
+            ({**install, "id": "avwangl.def", "object": "Angel (Monster)"}, "Angel"),
+            ({**install, "id": "mainmenu.pcx"}, ""),
+        ]
+        script = "const {families, nameOf} = require(process.argv[1]); const items = JSON.parse(require('fs').readFileSync(0, 'utf8'));" \
+            "const found = families(items); console.log(JSON.stringify([items.map(nameOf), items.map(i => found.get(i) || '')]))"
+        answer = subprocess.run(["node", "-e", script, str(REPO / "tools" / "editor_common" / "asset_names.js")],
+                                input=json.dumps([item for item, _ in asked]), capture_output=True, text=True, timeout=30)
+        self.assertEqual(answer.returncode, 0, answer.stderr)
+        names, found = json.loads(answer.stdout)
+        self.assertEqual(names, [name for _, name in asked])
+        self.assertEqual([bool(family) for family in found], [True, True, False, False, False, False, True, True, False, False, False],
+                         "the red original and its colours together; not another use or size, nor one alone")
+        self.assertEqual((found[0], found[6]), (found[1], found[7]))
+
+    def test_cyan_of_a_bmp_is_see_through(self):
+        import struct
+        import assets_page
+        head = lambda bits, start, size: b"BM" + struct.pack("<IIIIiiHHIIiiII", start + size, 0, start, 40, 2, 2, 1, bits, 0, size, 0, 0, 0, 0)
+        cyan, red = b"\xff\xff\x00", b"\x00\x00\xff"  # blue, green, red
+        wanted = [(255, 0, 0, 255), (0, 255, 255, 0), (0, 255, 255, 0), (255, 0, 0, 255)]  # from the top
+        full = head(24, 54, 16) + cyan + red + b"\0\0" + red + cyan + b"\0\0"
+        table = (cyan + b"\0" + red + b"\0").ljust(1024, b"\0")
+        indexed = head(8, 54 + 1024, 8) + table + b"\0\1\0\0" + b"\1\0\0\0"
+        for data in (full, indexed):
+            picture = assets_page._bmp(data)
+            self.assertEqual([tuple(picture.pixels[at:at + 4]) for at in range(0, 16, 4)], wanted)
+        self.assertIsNone(assets_page._bmp(full[:60]), "cut short: left to the browser")
+
 
 class AssetFlags(unittest.TestCase):
     """The stars of the Assets and Sounds tabs (tools/asset_flags.py)."""
@@ -707,6 +778,7 @@ class AssetFlags(unittest.TestCase):
         key = "Data/H3sprite.lod/ab01_.def"
         self.assertIsNone(self.flags.read_flags(), "no file yet: the page brings the browser's old stars")
         self.assertIsNone(self.flags.refresh(self.ITEMS))
+        self.assertIn("never", self.flags.LISTS)
         self.assertEqual(self.flags.change({"set": {key: {"list": "import", "note": "a boat – blue"}}}, self.ITEMS), [])
         self.assertEqual(self.flags.read_flags(), {key: {
             "list": "import", "note": "a boat – blue", "id": "ab01_.def", "kind": "animation", "status": "not imported",

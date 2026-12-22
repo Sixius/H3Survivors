@@ -45,3 +45,9 @@ button:disabled { opacity: .45; cursor: default; }
 .f-item.shut > .f-body { display: none; }
 .f-bad { outline: 1px solid #ff7a6a; }
 [hidden] { display: none !important; }
+
+/* A few choices side by side (choice.js). */
+.button-row { display: inline-flex; flex-wrap: wrap; gap: 2px 0; margin-left: 5px; vertical-align: middle; }
+.button-row button { font-size: calc(12px * var(--text, 1)); padding: 2px 8px; border-radius: 0; margin-left: -1px; border-color: #554a36; background: #26221c; color: #b8b09a; }
+.button-row button:hover { background: #3a3226; color: #fff; }
+.button-row button.on { background: #6a5226; border-color: #c09a4a; color: #fff; position: relative; }

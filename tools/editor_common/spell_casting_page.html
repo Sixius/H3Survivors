@@ -75,6 +75,7 @@
   </div>
 </div>
 <script src="../common/page.js"></script>
+<script src="../common/choice.js"></script>
 <script src="../common/rework.js"></script>
 <script>
 const $ = id => document.getElementById(id);
@@ -596,5 +597,6 @@ for (const id of ['find', 'f-school', 'f-level', 'f-type', 'f-role', 'f-target',
 for (const id of ['mass', 'oncr', 'amult']) $(id).addEventListener('input', () => { fillFilters(); table(); show(); });
 for (const id of ['zoom', 'screen', 'grid', 'all-levels']) $(id).addEventListener('input', draw);
 
+for (const id of ['f-school', 'f-level', 'mass']) Choice.buttons(document.getElementById(id));
 Page.init({tool: 'casting', load, body: () => ({stamp: D.stamp, entries: D.entries})});
 </script>

@@ -11,6 +11,8 @@
 # Godots at once as tools\godot-pool.ps1 lets every session have together.
 # Godot is found by tools\find-godot.ps1. A stale class list (after a merge with new
 # classes) is noticed and refreshed with one `godot --import` before the Godot checks.
+# Warns when the commit, a file outside docs\ or the imported art changed while the
+# checks ran.
 
 param(
     [string]$Godot,
@@ -27,6 +29,35 @@ if (-not $Python) { throw 'Python not found' }
 $Logs = Join-Path ([IO.Path]::GetTempPath()) "h3-check-$PID"
 New-Item -ItemType Directory -Force $Logs | Out-Null
 $Watch = [Diagnostics.Stopwatch]::StartNew()
+$StartCommit = git -C $Root rev-parse --short HEAD
+
+# The uncommitted files and their contents, as {path: hash}. Left out: docs, which
+# no test reads, and the .uid files Godot makes by itself.
+function Get-Edits {
+    $Edits = @{}
+    $Paths = @(git -C $Root -c core.quotepath=off diff --name-only HEAD) +
+        @(git -C $Root -c core.quotepath=off ls-files --others --exclude-standard)
+    foreach ($Path in $Paths | Where-Object { $_ -and $_ -notmatch '^docs/|\.uid$' }) {
+        $Hash = Get-FileHash -LiteralPath (Join-Path $Root $Path) -ErrorAction SilentlyContinue
+        $Edits[$Path] = if ($Hash) { $Hash.Hash } else { 'deleted' }
+    }
+    $Edits
+}
+$StartEdits = Get-Edits
+
+# The imported art, as {path: time written and size}: git ignores it, and every
+# worktree shares main's. Left out, as no test reads them: the asset browser's own
+# lists (.browser_*) and the importer's castle previews (siege_preview\).
+function Get-Art {
+    $Art = @{}
+    $Folder = New-Object IO.DirectoryInfo (Join-Path $Root 'assets\imported')
+    if (-not $Folder.Exists) { return $Art }
+    foreach ($File in $Folder.EnumerateFiles('*', 'AllDirectories')) {
+        if ($File.FullName -notmatch '\\siege_preview\\|\\\.browser_[^\\]*$') { $Art[$File.FullName] = "$($File.LastWriteTimeUtc.Ticks) $($File.Length)" }
+    }
+    $Art
+}
+$StartArt = Get-Art
 
 # -Changed: the files changed since this branch left main (committed or not), and
 # the unit tests and smoke groups that cover them (tools\changed-tests.ps1).
@@ -151,6 +182,25 @@ if ($Smoke) {
 
 Remove-Item -Recurse -Force $Logs -ErrorAction SilentlyContinue
 $Seconds = [int]$Watch.Elapsed.TotalSeconds
+# A merge, commit or edit by another session changes the files under the running tests.
+$EndCommit = git -C $Root rev-parse --short HEAD
+if ($EndCommit -ne $StartCommit) {
+    "WARNING: the commit changed during the checks ($StartCommit to $EndCommit), so they may have tested a mix of both: run them again"
+} else {
+    $EndEdits = Get-Edits
+    $Edited = @(@($StartEdits.Keys) + @($EndEdits.Keys) | Select-Object -Unique |
+        Where-Object { $StartEdits[$_] -ne $EndEdits[$_] } | Sort-Object)
+    if ($Edited) {
+        $More = if ($Edited.Count -gt 5) { " and $($Edited.Count - 5) more" }
+        "WARNING: files changed during the checks, so they may have tested a mix: run them again ($(($Edited | Select-Object -First 5) -join ', ')$More)"
+    }
+}
+$EndArt = Get-Art
+$Remade = @($EndArt.Keys | Where-Object { $StartArt[$_] -ne $EndArt[$_] }).Count +
+    @($StartArt.Keys | Where-Object { -not $EndArt.ContainsKey($_) }).Count
+if ($Remade) {
+    "WARNING: the imported art changed during the checks ($Remade files), so they may have tested a mix: run them again"
+}
 if ($Failed) {
     "checks FAILED: $($Failed -join ', ') ($Seconds s)"
     exit 1

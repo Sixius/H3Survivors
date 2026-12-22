@@ -108,6 +108,7 @@ function starredSounds() {
   const files = new Map([...D.install.sounds, ...D.install.music].map(n => [starKey(n).toLowerCase(), n]));
   const found = [];
   for (const key of Object.keys(Flags.all()).sort()) {
+    if (Flags.get(key).list === 'never') continue;  // hidden in the Assets tab, not starred
     if (D.ids[key]) found.push({key, id: key, name: D.ids[key].name});
     else if (files.has(key.toLowerCase())) found.push({key, name: files.get(key.toLowerCase())});
   }

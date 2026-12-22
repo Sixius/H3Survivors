@@ -1,19 +1,21 @@
 // The stars of the Assets and Sounds tabs (tools/asset_flags.py, user_data/asset_flags.json):
-// the author's lists of files to import, remove or look at, each with a note, which a session
+// the author's lists of files to import, remove, look at or leave out, each with a note, which a session
 // can read. Kept at once, without the tab's Save or Undo, and every open tab shows it. A key is
 // an imported id ("sfx/button") or an install file's archive or folder and its name
 // ("Data/Heroes3.snd/chest.wav"). Include it after page.js.
 //   Flags.all()             {key: {list, note, ...}}
 //   Flags.get(key)          one of them, or undefined
 //   Flags.set(key, list)    flags it on that list; null takes the flag off, '' picks the list by its key
+//   Flags.setAll(keys, list)  the same for many at once, written together
 //   Flags.note(key, text)   its note
 //   Flags.clear(keys)       takes those flags off
 //   Flags.mark(node, key)   gives a star its colour and words
 //   Flags.onchange          set by a page that shows them
 const Flags = (() => {
-  const LISTS = {import: ['Import', 'Bring it into the game'], remove: ['Remove', 'Take it out of the import'], look: ['Look at', 'Worth a look']};
+  const LISTS = {import: ['Import', 'Bring it into the game'], remove: ['Remove', 'Take it out of the import'], look: ['Look at', 'Worth a look'],
+    never: ['Not interested', 'Leave it out of every list and count of the Assets tab']};
   document.head.append(Object.assign(document.createElement('style'), {textContent:
-    '.f-import { --f: #ffd040; } .f-remove { --f: #ff7a6a; } .f-look { --f: #6ac8ff; } .flag-failed { color: #ff9a6a; }'}));
+    '.f-import { --f: #ffd040; } .f-remove { --f: #ff7a6a; } .f-look { --f: #6ac8ff; } .f-never { --f: #8a8474; } .flag-failed { color: #ff9a6a; }'}));
   let now = {}, queue = Promise.resolve();
   // The notes of flags taken off, for a second thought.
   const notes = {};
@@ -60,7 +62,8 @@ const Flags = (() => {
     LISTS, onchange: null, failed: '', load, show,
     all: () => now,
     get: key => now[key],
-    set: (key, list) => put({[key]: list === null ? null : {list: list || usual(key), note: now[key]?.note ?? notes[key] ?? ''}}),
+    set: (key, list) => api.setAll([key], list),
+    setAll: (keys, list) => put(Object.fromEntries(keys.map(key => [key, list === null ? null : {list: list || usual(key), note: now[key]?.note ?? notes[key] ?? ''}]))),
     note: (key, text) => (now[key] || text) && put({[key]: {list: now[key]?.list || usual(key), note: text}}),
     clear: keys => put(Object.fromEntries(keys.map(key => [key, null]))),
     mark(node, key) {
@@ -71,8 +74,8 @@ const Flags = (() => {
         : 'Flag it, to import, remove or look at (kept in user_data/asset_flags.json); right-click for the lists';
       return node;
     },
-    // A small menu of the lists under the mouse.
-    menu(event, key) {
+    // A small menu of the lists under the mouse; set: what a choice does, if not api.set.
+    menu(event, key, set = list => api.set(key, list)) {
       event.preventDefault(); event.stopPropagation();
       document.querySelector('.flag-menu')?.remove();
       const box = Object.assign(document.createElement('div'), {className: 'flag-menu'});
@@ -83,8 +86,8 @@ const Flags = (() => {
         b.style.cssText = 'text-align:left;border:0;background:none;color:var(--f, #b8b09a);padding:3px 10px';
         box.append(b);
       };
-      for (const [list, [name]] of Object.entries(LISTS)) line('\u2605 ' + name, 'f-' + list, () => api.set(key, list));
-      if (now[key]) line('No flag', '', () => api.set(key, null));
+      for (const [list, [name]] of Object.entries(LISTS)) line('\u2605 ' + name, 'f-' + list, () => set(list));
+      if (now[key]) line('No flag', '', () => set(null));
       document.body.append(box);
       const size = box.getBoundingClientRect();
       if (size.right > innerWidth) box.style.left = (innerWidth - size.width) / zoom + 'px';

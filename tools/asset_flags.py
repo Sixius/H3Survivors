@@ -1,5 +1,5 @@
 """The flags (stars) of the Assets and Sounds tabs: the author's lists of files to
-import, remove or look at, each with a note, kept in user_data/asset_flags.json
+import, remove, look at or never see again, each with a note, kept in user_data/asset_flags.json
 (not in git) so that a session can act on them.
 
 {"flags": {"<key>": {"list": "import", "note": "", "id", "kind", "status", "source",
@@ -14,7 +14,7 @@ import threading
 from page_server import REPO
 
 FLAGS_FILE = REPO / "user_data" / "asset_flags.json"
-LISTS = ("import", "remove", "look")
+LISTS = ("import", "remove", "look", "never")
 NOTE_LENGTH = 2000
 LOCK = threading.Lock()
 

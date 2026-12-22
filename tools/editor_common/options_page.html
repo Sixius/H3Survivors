@@ -90,6 +90,7 @@
   </div>
 </div>
 <script src="../common/page.js"></script>
+<script src="../common/choice.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const n = document.createElement(tag); Object.assign(n, props); n.append(...kids); return n; };
@@ -392,5 +393,6 @@ $('debugon').onchange = askShot;
 $('real').onchange = () => { $('shot').hidden = !$('real').checked; askShot(); };
 $('filter').onchange = draw;
 $('find').oninput = draw;
+for (const id of ['filter', 'tabpick', 'zoom']) Choice.buttons(document.getElementById(id));
 Page.init({tool: 'options', load: async () => { await load(); askShot(); }, body: () => ({stamp: D.stamp, data: D.data})});
 </script>

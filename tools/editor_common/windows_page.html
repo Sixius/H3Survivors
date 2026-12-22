@@ -58,6 +58,7 @@
   </div>
 </div>
 <script src="../common/page.js"></script>
+<script src="../common/choice.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const n = document.createElement(tag); Object.assign(n, props); n.append(...kids); return n; };
@@ -418,5 +419,6 @@ function body() {
 $('wins').onchange = () => { location.hash = 'window=' + $('wins').value; said = null; pick(); };
 $('show').onchange = () => { said = null; words(); draw(); };
 $('zoom').onchange = draw; $('marks').onchange = draw; $('wordmarks').onchange = draw;
+for (const id of ['show', 'zoom']) Choice.buttons(document.getElementById(id));
 Page.init({tool: 'windows', load, body});
 </script>

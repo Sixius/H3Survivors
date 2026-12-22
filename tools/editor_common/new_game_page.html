@@ -46,6 +46,7 @@
   </div>
 </div>
 <script src="../common/page.js"></script>
+<script src="../common/choice.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 let D = null, N = null, saved = '', drag = null, last = 'tavern';
@@ -254,5 +255,6 @@ function body() {
 }
 $('zoom').onchange = draw; $('marks').onchange = draw;
 $('real').onchange = () => { shotOff = false; draw(); };
+Choice.buttons(document.getElementById('zoom'));
 Page.init({tool: 'new_game', load, body});
 </script>

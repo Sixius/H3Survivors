@@ -63,6 +63,7 @@
 </div>
 <script src="../common/form.js"></script>
 <script src="../common/page.js"></script>
+<script src="../common/choice.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const n = document.createElement(tag); Object.assign(n, props); n.append(...kids); return n; };
@@ -383,5 +384,6 @@ $('zoom').onchange = redraw;
 $('boxes').onchange = redraw;
 $('all').onclick = () => { town.buildings.forEach(b => built[town.id].add(b.id)); everything(); };
 $('start').onclick = () => { built[town.id].clear(); everything(); };
+Choice.buttons(document.getElementById('zoom'));
 Page.init({tool: 'town', load, body: () => ({towns: D.towns, stamp: D.stamp})});
 </script>

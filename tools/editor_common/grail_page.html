@@ -70,6 +70,7 @@
   </div>
 </div>
 <script src="../common/page.js"></script>
+<script src="../common/choice.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const n = document.createElement(tag); Object.assign(n, props); n.append(...kids); return n; };
@@ -239,5 +240,6 @@ $('town').onchange = () => { town = D.towns.find(t => t.id === $('town').value);
 $('zoom').onchange = stage;
 $('grails').onchange = () => { stage(); side(); };
 $('reading').onchange = stage;
+for (const id of ['zoom', 'grails']) Choice.buttons(document.getElementById(id));
 Page.init({tool: 'grail', load, body: () => ({ultimate: D.ultimate, ustamp: D.ustamp, towns: D.towns, stamp: D.stamp})});
 </script>

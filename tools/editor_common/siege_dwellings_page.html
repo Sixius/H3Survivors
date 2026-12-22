@@ -55,6 +55,7 @@
   </div>
 </div>
 <script src="../common/page.js"></script>
+<script src="../common/choice.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const n = document.createElement(tag); Object.assign(n, props); n.append(...kids); return n; };
@@ -185,5 +186,6 @@ $('fromfile').onclick = () => {
   t.flipped = was.flipped.includes(picked) ? [...new Set([...t.flipped, picked])].sort((a, b) => a - b) : t.flipped.filter(l => l !== picked);
   touched();
 };
+Choice.buttons(document.getElementById('zoom'));
 Page.init({tool: 'siege', load, body: () => ({stamp: D.stamp, towns: Object.fromEntries(D.towns.map(t => [t.id, {spots: t.spots, flipped: t.flipped}]))})});
 </script>
