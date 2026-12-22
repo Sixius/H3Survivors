@@ -5,14 +5,14 @@ extends "res://tools/window_shots.gd"
 ## on two versions (tools\ui-shots.ps1) and lay the pictures side by side
 ## (tools/compare_shots.py). Not run by the checks.
 ##     godot --path . --script tools/ui_shots.gd -- <out folder> [--seed=7] [set ...]
-## Sets: hud level_up hero end new_game town places spell_book skills spells artifacts options creatures browsers scores menu ground arrows siege_won shroud; none named is
+## Sets: hud level_up hero end new_game town places spell_book skills spells artifacts options creatures browsers chances scores menu ground arrows siege_won shroud; none named is
 ## all of them. A picture is named <set>_<what>.png. Needs a window (not
 ## --headless). With --seed the map under the windows is the same every time,
 ## so two versions differ only where the change is. Uses window_shots' own save
 ## and settings files, removed at the end. The mouse is never moved: a hover is
 ## an input event of the script's own.
 
-const SETS := ["hud", "level_up", "hero", "end", "new_game", "town", "places", "spell_book", "skills", "spells", "artifacts", "options", "creatures", "browsers", "scores", "menu", "ground", "arrows", "siege_won", "shroud"]
+const SETS := ["hud", "level_up", "hero", "end", "new_game", "town", "places", "spell_book", "skills", "spells", "artifacts", "options", "creatures", "browsers", "chances", "scores", "menu", "ground", "arrows", "siege_won", "shroud"]
 const VIEW := Rect2i(0, 0, 1280, 720)
 ## How wide the HUD's panel is, cut out and doubled as <name>_panel.png.
 const PANEL_WIDTH := 198
@@ -799,6 +799,8 @@ func _set_browsers() -> void:
 		_save(root.get_texture().get_image().get_region(Rect2i(card.get_global_rect()).grow(4).intersection(VIEW)), "spell_card_" + id)
 		spells.remove_child(card)
 		card.queue_free()
+	spells.odds_button.pressed.emit()
+	await _shot("spells_odds")
 	await _free(spells)
 
 	var skills: Control = load("res://ui/skill_browser.gd").new()
@@ -807,6 +809,44 @@ func _set_browsers() -> void:
 		skills.select(id)
 		await _shot("skills_" + id)
 	await _free(skills)
+
+
+# The Mage Guild's tables of odds: the skills, ordered by a class and with a
+# cell pointed at, and each spell level.
+func _set_chances() -> void:
+	var window: Control = load("res://ui/chances_window.gd").new("necropolis")
+	root.add_child(window)
+	await _shot("skills")
+	window._point(Vector2i(4, 6))
+	await _shot("skills_pointed")
+	window.point_at_town("rampart")
+	await _shot("skills_town")
+	window.point_at(3, -1)
+	await _shot("skills_class")
+	window.point_at(-1, window.columns.find("archery"))
+	await _shot("skills_column")
+	window._point(Vector2i(-1, -1))
+	window.order_by(8)
+	await _shot("skills_ordered")
+	window.show_table("spells")
+	for level: int in window.level_buttons:
+		window.show_level(level)
+		await _shot("spells_%d" % level)
+	window.order_by(4)
+	await _shot("spells_ordered")
+	# Town Portal is offered from Hard up.
+	root.get_node("Settings").difficulty = "hard"
+	window.show_table("spells")
+	window.show_level(4)
+	await _shot("spells_4_hard")
+	# As if the level had both levels' spells: more than one page holds.
+	for i in window.rows.size():
+		window._shares[i].merge(load("res://scripts/level_up_chances.gd").spell_shares(3, window.rows[i]["id"]))
+	window._all.append_array(load("res://scripts/level_up_chances.gd").spells(3).map(func(spell: Dictionary) -> String: return spell["id"]))
+	window._show_page()
+	await _shot("spells_many")
+	root.get_node("Settings").difficulty = "normal"
+	await _free(window)
 
 
 # The main menu as a new player first sees it, each button's hint, and its notes:

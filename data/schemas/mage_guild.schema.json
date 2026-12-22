@@ -37,6 +37,7 @@
         "mana_more",
         "spells_list",
         "skills_list",
+        "chances_list",
         "list_more"
       ],
       "additionalProperties": false,
@@ -71,6 +72,10 @@
         "mana_more": {"type": "string", "description": "The second line of the Mana's card and window."},
         "spells_list": {"type": "string", "description": "The spell list's card."},
         "skills_list": {"type": "string", "description": "The skill list's card."},
+        "chances_list": {
+          "type": "string",
+          "description": "The right-click card of Skill/Spell Odds, the tome that opens the tables of odds."
+        },
         "list_more": {"type": "string", "description": "The second line of both lists' cards."}
       }
     },

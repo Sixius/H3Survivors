@@ -214,12 +214,7 @@ static func candidates(hero: Hero, rules: Dictionary) -> Array:
 		# A spell held back is never taught; one already had can still rise.
 		if not SpellData.is_offered(spell) and not id in known:
 			continue
-		var chance: float = spell["chance"].get(hero.town, 0)
-		# A chance of 0: the Town bans the spell, unless its Mage Guild can't hold
-		# that level at all (Stronghold's and Fortress's 4th). Those are always
-		# offered at this weight, banned ones only with Settings.town_spell_bans off.
-		if chance <= 0.0 and (int(spell["spell_level"]) > guild_top or not Settings.town_spell_bans):
-			chance = rules["banned_spell_weight"]
+		var chance := spell_chance(spell, hero.town, rules, guild_top)
 		if id in known:
 			var level: int = hero.spellbook.get_spell(id).level
 			# A spell known only by its name (Town Portal) does the same at every
@@ -249,6 +244,18 @@ static func candidates(hero: Hero, rules: Dictionary) -> Array:
 		elif weight > 0 and hero.skills.ids().size() < cap:
 			result.append(_offer("skill", skill, 0, weight * more))
 	return result
+
+
+## A new spell's weight for a Town's Heroes among those of its level; 0 for one
+## the Town bans. guild_top is ContentFilter.guild_top_level() of the Town.
+static func spell_chance(spell: Dictionary, town_id: String, rules: Dictionary, guild_top: int) -> float:
+	var chance: float = spell["chance"].get(town_id, 0)
+	# A chance of 0: the Town bans the spell, unless its Mage Guild can't hold
+	# that level at all (Stronghold's and Fortress's 4th). Those are always
+	# offered at this weight, banned ones only with Settings.town_spell_bans off.
+	if chance <= 0.0 and (int(spell["spell_level"]) > guild_top or not Settings.town_spell_bans):
+		chance = rules["banned_spell_weight"]
+	return chance
 
 
 ## Whether a Secondary skill at level stays below its Ultimate level for now:

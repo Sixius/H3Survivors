@@ -45,7 +45,7 @@ New shared names go in there as they are made. New save fields and autoloads nee
 
 Through `AssetDB` (art, fonts, text) and `AudioDB` (sound); `<id>` and `<town>` are the data files' ids. The id families below; `tools/importer/asset_map.json` has every id and the game file behind it, and the [README](DEVELOPMENT.md#asset-ids) the file formats.
 
-- **Content:** `creature/<id>`, `artifact/<id>`, `spell/<id>` (`/effect`, `/area`, `/hit`, `/small`), `skill/<id>` (`_advanced`, `_expert`), `hero/<id>` (`/portrait`, `/portrait_small`).
+- **Content:** `creature/<id>`, `artifact/<id>`, `spell/<id>` (`/effect`, `/area`, `/hit`, `/small`), `skill/<id>` (`_advanced`, `_expert`, `/small`), `hero/<id>` (`/portrait`, `/portrait_small`).
 - **Towns:** `town/<id>`, `town/<town>/<building>` (also under `icon/`, `outline/`, `area/`; `grail` among them), `town/<town>/<piece>` (`background`, `hall_bg`, `creature_bg`, `portrait`, `guild_view`), `ui/mage_guild/<piece>`.
 - **Map:** `ui/ground/<terrain>` (`_<n>`: later steps of a glowing terrain), `ui/ground/edges/<terrain>`, `ui/ground/shroud` and `ui/ground/shroud_edge` (HoMM3's shroud, one row of tiles each), `ui/road/<kind>_<frame>`, `ui/river/<kind>_<frame>`, `ui/scenery/<def name>`, `ui/scenery/catalog` (tiles per piece and terrain), `ui/map_object/<place id>` (and `hole_<terrain>`), `ui/resource_pile/<name>`, `ui/chest`, `ui/path/arrow_<way>` and `ui/path/cross` (a Hero's green path), `ui/puzzle/...` (`pieces.json`: each piece's `[x, y, rank]`), `ui/dig_*`.
 - **Siege and war machines:** `ui/siege/<town>/<piece>` (`_damaged`, `_destroyed`; `corner_tower` is kitbashed by the importer), `ui/siege/catapult`, `stone`, `wall_hit`, `flag`, `tower/mine`, `tower/mine_blast`, `ui/war_machine/ballista`, `bolt`.

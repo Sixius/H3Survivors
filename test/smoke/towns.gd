@@ -198,6 +198,43 @@ func _test_mage_guild() -> void:
 			"and not bought")
 	_check(guild.total("necropolis", "rerolls") == 1.0 and guild.total("castle", "rerolls") == 0.0,
 			"it serves its own Town only")
+	var chances: Control = window.show_list("chances")
+	await _frames(1)
+	_check(chances != null and chances.table == "skills" and chances.rows.size() == 18 and chances.column_spots.size() == chances.columns.size(),
+			"the tome on the desk opens the table of skills by class")
+	var own: Rect2 = chances.framed()
+	chances.point_at_town("rampart")
+	var town_box: Rect2 = chances.framed()
+	chances.row_spots[3].mouse_entered.emit()
+	var druid: Rect2 = chances.framed()
+	chances.column_spots["archery"].mouse_entered.emit()
+	var archery: Rect2 = chances.framed()
+	chances.column_spots["archery"].mouse_exited.emit()
+	_check(town_box != own and druid.size.y < town_box.size.y and archery.size.y > town_box.size.y
+			and archery.size.x < druid.size.x and chances.framed() == own,
+			"the golden frame goes to the Town, class or skill pointed at, then back to the guild's Town")
+	chances.row_spots[8].pressed.emit()
+	_check(chances.rows[8]["id"] == "death_knight" and chances.columns[0] == "necromancy" and chances.cell_text(0, 0).is_empty(),
+			"picking the Death Knight puts Necromancy first; a Knight never gets it")
+	chances.table_buttons["spells"].pressed.emit()
+	chances.level_buttons[2].pressed.emit()
+	await _frames(1)
+	_check(chances.rows.size() == 9 and chances.columns.has("death_ripple") and not chances.columns.has("fireball"),
+			"and the spells by Town, a level at a time")
+	_check(chances.page_count() == 1 and not chances.page_buttons[1].visible, "a level's spells fit one page")
+	# As if the level had both levels' spells: more than one page holds.
+	for i in chances.rows.size():
+		chances._shares[i].merge(load("res://scripts/level_up_chances.gd").spell_shares(3, chances.rows[i]["id"]))
+	chances._all.append_array(load("res://scripts/level_up_chances.gd").spells(3).map(func(spell: Dictionary) -> String: return spell["id"]))
+	chances._show_page()
+	var first_page: Array = chances.columns
+	chances.page_buttons[1].pressed.emit()
+	_check(chances.page_count() == 2 and first_page.size() + chances.columns.size() == chances._all.size()
+			and not chances.columns.has(first_page[0]) and chances._cell(0, 0).size.x >= chances.NARROWEST["spells"],
+			"more spells than fit go on a second page")
+	chances.close_button.pressed.emit()
+	await _frames(1)
+	_check(window.browser == null and window.list_buttons["chances"].has_focus(), "closing it returns to the tome")
 	window.exit_button.pressed.emit()
 	_check(screen._mage_guild == null, "Leave returns to the town")
 	screen.queue_free()

@@ -6,14 +6,20 @@ extends Control
 
 signal closed
 
+const CHANCES := preload("res://ui/chances_window.gd")
 const COLUMNS := 7
 ## How much of a faded skill's picture shows.
 const FADED := 0.4
+const ODDS := Vector2(120, 30)
 
 ## The skill shown below the grid.
 var chosen := ""
 var skill_spots: Dictionary[String, ChoiceIcon] = {}
 var close_button: HommButton
+## Opens the table of each class's odds (chances_window.gd).
+var odds_button: HommButton
+## The Town whose rows that table frames, or "".
+var town_id := ""
 
 var _name := Label.new()
 var _status := Label.new()
@@ -156,12 +162,20 @@ func _build_detail(window: HommWindow) -> void:
 		_texts.append(text)
 
 
-# The game's check mark, or a plain button without the art.
+# The skills' odds, then the game's check mark, or a plain button without the art.
 func _build_close(window: HommWindow) -> void:
 	if AssetDB.has_texture("ui/ok_normal"):
 		close_button = HommImageButton.new("ui/ok", "Close")
 	else:
 		close_button = HommButton.new("OK", "Close")
-	close_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	close_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	close_button.pressed.connect(func() -> void: closed.emit())
-	window.add_content(close_button)
+	odds_button = HommButton.new("Skill Odds", UIText.t("How often each class is offered each skill"))
+	odds_button.custom_minimum_size = ODDS
+	odds_button.pressed.connect(func() -> void: CHANCES.open_over(self, town_id, "skills"))
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", UIKit.size("separation") * 2)
+	row.add_child(odds_button)
+	row.add_child(close_button)
+	window.add_content(row)

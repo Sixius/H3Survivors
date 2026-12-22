@@ -4,7 +4,7 @@
     "version": "Raise it after editing, so the game offers to import again.",
     "player_color": "Art with \"player_color\": 0 is in the first player's colour (red). The importer also makes it for players 1 to 7 (blue, tan, green, orange, purple, teal, pink) as <id>_player<n>, which the game shows for Settings.player_color. Another number (the lobby's blue frame) is made in that colour only. The Hero's crest has a frame per player, listed by hand."
   },
-  "version": 150,
+  "version": 151,
 
   "install": {
     "candidates": [
@@ -256,6 +256,15 @@
       "skip_rows": 2,
       "first_frame": 3,
       "suffixes": ["", "_advanced", "_expert"]
+    },
+    {
+      "type": "named_icons",
+      "id_prefix": "skill/",
+      "def": "secsk32.def",
+      "table": "sstraits.txt",
+      "skip_rows": 2,
+      "first_frame": 3,
+      "suffixes": ["/small", "/small_advanced", "/small_expert"]
     },
     {
       "type": "named_icons",
@@ -664,6 +673,9 @@
     {"type": "frames", "def": "tpthbar.def", "items": {"ui/town/strip_built": 0, "ui/town/strip_available": 1, "ui/town/strip_blocked": 2, "ui/town/strip_unused": 3}},
     {"type": "frames", "def": "tpthchk.def", "items": {"ui/town/mark_built": 0, "ui/town/mark_locked": 1, "ui/town/mark_unaffordable": 2}},
     {"type": "image", "id": "ui/mage_guild/bg", "source": "tpmage.pcx", "player_color": 0},
+    {"type": "image", "id": "ui/chances/slot", "source": "tprank.pcx", "crop": [23, 38, 225, 28]},
+    {"type": "frames", "def": "hsbtns3.def", "items": {"ui/chances/left_normal": 0, "ui/chances/left_pressed": 1, "ui/chances/left_hover": 0}},
+    {"type": "frames", "def": "hsbtns5.def", "items": {"ui/chances/right_normal": 0, "ui/chances/right_pressed": 1, "ui/chances/right_hover": 0}},
     {"type": "image", "id": "ui/town_portal/bg", "source": "tpgate.pcx", "player_color": 0},
     {"type": "keyed", "key": [0, 255, 255], "items": {"ui/town_portal/selected": "tpgates.pcx"}},
     {"type": "frames", "def": "ava0128.def", "items": {"ui/forge/pandoras_box": 0}},

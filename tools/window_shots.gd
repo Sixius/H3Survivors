@@ -57,6 +57,8 @@ func _windows() -> void:
 		await _show(scene, load("res://ui/%s.tscn" % scene).instantiate())
 	await _towns()
 	await _show("creature_window", load("res://ui/creature_window.gd").new("necropolis", "lich"))
+	for table: String in ["skills", "spells"]:
+		await _show("chances_" + table, load("res://ui/chances_window.gd").new("necropolis", table))
 	await _runs()
 
 

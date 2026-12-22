@@ -5,6 +5,14 @@ extends "res://ui/spell_book.gd"
 
 ## How much of a faded spell's picture shows.
 const FADED := 0.4
+const CHANCES := preload("res://ui/chances_window.gd")
+## The odds' button, on the table before the book.
+const ODDS := Rect2(250, 526, 120, 30)
+
+## Opens the table of each Town's odds (chances_window.gd).
+var odds_button: HommButton
+## The Town whose row that table frames, or "".
+var town_id := ""
 
 
 # Every spell, by spell level, then by name.
@@ -17,9 +25,14 @@ func _spell_ids() -> Array:
 	return spells.map(func(spell: Dictionary) -> String: return spell["id"])
 
 
-# There is no Hero, so no mana: the number of the page is there instead.
+# There is no Hero, so no mana: the number of the page is there instead. The
+# spells' odds have a button under the book.
 func _add_footer() -> void:
-	pass
+	odds_button = HommButton.new("Spell Odds", UIText.t("How often each Town's Heroes are offered each spell"))
+	odds_button.custom_minimum_size = ODDS.size
+	odds_button.position = ODDS.position
+	odds_button.pressed.connect(func() -> void: CHANCES.open_over(self, town_id, "spells"))
+	_window.add_child(odds_button)
 
 
 # The pages, with the page number where the mana would be.

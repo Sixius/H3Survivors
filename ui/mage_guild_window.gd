@@ -86,6 +86,11 @@ const LISTS := [
 	["spells", "Spells", "artifact/spell_book", "Every spell", SPELL_BROWSER, Vector2(610, 437)],
 	["skills", "Skills", "skill/learning", "Every secondary skill", SKILL_BROWSER, Vector2(700, 437)],
 ]
+const CHANCES := preload("res://ui/chances_window.gd")
+## The tables of odds are the closed tome with the red ribbon that the picture
+## has on the desk: where it is, and its name on the desk's edge under it.
+const TOME := Rect2(379, 344, 72, 78)
+const TOME_NAME := Rect2(359, 405, 111, 15)
 ## What the skills' list shows if its own picture is missing.
 const LIST_ART_ELSE := "ui/primary/knowledge"
 
@@ -96,7 +101,7 @@ var exit_button: HommButton
 var mana_label: Label
 ## The mana scroll: its hint and card tell it in full. Null without any mana.
 var mana_button: ChoiceIcon
-## The scrolls that open the lists, by id ("spells", "skills").
+## What opens the lists, by id ("spells", "skills", and "chances", the tome).
 var list_buttons: Dictionary[String, ChoiceIcon] = {}
 ## The list open over the window, or null.
 var browser: Control
@@ -139,6 +144,7 @@ func _init(town_id := "") -> void:
 				placed += 1
 	for entry: Array in LISTS:
 		_add_list(entry)
+	_add_tome()
 	if UltimateUpgrades.is_open(town_id):
 		for skill: String in UPGRADE_SPOTS:
 			_add_upgrade(skill, UPGRADE_SPOTS[skill])
@@ -328,14 +334,29 @@ func _add_list(entry: Array) -> void:
 	list_buttons[entry[0]] = spot
 
 
-## Opens the list of every spell ("spells") or secondary skill ("skills") over
-## the window; closing it gives the focus back to its scroll.
+# The tome on the desk, which opens the tables of odds.
+func _add_tome() -> void:
+	_add_plate_at(TOME_NAME)
+	var line := label(TOME_NAME, "Skill/Spell Odds")
+	line.add_theme_color_override("font_color", theme.get_color("font_color", "HommHeading"))
+	var spot := hotspot(TOME, "The odds of every skill and spell", show_list.bind("chances"))
+	InfoPopup.attach(spot, func() -> Control:
+		return InfoCards.card("Skill/Spell Odds", null, [MageGuild.text("chances_list"), MageGuild.text("list_more")]))
+	list_buttons["chances"] = spot
+
+
+## Opens the list of every spell ("spells") or secondary skill ("skills"), or
+## the tables of odds ("chances"), over the window; closing it gives the focus
+## back to what opened it.
 func show_list(id: String) -> Control:
 	if browser != null or question != null or not list_buttons.has(id):
 		return null
 	for entry: Array in LISTS:
 		if entry[0] == id:
 			browser = (entry[4] as GDScript).new()
+			browser.town_id = _town_id
+	if id == "chances":
+		browser = CHANCES.new(_town_id)
 	browser.top_level = true
 	browser.closed.connect(func() -> void:
 		remove_child(browser)
@@ -373,6 +394,11 @@ func _add_mana(mana: float) -> void:
 
 # The dark plate a name is written on, under a scroll at `at`.
 func _add_plate(at: Vector2) -> Control:
+	return _add_plate_at(Rect2(at + NAME.position, NAME.size))
+
+
+# The dark plate in a box of its own.
+func _add_plate_at(box: Rect2) -> Control:
 	var plate: Control
 	if AssetDB.has_texture(BACKGROUND):
 		var strip := AtlasTexture.new()
@@ -384,8 +410,8 @@ func _add_plate(at: Vector2) -> Control:
 		plate = ColorRect.new()
 		plate.color = Color(0.1, 0.07, 0.04)
 	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	plate.position = at + NAME.position
-	plate.size = NAME.size
+	plate.position = box.position
+	plate.size = box.size
 	add_child(plate)
 	return plate
 
