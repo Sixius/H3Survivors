@@ -5,6 +5,9 @@
 #   tools\unit.ps1 -Parts 1                            # one Godot, one file after another
 #   tools\unit.ps1 -Times                              # with the slowest files, in seconds
 #
+# Each Godot runs at a fixed 60 frames a second of game time (--fixed-fps), as
+# quickly as it can, so waits in game time don't take real time.
+#
 # A test file always runs whole in one Godot, so its tests may share a file or
 # folder. The files are shared out by $Slow below, the same way every time.
 # Godot is found by tools\find-godot.ps1; how many run at once is up to
@@ -26,10 +29,9 @@ $Godot = & "$PSScriptRoot\find-godot.ps1" $Godot
 # counts as $Usual. Only the sharing out depends on it, so it needn't be exact.
 $Usual = 0.6
 $Slow = @{
-    test_start_terrain_1 = 33; test_start_terrain_2 = 33; test_start_terrain_3 = 33
-    test_map_objects = 32; test_town_unlocks = 21; test_siege_town_grounds = 15; test_skill_effects = 13
-    test_wished_places = 7; test_data_validator = 6; test_ultimate_spells = 5
-    test_ultimate_spell_effects = 4; test_world_map = 4; test_rivers = 3; test_ultimate_procs = 3
+    test_map_objects = 14; test_siege_town_grounds = 6; test_data_validator = 5; test_skill_effects = 5
+    test_start_terrain = 5; test_wished_places = 3; test_world_map = 2; test_real_saves = 2
+    test_ultimate_spell_effects = 2; test_save_migration = 2
 }
 
 # "a,b" arrives as one string when called through powershell -File.
@@ -67,7 +69,7 @@ $Jobs = foreach ($Share in $Shares) {
     $Config | Add-Member -NotePropertyName tests -NotePropertyValue @($Share.Files | Sort-Object) -Force
     $ConfigPath = Join-Path $Logs "$($Share.Name).json"
     [IO.File]::WriteAllText($ConfigPath, ($Config | ConvertTo-Json -Depth 5), (New-Object Text.UTF8Encoding $false))
-    $Arguments = @('--headless', '--path', '.', '-s', 'addons/gut/gut_cmdln.gd', "-gconfig=$ConfigPath")
+    $Arguments = @('--headless', '--fixed-fps', '60', '--path', '.', '-s', 'addons/gut/gut_cmdln.gd', "-gconfig=$ConfigPath")
     if ($Times) { $Arguments += "-gjunit_xml_file=$Logs\$($Share.Name).xml" }
     @{ Name = $Share.Name; Arguments = $Arguments }
 }

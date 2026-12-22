@@ -85,8 +85,19 @@ static func towns() -> Array[String]:
 ## Never own, the Hero's own Town, while another castle would do.
 ## unlocked: the ids of the Towns unlocked (SaveData.towns_unlocked()).
 static func pick_town(run_seed: int, unlocked: Array, last := "", own := "") -> String:
+	return pick_from(castles(), run_seed, unlocked, last, own)
+
+
+## The Towns a run can lay the castle of: siege.json has one and
+## town_unlocks.json marks them siegable. Read afresh.
+static func castles() -> Array[String]:
 	var flagged := TownUnlocks.siegable()
-	var all := towns().filter(func(town: String) -> bool: return town in flagged)
+	return towns().filter(func(town: String) -> bool: return town in flagged)
+
+
+## pick_town() from castles() already read.
+static func pick_from(from: Array[String], run_seed: int, unlocked: Array, last := "", own := "") -> String:
+	var all := from.duplicate()
 	if all.is_empty():
 		return ""
 	if all.size() > 1:

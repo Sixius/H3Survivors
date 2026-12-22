@@ -34,6 +34,8 @@ const NO_ROAD := -1
 const FOREST := "forest"
 const MOUNTAIN := "mountain"
 const LAKE := "lake"
+## The scenery a tile can be wanted for (_lay_scenery); 0 is none.
+const WANTED: Array[String] = ["", MOUNTAIN, LAKE, FOREST]
 ## HoMM3's river kinds, as in their art (ui/river/<kind>_<frame>).
 const RIVERS: Array[String] = ["clear", "icy", "muddy", "lava"]
 ## Tries at a loop road, per one wanted.
@@ -107,9 +109,23 @@ var _catapult_tiles: Array[Vector2i] = []
 
 ## start_terrain is the region the Hero begins in; "" for the first listed.
 func generate(run_seed: int, start_terrain: String) -> void:
+	if not lay_ground(run_seed, start_terrain):
+		return
+	_lay_roads()
+	_cover.resize(size * size)
+	_cover.fill("")
+	_rough.clear()
+	_lay_scenery()
+	_lay_rivers()
+	_lay_grail()
+
+
+## generate()'s first part alone, for a test that only asks for the terrain, and
+## the castle's place: nothing later changes them. False without the map's rules.
+func lay_ground(run_seed: int, start_terrain: String) -> bool:
 	var rules: Variant = JsonFile.load_field(BALANCE_PATH, "map")
 	if not rules is Dictionary:
-		return
+		return false
 	_rules = rules
 	_seed = run_seed
 	_rolls = 0
@@ -122,13 +138,7 @@ func generate(run_seed: int, start_terrain: String) -> void:
 	_lay_regions(start_terrain)
 	_lay_siege()
 	_smooth_terrain()
-	_lay_roads()
-	_cover.resize(size * size)
-	_cover.fill("")
-	_rough.clear()
-	_lay_scenery()
-	_lay_rivers()
-	_lay_grail()
+	return true
 
 
 ## The tile under a point, counted from the map's top left.
@@ -469,16 +479,31 @@ func _lay_regions(start_terrain: String) -> void:
 	var bend: float = _rules["border_bend"]
 	_terrain.resize(size * size)
 	_region.resize(size * size)
+	var sites := PackedVector2Array()
+	for site in _sites:
+		sites.append(Vector2(site))
+	# Points near one another mostly share their nearest middle: it stays the
+	# nearest within half its lead over the second nearest (less a little, for
+	# rounding), so the middles are gone through only outside that.
+	var nearest := 0
+	var measured := Vector2.INF
+	var near_enough := -1.0
 	for y in size:
 		for x in size:
 			var at := Vector2(x, y) + Vector2(noise.get_noise_2d(x, y), noise.get_noise_2d(x + size, y)) * bend
-			var nearest := 0
-			var best := INF
-			for i in _sites.size():
-				var distance := at.distance_squared_to(Vector2(_sites[i]))
-				if distance < best:
-					best = distance
-					nearest = i
+			if near_enough <= 0.0 or at.distance_to(measured) >= near_enough:
+				var best := INF
+				var second := INF
+				for i in sites.size():
+					var distance := at.distance_squared_to(sites[i])
+					if distance < best:
+						second = best
+						best = distance
+						nearest = i
+					elif distance < second:
+						second = distance
+				measured = at
+				near_enough = (sqrt(second) - sqrt(best)) / 2.0 - 0.05
 			_terrain[y * size + x] = _site_kinds[nearest]
 			_region[y * size + x] = nearest
 
@@ -490,13 +515,9 @@ func _lay_regions(start_terrain: String) -> void:
 # neighbours take the patch's terrain instead, as VCMI fills round a tile it
 # paints.
 func _smooth_terrain() -> void:
-	var queue: Array[Vector2i] = []
-	var queued := PackedByteArray()
-	queued.resize(size * size)
-	queued.fill(1)
-	for y in size:
-		for x in size:
-			queue.append(Vector2i(x, y))
+	var drawable := PackedByteArray()
+	for bits in 256:
+		drawable.append(int(TerrainEdges.shape(bits)[0] != TerrainEdges.INVALID))
 	# Each tile changes a few times at most, so tiles can't hand a strip back
 	# and forth for ever.
 	var changes := PackedByteArray()
@@ -504,58 +525,81 @@ func _smooth_terrain() -> void:
 	# One that still has no edge tile then becomes dirt, or sand, which needs
 	# none, where dirt has no edge tile either.
 	var dirt := _kind_for(TerrainEdges.DIRT)
+	# Every tile once, in reading order, then those round a change.
+	var queue: Array[Vector2i] = []
+	var queued := PackedByteArray()
+	queued.resize(size * size)
+	queued.fill(1)
+	var last := size - 1
+	for y in size:
+		for x in size:
+			var at := y * size + x
+			queued[at] = 0
+			# Most lie amid their own terrain, which always has a tile.
+			var own := _terrain[at]
+			if x > 0 and y > 0 and x < last and y < last \
+					and _terrain[at + 1] == own and _terrain[at + size] == own \
+					and _terrain[at - 1] == own and _terrain[at - size] == own \
+					and _terrain[at + size + 1] == own and _terrain[at + size - 1] == own \
+					and _terrain[at - size + 1] == own and _terrain[at - size - 1] == own:
+				continue
+			var cell := Vector2i(x, y)
+			if drawable[foreign_around(cell)] == 0:
+				_mend_tile(cell, dirt, drawable, changes, queued, queue)
 	var head := 0
 	while head < queue.size():
 		var cell := queue[head]
 		head += 1
 		queued[cell.y * size + cell.x] = 0
-		if TerrainEdges.shape(foreign_around(cell))[0] != TerrainEdges.INVALID:
-			continue
-		var changed: Array[Vector2i] = []
-		var own := _kind_of(cell)
-		if in_siege(cell):
-			for side in TerrainEdges.AROUND:
-				var next := cell + side
-				if has_cell(next) and _kind_of(next) != own and not in_siege(next) \
-						and changes[next.y * size + next.x] < MAX_CHANGES:
-					changes[next.y * size + next.x] += 1
-					_terrain[next.y * size + next.x] = own
-					changed.append(next)
-		elif changes[cell.y * size + cell.x] >= MAX_CHANGES:
-			_terrain[cell.y * size + cell.x] = dirt
-			if TerrainEdges.shape(foreign_around(cell))[0] == TerrainEdges.INVALID:
-				_terrain[cell.y * size + cell.x] = _kind_for(TerrainEdges.SAND)
-			changed.append(cell)
-		else:
-			changes[cell.y * size + cell.x] += 1
-			var counts: Dictionary[int, int] = {}
-			for side in TerrainEdges.AROUND:
-				var kind := _kind_of(cell + side)
-				if kind != own:
-					counts[kind] = counts.get(kind, 0) + 1
-			# The commonest neighbour that leaves the tile drawable, else the
-			# commonest; on a tie the one met first (sides come first).
-			var best := -1
-			var best_drawable := -1
-			for kind: int in counts:
-				if best < 0 or counts[kind] > counts[best]:
-					best = kind
-				_terrain[cell.y * size + cell.x] = kind
-				if TerrainEdges.shape(foreign_around(cell))[0] != TerrainEdges.INVALID \
-						and (best_drawable < 0 or counts[kind] > counts[best_drawable]):
-					best_drawable = kind
-			_terrain[cell.y * size + cell.x] = best_drawable if best_drawable >= 0 else best
-			changed.append(cell)
-		for at in changed:
-			for side: Vector2i in [Vector2i.ZERO] + TerrainEdges.AROUND:
-				var next: Vector2i = at + side
-				if has_cell(next) and not queued[next.y * size + next.x]:
-					queued[next.y * size + next.x] = 1
-					queue.append(next)
-		# Compacts now and then, so the queue doesn't grow without end.
-		if head > 4096:
-			queue = queue.slice(head)
-			head = 0
+		if drawable[foreign_around(cell)] == 0:
+			_mend_tile(cell, dirt, drawable, changes, queued, queue)
+
+
+# Changes a tile that has no edge tile, or its neighbours (_smooth_terrain), and
+# queues what lies round each change.
+func _mend_tile(cell: Vector2i, dirt: int, drawable: PackedByteArray, changes: PackedByteArray,
+		queued: PackedByteArray, queue: Array[Vector2i]) -> void:
+	var changed: Array[Vector2i] = []
+	var own := _kind_of(cell)
+	if in_siege(cell):
+		for side in TerrainEdges.AROUND:
+			var next := cell + side
+			if has_cell(next) and _kind_of(next) != own and not in_siege(next) \
+					and changes[next.y * size + next.x] < MAX_CHANGES:
+				changes[next.y * size + next.x] += 1
+				_terrain[next.y * size + next.x] = own
+				changed.append(next)
+	elif changes[cell.y * size + cell.x] >= MAX_CHANGES:
+		_terrain[cell.y * size + cell.x] = dirt
+		if drawable[foreign_around(cell)] == 0:
+			_terrain[cell.y * size + cell.x] = _kind_for(TerrainEdges.SAND)
+		changed.append(cell)
+	else:
+		changes[cell.y * size + cell.x] += 1
+		var counts: Dictionary[int, int] = {}
+		for side in TerrainEdges.AROUND:
+			var kind := _kind_of(cell + side)
+			if kind != own:
+				counts[kind] = counts.get(kind, 0) + 1
+		# The commonest neighbour that leaves the tile drawable, else the
+		# commonest; on a tie the one met first (sides come first).
+		var best := -1
+		var best_drawable := -1
+		for kind: int in counts:
+			if best < 0 or counts[kind] > counts[best]:
+				best = kind
+			_terrain[cell.y * size + cell.x] = kind
+			if drawable[foreign_around(cell)] == 1 \
+					and (best_drawable < 0 or counts[kind] > counts[best_drawable]):
+				best_drawable = kind
+		_terrain[cell.y * size + cell.x] = best_drawable if best_drawable >= 0 else best
+		changed.append(cell)
+	for at in changed:
+		for side: Vector2i in [Vector2i.ZERO] + TerrainEdges.AROUND:
+			var next: Vector2i = at + side
+			if has_cell(next) and queued[next.y * size + next.x] == 0:
+				queued[next.y * size + next.x] = 1
+				queue.append(next)
 
 
 # The castle's spot: far from the start, away from region middles so roads can
@@ -636,8 +680,10 @@ func _lay_siege_road(grid: AStarGrid2D, gate: Vector2i) -> void:
 	var best := INF
 	for y in size:
 		for x in size:
+			if _road[y * size + x] == NO_ROAD:
+				continue
 			var distance := Vector2(Vector2i(x, y) - gate).length_squared()
-			if _road[y * size + x] != NO_ROAD and not in_siege(Vector2i(x, y)) and distance < best:
+			if distance < best and not in_siege(Vector2i(x, y)):
 				best = distance
 				nearest = Vector2i(x, y)
 	if nearest.x < 0:
@@ -736,26 +782,36 @@ func _lay_scenery() -> void:
 	var noise := FastNoiseLite.new()
 	noise.seed = _seed + 2
 	noise.frequency = rules["noise_frequency"]
+	var start := _sites[0]
 	var clear: float = _rules["start_clear"]
 	var ridge := int(rules["ridge"])
-	var wanted := PackedStringArray()
+	var road_gap: float = rules["road_gap"]
+	var open_width: float = rules["open_width"]
+	var edge_bend: float = rules["edge_bend"]
+	var mountain_above: float = rules["mountain_above"]
+	var lake_above: float = rules["lake_above"]
+	var mountain := WANTED.find(MOUNTAIN)
+	var lake := WANTED.find(LAKE)
+	var forest := WANTED.find(FOREST)
+	var wanted := PackedByteArray()
 	wanted.resize(size * size)
 	for y in size:
 		for x in size:
 			var at := y * size + x
-			var cell := Vector2i(x, y)
-			if _road[at] != NO_ROAD or Vector2(cell - _sites[0]).length() < clear or in_siege(cell):
+			if roads[at] == 1:
 				continue
-			var edge: float = rules["open_width"] + noise.get_noise_2d(x * 4.0, y * 4.0) * rules["edge_bend"]
-			if from_road[at] > rules["road_gap"] and _near_border(cell, ridge):
-				wanted[at] = MOUNTAIN
-			elif from_open[at] > edge:
-				if noise.get_noise_2d(x, y) > rules["mountain_above"]:
-					wanted[at] = MOUNTAIN
-				elif noise.get_noise_2d(x + size * 2, y) > rules["lake_above"]:
-					wanted[at] = LAKE
+			var cell := Vector2i(x, y)
+			if Vector2(cell - start).length() < clear or siege_patch.has_point(cell) and in_siege(cell):
+				continue
+			if from_road[at] > road_gap and _near_border(cell, ridge):
+				wanted[at] = mountain
+			elif from_open[at] > open_width + noise.get_noise_2d(x * 4.0, y * 4.0) * edge_bend:
+				if noise.get_noise_2d(x, y) > mountain_above:
+					wanted[at] = mountain
+				elif noise.get_noise_2d(x + size * 2, y) > lake_above:
+					wanted[at] = lake
 				else:
-					wanted[at] = FOREST
+					wanted[at] = forest
 	_fill(wanted, _biomes(rules), rules)
 
 
@@ -810,13 +866,28 @@ func _open_around(middle: Vector2i, radius: float) -> void:
 # The nearest open tile within reach, or the start's middle if none is.
 func _nearest_open(from: Vector2i, reach: int) -> Vector2i:
 	var best := _sites[0]
-	var best_distance := INF
-	for y in range(maxi(from.y - reach, 0), mini(from.y + reach + 1, size)):
-		for x in range(maxi(from.x - reach, 0), mini(from.x + reach + 1, size)):
-			var distance := Vector2(x - from.x, y - from.y).length_squared()
-			if _open[y * size + x] == 1 and distance < best_distance:
-				best_distance = distance
-				best = Vector2i(x, y)
+	var best_distance := 2 * reach * reach + 1
+	# Row by row outwards, each from its middle, so it stops at the first ring
+	# that can't be nearer. Of equally near tiles, the first in reading order.
+	for down in reach + 1:
+		if down * down > best_distance:
+			break
+		for y: int in ([from.y] if down == 0 else [from.y - down, from.y + down]):
+			if y < 0 or y >= size:
+				continue
+			for across in reach + 1:
+				var distance := down * down + across * across
+				if distance > best_distance or distance == best_distance and y >= best.y:
+					break
+				var x := -1
+				if from.x - across >= 0 and _open[y * size + from.x - across] == 1:
+					x = from.x - across
+				elif from.x + across < size and _open[y * size + from.x + across] == 1:
+					x = from.x + across
+				if x >= 0:
+					best_distance = distance
+					best = Vector2i(x, y)
+					break
 	return best
 
 
@@ -825,30 +896,50 @@ func _nearest_open(from: Vector2i, reach: int) -> Vector2i:
 func _distances(marked: PackedByteArray) -> PackedFloat32Array:
 	var far := PackedFloat32Array()
 	far.resize(size * size)
-	for at in size * size:
-		far[at] = 0.0 if marked[at] == 1 else 1e9
-	var steps: Array = [[Vector2i(-1, 0), 1.0], [Vector2i(0, -1), 1.0], [Vector2i(-1, -1), sqrt(2.0)], [Vector2i(1, -1), sqrt(2.0)]]
-	for backwards: bool in [false, true]:
-		for row in size:
-			var y := size - 1 - row if backwards else row
-			for column in size:
-				var x := size - 1 - column if backwards else column
-				var at := y * size + x
-				for step: Array in steps:
-					var offset: Vector2i = step[0]
-					var from := Vector2i(x, y) + (-offset if backwards else offset)
-					if has_cell(from):
-						far[at] = minf(far[at], far[from.y * size + from.x] + step[1])
+	var last := size - 1
+	var corner := sqrt(2.0)
+	for y in size:
+		for x in size:
+			var at := y * size + x
+			if marked[at] == 1:
+				continue
+			var best := 1e9
+			if x > 0:
+				best = minf(best, far[at - 1] + 1.0)
+			if y > 0:
+				best = minf(best, far[at - size] + 1.0)
+				if x > 0:
+					best = minf(best, far[at - size - 1] + corner)
+				if x < last:
+					best = minf(best, far[at - size + 1] + corner)
+			far[at] = best
+	for y in range(last, -1, -1):
+		for x in range(last, -1, -1):
+			var at := y * size + x
+			var best := far[at]
+			# Next to a marked tile already: nothing comes nearer.
+			if best <= 1.0:
+				continue
+			if x < last:
+				best = minf(best, far[at + 1] + 1.0)
+			if y < last:
+				best = minf(best, far[at + size] + 1.0)
+				if x < last:
+					best = minf(best, far[at + size + 1] + corner)
+				if x > 0:
+					best = minf(best, far[at + size - 1] + corner)
+			far[at] = best
 	return far
 
 
 # Whether another region lies within reach tiles.
 func _near_border(cell: Vector2i, reach: int) -> bool:
 	var own := _region[cell.y * size + cell.x]
-	for y in range(-reach, reach + 1):
-		for x in range(-reach, reach + 1):
-			var other := cell + Vector2i(x, y)
-			if has_cell(other) and _region[other.y * size + other.x] != own:
+	var left := maxi(cell.x - reach, 0)
+	var right := mini(cell.x + reach, size - 1)
+	for y in range(maxi(cell.y - reach, 0), mini(cell.y + reach, size - 1) + 1):
+		for at in range(y * size + left, y * size + right + 1):
+			if _region[at] != own:
 				return true
 	return false
 
@@ -882,13 +973,22 @@ func _biomes(rules: Dictionary) -> Array[Dictionary]:
 	return biomes
 
 
-# A catalog piece made ready for laying: its covered tiles sorted top row first.
+# A catalog piece made ready for laying: its covered tiles sorted top row first,
+# and, counted from the first of them, their steps in the map's arrays and the
+# box they take (room).
 func _prepared(piece: Dictionary) -> Dictionary:
 	var cells: Array[Vector2i] = []
 	for cell: Array in piece["blocked"]:
 		cells.append(Vector2i(int(cell[0]), int(cell[1])))
 	cells.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return a.y < b.y or a.y == b.y and a.x < b.x)
-	return {"id": piece["id"], "size": Vector2i(int(piece["size"][0]), int(piece["size"][1])), "cells": cells}
+	var steps := PackedInt32Array()
+	var room := Rect2i(Vector2i.ZERO, Vector2i.ONE)
+	for cell in cells:
+		var from_first := cell - cells[0]
+		steps.append(from_first.y * size + from_first.x)
+		room = room.merge(Rect2i(from_first, Vector2i.ONE))
+	return {"id": piece["id"], "size": Vector2i(int(piece["size"][0]), int(piece["size"][1])), "cells": cells,
+			"steps": steps, "room": room}
 
 
 # Without the game's catalog: ovals filling rectangles, drawn plainly.
@@ -911,60 +1011,66 @@ func _plain_pieces(rules: Dictionary) -> Array:
 # wanted there, or of a stand-in kind, whose tiles are all wanted for the same in
 # the same region (mountains may cross, or ridges would break up); it lies with its
 # first tile there. A tile nothing fits is left open.
-func _fill(wanted: PackedStringArray, biomes: Array[Dictionary], rules: Dictionary) -> void:
-	var stand_ins: Dictionary = rules["stand_ins"]
+func _fill(wanted: PackedByteArray, biomes: Array[Dictionary], rules: Dictionary) -> void:
+	var options: Array[Array] = []
+	for kind in WANTED:
+		options.append([kind] + rules["stand_ins"].get(kind, []))
 	var recent: Array[String] = []
 	var remembered := int(rules["recent"])
-	for y in size:
-		for x in size:
-			var at := y * size + x
-			var kind := wanted[at]
-			if kind.is_empty():
+	for at in size * size:
+		var kind := wanted[at]
+		if kind == 0:
+			continue
+		var biome := biomes[_region[at]]
+		var cell := Vector2i(at % size, at / size)
+		for option: String in options[kind]:
+			var piece := _pick(biome.get(option, []), cell, wanted, recent)
+			if piece.is_empty():
 				continue
-			var biome := biomes[_region[at]]
-			var options: Array = [kind]
-			options.append_array(stand_ins.get(kind, []))
-			for option: String in options:
-				var piece := _pick(biome.get(option, []), Vector2i(x, y), wanted, recent)
-				if piece.is_empty():
-					continue
-				var corner: Vector2i = Vector2i(x, y) - piece["cells"][0]
-				for cell: Vector2i in piece["cells"]:
-					var on := (corner.y + cell.y) * size + corner.x + cell.x
-					wanted[on] = ""
-					_cover[on] = option
-					_rough.clear()
-				scenery.append({"id": piece["id"], "kind": option, "rect": Rect2i(corner, piece["size"])})
-				recent.append(piece["id"])
-				if recent.size() > remembered:
-					recent.pop_front()
-				break
-			wanted[at] = ""
+			for step: int in piece["steps"]:
+				wanted[at + step] = 0
+				_cover[at + step] = option
+			scenery.append({"id": piece["id"], "kind": option, "rect": Rect2i(cell - piece["cells"][0], piece["size"])})
+			recent.append(piece["id"])
+			if recent.size() > remembered:
+				recent.pop_front()
+			break
+		wanted[at] = 0
 
 
 # One of the largest pieces that fit, passing over those used lately while others do.
-func _pick(pieces: Array, at: Vector2i, wanted: PackedStringArray, recent: Array[String]) -> Dictionary:
-	for allow_recent: bool in [false, true]:
+func _pick(pieces: Array, at: Vector2i, wanted: PackedByteArray, recent: Array[String]) -> Dictionary:
+	for lately: bool in [false, true]:
 		var fitting: Array[Dictionary] = []
+		var cells := 0
 		for piece: Dictionary in pieces:
-			if not fitting.is_empty() and piece["cells"].size() < fitting[0]["cells"].size():
+			var steps: PackedInt32Array = piece["steps"]
+			if steps.size() < cells:
 				break
-			if (allow_recent or not piece["id"] in recent) and _fits(piece, at - piece["cells"][0], wanted, at):
+			if (piece["id"] in recent) == lately and _fits(steps, piece["room"], wanted, at):
 				fitting.append(piece)
+				cells = steps.size()
 		if not fitting.is_empty():
 			return fitting[int(_roll() * fitting.size())]
 	return {}
 
 
-# Whether every tile of the piece, laid from corner, is on the map, still wanted
-# for the same kind, and (except for mountains) in the same region.
-func _fits(piece: Dictionary, corner: Vector2i, wanted: PackedStringArray, at: Vector2i) -> bool:
-	var kind := wanted[at.y * size + at.x]
-	var region := _region[at.y * size + at.x]
-	for cell: Vector2i in piece["cells"]:
-		var on := corner + cell
-		if not has_cell(on) or wanted[on.y * size + on.x] != kind \
-				or kind != MOUNTAIN and _region[on.y * size + on.x] != region:
+# Whether every tile of a piece (its steps and room, from _prepared), laid with
+# its first tile at a tile, is on the map, still wanted for the same kind, and
+# (except for mountains) in the same region.
+func _fits(steps: PackedInt32Array, room: Rect2i, wanted: PackedByteArray, cell: Vector2i) -> bool:
+	if cell.x + room.position.x < 0 or cell.x + room.end.x > size or cell.y + room.end.y > size:
+		return false
+	var at := cell.y * size + cell.x
+	var kind := wanted[at]
+	if WANTED[kind] == MOUNTAIN:
+		for step in steps:
+			if wanted[at + step] != kind:
+				return false
+		return true
+	var region := _region[at]
+	for step in steps:
+		if wanted[at + step] != kind or _region[at + step] != region:
 			return false
 	return true
 
@@ -987,72 +1093,104 @@ func _lay_rivers() -> void:
 	var noise := FastNoiseLite.new()
 	noise.seed = _seed + 4
 	noise.frequency = rules["wander_frequency"]
+	# Per region: its river's kind (-1 for none), the open tiles one may run on,
+	# the covered ones it may end under, and the region's box.
+	var kinds := PackedInt32Array()
+	var open_by_region: Array[Array] = []
 	var ends_by_region: Array[Array] = []
-	ends_by_region.resize(_sites.size())
 	var boxes: Array[Rect2i] = []
-	boxes.resize(_sites.size())
+	for region in _sites.size():
+		var kind := RIVERS.find(String(rules["kinds"].get(_terrains[_site_kinds[region]], "")))
+		kinds.append(kind if _hashed_roll(["river", region]) < float(rules["chance"]) else -1)
+		open_by_region.append([])
+		ends_by_region.append([])
+		boxes.append(Rect2i())
 	var covers: Array = rules["end_covers"]
+	var ground := _river_ground()
 	for y in size:
 		for x in size:
+			var at := y * size + x
+			var region := _region[at]
+			if kinds[region] < 0:
+				continue
 			var cell := Vector2i(x, y)
-			var region := _region[y * size + x]
-			boxes[region] = Rect2i(cell, Vector2i.ONE) if boxes[region].size == Vector2i.ZERO \
-					else boxes[region].expand(cell).expand(cell + Vector2i.ONE)
-			if cover_of(cell) in covers and _river_ground(cell, region, true):
+			if not boxes[region].has_point(cell):
+				boxes[region] = Rect2i(cell, Vector2i.ONE) if boxes[region].size == Vector2i.ZERO \
+						else boxes[region].merge(Rect2i(cell, Vector2i.ONE))
+			if ground[at] == 0:
+				continue
+			if _cover[at].is_empty():
+				open_by_region[region].append(cell)
+			elif _cover[at] in covers:
 				for side: Vector2i in [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]:
-					if has_cell(cell + side) and _river_ground(cell + side, region, false):
+					var next := cell + side
+					var beside := next.y * size + next.x
+					if has_cell(next) and ground[beside] == 1 and _region[beside] == region and _cover[beside].is_empty():
 						ends_by_region[region].append(cell)
 						break
 	var grid := AStarGrid2D.new()
 	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_NEVER
 	for region in _sites.size():
-		var kind := RIVERS.find(String(rules["kinds"].get(_terrains[_site_kinds[region]], "")))
 		var ends: Array = ends_by_region[region]
-		if kind < 0 or ends.size() < 2 or _hashed_roll(["river", region]) >= float(rules["chance"]):
+		if ends.size() < 2:
 			continue
 		grid.region = boxes[region]
 		grid.update()
-		for y in range(boxes[region].position.y, boxes[region].end.y):
-			for x in range(boxes[region].position.x, boxes[region].end.x):
-				var cell := Vector2i(x, y)
-				var cost := 1.0 + (noise.get_noise_2d(x, y) + 1.0) * float(rules["wander"])
-				if _beside_road(cell):
-					cost += float(rules["beside_road_cost"])
-				grid.set_point_weight_scale(cell, cost)
-				grid.set_point_solid(cell, not _river_ground(cell, region, false))
+		grid.fill_solid_region(boxes[region])
+		for cell: Vector2i in open_by_region[region]:
+			grid.set_point_weight_scale(cell, _river_cost(cell, noise, rules))
+			grid.set_point_solid(cell, false)
 		for attempt in int(rules["tries"]):
 			var from: Vector2i = ends[int(_hashed_roll(["river", region, attempt, "from"]) * ends.size())]
 			var to: Vector2i = ends[int(_hashed_roll(["river", region, attempt, "to"]) * ends.size())]
 			if Vector2(to - from).length() < float(rules["min_length"]):
 				continue
-			grid.set_point_solid(from, false)
-			grid.set_point_solid(to, false)
+			for end: Vector2i in [from, to]:
+				grid.set_point_weight_scale(end, _river_cost(end, noise, rules))
+				grid.set_point_solid(end, false)
 			var path := grid.get_id_path(from, to)
 			grid.set_point_solid(from, true)
 			grid.set_point_solid(to, true)
 			if path.size() < int(rules["min_length"]) or path.size() > int(rules["max_length"]):
 				continue
 			for i in path.size():
-				_river[path[i].y * size + path[i].x] = kind + 1
+				_river[path[i].y * size + path[i].x] = kinds[region] + 1
 				for other: int in [i - 1, i + 1]:
 					if other >= 0 and other < path.size():
 						_river_joins[path[i].y * size + path[i].x] |= _side_bit(path[other] - path[i])
-			rivers.append({"kind": RIVERS[kind], "cells": path})
+			rivers.append({"kind": RIVERS[kinds[region]], "cells": path})
 			break
 
 
-# Ground a river of the region may run on: the region's own terrain all round
-# it (the tile and its eight neighbours), no road, not the castle's patch nor
-# another river; and open, or under scenery when covered.
-func _river_ground(cell: Vector2i, region: int, covered: bool) -> bool:
-	var at := cell.y * size + cell.x
-	if _region[at] != region or _river[at] != 0 or _road[at] != NO_ROAD or in_siege(cell) \
-			or _cover[at].is_empty() == covered:
-		return false
-	for side: Vector2i in [Vector2i.ZERO] + TerrainEdges.AROUND:
-		if _kind_of(cell + side) != _site_kinds[region]:
-			return false
-	return true
+# What a river pays to run on a tile: uneven, so it wanders, and more beside a road.
+func _river_cost(cell: Vector2i, noise: FastNoiseLite, rules: Dictionary) -> float:
+	var cost := 1.0 + (noise.get_noise_2d(cell.x, cell.y) + 1.0) * float(rules["wander"])
+	return cost + float(rules["beside_road_cost"]) if _beside_road(cell) else cost
+
+
+# 1 for each tile a river of its region may run on or, under scenery, end at:
+# the region's own terrain all round it (the tile and its eight neighbours), no
+# road and not the castle's patch.
+func _river_ground() -> PackedByteArray:
+	var ground := PackedByteArray()
+	ground.resize(size * size)
+	var last := size - 1
+	for y in size:
+		for x in size:
+			var at := y * size + x
+			var own := _site_kinds[_region[at]]
+			if _terrain[at] != own or _road[at] != NO_ROAD:
+				continue
+			if x > 0 and y > 0 and x < last and y < last:
+				if _terrain[at + 1] != own or _terrain[at + size] != own or _terrain[at - 1] != own \
+						or _terrain[at - size] != own or _terrain[at + size + 1] != own or _terrain[at + size - 1] != own \
+						or _terrain[at - size + 1] != own or _terrain[at - size - 1] != own:
+					continue
+			elif TerrainEdges.AROUND.any(func(side: Vector2i) -> bool: return _kind_of(Vector2i(x, y) + side) != own):
+				continue
+			if not in_siege(Vector2i(x, y)):
+				ground[at] = 1
+	return ground
 
 
 # North 1, east 2, south 4, west 8.
@@ -1062,10 +1200,9 @@ static func _side_bit(side: Vector2i) -> int:
 
 # Whether a road runs on a tile next to this one (not corner to corner).
 func _beside_road(cell: Vector2i) -> bool:
-	for side: Vector2i in [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]:
-		if not road_of(cell + side).is_empty():
-			return true
-	return false
+	var at := cell.y * size + cell.x
+	return cell.y > 0 and _road[at - size] != NO_ROAD or cell.x < size - 1 and _road[at + 1] != NO_ROAD \
+			or cell.y < size - 1 and _road[at + size] != NO_ROAD or cell.x > 0 and _road[at - 1] != NO_ROAD
 
 
 # A random open tile at least edge tiles inside the map, as HoMM3 buries it, and

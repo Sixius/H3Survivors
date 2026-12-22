@@ -114,7 +114,7 @@ Names only. Parameters, types and behaviour are in the code: grep the script bef
 **Map and its places**
 
 - `MapObjectManager`: callable `note`, `on_body`; `ArtifactDrops.on_place`
-- `WorldMap`: `speed_factor`, `enemy_slowing`, `open_spot`, `cell_at`, `terrain_of`, `road_of`, `cover_of`, `clamp_inside`, `clamp_to_edge`, `lay_edge`, `edge_scenery`, `foreign_around`, `edges_on_sand`, `size_for_tests` (tests only), `grail_spot`, `NO_SPOT`, `is_grail_ground`, `siege`, `has_siege`, `in_siege`, `siege_point`, `siege_gates`, `catapult_sites`, `siege_ground`, `rivers`, `river_of`, `river_joins`, `RIVERS`
+- `WorldMap`: `generate`, `lay_ground`, `speed_factor`, `enemy_slowing`, `open_spot`, `cell_at`, `terrain_of`, `road_of`, `cover_of`, `clamp_inside`, `clamp_to_edge`, `lay_edge`, `edge_scenery`, `foreign_around`, `edges_on_sand`, `size_for_tests` (tests only), `grail_spot`, `NO_SPOT`, `is_grail_ground`, `siege`, `has_siege`, `in_siege`, `siege_point`, `siege_gates`, `catapult_sites`, `siege_ground`, `rivers`, `river_of`, `river_joins`, `RIVERS`
 - `TerrainEdges` (`scripts/terrain_edges.gd`): `shape`; shapes `PLAIN`, `OUTER`, `LEFT`, `TOP`, `INNER`, `OPPOSITE`, `INVALID`; bits `T`, `R`, `B`, `L`, `TL`, `TR`, `BR`, `BL`, `AROUND`, `DIRT`, `SAND`
 - `TerrainGround`: `show_area`, `frames_text`, `rivers_text`, `drawn_river_tiles`, `RIVER_PIECES`
 - `MapObjectManager`: `hero_touch_box`, `entries`, `find`, `place`, `visit`, `answer`, `run_bonus`, `owned_count`, `layout`, `rules`, `obelisks`, `boost`, `boost_left`, `drift_weight`, `gold_share`, `BEHAVIORS`, `NO_CELL`, callables `spawn` and `give_artifact`, signal `visited`, `dig_quests`, `dig_up`, `show_seer_map`, `arrives_in_week`, callable `spell_upgraded`, `ambient_levels`, `tiles_off`, `footprint`, `overlaps`, `overlapping`, `covers`
@@ -137,7 +137,7 @@ Names only. Parameters, types and behaviour are in the code: grep the script bef
 **Siege**
 
 - `SiegeRules.reward_on`
-- `SiegeRules` (`scripts/siege/siege_rules.gd`, no autoloads): `PATH`, `town_choice`, `run_town`, `read`, `towns`, `pick_town`, `reward_classes`, `unlock_share`
+- `SiegeRules` (`scripts/siege/siege_rules.gd`, no autoloads): `PATH`, `town_choice`, `run_town`, `read`, `towns`, `castles`, `pick_town`, `pick_from`, `reward_classes`, `unlock_share`
 - `SiegeCastle`: `setup`, `rules`, `town_name`, `strip_count`, `set_open`, `show_cells`, `cells_shown`, `INTACT`, `DESTROYED`, `state_of`, `set_state`, `is_destroyed`, `points_left`, `damage`, `sections_of`, `target_point`, `add_upright`, `front_foot`, `keep_box`, `is_taken`, `raise_dwellings`, `dwelling_levels`, `dwelling_door`, `dwelling_timer`, parts `catapults`, `garrison`, `keep`, `mines`; `scripts/siege/siege_fireworks.gd` (the keep's fireworks, no class name)
 - `SiegeGarrison`: siege.json `garrison.medium`, `setup`, `spawn`, `allies`, `shots`, `rules`, `door`, `keep`, `near`, `wave_share`, `engaged`, `full_size`, `heads_factor`, `paced_week`, `members`, `is_awake`, `wake`, `clear`, `fall`, `has_fallen`, `behind_shooters`, `trickle_gap`, `top_level`, `own_raise`; `own_manned` (debug command `own_towers`)
 - `SiegeCatapults`: `announce`, `allowed`, `placed`, `site_points`, `has_catapult`, `place`, `throw_from`, `stones_flying`, `in_season`

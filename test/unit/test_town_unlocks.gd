@@ -7,6 +7,13 @@ extends GutTest
 ## Seeds tried for a run that lays the Town's castle.
 const SEEDS := 200
 
+## Read once: thousands of picks are tried.
+var _castles: Array[String] = []
+
+
+func before_all() -> void:
+	_castles = SiegeRules.castles()
+
 
 func before_each() -> void:
 	SiegeRules.town_choice = ""
@@ -79,11 +86,19 @@ func test_every_siegable_castle_can_be_rolled_and_taken_whichever_town_came_firs
 			assert_true(HeroData.is_town_unlocked(town))
 
 
+func test_a_run_picks_from_the_castles_in_the_files() -> void:
+	for last: String in ["", _castles[0]]:
+		for own: String in ["", _castles[-1]]:
+			assert_eq(SiegeRules.pick_town(3, [_castles[1]], last, own),
+					SiegeRules.pick_from(_castles, 3, [_castles[1]], last, own))
+	assert_eq(_castles, SiegeRules.castles(), "picking leaves the list as it was")
+
+
 func test_only_siegable_castles_are_rolled() -> void:
 	var flagged := TownUnlocks.siegable()
 	for unlocked: Array in [[], TownUnlocks.unlockable().slice(0, 1), flagged]:
 		for run_seed in range(1, SEEDS + 1):
-			var town := SiegeRules.pick_town(run_seed, unlocked)
+			var town := SiegeRules.pick_from(_castles, run_seed, unlocked)
 			if not town in flagged:
 				fail_test("seed %d lays %s's castle, which isn't marked siegable" % [run_seed, town])
 				return
@@ -97,10 +112,10 @@ func test_an_unlocked_town_is_not_rolled_while_others_are_locked() -> void:
 		return
 	for town: String in flagged:
 		for run_seed in range(1, SEEDS + 1):
-			if SiegeRules.pick_town(run_seed, [town]) == town:
+			if SiegeRules.pick_from(_castles, run_seed, [town]) == town:
 				fail_test("seed %d lays %s's castle though it is unlocked" % [run_seed, town])
 				return
-	assert_true(SiegeRules.pick_town(1, flagged) in flagged, "all unlocked: any siegable castle")
+	assert_true(SiegeRules.pick_from(_castles, 1, flagged) in flagged, "all unlocked: any siegable castle")
 
 
 func test_the_same_castle_is_never_laid_twice_running() -> void:
@@ -111,7 +126,7 @@ func test_the_same_castle_is_never_laid_twice_running() -> void:
 	for unlocked: Array in [[], flagged, flagged.slice(1)]:
 		for last: String in flagged:
 			for run_seed in range(1, SEEDS + 1):
-				if SiegeRules.pick_town(run_seed, unlocked, last) == last:
+				if SiegeRules.pick_from(_castles, run_seed, unlocked, last) == last:
 					fail_test("seed %d lays %s's castle again" % [run_seed, last])
 					return
 	pass_test("another castle each run")
@@ -125,7 +140,7 @@ func test_the_heros_own_town_is_never_besieged() -> void:
 	for unlocked: Array in [[], flagged, flagged.slice(1)]:
 		for own: String in flagged:
 			for run_seed in range(1, SEEDS + 1):
-				if SiegeRules.pick_town(run_seed, unlocked, "", own) == own:
+				if SiegeRules.pick_from(_castles, run_seed, unlocked, "", own) == own:
 					fail_test("seed %d lays the Hero's own %s castle" % [run_seed, own])
 					return
 	pass_test("never the Hero's own castle")
@@ -150,6 +165,6 @@ func test_sieges_grow_with_the_towns_unlocked_and_no_further() -> void:
 # The first seed whose run lays the town's castle, or 0.
 func _seed_for(town: String, unlocked: Array) -> int:
 	for run_seed in range(1, SEEDS + 1):
-		if SiegeRules.pick_town(run_seed, unlocked) == town:
+		if SiegeRules.pick_from(_castles, run_seed, unlocked) == town:
 			return run_seed
 	return 0
