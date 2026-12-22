@@ -15,6 +15,8 @@ signal main_menu_requested
 signal quit_requested
 ## The main menu's Options: take a finished playtest's progress (PlaytestHandover).
 signal playtest_progress_requested(playtest: String)
+## The main menu's Options: look online for a newer version now, whatever the switch says.
+signal update_check_requested
 
 const CREDITS := preload("res://ui/credits.gd")
 const SPELL_BROWSER := preload("res://ui/spell_browser.gd")
@@ -45,6 +47,9 @@ const VERSION_LINE := Rect2(10, 490, 355, 20)
 ## Uninstall, on the version line's right, only on the main menu of an installed game.
 const UNINSTALL := "uninstall"
 const UNINSTALL_SPOT := Rect2(245, 484, 120, 30)
+## Check Now, at the right end of the check_updates row, only on the main menu.
+const CHECK_NOW := "check_now"
+const CHECK_NOW_SIZE := Vector2(120, 30)
 ## The settings column, as VCMI's: titles and boxes at the left, words after the box.
 const LEFT := 10.0
 const TOP := 55.0
@@ -140,6 +145,12 @@ static var last_tab := "general"
 
 ## Set before adding it, for the window shown during a run.
 var in_run := false
+## While the check asked for with Check Now runs: its button says so.
+var checking := false:
+	set(value):
+		checking = value
+		if buttons.has(CHECK_NOW):
+			buttons[CHECK_NOW].text = _check_now_text()
 
 var volume_bars: Dictionary[String, VolumeBar] = {}
 var switch_spots: Dictionary[String, ChoiceIcon] = {}
@@ -358,7 +369,10 @@ func _build_page(page: Control, rows: Array) -> void:
 				_label(page, Rect2(LEFT, y, ROW_WIDTH, 20), id, &"HommHeading")
 				y += GROUP_HEIGHT
 			"switch":
-				_switch(page, Vector2(LEFT, y), ROW_WIDTH, id)
+				var with_check := id == "check_updates" and not in_run and UpdateCheck.can_check()
+				_switch(page, Vector2(LEFT, y), ROW_WIDTH - (CHECK_NOW_SIZE.x + LEFT if with_check else 0.0), id)
+				if with_check:
+					_build_check_now(page, y)
 				y += ROW_STEP
 			"cycle":
 				# The art's own empty box, since a tick or a cross would say on or off.
@@ -371,6 +385,17 @@ func _build_page(page: Control, rows: Array) -> void:
 			"choice":
 				_choice(page, y, id)
 				y += CHOICE_HEIGHT
+
+
+# Check Now, level with the switch it belongs to.
+func _build_check_now(page: Control, y: float) -> void:
+	_button(CHECK_NOW, _check_now_text(), UIText.t("Look online for a newer version now"),
+			Vector2(LEFT + ROW_WIDTH - CHECK_NOW_SIZE.x, y + (BOX.size.y - CHECK_NOW_SIZE.y) / 2.0),
+			func() -> void: update_check_requested.emit(), page, CHECK_NOW_SIZE)
+
+
+func _check_now_text() -> String:
+	return UIText.t("Checking...") if checking else UIText.t("Check Now")
 
 
 # A label in a rect.
@@ -568,19 +593,19 @@ func _build_menu_buttons() -> void:
 		_gold("credits", "Credits", UIText.t("Who made this"), SLOTS[4], _show_credits)
 	_gold("return", "Return", "", SLOTS[5], func() -> void: closed.emit())
 	if GameFolder.is_installed():
-		_button(UNINSTALL, "Uninstall", UIText.t("Take the game off this computer"), UNINSTALL_SPOT.position, ask_uninstall)
-		buttons[UNINSTALL].custom_minimum_size = UNINSTALL_SPOT.size
-		buttons[UNINSTALL].size = UNINSTALL_SPOT.size
+		_button(UNINSTALL, "Uninstall", UIText.t("Take the game off this computer"), UNINSTALL_SPOT.position, ask_uninstall,
+				_inside, UNINSTALL_SPOT.size)
 
 
-# A plain button in one of the six places.
-func _button(id: String, text: String, hint: String, at: Vector2, action: Callable) -> void:
+# A plain button, in one of the six places unless told where and how large.
+func _button(id: String, text: String, hint: String, at: Vector2, action: Callable, parent: Control = _inside,
+		button_size := BUTTON) -> void:
 	var button := HommButton.new(text, hint)
-	button.custom_minimum_size = BUTTON
+	button.custom_minimum_size = button_size
 	button.position = at
-	button.size = BUTTON
+	button.size = button_size
 	button.pressed.connect(action)
-	_inside.add_child(button)
+	parent.add_child(button)
 	buttons[id] = button
 
 

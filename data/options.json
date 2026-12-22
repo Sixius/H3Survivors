@@ -113,7 +113,7 @@
       "state": "shown",
       "info": [
         "On: when the game starts, it looks online once for a newer version and tells you. It downloads only if you say so, and keeps your save.",
-        "Off: the game never goes online."
+        "Off: the game goes online only when you press Check Now."
       ]
     },
     "debug_options": {

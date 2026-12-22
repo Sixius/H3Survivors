@@ -133,6 +133,13 @@ func test_tidying_keeps_only_the_newest_set() -> void:
 	assert_false(DirAccess.dir_exists_absolute(dir + ImporterRunner.USER_IMPORTER))
 
 
+func test_a_set_in_the_user_folder_is_named_as_it_was_found() -> void:
+	for folder: String in ["user://", "user://sub/", "C:/", "C:/Games/H3 Survivors/"]:
+		var art := folder + ArtPack.file_name(ArtPack.ART_KIND, 1)
+		assert_eq(ArtPack.set_files(art), [art, folder + ArtPack.file_name(ArtPack.SOUND_KIND, 1)] as Array[String],
+				"else tidying deletes the set in use")
+
+
 func test_tidying_without_a_pack_deletes_nothing() -> void:
 	var folder := _fake_game("Game")
 	ArtPack.tidy(folder, true)

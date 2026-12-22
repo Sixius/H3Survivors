@@ -106,7 +106,9 @@ static func art_of(folder: String) -> String:
 
 ## A set's two packs, [art, sound], from either of them.
 static func set_files(file: String) -> Array[String]:
-	var dir := file.get_base_dir() + "/"
+	# get_base_dir() leaves the user folder's own "user://" whole: one more "/" would
+	# name the same files otherwise, and tidy() would delete them as an older set.
+	var dir := _folder(file.get_base_dir())
 	var number := _number(file)
 	return [dir + file_name(ART_KIND, number), dir + file_name(SOUND_KIND, number)]
 

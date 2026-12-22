@@ -213,7 +213,7 @@ Names only. Parameters, types and behaviour are in the code: grep the script bef
 - `GoldWords` (`ui/components/gold_words.gd`): `added`, `check`, `has_gold`, `bbcode`; AssetDB connects every new node to `added`, so `{words}` on any label are gold and a button's braces are dropped
 - `ui/build_window.gd`: `description_text`, `joins_label`; `ui/mage_guild_window.gd`: `mana_button`, `list_buttons`, `browser`, `show_list`; `ui/spell_book.gd`: `is_turning`, `TURN_ART`, `TURN_AT`
 - `ui/artifacts_screen.gd`: `turn_page`, `page`; `CardWindow` (`ui/components/card_window.gd`); `CreatureCard`: `role_card`, `growth_card`, `role_row`, `growth_row`, `ROLE_TEXTS`
-- `Options`: `ask_prestige`; `MainMenu`: `prestige_badge`, `import_finished`; `tools/playtest_shots.gd`
+- `Options`: `ask_prestige`, `checking`, signal `update_check_requested`, button `check_now` (Check Now), dialog name `update_checked` on the main menu; `MainMenu`: `prestige_badge`, `import_finished`; `tools/playtest_shots.gd`
 - `ui/university_window.gd`: `chosen`, `cards`, `buy`, `refresh`, `first_affordable`; `ui/build_window.gd`: `research`, `PATH`; `ui/mage_guild_window.gd`: `window_state`; `ui/system_options.gd`: `quest`, `quest_box`, `QUEST_SIZE`, `difficulty`, `difficulty_box`; `ui/tavern_window.gd`: `sorted_offers`; `ui/high_scores.gd`: `open_folder_button`; asset ids `ui/university/<window, bar_green, bar_red, bar_gold>`, `ui/lobby/flag_<normal, pressed, hover>`, text id `text/university`; the importer's `texts` field `column`
 
 **Data keys other code depends on**

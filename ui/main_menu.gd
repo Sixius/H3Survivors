@@ -169,20 +169,66 @@ func _ask_or_check_updates() -> void:
 ## playtest, with none newer, a stable version that ends it is told
 ## (_tell_playtest_over), online or installed.
 func check_updates() -> UpdateCheck:
+	var check := _new_check()
+	check.start()
+	return check
+
+
+# A check whose answer is told, not started yet.
+func _new_check() -> UpdateCheck:
 	var check := UpdateCheck.new()
 	check.name = "update_check"
 	add_child(check)
 	check.found.connect(_tell_update.bind(check))
 	check.nothing_found.connect(func(_why: String) -> void: _tell_playtest_over())
 	check.playtest_over.connect(_tell_playtest_over.bind(check))
-	check.start()
 	return check
+
+
+# Options' Check Now: checks whatever the switch says, and tells the answer also
+# when nothing is newer or none came. options says "Checking..." meanwhile.
+func _check_now(options: Control) -> void:
+	if options.checking:
+		return
+	if importing:
+		_tell_checked(UIText.t("The art is still being imported.\nCheck for updates once it is done."))
+		return
+	_new_check_now(options).start()
+
+
+# Check Now's check, not started yet.
+func _new_check_now(options: Control) -> UpdateCheck:
+	options.checking = true
+	_playtest_over_told = false
+	var check := _new_check()
+	var done := func() -> void:
+		if is_instance_valid(options):
+			options.checking = false
+	check.found.connect(func(_version: String, _url: String) -> void: done.call())
+	check.playtest_over.connect(func(_version: String, _url: String) -> void: done.call())
+	check.nothing_found.connect(func(why: String) -> void:
+		done.call()
+		check.queue_free()
+		# A playtest that is over has been told so instead.
+		if get_node_or_null("playtest_over") == null:
+			_tell_checked(UIText.t("You have the newest version, %s.") % GameUpdates.this_version() if why.is_empty() \
+					else UIText.t("No answer came, so it isn't known whether a newer version is out.\nAre you online?")))
+	return check
+
+
+func _tell_checked(text: String) -> void:
+	var dialog := HommDialog.new("", text, false)
+	dialog.name = "update_checked"
+	add_child(dialog)
 
 
 # A newer version is out. An installed game offers to update itself (OK
 # downloads it and restarts); any other, or a release without its build, offers
 # its download page.
 func _tell_update(version: String, url: String, check: UpdateCheck) -> void:
+	# Check Now while the start's own check is still out: told once.
+	if get_node_or_null("update_found") != null:
+		return
 	var told := UIText.t("Playtest %s is out; you have %s.") if GameFolder.playtest else UIText.t("Version %s is out; you have %s.")
 	var text := told % [version, GameUpdates.this_version()]
 	var itself := GameUpdates.can_update_itself() and not check.download.is_empty()
@@ -607,5 +653,7 @@ func _show_overlay(scene: PackedScene, button_id: String) -> void:
 		screen.run_requested.connect(func(hero_id: String) -> void: run_requested.emit(hero_id))
 	if screen.has_signal("playtest_progress_requested"):
 		screen.playtest_progress_requested.connect(_offer_playtest_save)
+	if screen.has_signal("update_check_requested"):
+		screen.update_check_requested.connect(_check_now.bind(screen))
 	if screen.has_signal("hero_pick_requested"):
 		screen.hero_pick_requested.connect(func(town_id: String) -> void: hero_pick_requested.emit(town_id))

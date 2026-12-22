@@ -658,6 +658,7 @@ func _set_options() -> void:
 					await _hover(options.choice_spots[id][j], "hover_%s_%d" % [id, j], 420)
 		await _hover(options.tab_buttons[tab], "hover_tab_" + tab, 420)
 	await _card(options, options.switch_spots["sound"], "card_sound")
+	options.show_tab("general")
 	for id: String in options.buttons:
 		await _hover(options.buttons[id], "hover_button_" + id, 420)
 	options.ask_reset()

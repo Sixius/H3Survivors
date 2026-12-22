@@ -1,7 +1,7 @@
 class_name UpdateCheck
 extends Node
-## The only place the game goes online: to check, once a session, when the player has said
-## yes (Settings.check_updates), it asks data/updates.json's version_url, GitHub's
+## The only place the game goes online: to check, once a session when the player has said
+## yes (Settings.check_updates) or when they press Options' Check Now, it asks data/updates.json's version_url, GitHub's
 ## latest release of the game, and tells whether a newer version is out.
 ## Nothing is downloaded unless the player asks: then start_download() fetches the
 ## release's .exe (download, read from its assets) and checks its size and

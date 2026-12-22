@@ -27,7 +27,8 @@ func _test_menu() -> void:
 			func(label: Label) -> bool: return label.text.replace("\n", " ").contains("download page")),
 			"an update found outside an install offers its download page")
 	if found != null:
-		found.queue_free()
+		found.free()
+	await _check_now_answers(menu)
 	menu.queue_free()
 	var save := _node("SaveData")
 	var unlocked: Array = save.towns_unlocked()
@@ -272,6 +273,36 @@ func _test_hero_select() -> void:
 	save._heroes_freed.append_array(tower_freed)
 	save.save()
 	await _frames(2)
+
+
+# Options' Check Now: its button says so while it runs, and every answer is told
+# (given by hand here: nothing goes online).
+func _check_now_answers(menu: Control) -> void:
+	menu.call("_show_overlay", load("res://ui/options.tscn"), "options")
+	await _frames(2)
+	var options: Control = menu.get_children().filter(func(child: Node) -> bool: return child.has_signal("update_check_requested"))[0]
+	_check(options.buttons.has("check_now"), "the main menu's Options have Check Now")
+	var row: Control = options.switch_spots["check_updates"]
+	_check(not row.get_global_rect().intersects(options.buttons["check_now"].get_global_rect()),
+			"Check Now lies beside its switch, not over it")
+	for answer: Array in [["", "newest version"], ["no answer (result 2, HTTP 0)", "No answer came"]]:
+		var check: Node = menu.call("_new_check_now", options)
+		_check(options.checking and options.buttons["check_now"].text == "Checking...", "Check Now says that it checks")
+		check.nothing_found.emit(answer[0])
+		var told: Node = menu.get_node_or_null("update_checked")
+		_check(not options.checking and told != null and told.find_children("*", "Label", true, false).any(
+				func(label: Label) -> bool: return label.text.replace("\n", " ").contains(answer[1])),
+				"Check Now tells the answer: %s" % answer[1])
+		if told != null:
+			told.free()
+	var newer: Node = menu.call("_new_check_now", options)
+	newer.found.emit("9.9.9", "")
+	_check(menu.get_node_or_null("update_found") != null and menu.get_node_or_null("update_checked") == null,
+			"Check Now tells a newer version once")
+	menu.importing = true
+	options.update_check_requested.emit()
+	_check(not options.checking and menu.get_node_or_null("update_checked") != null, "Check Now waits for an import")
+	menu.importing = false
 
 
 func _test_options() -> void:

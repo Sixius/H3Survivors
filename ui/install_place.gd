@@ -26,9 +26,9 @@ const PLACES: Dictionary[String, Array] = {
 }
 const HOMM_SAFE := ("Inside your HoMM3 folder, installing only adds the new folder %s. "
 		+ "Nothing of Heroes III is changed, moved or deleted, and it plays exactly as before.")
-const REMOVE_NOTE := "To remove H3 Survivors later, delete its folder."
-const REMOVE_INSIDE := "That deletes its saves too."
-const REMOVE_OUTSIDE := "Its saves stay in %s."
+const REMOVE_NOTE := "To remove H3 Survivors later, use Uninstall in its Options."
+const REMOVE_INSIDE := "Deleting its folder yourself deletes its saves too."
+const REMOVE_OUTSIDE := "Its saves stay in\n%s"
 const SAVES_HINT := "Keep the saves in the game's folder. With No they are kept in your user folder, so deleting the game leaves them."
 const SAVES_KEPT_HINT := "An update keeps the saves where they are."
 const RUNNING_HINT := "H3 Survivors is running with the saves there. Close it and install again."
@@ -334,7 +334,7 @@ func _show_note() -> void:
 	var saves := UIText.t(REMOVE_INSIDE) if saves_inside() else UIText.t(REMOVE_OUTSIDE) % _shown(
 			ProjectSettings.globalize_path(GameFolder.outside + GameFolder.SAVE_FOLDER).trim_suffix("/"))
 	_note.text = ((HOMM_SAFE % GameFolder.homm_folder_name() + " ") if place == "homm" else "") + \
-			UIText.t(REMOVE_NOTE) + " " + saves
+			UIText.t(REMOVE_NOTE) + "\n" + saves
 
 
 # "Saves inside Game Folder: Yes" or No.
