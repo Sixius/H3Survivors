@@ -9,7 +9,8 @@ extends CreatureBehavior
 ## breach gives them a way to the Hero within the leash. Leash broken or way
 ## gone, they go back to their posts: walkers through an opening, flyers over
 ## the walls. The garrison never climbs the walls. A shooter that comes no nearer
-## its post (the keep stands in its way) makes its post where it is.
+## its post (the keep stands in its way) makes its post where it is. They shoot as
+## wave shooters do, abilities included.
 
 const SHOOTER := "shooter"
 const FLYER := "flyer"
@@ -26,9 +27,6 @@ var post := Vector2.ZERO
 var garrison: SiegeGarrison
 ## How it fights once out: the plain behavior for its flags, never climbing.
 var _out: CreatureBehavior
-## A shooter's shot begun but not yet let go, as {"target", "damage"}; empty
-## when none. It leaves at the shooting's climax frame (UnitSprite.climax_reached).
-var _pending: Dictionary = {}
 ## A shooter on its way: how near its post it had come when last found getting
 ## nearer, and the seconds since.
 var _nearest := INF
@@ -74,6 +72,8 @@ func at_post(creature: Creature) -> bool:
 func _hold_and_shoot(creature: Creature, delta: float) -> void:
 	if not _pending.is_empty() and creature.sprite.climax_reached():
 		_release(creature)
+	if creature.shot_mult() > 0.0:
+		_second_shot(creature)
 	if creature.sprite.current_group() != "shoot" and not at_post(creature):
 		_go_home(creature, delta)
 		_settle_when_stuck(creature, delta)
@@ -89,19 +89,7 @@ func _hold_and_shoot(creature: Creature, delta: float) -> void:
 	if creature.position.distance_to(creature.target.position) > reach or holds_first_shot(creature) \
 			or GameClock.now() < _next_attack:
 		return
-	_next_attack = GameClock.now() + shoot_wait(creature) * creature.blow_gap_mult()
-	# Bad morale may let the shot go by; good morale wins a quick extra one.
-	var morale := creature.morale_roll()
-	if morale < 0:
-		return
-	if morale > 0:
-		_next_attack = GameClock.now() + extra_blow_gap()
-	creature.sprite.face(creature.target.position.x - creature.position.x)
-	creature.sprite.shoot_at(creature.target.position - creature.position)
-	AudioDB.play_sfx("sfx/creature/%s/shoot" % creature.creature_id)
-	_pending = {"target": creature.target, "damage": creature.blow() * creature.shot_mult()}
-	if creature.sprite.climax_reached():
-		_release(creature)
+	_attack_by_shot(creature)
 
 
 # A shooter walks straight to its post, so the keep may hold it for good, and it
@@ -116,20 +104,6 @@ func _settle_when_stuck(creature: Creature, delta: float) -> void:
 	_stalled += delta
 	if _stalled >= STUCK_SECONDS:
 		post = creature.position
-
-
-# Lets the shot begun go, from where the art lets it go. Its target is the Hero,
-# who outlasts the run.
-func _release(creature: Creature) -> void:
-	var target: Variant = _pending["target"]
-	var damage: float = _pending["damage"]
-	_pending = {}
-	if not (is_instance_valid(target) and (target as Node2D).is_inside_tree()) or creature.shots == null:
-		return
-	var launch := ShotArt.launch(creature.sprite, creature.position, (target as Node2D).position,
-			rules()["shot_height"])
-	creature.shots.fire(launch["from"], target as Hero, damage, creature.creature_id, creature.level, null,
-			0.0, 0.0, launch["lift"], null, creature.attack)
 
 
 # Back to its post: a flyer over the walls, landing there; one on foot straight

@@ -50,7 +50,7 @@ EVENTS = {
     "scripts/creature.gd:take_damage": ("Battle", "A creature dies", None),
     "scripts/creature_behaviors/creature_behavior.gd:_strike": ("Battle", "An enemy creature strikes the Hero", None),
     "scripts/creature_behaviors/creature_behavior.gd:rampage": ("Battle", "A berserk creature strikes another", None),
-    "scripts/creature_behaviors/shooter.gd:_shoot": ("Battle", "An enemy shooter shoots", None),
+    "scripts/creature_behaviors/creature_behavior.gd:_shoot": ("Battle", "An enemy shooter shoots, a castle's too", None),
     "scripts/effects/feel_effects.gd:creature_hit": ("Battle", "A creature is hit: it winces, or defends (bosses, mighty "
                                                      "creatures, stacks, bank guards)",
                                                      ["sfx/creature/*/wince", "sfx/creature/*/defend"]),
@@ -73,7 +73,6 @@ EVENTS = {
     "scripts/skills/necromancy.gd:raise": ("Spells and skills", "Necromancy raises a Skeleton", None),
     "scripts/skills/spell_scrolls.gd:read": ("Spells and skills", "A spell scroll is read", None),
     "scripts/skills/tactics.gd:_process": ("Spells and skills", "Tactics ends", None),
-    "scripts/creature_behaviors/garrison.gd:_hold_and_shoot": ("Siege", "A castle garrison's shooter shoots", None),
     "scripts/siege/siege_garrison.gd:_shoot_towers": ("Siege", "The castle's towers shoot", ["sfx/creature/*/shoot"]),
     "scripts/siege/siege_garrison.gd:_shoot_own": ("Siege", "Your shooters shoot from a taken castle's towers", ["sfx/creature/*/shoot"]),
     "scripts/siege/siege_catapults.gd:place": ("Siege", "A siege catapult is set up", ["data/siege.json:catapult.sound_place"]),

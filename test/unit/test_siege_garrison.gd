@@ -178,3 +178,92 @@ func test_nobody_rises_when_the_castle_falls() -> void:
 	assert_eq(standing.size(), 20)
 	garrison.fall()
 	assert_eq(standing.filter(func(creature: Creature) -> bool: return creature.is_alive()).size(), 0)
+
+
+# A defender at its post beside a Hero who stands in its reach, its first shot due.
+func _shooter(id: String, shots: EnemyShots, hero: Hero) -> Creature:
+	var creature: Creature = add_child_autofree(CREATURE.instantiate())
+	creature.launch(EnemyFactory.create(EnemyAbilities.raw_of(id)), hero, null)
+	creature.set_process(false)
+	creature.move_to(hero.position + Vector2(150, 0))
+	creature.shots = shots
+	creature.behavior = GarrisonBehavior.new(garrison, creature.flags, creature.position)
+	creature.behavior._first_shot_set = true
+	return creature
+
+
+func _hero_and_shots() -> Array:
+	var hero: Hero = add_child_autofree(HERO.instantiate())
+	hero.setup(HeroData.find("sandro"))
+	hero.set_process(false)
+	hero.spellbook.set_process(false)
+	var shots: EnemyShots = add_child_autofree(EnemyShots.new())
+	shots.setup(self)
+	shots.set_process(false)
+	return [hero, shots]
+
+
+# Lets it shoot for so long, its art always at the climax; gives how many shots it let go.
+func _shots_in(creature: Creature, shots: EnemyShots, seconds: float) -> int:
+	var before := shots.in_flight()
+	for step in roundi(seconds / 0.05):
+		GameClock._elapsed += 0.05
+		creature.sprite.play("idle")
+		creature.behavior.update(creature, 0.05)
+	return shots.in_flight() - before
+
+
+func test_the_castles_shooters_shoot_with_their_abilities() -> void:
+	var made := _hero_and_shots()
+	var hero: Hero = made[0]
+	var shots: EnemyShots = made[1]
+	for id: String in ["archer", "magog", "lich", "power_lich"]:
+		var creature := _shooter(id, shots, hero)
+		assert_eq(_shots_in(creature, shots, 0.1), 1, id)
+		var shot: Dictionary = shots._shots[-1]
+		assert_eq(shot["shooter"], creature, "its own, so its abilities land and Air Shield answers it")
+		assert_eq(shot["source"], "shot/%s/garrison" % id)
+		assert_eq(shot["attack"], creature.attack)
+		if id == "archer":
+			assert_eq(shot["burst"], 0.0, "an Archer's shot has no burst")
+		else:
+			assert_gt(shot["burst"], 0.0, id + "'s bursts")
+			assert_lt(shot["burst_share"], 1.0)
+
+
+func test_the_castles_marksman_shoots_twice() -> void:
+	var made := _hero_and_shots()
+	var hero: Hero = made[0]
+	var shots: EnemyShots = made[1]
+	var seconds := float(EnemyAbilities.entry("double_shot")["gap"]) + 0.15
+	assert_lt(seconds, float(CreatureBehavior.rules()["shoot_interval"]) / 2.0)
+	assert_eq(_shots_in(_shooter("archer", shots, hero), shots, seconds), 1)
+	for id: String in ["marksman", "grand_elf"]:
+		assert_eq(_shots_in(_shooter(id, shots, hero), shots, seconds), 2, id)
+	var blinded := _shooter("marksman", shots, hero)
+	blinded.behavior._second_at = GameClock.now()
+	blinded.behavior._next_attack = INF
+	blinded.forget(1.0, 100.0)
+	assert_eq(_shots_in(blinded, shots, seconds), 0, "none once it has forgotten its shots")
+
+
+func test_a_castle_shot_keeps_to_the_heros_limits() -> void:
+	var made := _hero_and_shots()
+	var hero: Hero = made[0]
+	var shots: EnemyShots = made[1]
+	var lich := _shooter("lich", shots, hero)
+	lich.damage = 100000.0
+	lich.min_damage = 100000.0
+	for i in 2:
+		GameClock._elapsed += 5.0
+		hero.hp = hero.max_hp()
+		# Two at once: the second meets the safety the first one gave.
+		for shot in 2:
+			lich.behavior._shoot(lich)
+			lich.sprite.play("idle")
+			if not lich.behavior._pending.is_empty():
+				lich.behavior._release(lich)
+		while shots.in_flight() > 0:
+			shots._process(0.02)
+		assert_lt(hero.hp, hero.max_hp())
+		assert_gte(hero.hp, hero.max_hp() - hero.most_blow() - 0.001, "no more than one shot may take")

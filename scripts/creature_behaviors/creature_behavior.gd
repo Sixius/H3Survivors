@@ -60,6 +60,9 @@ var _first_shot_set := false
 ## When the second blow or shot of one that attacks twice is due, on GameClock;
 ## negative for none.
 var _second_at := -1.0
+## A shooter's shot begun and not let go yet: {target, damage}; empty for none.
+## It leaves at the shooting's climax frame (UnitSprite.climax_reached).
+var _pending: Dictionary = {}
 ## A Harpy flies back from the Hero until then, after its blow.
 var _retreat_until := 0.0
 
@@ -312,6 +315,59 @@ func _strike(creature: Creature, follow_up: bool) -> void:
 	if follow_up and taken > 0.0:
 		EnemyAbilities.count("double_strike", taken)
 	EnemyAbilities.on_hit(creature, hero, taken, true)
+
+
+# A shot at the Hero that is due, unless bad morale lets it go by.
+func _attack_by_shot(creature: Creature) -> void:
+	_next_attack = GameClock.now() + shoot_wait(creature) * creature.blow_gap_mult()
+	# Bad morale may let the shot go by; good morale wins a quick extra one.
+	var morale := creature.morale_roll()
+	if morale < 0:
+		return
+	if morale > 0:
+		_next_attack = GameClock.now() + extra_blow_gap()
+	_shoot(creature)
+	var gap := EnemyAbilities.second_attack_gap(creature, "double_shot")
+	if gap >= 0.0:
+		_second_at = GameClock.now() + gap
+
+
+# The second shot of one that shoots twice (a Marksman), when it is due.
+func _second_shot(creature: Creature) -> void:
+	if _second_at < 0.0 or GameClock.now() < _second_at:
+		return
+	_second_at = -1.0
+	if creature.shots != null:
+		_shoot(creature)
+		EnemyAbilities.count("double_shot")
+
+
+# Begins one shot at the Hero, with what the creature's abilities add to it; it
+# leaves at the animation's climax. One still waiting goes first.
+func _shoot(creature: Creature) -> void:
+	if not _pending.is_empty():
+		_release(creature)
+	creature.sprite.face(creature.target.position.x - creature.position.x)
+	creature.sprite.shoot_at(creature.target.position - creature.position)
+	AudioDB.play_sfx("sfx/creature/%s/shoot" % creature.creature_id)
+	_pending = {"target": creature.target, "damage": creature.blow() * creature.shot_mult()
+			* EnemyAbilities.blow_mult(creature, creature.target, false)}
+	if creature.sprite.climax_reached():
+		_release(creature)
+
+
+# Lets the shot begun go, from where the art lets it go, at the target as it
+# stands now.
+func _release(creature: Creature) -> void:
+	var target: Variant = _pending["target"]
+	var damage: float = _pending["damage"]
+	_pending = {}
+	if not (is_instance_valid(target) and (target as Node2D).is_inside_tree()) or creature.shots == null:
+		return
+	var launch := ShotArt.launch(creature.sprite, creature.position, (target as Node2D).position,
+			rules()["shot_height"])
+	creature.shots.fire(launch["from"], target as Hero, damage, creature.creature_id, creature.level, null,
+			0.0, 0.0, launch["lift"], creature)
 
 
 ## Seconds to good morale's extra blow or shot, as for the Hero's creatures.
