@@ -330,6 +330,9 @@ func _test_options() -> void:
 	options.toggle("camera_shake")
 	_check(settings.camera_shake != shake, "a switch flips its setting")
 	settings.camera_shake = shake
+	_check(not settings.debug_options and not options.switch_spots.has("castle_courtyard")
+			and not options.switch_spots.has("hero_directions"), "the options for testing are left out while Debug is off")
+	options.toggle("debug_options")
 	options.toggle("castle_courtyard")
 	_check(not settings.castle_courtyard and options.switch_spots.has("castle_courtyard"),
 			"the castle courtyard has its own switch, on by default")
@@ -381,6 +384,7 @@ func _test_options() -> void:
 	settings.hero_directions = not settings.hero_directions
 	_check(mark == null or mark.texture != shown, "a setting changed by its key shows in the open window")
 	settings.hero_directions = not settings.hero_directions
+	options.toggle("debug_options")
 	options.show_tab("spells")
 	_check(options.choice_spots["mass_spells_at"][0].is_visible_in_tree()
 			and not options.cycle_spots["screen_mode"].is_visible_in_tree()

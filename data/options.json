@@ -194,6 +194,7 @@
       "kind": "switch",
       "title": "Ride in all directions",
       "state": "shown",
+      "debug_only": true,
       "info": [
         "On: the Hero is drawn facing the way they ride, in all directions.",
         "Off: the Hero is drawn from the side only, facing left or right.",
@@ -223,6 +224,7 @@
       "kind": "switch",
       "title": "Uneven strides",
       "state": "shown",
+      "debug_only": true,
       "info": [
         "On: each creature walks and stands out of step with the others.",
         "Off: creatures that appear together move in step, as one block.",
@@ -233,6 +235,7 @@
       "kind": "switch",
       "title": "Stand still to attack",
       "state": "shown",
+      "debug_only": true,
       "info": [
         "On: creatures, yours and the enemy's, stand still while they strike or shoot.",
         "Off: they keep moving while they attack.",
@@ -243,6 +246,7 @@
       "kind": "switch",
       "title": "Far enemies hop mountains",
       "state": "shown",
+      "debug_only": true,
       "info": [
         "On: enemies far off screen hop over mountains in their way.",
         "Off: every enemy on foot walks round mountains and lakes.",
@@ -253,6 +257,7 @@
       "kind": "switch",
       "title": "Enemy luck and morale",
       "state": "shown",
+      "debug_only": true,
       "info": [
         "On: enemies' luck and morale can rise above 0. A lucky hit deals double damage, and high morale now and then wins an extra blow or shot.",
         "Off: enemies' luck and morale never rise above 0.",
@@ -263,6 +268,7 @@
       "kind": "switch",
       "title": "Held enemies don't strike",
       "state": "shown",
+      "debug_only": true,
       "info": [
         "On: an enemy your creatures Hold strikes no blows at the Hero.",
         "Off: a held enemy still strikes the Hero when it touches them.",
@@ -472,6 +478,7 @@
       "kind": "switch",
       "title": "Courtyard texture",
       "state": "shown",
+      "debug_only": true,
       "info": [
         "On: in a siege, the ground inside the enemy castle's walls is the siege battle's own.",
         "Off: the map's grass carries on inside the walls.",
