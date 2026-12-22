@@ -564,10 +564,10 @@ func plus_tier() -> int:
 
 
 ## Whether the Impossible+ rule starting at the tier plus.<key> (such as
-## faster_from) holds now; false below Impossible+ and where there is none.
-func plus_rule(key: String) -> bool:
+## faster_from) holds at a tier, the one that counts now unless given; false
+## below Impossible+ and where there is none.
+func plus_rule(key: String, tier := plus_tier()) -> bool:
 	var plus: Variant = _impossible_plus_block()
-	var tier := plus_tier()
 	return tier > 0 and plus is Dictionary and plus.has(key) and tier >= int(plus[key])
 
 

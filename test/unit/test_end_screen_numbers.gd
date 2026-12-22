@@ -21,3 +21,16 @@ func test_a_war_machine_row_has_a_picture_id() -> void:
 	assert_eq(END_SCREEN.source_art("other"), "", "nothing to show for what has no art")
 	if AssetDB.has_texture("artifact/ballista"):
 		assert_eq(END_SCREEN.source_art("ballista"), "artifact/ballista")
+
+
+func test_a_goal_paid_on_a_retreat_says_what_it_paid() -> void:
+	var goal := {"name": "Slayer", "met": true, "won": false, "mult": 1.1, "gold": 50}
+	assert_eq(END_SCREEN.goal_text(goal), "Slayer, +50 Gold (x1.1)")
+	goal["mult"] = 1.0
+	assert_eq(END_SCREEN.goal_text(goal), "Slayer, but the run was lost")
+
+
+func test_a_kept_run_names_the_town_it_was_played_for() -> void:
+	assert_eq(END_SCREEN.run_town({"hero": "sandro", "log": {"start": {"town": "castle"}}}), "castle",
+			"not the Town the Hero belongs to today")
+	assert_eq(END_SCREEN.run_town({"hero": "sandro"}), "necropolis", "a High Score keeps no log")

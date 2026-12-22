@@ -1051,17 +1051,18 @@ func _drop_siege_reward() -> String:
 # another Town to go to, it asks which (docs/ULTIMATE-PLAN.md): the Hero rides
 # there and belongs to that Town from then on. There is no backing out, unless
 # Settings.town_portal_cancel adds Cancel: that stays in the run, and it doesn't
-# ask again for a while.
-func _open_town_portal() -> void:
-	if _end_screen != null or portal_window != null:
-		return
+# ask again for a while. True when it asked or left; not in the winning moment
+# or the Hero's last.
+func _open_town_portal() -> bool:
+	if _end_screen != null or portal_window != null or _dying or _winning:
+		return false
 	var towns: Array = SaveData.towns_unlocked()
 	if not Ultimate.is_unlocked("spells") or towns.size() < 2:
 		_ride_through_portal(hero.town)
-		return
+		return true
 	# Only where Cancel is allowed (Settings.town_portal_cancel) can it have been turned down.
 	if GameClock.now() < _portal_asks_after:
-		return
+		return false
 	var rules: Variant = JsonFile.cached_field(Ultimate.PATH, "town_portal")
 	if Settings.town_portal_cancel:
 		_portal_asks_after = GameClock.now() + float(rules.get("ask_again_seconds", 0.0) if rules is Dictionary else 0.0)
@@ -1073,13 +1074,17 @@ func _open_town_portal() -> void:
 		_ride_through_portal(town_id))
 	portal_window.cancelled.connect(func() -> void:
 		portal_window = null
-		GameClock.resume(PORTAL_SOURCE))
+		GameClock.resume(PORTAL_SOURCE)
+		_show_waiting())
 	_ui.add_child(portal_window)
+	return true
 
 
 # Town Portal taken: the Hero moves to that Town (or goes home) and the run ends
-# as a Tactical retreat.
+# as a Tactical retreat. Not once the run is won or lost, its end on the way.
 func _ride_through_portal(town_id: String) -> void:
+	if _dying or _winning or _end_screen != null:
+		return
 	if town_id != hero.town:
 		# Back in the Town they came from, a Hero is simply their own again.
 		SaveData.set_hero_town(hero.hero_id, "" if town_id == HeroData.home_town(HeroData.find(hero.hero_id)) else town_id)
@@ -1141,8 +1146,8 @@ func _end_run(result: String) -> void:
 	var goal_gold := roundi(int(resources.collected.get("gold", 0)) * (mult - 1.0))
 	if goal_gold > 0:
 		resources.add_bonus("gold", goal_gold)
-	# On Victory the last Day is over; on Defeat the Hero fell during this one.
-	var days := Calendar.day - 1 if won else Calendar.day
+	# The Day it ended on; past the last Day, that Day.
+	var days := mini(Calendar.day, victory_days)
 	var stats := _run_stats(days, retreat, bonus, mines_held)
 	stats["secondary_hero"] = hero.secondary_id
 	_sample(maxi(days, 1))
@@ -1370,7 +1375,7 @@ func _unhandled_input(event: InputEvent) -> void:
 # unless a window already holds it or the run is ending.
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and Settings.pause_on_focus_loss and hero != null \
-			and not _is_window_open() and not _dying and not _winning:
+			and not _is_window_open():
 		open_system_options()
 
 
@@ -1441,19 +1446,22 @@ func _close_spell_book() -> void:
 # Windows that come up by themselves hold riding keys back for a moment; those
 # the player opens (the Hero screen, spell book, options) don't.
 func _on_window_added(node: Node) -> void:
-	if node != null and (node in [_chest_window, _end_screen] or level_ups.is_window(node) or places.is_window(node)):
+	if node != null and (node in [_chest_window, _end_screen, portal_window] or level_ups.is_window(node) or places.is_window(node)):
 		_input_guard.arm()
 
 
-# Whether a window holds the run now (the Town Portal's choice pauses it apart).
+# Whether a window holds the run now.
 func _is_window_open() -> bool:
 	return level_ups.is_open() or _options != null or _end_screen != null or _hero_screen != null \
-			or _spell_book != null or _chest_window != null or places.is_open()
+			or _spell_book != null or _chest_window != null or portal_window != null or places.is_open()
 
 
 ## System Options, paused: resume, restart (the run is kept with the Recent
-## Runs past a Day) or leave to the main menu.
+## Runs past a Day) or leave to the main menu. Not in the winning moment or the
+## Hero's last: leaving then would lose the run's end.
 func open_system_options() -> void:
+	if _dying or _winning:
+		return
 	GameClock.pause(PAUSE_SOURCE)
 	_options = SYSTEM_OPTIONS.instantiate()
 	_options.quest = victory_goal

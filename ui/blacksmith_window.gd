@@ -156,6 +156,7 @@ func buy() -> bool:
 		return false
 	AudioDB.play_sfx("sfx/build")
 	_update()
+	UIKit.refocus(self, [undo_button, buy_button, slots[picked]])
 	return true
 
 
@@ -165,6 +166,7 @@ func undo() -> bool:
 	if not can_undo(picked) or not WarMachines.undo(picked):
 		return false
 	_update()
+	UIKit.refocus(self, [undo_button, buy_button, slots[picked]])
 	return true
 
 

@@ -75,7 +75,8 @@ func _init(request: Dictionary) -> void:
 		var artifact_name: String = ArtifactManager.find(_stock[i]).get("name", _stock[i])
 		var spot := hotspot(Rect2(at, MARKET.SLOT), "Buy the %s" % artifact_name, pick_wanted.bind(i))
 		spot.focus_exited.connect(_show_picked)
-		InfoPopup.attach(spot, InfoCards.artifact.bind(String(_stock[i])))
+		InfoPopup.attach(spot, func() -> Control:
+			return InfoCards.artifact(String(_stock[i])) if not String(_stock[i]).is_empty() else null)
 		artifact_slots.append(spot)
 	for at: Vector2 in [MARKET.GIVE_SHOWCASE + MARKET.ICON, MARKET.GET_SHOWCASE + GET_ARTIFACT]:
 		var icon := TextureRect.new()
@@ -122,10 +123,12 @@ func buy() -> bool:
 	var index := _stock.find(wanted)
 	_stock[index] = ""
 	_pictures[index].texture = null
+	artifact_slots[index].hint = ""
 	wanted = ""
 	_bought = true
 	_show_picked()
 	_update()
+	UIKit.refocus(self, [give_slots[give]])
 	return true
 
 

@@ -147,6 +147,11 @@ func show_choice(town_id: String, hero_id: String) -> void:
 				close())
 		hero_spots[id] = spot
 
+	# The card of before goes, also when nobody is chosen (Random).
+	if is_instance_valid(_card):
+		remove_child(_card)
+		_card.queue_free()
+	_card = null
 	card_id = ""
 	show_card(hero_id)
 	_link_focus()

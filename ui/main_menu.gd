@@ -89,6 +89,7 @@ func _ready() -> void:
 func import_finished() -> void:
 	importing = false
 	_buttons["new_game"].set_enabled(true)
+	_link_focus()
 
 
 # "Are you sure?" before leaving the game.
@@ -577,11 +578,12 @@ func open_towns() -> void:
 
 
 # Towns is greyed out until a Town is chosen in New Game, also after Options'
-# Reset Progress.
+# Reset Progress, and works again once a save taken over has one.
 func _check_towns() -> void:
-	if TOWNS_SCRIPT.open_ids().is_empty():
-		_buttons["towns"].set_enabled(false)
-		_buttons["towns"].hint = UIText.t("Your Towns: choose one in New Game first")
+	var open := not TOWNS_SCRIPT.open_ids().is_empty()
+	_buttons["towns"].set_enabled(open and (importing or not needs_import))
+	_buttons["towns"].hint = "" if open else UIText.t("Your Towns: choose one in New Game first")
+	_link_focus()
 
 
 # A screen shown over the backdrop in place of the buttons, until it closes.

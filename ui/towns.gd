@@ -521,6 +521,9 @@ func _prestige_step(step: int) -> void:
 	prestige_question = HommDialog.new("", UIText.t(OPTIONS.PRESTIGE_DONE) % SaveData.prestige() if last
 			else UIText.t(questions[step]), not last)
 	prestige_question.confirmed.connect(leave if last else _prestige_step.bind(step + 1), CONNECT_DEFERRED)
+	# Escape on the telling leaves too: no Town is open any more.
+	if last:
+		prestige_question.cancelled.connect(leave, CONNECT_DEFERRED)
 	prestige_question.tree_exited.connect(func() -> void: prestige_question = null)
 	add_child(prestige_question)
 

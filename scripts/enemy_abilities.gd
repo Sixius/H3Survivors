@@ -638,6 +638,11 @@ static func hero_luck() -> int:
 	return -int(entry("lowers_luck")["luck"]) if living("lowers_luck") > 0 else 0
 
 
+## hero_luck() as [name, value] pairs.
+static func hero_luck_parts() -> Array:
+	return [["Enemy Devils", hero_luck()]] if living("lowers_luck") > 0 else []
+
+
 ## Mana every spell of the Hero's costs more while a Pegasus lives.
 static func mana_cost_added() -> float:
 	return float(entry("magic_damper")["mana"]) if living("magic_damper") > 0 else 0.0

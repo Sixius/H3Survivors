@@ -80,3 +80,13 @@ func test_resetting_forgets_war_machines_bought_and_the_tavern_goal() -> void:
 	assert_eq(SaveData.war_machines(), [])
 	assert_eq(SaveData.tavern_goal()["goal"], "")
 	assert_eq(SaveData.tavern_months(), 0)
+
+
+func test_escape_after_it_leaves_the_town_as_ok_does() -> void:
+	DebugConsole.execute("unlock_all")
+	var screen: Control = add_child_autofree(load("res://ui/towns.tscn").instantiate())
+	watch_signals(screen)
+	screen._prestige_step(2)
+	screen.prestige_question.cancelled.emit()
+	await wait_process_frames(2)
+	assert_signal_emitted(screen, "closed")

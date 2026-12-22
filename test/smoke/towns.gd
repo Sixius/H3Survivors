@@ -230,11 +230,17 @@ func _test_mage_guild() -> void:
 	await _frames(1)
 	_check(picker != null and picker.skill_spots.has("wisdom") and not picker.skill_spots.has("first_aid"),
 			"it lists the skills of the Hero's class")
+	_check_kept_in(picker, "Favored Skill")
 	_check(picker.pick("wisdom") and guild.favored("necropolis") == "wisdom" and not picker.pick("first_aid")
 			and picker.skill_spots["wisdom"].is_chosen(), "a skill is favored for the Town")
 	picker.close_button.pressed.emit()
 	await _frames(1)
 	_check(not is_instance_valid(picker) and lobby.is_inside_tree(), "Done returns to New Game")
+	var lobby_guild: Control = lobby.open_mage_guild()
+	await _frames(1)
+	_check_kept_in(lobby_guild, "the Mage Guild")
+	lobby_guild.closed.emit()
+	await _frames(1)
 	for town: String in GRAIL_TOWNS:
 		save.remove_building(town, "grail")
 	lobby.select("adelaide")
@@ -248,6 +254,16 @@ func _test_mage_guild() -> void:
 		lobby.next_player_color()
 		await _frames(1)
 		seen[settings.player_color] = true
+	lobby.random_hero = true
+	lobby.select("sandro")
+	for random: bool in [true, false]:
+		lobby.random_secondary = random
+		lobby.next_player_color()
+		await _frames(1)
+		_check(lobby.random_hero and lobby.random_secondary == random, "and Random's Secondary Hero stays as chosen")
+	settings.player_color = first
+	lobby.random_hero = false
+	lobby.select("sandro")
 	_check(seen.size() == settings.PLAYER_COLORS.size() and settings.player_color == first
 			and lobby.selected_id == "sandro", "New Game's flag picks each of the eight colours, keeping the Hero")
 	lobby.queue_free()
@@ -301,6 +317,21 @@ func _test_mage_guild() -> void:
 	await _frames(1)
 	_remove_save()
 	save.load_save()
+
+
+# Whether the arrows and Tab stay within a window over New Game, from everything
+# in it that takes the keyboard.
+func _check_kept_in(window: Control, name: String) -> void:
+	var out: Array = []
+	for each: Control in window.find_children("*", "Control", true, false):
+		if each.focus_mode != Control.FOCUS_ALL or not each.is_visible_in_tree():
+			continue
+		var reached: Array = [each.find_next_valid_focus(), each.find_prev_valid_focus()]
+		for side: Side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+			reached.append(each.find_valid_focus_neighbor(side))
+		if reached.any(func(to: Control) -> bool: return to != null and to != window and not window.is_ancestor_of(to)):
+			out.append(each.name)
+	_check(out.is_empty(), "the keyboard doesn't leave %s for New Game under it: %s" % [name, out])
 
 
 # The Marketplace trades at the rate for one Marketplace; bought once, it stands in every Town.
@@ -401,6 +432,8 @@ func _test_tavern() -> void:
 	var ordered := mults.duplicate()
 	ordered.sort()
 	_check(mults == ordered, "its goals stand lowest reward first")
+	_check_kept_in(lobby_tavern, "the Tavern")
+	var lobby_tavern_goals: Array = lobby_tavern.cards.keys()
 	lobby_tavern.exit_button.pressed.emit()
 	await _frames(1)
 	_check(not is_instance_valid(lobby_tavern) and lobby._victory_text.text == goals.text(goals.find(second)),
@@ -412,13 +445,32 @@ func _test_tavern() -> void:
 		return found[0].text if not found.is_empty() else lobby.artifacts_button.text
 	_check(String(caption.call()).contains("{NEW}"), "a new artifact marks the Artifacts button (NEW)")
 	var looked: Control = lobby.open_artifacts()
+	await _frames(1)
+	_check_kept_in(looked, "the Artifacts screen")
+	# As one forged there.
+	save.add_artifact("castle", "blackshard_of_the_dead_knight")
 	looked.closed.emit()
 	await _frames(1)
 	_check(not String(caption.call()).contains("{new}") and not save.has_unseen_artifacts("castle"),
 			"seen in the Artifacts screen, it is new no more")
+	# Find the Grail is the Artifact hunt in a Town with its Grail building.
+	save.set_tavern_goal("find_grail", "instead")
+	save.add_building("castle", "grail", {})
+	lobby.select("sandro")
+	var grail_words: String = goals.text(goals.find("find_grail"))
+	_check(lobby._victory_text.text == grail_words, "New Game names the Grail for a Town that hunts it")
+	lobby.select("adelaide")
+	_check(lobby._victory_text.text == goals.text(goals.for_hunt(goals.find("find_grail"), true))
+			and lobby._victory_text.text != grail_words, "and the artifacts for a Town with its Grail building")
+	save.remove_building("castle", "grail")
+	save.set_tavern_goal(second, "instead")
 	_check(lobby.starting_hero() == "adelaide", "without Random Hero the chosen Hero begins")
+	var last: String = lobby_tavern_goals.back()
+	save.set_tavern_goal(last, "instead")
 	lobby_tavern = lobby.open_tavern()
 	await _frames(1)
+	_check(lobby_tavern.selected == last, "the Tavern opens on the goal chosen before")
+	save.set_tavern_goal(second, "instead")
 	_check(not "random_button" in lobby_tavern, "the Tavern has no Random Hero: the Hero pick's Random is it")
 	lobby_tavern.exit_button.pressed.emit()
 	await _frames(1)
@@ -451,6 +503,7 @@ func _test_tavern() -> void:
 	var shop: Control = lobby.open_blacksmith()
 	await _frames(1)
 	_check(shop != null and not shop.slots.is_empty(), "Visit Blacksmith opens the war machine shop")
+	_check_kept_in(shop, "the Blacksmith")
 	# Show in New Run menu: the war machine is on New Game, bought or undone there.
 	var machine_gold: int = save.resources().get("gold", 0)
 	save.add_resource("gold", 10000)
@@ -488,6 +541,12 @@ func _test_tavern() -> void:
 	again.queue_free()
 	await _frames(1)
 	_check(lobby.toggle_war_machine("ballista") and not "ballista" in save.war_machines(), "and it can be undone")
+	var colour: int = _node("Settings").player_color
+	lobby._autobought = true
+	lobby.next_player_color()
+	await _frames(1)
+	_check(not "ballista" in save.war_machines(), "a new colour doesn't buy it again")
+	_node("Settings").player_color = colour
 	save.set_war_machine_option("ballista", "autobuy", false)
 	save.set_war_machine_option("ballista", "in_new_run", false)
 	save.add_resource("gold", machine_gold - int(save.resources().get("gold", 0)))
@@ -520,6 +579,7 @@ func _test_tavern() -> void:
 	await _frames(3)
 	var stats: Dictionary = ended[0][1] if not ended.is_empty() else {}
 	var gathered: int = stats["resources"]["gold"] - stats["goal"]["gold"] if not stats.is_empty() else 0
+	_check(stats.get("days") == _node("Calendar").day, "the run lasted the Day the goal was met on")
 	_check(ended.size() == 1 and ended[0][0] == "victory" and stats["goal"]["met"] and gathered >= 1000
 			and stats["goal"]["gold"] == roundi(gathered * (1.05 - 1.0)),
 			"meeting it is a Victory at once, with x1.05 Gold: " + str(stats.get("goal")))
@@ -543,6 +603,7 @@ func _test_tavern() -> void:
 	await _frames(3)
 	_check(ended.size() == 1 and ended[0][0] == "defeat" and not ended[0][1]["goal"]["met"],
 			"the last Day without the goal met is a Defeat")
+	_check(ended[0][1]["days"] == 84, "after 84 Days, not 85")
 	run.queue_free()
 	await _frames(2)
 

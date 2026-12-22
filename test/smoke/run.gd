@@ -533,6 +533,11 @@ func _test_hud_and_endings() -> void:
 	_check(camera.position == hud.covered() / 2.0 and view.x / 2.0 - camera.position.x < view.x - hud.covered().x,
 			"the Hero is centred in the map, not under the panel")
 
+	for moment: String in ["_winning", "_dying"]:
+		run.set(moment, true)
+		run.open_system_options()
+		run.set(moment, false)
+		_check(run._options == null and not paused, "System Options doesn't open while the run is ending (%s)" % moment)
 	run.open_system_options()
 	await _frames(2)
 	_check(paused and run._options != null, "System Options pauses")

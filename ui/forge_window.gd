@@ -598,6 +598,12 @@ func trash() -> void:
 # Draws everything that changes afresh, after dropping what no longer holds:
 # a kind not unlocked, a pick or a part gone.
 func _refresh() -> void:
+	# The keyboard stays at its box, drawn afresh.
+	var focused := get_viewport().gui_get_focus_owner() if is_inside_tree() else null
+	var focused_at := Vector2.INF
+	if focused != null and focused.get_parent() == _dynamic:
+		focused_at = focused.position
+		focused.release_focus()
 	for child in _dynamic.get_children():
 		child.queue_free()
 	collection_spots.clear()
@@ -632,6 +638,10 @@ func _refresh() -> void:
 	_build_anvil()
 	_build_recipes()
 	trash_button.set_enabled(not selected.is_empty())
+	var boxes := _dynamic.get_children().filter(func(child: Node) -> bool:
+		return child is HommButton and not child.is_queued_for_deletion())
+	var to: Array = boxes.filter(func(box: HommButton) -> bool: return box.position == focused_at)
+	UIKit.refocus(self, to + [owned_spots.get(selected)] + boxes + [exit_button])
 
 
 # Each artifact of the Town once but its Ultimate Artifacts, which have their

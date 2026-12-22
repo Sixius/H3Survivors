@@ -240,6 +240,16 @@ func _set_hero() -> void:
 	await _frames(4)
 	run.open_hero_screen()
 	await _shot("full")
+	# A stack's window, and Luck with a Devil on the map.
+	run.allies.army_ally("skeleton").add_buff("shots", {"attack": 3.0, "slow_bonus": 0.15}, 60.0)
+	var stack: Control = run._hero_screen.open_creature("skeleton")
+	await _shot("creature")
+	stack.close()
+	await _frames(2)
+	var abilities: Script = load("res://scripts/enemy_abilities.gd")
+	abilities._living["lowers_luck"] = 1
+	await _made_card(run._hero_screen, load("res://ui/info_cards.gd").morale_luck("luck", run.hero, run.allies), "luck_devils")
+	abilities._living.erase("lowers_luck")
 	run._hero_screen.closed.emit()
 	# What enemies left on the Hero, under the backpack; too many for the seconds.
 	run.hero.effects.apply("curse", "Cursed", 3.0)
@@ -283,6 +293,14 @@ func _set_end() -> void:
 		screen.show_statistics()
 		await _shot(length + "_statistics")
 		await _free(screen)
+	# A Tactical retreat with the Tavern's goal met, which pays.
+	var retreat: Node = load("res://ui/defeat_screen.tscn").instantiate()
+	retreat.stats = _end_stats(ended.duplicate(true), true)
+	retreat.stats.merge({"retreat": true, "goal": {"name": "Slayer", "text": "Defeat 2500 creatures", "mode": "also",
+			"met": true, "won": false, "mult": 1.25, "gold": 1200, "progress": 2500, "count": 2500}}, true)
+	root.add_child(retreat)
+	await _shot("retreat_goal")
+	await _free(retreat)
 	# Before Towns is first opened its button glows, here at its brightest.
 	save._notices_seen.erase("towns_opened")
 	var glowing: Node = load("res://ui/defeat_screen.tscn").instantiate()
@@ -355,9 +373,32 @@ func _set_new_game() -> void:
 	_do("impossible_plus 20")
 	screen.call("_show_difficulty")
 	await _shot("impossible_plus")
+	# Its card while another is chosen, whose name has the tier.
+	settings.difficulty = "expert"
+	await _made_card(screen, screen.difficulty_card("impossible"), "impossible_card")
 	settings.impossible_plus = 0
 	settings.difficulty = difficulty
 	screen.call("_show_difficulty")
+	# The windows over it, and the pick window with Random.
+	save.set_tavern_goal("find_grail", "instead")
+	for id: String in ["artifacts", "tavern", "blacksmith", "mage_guild", "favored_skill"]:
+		var window: Control = screen.call("open_" + id)
+		if window != null:
+			await _shot("over_" + id)
+			window.closed.emit()
+			await _frames(2)
+	await _shot("grail_goal")
+	save.set_tavern_goal("", "instead")
+	screen.random_hero = true
+	screen.open_picker()
+	screen.picker.town_spots["castle"].pressed.emit()
+	await _shot("picker_random")
+	screen.picker.show_card("orrin")
+	screen.picker.show_choice("necropolis", "")
+	await _shot("picker_random_after_a_card")
+	screen.picker.close()
+	screen.random_hero = false
+	await _frames(2)
 	var count := 0
 	for control: Node in screen.find_children("*", "HommButton", true, false):
 		var hint: String = control.get("hint")
@@ -861,6 +902,16 @@ func _card(under: Node, control: Control, name: String) -> void:
 	_save(root.get_texture().get_image().get_region(Rect2i(content.get_global_rect().grow(6)).intersection(VIEW)), name)
 	popup.close()
 	await _frames(3)
+
+
+# A card just made, shown over a screen, cut to the card.
+func _made_card(over: Control, card: Control, name: String) -> void:
+	over.add_child(card)
+	card.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	await _frames(4)
+	_save(root.get_texture().get_image().get_region(Rect2i(card.get_global_rect()).grow(4).intersection(VIEW)), name)
+	over.remove_child(card)
+	card.queue_free()
 
 
 # The mouse over a control long enough for its hover box, by an input event of

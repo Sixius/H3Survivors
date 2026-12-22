@@ -14,11 +14,11 @@ func has_target() -> bool:
 	return manager.leave_run.is_valid()
 
 
-# Plays its look and sound and leaves the run.
+# Leaves the run, or asks where to, with its look and sound; nothing while the
+# run says no (Run._open_town_portal).
 func fire() -> bool:
-	if not manager.leave_run.is_valid():
+	if not manager.leave_run.is_valid() or not manager.leave_run.call():
 		return false
 	manager.animate(art("hit"), hero.position)
 	play_cast_sound()
-	manager.leave_run.call()
 	return true

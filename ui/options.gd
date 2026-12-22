@@ -198,6 +198,8 @@ func _ready() -> void:
 		_build_menu_buttons()
 	show_tab(last_tab if _pages.has(last_tab) else (_pages.keys()[0] if not _pages.is_empty() else ""))
 	_refresh()
+	# Keys change settings under the window too (Settings._unhandled_input).
+	Settings.changed.connect(_refresh)
 	(buttons["return"] as Control).grab_focus()
 
 
@@ -700,6 +702,7 @@ func ask_reset() -> void:
 	_ask(RESET_QUESTIONS[0], func() -> void:
 		_ask(RESET_QUESTIONS[1], func() -> void:
 			SaveData.reset_progress()
+			_after_reset()
 			_ask(UIText.t(RESET_DONE), Callable(), false)))
 
 
@@ -709,10 +712,19 @@ func ask_prestige() -> void:
 	_ask(PRESTIGE_QUESTIONS[0], func() -> void:
 		_ask(PRESTIGE_QUESTIONS[1], func() -> void:
 			SaveData.take_prestige()
-			if buttons.has(PRESTIGE):
-				buttons[PRESTIGE].queue_free()
-				buttons.erase(PRESTIGE)
+			_after_reset()
 			_ask(UIText.t(PRESTIGE_DONE) % SaveData.prestige(), Callable(), false)))
+
+
+# The unlocks are gone: so are the Prestige button and Ultimate's settings.
+func _after_reset() -> void:
+	if buttons.has(PRESTIGE):
+		buttons[PRESTIGE].queue_free()
+		buttons.erase(PRESTIGE)
+	_build_settings()
+	_refresh()
+	# The next message gives the focus back here.
+	buttons["return"].grab_focus()
 
 
 ## How many files that aren't the game's the Uninstall question names; the rest

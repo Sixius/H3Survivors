@@ -128,6 +128,18 @@ static func center_window(screen: Control, while_paused := true) -> CenterContai
 	return center
 
 
+## After an action that turned off, hid or removed what had the keyboard: the
+## first of `to` that can take it gets it (nulls are passed over). Nothing while
+## something on the screen still has it.
+static func refocus(screen: Control, to: Array) -> void:
+	if not screen.is_inside_tree() or screen.get_viewport().gui_get_focus_owner() != null:
+		return
+	for control: Control in to:
+		if control != null and control.focus_mode == Control.FOCUS_ALL and control.is_visible_in_tree():
+			control.grab_focus()
+			return
+
+
 ## Uses the game's pointer, for the arrow and the pointing hand alike, at
 ## Settings.cursor_size; again whenever that changes.
 static func apply_cursor() -> void:

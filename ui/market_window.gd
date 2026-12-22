@@ -136,6 +136,7 @@ func make_trade() -> bool:
 	_traded = true
 	slider.set_range(MarketRules.max_lots(give, get_resource, rate))
 	_update()
+	UIKit.refocus(self, [slider if slider.max_value > 0 else null, give_slots[give]])
 	return true
 
 

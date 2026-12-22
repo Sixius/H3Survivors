@@ -210,6 +210,10 @@ func _test_hero_select() -> void:
 	screen.step_impossible_plus(-5)
 	_check(settings.impossible_plus == 0 and screen.plus_label.text == "+0 / %d" % settings.impossible_plus_open(),
 			"Impossible+ stops at Impossible")
+	settings.impossible_plus = settings.impossible_plus_open() + 7
+	screen.step_impossible_plus(-1)
+	_check(settings.impossible_plus == settings.impossible_plus_open() - 1,
+			"a tier left from before a reset steps down from the one shown")
 	settings.impossible_plus = previous_plus
 	settings.difficulty = previous_difficulty
 	save._difficulties_won.erase("impossible")
@@ -232,6 +236,9 @@ func _test_hero_select() -> void:
 			"pointing at a Hero shows their card without picking them, a locked one too")
 	picker.hero_spots["orrin"].mouse_exited.emit()
 	_check(picker.card_id == "adelaide", "and the chosen Hero's again when the mouse leaves")
+	picker.show_choice("castle", "")
+	_check(picker.card_id == "" and picker._card == null, "with Random no Hero's card stays")
+	picker.show_choice("castle", "adelaide")
 	var orrin: Control = picker.hero_spots.get("orrin")
 	_check(orrin != null and orrin.disabled and orrin.has_node("lock") and orrin.hint.contains("Prison"),
 			"a locked Hero is greyed with a lock: freed from a Prison")
@@ -338,6 +345,11 @@ func _test_options() -> void:
 			and scaler.prescale(Vector2i(1280, 720), Vector2i(1280, 720), "sharp") == Vector2.ONE
 			and scaler.prescale(Vector2i(1920, 1080), Vector2i(1280, 720), "smooth") == Vector2.ONE,
 			"sharp scaling enlarges by the next whole number up")
+	var mark: TextureRect = options._marks["hero_directions"] as TextureRect
+	var shown: Texture2D = mark.texture if mark != null else null
+	settings.hero_directions = not settings.hero_directions
+	_check(mark == null or mark.texture != shown, "a setting changed by its key shows in the open window")
+	settings.hero_directions = not settings.hero_directions
 	options.show_tab("spells")
 	_check(options.choice_spots["mass_spells_at"][0].is_visible_in_tree()
 			and not options.cycle_spots["screen_mode"].is_visible_in_tree()
@@ -409,17 +421,22 @@ func _test_reset_progress(options: Control, save: Node) -> void:
 	await _frames(2)
 	_check(save.towns_unlocked().has("castle") and int(save.resources().get("gold", 0)) >= 100,
 			"Cancel the second time keeps everything")
+	# As when the Prestige was open as the window was built.
+	options.buttons[options.PRESTIGE] = load("res://ui/components/homm_button.gd").new("Prestige")
+	options.add_child(options.buttons[options.PRESTIGE])
 	options.ask_reset()
 	await _frames(2)
 	options.dialog.ok_button.pressed.emit()
 	await _frames(2)
 	options.dialog.ok_button.pressed.emit()
 	await _frames(2)
+	_check(not options.buttons.has(options.PRESTIGE), "the Prestige goes with the unlocks")
 	_check(save.towns_unlocked().is_empty() and save.heroes_freed().is_empty() and save.resources().is_empty()
 			and save.high_scores().is_empty() and save.artifacts("castle").is_empty()
 			and is_instance_valid(options.dialog) and not options.dialog.cancel_button.is_inside_tree(),
 			"after both OKs all progress is gone, and a message says so")
 	options.dialog.ok_button.pressed.emit()
+	_check(root.gui_get_focus_owner() == options.buttons["return"], "the keyboard goes back to Return")
 	await _frames(2)
 	if kept.is_empty():
 		DirAccess.remove_absolute(_save_path)

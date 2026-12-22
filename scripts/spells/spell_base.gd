@@ -91,6 +91,22 @@ func mana_cost() -> float:
 			* hero.stats.get_stat("mana_cost_mult", filter()), 0.0)
 
 
+## Mana a cast of the spell (its entry) takes at a level, for cards and lists;
+## with the Hero, less their cost cuts. Leaves out what comes and goes: a living
+## Pegasus and a Mage beside the Hero (mana_cost()).
+static func cost_at(spell: Dictionary, at_level: int, for_hero: Hero = null) -> float:
+	var cost := float(spell["mana_cost"])
+	var block := SpellData.side(spell)
+	if block.has("levels"):
+		var order := SpellData.level_order(block)
+		for i in mini(at_level, order.size()):
+			cost += float(block["levels"][order[i]].get("mana_cost", 0.0))
+	cost *= SpellManager.cost_mult()
+	if for_hero != null:
+		cost *= for_hero.stats.get_stat("mana_cost_mult", {"school": spell["school"], "behavior": spell["behavior"]})
+	return maxf(cost, 0.0)
+
+
 ## The StatBlock filter for this spell's school and behavior.
 func filter() -> Dictionary:
 	return {"school": data["school"], "behavior": data["behavior"]}

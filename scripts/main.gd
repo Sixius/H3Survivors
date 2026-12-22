@@ -7,6 +7,7 @@ const TOWN_PICK := preload("res://ui/town_pick.gd")
 const HERO_PICK := preload("res://ui/hero_pick.gd")
 const RUN := preload("res://scenes/run.tscn")
 const FIRST_RUN := preload("res://ui/first_run.tscn")
+const FIRST_RUN_SCRIPT := preload("res://ui/first_run.gd")
 const INSTALL_PLACE := preload("res://ui/install_place.gd")
 const LOADING := preload("res://ui/loading_screen.gd")
 const UPDATE_FINISH := preload("res://ui/update_finish.gd")
@@ -19,6 +20,8 @@ var _screen: Node
 var _importer := BackgroundImport.new()
 ## Kept across screens, so the player can go on while the game is installed.
 var _installer := BackgroundInstall.new()
+## Why an import failed while another screen than the menu was up; told at the next menu.
+var _import_error := ""
 
 
 func _ready() -> void:
@@ -125,9 +128,11 @@ func _start_update() -> bool:
 
 
 # After an update the menu stays as it is, with New Game on again; the new art
-# shows from the next screen on. After a first import it is built again.
+# shows from the next screen on. After a first import it is built again. Any
+# other screen, a run above all, stays.
 func _on_import_finished() -> void:
-	if _screen == null or not _screen.has_signal("new_game_requested"):
+	_import_error = ""
+	if not _is_menu_shown():
 		return
 	if _screen.has_method("import_finished") and not _screen.needs_import:
 		_screen.import_finished()
@@ -135,10 +140,19 @@ func _on_import_finished() -> void:
 		_show_main_menu()
 
 
-# The import window says what went wrong and offers to try again.
+# The import window says what went wrong and offers to try again; over any other
+# screen than the main menu it waits for the next one.
 func _on_import_failed(error: String) -> void:
-	if _screen != null and _screen.has_signal("new_game_requested"):
-		_show_first_run(UIText.t("Import failed: %s") % error)
+	var message := UIText.t("Import failed: %s") % error
+	if _is_menu_shown():
+		_show_first_run(message)
+	elif _screen == null or not _screen is FIRST_RUN_SCRIPT:
+		_import_error = message
+
+
+# Whether the main menu is the screen: only it asks for an import.
+func _is_menu_shown() -> bool:
+	return _screen != null and _screen.has_signal("import_requested")
 
 
 # The update_check command: checks online now, whatever Settings.check_updates
@@ -280,6 +294,11 @@ func _show_first_run(message := "") -> void:
 
 # The main menu, wired to the screens it can open.
 func _show_main_menu() -> void:
+	if not _import_error.is_empty():
+		var message := _import_error
+		_import_error = ""
+		_show_first_run(message)
+		return
 	var menu := MAIN_MENU.instantiate()
 	menu.importing = _importer.is_running()
 	_show(menu)
@@ -299,7 +318,9 @@ func _show_new_game_with(hero_id: String) -> void:
 # The main menu with Towns open over it, as its own Towns button opens it.
 func _show_towns() -> void:
 	_show_main_menu()
-	_screen.open_towns()
+	# A failed import may have to be told first.
+	if _is_menu_shown():
+		_screen.open_towns()
 
 
 # The first New Game asks for the starting Town, then its starting Hero; both

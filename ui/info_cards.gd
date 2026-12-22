@@ -245,7 +245,7 @@ static func spell(id: String, level: int, hero: Hero = null, width := 0) -> Homm
 		if data["base"].has("damage"):
 			lines.append("Damage: %d" % roundi(known.stat("damage")))
 	else:
-		lines.append(UIText.t("Spell Points: %d") % roundi(data["mana_cost"] * SpellManager.cost_mult()))
+		lines.append(UIText.t("Spell Points: %d") % roundi(SpellBase.cost_at(data, level, hero)))
 	return card(data["name"], AssetDB.get_texture("spell/" + id), lines, width, LevelUpPool.school_mark(id, hero))
 
 
@@ -280,7 +280,7 @@ static func spell_reference(id: String) -> HommWindow:
 	var school: String = data["school"]
 	var lines: Array = ["Level %d, %s" % [int(data["spell_level"]),
 			UIText.t("all schools of magic") if school == "all" else school.capitalize() + " Magic"],
-			UIText.t("Spell Points: %d") % roundi(data["mana_cost"] * SpellManager.cost_mult()), spell_status(data)]
+			UIText.t("Spell Points: %d") % roundi(SpellBase.cost_at(data, 1)), spell_status(data)]
 	var levels: Array = SpellData.level_texts(data)
 	if data["status"] != "enabled":
 		levels = AssetDB.get_texts("text/spells").get(id, [])
@@ -840,6 +840,8 @@ static func morale_luck(kind: String, hero: Hero, allies: AllyManager) -> HommWi
 	if kind == "morale":
 		parts += MoraleLuck.army_parts(allies.army_creatures())
 		value = MoraleLuck.army_morale(hero.stats, allies.army_creatures())
+	else:
+		parts += EnemyAbilities.hero_luck_parts()
 	for part: Array in parts:
 		lines.append([part[0], "%+d" % part[1]])
 	if parts.is_empty():

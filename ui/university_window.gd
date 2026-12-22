@@ -142,6 +142,7 @@ func refresh() -> void:
 				cards[id].hint = GameText.line(TEXTS, "blocked", "No room is left for another skill.")
 			_:
 				cards[id].hint = UIText.t("Learn Basic %s for %d Gold") % [choice["name"], gold]
+		cards[id].refresh_hint()
 
 
 # A skill's icon, its name on the green bar over it and its price under it.

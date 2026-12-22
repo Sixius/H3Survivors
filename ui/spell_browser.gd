@@ -38,7 +38,7 @@ func _caption(id: String) -> String:
 			return level_words(id) + UIText.t("\nNot yet")
 		"no_use":
 			return level_words(id) + UIText.t("\nNo use here")
-	return UIText.t("%s\nSpell Points: %d") % [level_words(id), roundi(data["mana_cost"] * SpellManager.cost_mult())]
+	return UIText.t("%s\nSpell Points: %d") % [level_words(id), roundi(SpellBase.cost_at(data, 1))]
 
 
 # The status bar's line for a spell.

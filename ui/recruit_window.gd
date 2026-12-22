@@ -147,6 +147,7 @@ func recruit() -> bool:
 		return false
 	AudioDB.play_sfx(BUY_SOUND)
 	pick(picked)
+	UIKit.refocus(self, [buy_button, cards[picked]])
 	return true
 
 

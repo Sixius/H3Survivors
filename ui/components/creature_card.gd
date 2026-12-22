@@ -363,6 +363,8 @@ func _describe(data: Dictionary, hero_defense: float, ally: Ally = null) -> void
 	var role := AllyManager.role_for(data)
 	var bonus: float = rules["defender_slow_bonus"] if role == "defender" else 1.0
 	var slow: float = (data["def"] + hero_defense) * rules["slow_per_defense"] * bonus
+	if ally != null:
+		slow = ally.slow_strength()
 	var most: Variant = JsonFile.load_field(AllyManager.BALANCE_PATH, "enemy_behavior")
 	if most is Dictionary:
 		slow = minf(slow, most["max_slow"])

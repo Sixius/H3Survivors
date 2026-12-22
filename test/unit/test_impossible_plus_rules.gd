@@ -106,3 +106,11 @@ func _raw(id: String) -> Dictionary:
 		if row["id"] == id:
 			return row
 	return {}
+
+
+func test_the_card_of_impossible_is_the_same_whatever_is_chosen() -> void:
+	Settings.impossible_plus = 20
+	var chosen := HERO_SELECT.difficulty_lines("impossible")
+	Settings.difficulty = "expert"
+	assert_eq(HERO_SELECT.difficulty_lines("impossible"), chosen)
+	assert_eq(HERO_SELECT.plus_lines(), [] as Array[String], "nothing extra counts on Expert")

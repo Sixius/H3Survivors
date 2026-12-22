@@ -320,3 +320,18 @@ func _clear(folder: String) -> void:
 	for sub in DirAccess.get_directories_at(folder):
 		_clear(folder.path_join(sub))
 	DirAccess.remove_absolute(folder)
+
+
+func test_towns_opens_with_the_save_taken_over() -> void:
+	SaveData.reset_progress()
+	var menu: Control = MAIN_MENU.instantiate()
+	menu.needs_import = false
+	add_child_autofree(menu)
+	var towns: HommButton = menu._buttons["towns"]
+	assert_true(towns.disabled, "no Town yet")
+	SaveData.unlock_town("castle")
+	menu._check_towns()
+	assert_false(towns.disabled)
+	assert_eq(towns.hint, "")
+	assert_eq(towns.get_node(towns.focus_neighbor_top), menu._buttons["new_game"], "and the keyboard reaches it")
+	SaveData.reset_progress()

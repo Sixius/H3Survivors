@@ -223,6 +223,7 @@ var _secondary_name: Label
 ## run each time random_hero is switched on: random if it had a Secondary Hero.
 var random_secondary := false
 var _was_random := false
+var _autobought := false
 var _secondary_arrows: Array[HommButton] = []
 
 ## The Heroes that can be picked: freed or never locked, of a Town unlocked.
@@ -267,7 +268,10 @@ func _ready() -> void:
 	_roster = AssetDB.get_texts("text/heroes")
 	_layout = JsonFile.feel("new_game")
 	# The war machines ticked for autobuy, before the row that shows them is built.
-	WarMachines.autobuy()
+	# Once a visit: a new colour builds the screen again (next_player_color).
+	if not _autobought:
+		WarMachines.autobuy()
+		_autobought = true
 	add_backdrop(self)
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -307,6 +311,7 @@ func next_player_color() -> void:
 	Settings.set("player_color", (Settings.player_color + 1) % Settings.PLAYER_COLORS.size())
 	var keep := selected_id
 	var kept_random := random_hero
+	var kept_secondary := random_secondary
 	for child in get_children():
 		remove_child(child)
 		child.queue_free()
@@ -318,6 +323,9 @@ func next_player_color() -> void:
 	random_hero = kept_random
 	if not keep.is_empty() and _heroes.any(func(hero: Dictionary) -> bool: return hero["id"] == keep):
 		select(keep)
+		# Not chosen afresh, as switching Random on would.
+		random_secondary = kept_secondary
+		_show_secondary()
 	flag_button.grab_focus()
 
 
@@ -364,6 +372,8 @@ func select(hero_id: String) -> void:
 			_show_detail(hero)
 	if tavern_button != null:
 		_show_town_buttons()
+	if _victory_text != null:
+		_show_goal()
 	_show_secondary()
 	_show_war_machines()
 
@@ -898,11 +908,14 @@ func _on_info(rect: Rect2) -> Rect2:
 	return Rect2(INFO_AT + rect.position, rect.size)
 
 
-# The Victory line: surviving until the Month after the last, and any Tavern goal.
+# The Victory line: surviving until the Month after the last, and any Tavern
+# goal, worded for what the chosen Hero's Town hunts.
 func _show_goal() -> void:
 	var days := TavernGoals.victory_days()
 	var month := days / (Calendar.DAYS_PER_WEEK * Calendar.WEEKS_PER_MONTH) + 1
-	_victory_text.text = TavernGoals.condition_text(UIText.t("Survive until Month %d") % month)
+	var town_id := _town_of(selected_id)
+	_victory_text.text = TavernGoals.condition_text(UIText.t("Survive until Month %d") % month,
+			not town_id.is_empty() and REVEAL_PUZZLE.hunt_kind(town_id) == REVEAL_PUZZLE.ARTIFACT_HUNT)
 
 
 # The chess pieces are painted on the picture.
@@ -912,6 +925,8 @@ func _build_difficulties() -> void:
 	var ids: Array = Settings.difficulty_ids()
 	# One chosen before Reset Progress may be locked again.
 	Settings.difficulty = Settings.open_difficulty(Settings.difficulty)
+	if not Settings.impossible_plus_unlocked():
+		Settings.impossible_plus = 0
 	for i in ids.size():
 		var id: String = ids[i]
 		var title: String = blocks[id]["name"]
@@ -964,9 +979,11 @@ func _build_difficulties() -> void:
 	_show_difficulty()
 
 
-## Raises (step > 0) or lowers the Impossible+ tier, within 0 and balance.json's max.
+## Raises (step > 0) or lowers the Impossible+ tier from the one shown, within 0
+## and balance.json's max. The setting may still hold a higher one of before a
+## Reset Progress.
 func step_impossible_plus(step: int) -> void:
-	Settings.impossible_plus += step
+	Settings.impossible_plus = Settings.plus_tier() + step
 	_show_difficulty()
 
 
@@ -984,7 +1001,7 @@ static func difficulty_card(id: String) -> Control:
 
 ## What a difficulty changes, as short lines: creatures against Normal (and
 ## how many more each Week), gold found, and the mana it adds or takes.
-## Impossible counts its Impossible+ tier.
+## Impossible counts its Impossible+ tier, chosen or not, as its name does.
 static func difficulty_lines(id: String) -> Array[String]:
 	var blocks: Variant = JsonFile.load_field(BALANCE_PATH, "difficulties")
 	var lines: Array[String] = []
@@ -992,7 +1009,7 @@ static func difficulty_lines(id: String) -> Array[String]:
 		return lines
 	var block: Dictionary = (blocks[id] as Dictionary).duplicate()
 	var plus: Variant = block.get("plus")
-	var tier := Settings.plus_tier() if id == Settings.difficulty else 0
+	var tier := mini(Settings.impossible_plus, Settings.impossible_plus_open()) if id == "impossible" else 0
 	if id == "impossible" and plus is Dictionary and tier > 0:
 		for key: String in ["gold_mult", "mana_regen"]:
 			block[key] = float(block[key]) + tier * float(plus.get(key, 0.0))
@@ -1008,32 +1025,32 @@ static func difficulty_lines(id: String) -> Array[String]:
 	var mana := float(block["mana_regen"])
 	lines.append(UIText.t("Spell Points: unchanged") if is_zero_approx(mana) else UIText.t("Spell Points: %+.1f / second") % mana)
 	if id == "impossible" and tier > 0:
-		lines.append_array(plus_lines())
+		lines.append_array(plus_lines(tier))
 	return lines
 
 
-## The Impossible+ rules the chosen tier brings beyond the numbers above, as
+## The Impossible+ rules a tier brings beyond the numbers above, as
 ## short lines. The one on Ultimate skill levels shows only once Ultimate skills
 ## are open.
-static func plus_lines() -> Array[String]:
+static func plus_lines(tier := Settings.plus_tier()) -> Array[String]:
 	var lines: Array[String] = []
 	var points: Array[String] = []
 	for level: int in range(1, 8):
-		var attack := EnemyFactory.plus_points(true, level)
-		var defense := EnemyFactory.plus_points(false, level)
+		var attack := EnemyFactory.plus_points(true, level, tier)
+		var defense := EnemyFactory.plus_points(false, level, tier)
 		if attack + defense > 0:
 			points.append("%d: +%d/+%d" % [level, attack, defense])
 	if not points.is_empty():
 		lines.append(UIText.t("Attack/Defense by creature level:"))
 		for first: int in range(0, points.size(), 4):
 			lines.append(", ".join(points.slice(first, first + 4)))
-	if Settings.plus_rule("faster_from"):
+	if Settings.plus_rule("faster_from", tier):
 		lines.append(UIText.t("Slowest creatures: +%d Speed") % roundi(Settings.plus_value("faster_speed")))
-	if Settings.plus_rule("more_hp_from"):
+	if Settings.plus_rule("more_hp_from", tier):
 		lines.append(UIText.t("Creatures: +%d base Hit Points") % roundi(Settings.plus_value("more_hp")))
-	if Settings.plus_rule("ultimate_skills_from") and Ultimate.is_unlocked("skills"):
+	if Settings.plus_rule("ultimate_skills_from", tier) and Ultimate.is_unlocked("skills"):
 		lines.append(UIText.t("Ultimate skill levels from Hero level %d") % roundi(Settings.plus_value("ultimate_skills_level")))
-	if Settings.plus_rule("no_level_gains_from"):
+	if Settings.plus_rule("no_level_gains_from", tier):
 		lines.append(UIText.t("Level-up: no Hit Points or Spell Points"))
 		lines.append(UIText.t("No safety moment after a hit"))
 	return lines
@@ -1131,6 +1148,13 @@ func starting_hero() -> String:
 	return drawn
 
 
+# A window over New Game, top level so that the arrows and Tab stay in it.
+func _open_over(window: Control) -> void:
+	window.top_level = true
+	add_child(window)
+	window.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+
 ## The chosen Hero's Town's artifact collection and its presets, over New Game.
 func open_artifacts() -> Control:
 	var screen := ARTIFACTS.new()
@@ -1138,9 +1162,11 @@ func open_artifacts() -> Control:
 	SaveData.see_artifacts(screen.town_id)
 	screen.closed.connect(func() -> void:
 		screen.queue_free()
+		# Those forged there have been seen too.
+		SaveData.see_artifacts(screen.town_id)
 		_show_town_buttons()
 		artifacts_button.grab_focus())
-	add_child(screen)
+	_open_over(screen)
 	return screen
 
 
@@ -1149,12 +1175,12 @@ func open_tavern() -> Control:
 	if not TownRules.is_built(_town_of(selected_id), TavernGoals.BUILDING):
 		return null
 	var window := TAVERN.new()
+	window.town_id = _town_of(selected_id)
 	window.closed.connect(func() -> void:
 		window.queue_free()
-		_show_goal()
 		select(selected_id)
 		tavern_button.grab_focus())
-	add_child(window)
+	_open_over(window)
 	var card: Control = window.first_card()
 	(card if card != null else window.exit_button).grab_focus()
 	return window
@@ -1171,7 +1197,7 @@ func open_favored_skill() -> Control:
 		window.queue_free()
 		_show_town_buttons()
 		favored_button.grab_focus())
-	add_child(window)
+	_open_over(window)
 	window.first_spot().grab_focus()
 	return window
 
@@ -1198,7 +1224,7 @@ func open_blacksmith(machine_id := "") -> Control:
 		if not back.visible:
 			back = blacksmith_button
 		back.grab_focus())
-	add_child(holder)
+	_open_over(holder)
 	_shop = shop
 	if shop.slots.has(machine_id):
 		shop.pick(machine_id)
@@ -1224,7 +1250,7 @@ func open_mage_guild() -> Control:
 		# Research bought there (Favored Skill, rerolls) shows on New Game at once.
 		select(selected_id)
 		mage_guild_button.grab_focus())
-	add_child(holder)
+	_open_over(holder)
 	_shop = guild
 	guild.first_button().grab_focus()
 	return guild

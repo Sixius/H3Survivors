@@ -92,6 +92,14 @@ func _test_info() -> void:
 	await _info(true)
 	_check(_popups().size() == 1, "its boxes tell about themselves")
 	await _info(false)
+	var stack: String = run.allies.all()[0].creature_id
+	var popup: Control = hero_screen._army_card(stack)
+	var opened: Control = hero_screen.open_creature(stack)
+	_check(opened.card.values == popup.values and opened.card.description == popup.description
+			and popup.values.has("Morale"), "a click shows the same numbers as the right-click card")
+	popup.free()
+	opened.close()
+	await _frames(1)
 	hero_screen.army_spots[0].pressed.emit()
 	await _frames(2)
 	await _action("ui_cancel")

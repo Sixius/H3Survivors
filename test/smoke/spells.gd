@@ -126,6 +126,11 @@ func _test_spells() -> void:
 	book.get_spell("shield").fire()
 	_check(hero.stats.get_stat("contact_damage_reduction") == 0.0 and is_equal_approx(stack.buff("slow_bonus"), 0.15),
 			"with the option, Shield goes on a stack instead")
+	var most: float = load("res://scripts/json_file.gd").load_field("res://data/balance.json", "enemy_behavior")["max_slow"]
+	var card: Control = load("res://ui/components/creature_card.gd").new("necropolis", stack.creature_id, hero.stats, stack)
+	_check("Slows enemies %d%%" % roundi(minf(stack.slow_strength(), most) * 100.0) in card.description,
+			"and the stack's card counts it in how much it slows")
+	card.free()
 	_node("Settings").protection_on_creatures = false
 	book.remove("shield")
 	_check(stack.buff("slow_bonus") == 0.0, "removing Shield takes it back")
@@ -714,9 +719,21 @@ func _test_ultimate_spells() -> void:
 			and not _browser_ultimate_line(skill_id).contains(cards.ULTIMATE_UNSEEN),
 			"once had at Ultimate in a run, the browsers show what it does")
 
+	# In the winning moment, or the Hero's last, there is no riding home.
+	for moment: String in ["_winning", "_dying"]:
+		run.set(moment, true)
+		var left: bool = run._open_town_portal()
+		run._ride_through_portal("castle")
+		run.set(moment, false)
+		_check(not left and run.portal_window == null, "Town Portal asks nothing while the run is ending (%s)" % moment)
+	await _frames(2)
+	_check(run._end_screen == null and save.hero_town("sandro") == "", "nor does it end the run or move the Hero")
 	book.acquire("town_portal")
 	book.fill_mana()
 	await _frames(3)
+	_check(run._input_guard.is_up(), "a riding key can't pick a Town as the window comes up")
+	run._notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	_check(run._options == null, "System Options doesn't open over the choice")
 	_check(run.portal_window != null and run.portal_window.town_buttons.has("castle")
 			and run.portal_window.town_buttons.has("necropolis"),
 			"with Ultimate Spells unlocked, Town Portal asks which Town to ride to")

@@ -562,7 +562,8 @@ func _build_army() -> void:
 
 ## The creature's window, over the hero screen.
 func open_creature(creature_id: String) -> CREATURE_WINDOW:
-	var window := CREATURE_WINDOW.new(_hero.town, creature_id, _hero.stats)
+	var window := CREATURE_WINDOW.new(_hero.town, creature_id, _hero.stats, _army_ally(creature_id))
+	_show_morale_luck(window.card, creature_id)
 	add_child(window)
 	return window
 
@@ -615,8 +616,17 @@ func _picture(id: String, rect: Rect2) -> TextureRect:
 
 # A creature's card as it fights now, with its morale and luck.
 func _army_card(creature: String) -> CreatureCard:
-	var card := CreatureCard.new(_hero.town, creature, _hero.stats,
-			_allies.army_ally(creature) if _allies != null else null)
+	var card := CreatureCard.new(_hero.town, creature, _hero.stats, _army_ally(creature))
+	_show_morale_luck(card, creature)
+	return card
+
+
+# The army's stack of the creature; null without an army.
+func _army_ally(creature: String) -> Ally:
+	return _allies.army_ally(creature) if _allies != null else null
+
+
+# The creature's morale and luck now, on its card; without an army, none.
+func _show_morale_luck(card: CreatureCard, creature: String) -> void:
 	if _allies != null:
 		card.show_morale_luck(InfoCards.morale_luck_of(CreatureCard.find(_hero.town, creature), _hero, _allies))
-	return card

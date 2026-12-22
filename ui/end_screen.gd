@@ -181,7 +181,7 @@ func _results_panel() -> PanelContainer:
 	_add_row(table, UIText.t("Mines captured"), str(int(stats.get("mines_captured", 0))))
 	# A Grail dug up: taken home on Victory, lost on Defeat.
 	if stats.get("grail", "") != "":
-		var town_id: String = HeroData.find(str(stats.get("hero", ""))).get("town", "")
+		var town_id := run_town(stats)
 		_add_row(table, UIText.t("The Grail"), UIText.t("Taken home to %s") % TownRules.town(town_id).get("name", UIText.t("the Town"))
 				if stats["grail"] == "kept" else UIText.t("Lost with the run"))
 	# The Tavern's goal: met or not, and what it paid.
@@ -193,6 +193,15 @@ func _results_panel() -> PanelContainer:
 	panel.theme_type_variation = &"HommPanel"
 	panel.add_child(table)
 	return panel
+
+
+## The Hero's Town in that run, as its log has it; without a log (High Scores),
+## the Town they belong to today.
+static func run_town(run: Dictionary) -> String:
+	var log: Variant = run.get("log")
+	var start: Variant = log.get("start") if log is Dictionary else null
+	var town := str(start.get("town", "")) if start is Dictionary else ""
+	return town if not town.is_empty() else str(HeroData.find(str(run.get("hero", ""))).get("town", ""))
 
 
 # A heading and its value, as a row of the table.
@@ -337,7 +346,8 @@ static func goal_text(goal: Dictionary) -> String:
 		text += " %d/%d" % [mini(int(goal["progress"]), int(goal["count"])), int(goal["count"])]
 	if not goal.get("met", false):
 		return text
-	if not goal.get("won", false):
+	# Paid on a Victory and on a Tactical retreat; "won" says only the first.
+	if not goal.get("won", false) and float(goal.get("mult", 1.0)) <= 1.0:
 		return UIText.t("%s, but the run was lost") % text
 	return UIText.t("%s, +%d Gold (x%s)") % [text, int(goal.get("gold", 0)),
 			String.num(float(goal.get("mult", 1.0)), 2)]

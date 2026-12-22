@@ -25,6 +25,12 @@ func set_enabled(enabled: bool) -> void:
 	focus_mode = Control.FOCUS_ALL if enabled else Control.FOCUS_NONE
 
 
+## After a change of `hint` on a button already pointed at or focused.
+func refresh_hint() -> void:
+	if has_focus() or is_hovered():
+		_show_hint()
+
+
 # Puts the button's hint on every status bar, or in the hover box when no bar shows.
 func _show_hint() -> void:
 	if is_inside_tree():

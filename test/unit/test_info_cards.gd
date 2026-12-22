@@ -152,3 +152,17 @@ func test_a_spell_of_a_school_the_hero_knows_is_marked() -> void:
 	assert_eq(LevelUpPool.school_mark("slow", hero), "skill/earth_magic_advanced", "at the Hero's level of it")
 	assert_eq(LevelUpPool.school_mark("cure", hero), "", "Water, which the Hero lacks")
 	assert_eq(LevelUpPool.school_mark("slow", null), "")
+
+
+func test_the_luck_card_names_what_enemies_take() -> void:
+	var hero: Hero = add_child_autofree(preload("res://scenes/hero.tscn").instantiate())
+	hero.setup(HeroData.find("orrin"))
+	hero.set_process(false)
+	EnemyAbilities.reset()
+	assert_eq(EnemyAbilities.hero_luck_parts(), [])
+	EnemyAbilities._living["lowers_luck"] = 1
+	assert_eq(EnemyAbilities.hero_luck_parts(), [["Enemy Devils", EnemyAbilities.hero_luck()]])
+	var card: HommWindow = autofree(InfoCards.morale_luck("luck", hero, null))
+	var words: Array = card.find_children("*", "Label", true, false).map(func(label: Label) -> String: return label.text)
+	EnemyAbilities.reset()
+	assert_has(words, "Enemy Devils")

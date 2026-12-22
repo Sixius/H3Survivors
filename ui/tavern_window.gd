@@ -149,6 +149,7 @@ func choose() -> bool:
 		return false
 	AudioDB.play_sfx("sfx/build")
 	_update()
+	UIKit.refocus(self, [first_card(), exit_button])
 	return true
 
 
@@ -158,12 +159,13 @@ func reroll() -> bool:
 		return false
 	AudioDB.play_sfx("sfx/build")
 	_fill_cards("")
+	UIKit.refocus(self, [first_card(), exit_button])
 	return true
 
 
-## The first goal's card, null with none on offer.
+## The card to start on: the picked goal's, null with none on offer.
 func first_card() -> ChoiceIcon:
-	return cards.values()[0] if not cards.is_empty() else null
+	return cards.get(selected, cards.values()[0]) if not cards.is_empty() else null
 
 
 # Escape leaves.

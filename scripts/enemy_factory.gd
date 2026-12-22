@@ -126,12 +126,13 @@ static var _slow_top := -1.0
 ## The Attack (attack true) or Defense Impossible+ adds to a creature of a
 ## level: a point every plus.attack_defense_every tiers, Attack and Defense in
 ## turn, Attack first; each level above the first starts
-## plus.attack_defense_level_delay points later.
-static func plus_points(attack: bool, level: int) -> int:
+## plus.attack_defense_level_delay points later. tier: the one that counts now
+## unless given.
+static func plus_points(attack: bool, level: int, tier := Settings.plus_tier()) -> int:
 	var every := int(Settings.plus_value("attack_defense_every"))
 	if every <= 0:
 		return 0
-	var steps := maxi(floori(float(Settings.plus_tier()) / every)
+	var steps := maxi(floori(float(tier) / every)
 			- int(Settings.plus_value("attack_defense_level_delay")) * maxi(level - 1, 0), 0)
 	return ceili(steps / 2.0) if attack else floori(steps / 2.0)
 

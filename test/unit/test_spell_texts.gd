@@ -27,3 +27,21 @@ func test_every_level_text_says_the_damage_a_point_of_spell_power_adds() -> void
 func test_only_damage_spells_say_how_high_spell_power_counts() -> void:
 	assert_eq(SpellData.power_note(SpellData.find("fireball")), "Spell Power past 12 counts 60%")
 	assert_eq(SpellData.power_note(SpellData.find("haste")), "")
+
+
+func test_the_cost_shown_at_a_level_is_the_one_paid() -> void:
+	var teleport := SpellData.find("teleport")
+	var costs := range(1, 4).map(func(level: int) -> int: return roundi(SpellBase.cost_at(teleport, level)))
+	assert_eq(costs, [36, 18, 9])
+	var hero: Hero = add_child_autofree(preload("res://scenes/hero.tscn").instantiate())
+	hero.setup(HeroData.find("sandro"))
+	hero.set_process(false)
+	hero.spellbook.set_process(false)
+	hero.skills.acquire("water_magic")
+	for id: String in ["teleport", "cure"]:
+		hero.spellbook.acquire(id)
+		var spell: SpellBase = hero.spellbook.get_spell(id)
+		for level in range(1, 4):
+			assert_almost_eq(SpellBase.cost_at(spell.data, level, hero), spell.mana_cost(), 0.001, "%s level %d" % [id, level])
+			spell.level_up()
+	assert_lt(SpellBase.cost_at(teleport, 1, hero), 36.0, "Water Magic makes it cheaper")

@@ -194,9 +194,9 @@ static func finish_run() -> void:
 	SaveData.set_tavern_goal("", INSTEAD)
 
 
-## New Game's Victory Condition line.
-static func condition_text(survive: String) -> String:
-	var goal := chosen()
+## New Game's Victory Condition line; artifact_hunt as for_hunt's.
+static func condition_text(survive: String, artifact_hunt := false) -> String:
+	var goal := for_hunt(chosen(), artifact_hunt)
 	if goal.is_empty():
 		return survive
 	if goal["mode"] == INSTEAD:
