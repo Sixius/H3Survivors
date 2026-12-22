@@ -142,6 +142,25 @@ class WindowTexts(unittest.TestCase):
         self.assertTrue(errors and "%d" in errors[0])
         self.assertEqual(page_server.file_stamp(ui_texts_page.DATA), stamp, "nothing written")
 
+    def test_a_save_keeps_the_rewordings_the_tab_cannot_send(self):
+        import ui_texts_page
+        import windows_page
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "ui_texts.json"
+            shutil.copy(ui_texts_page.DATA, path)
+            data = page_server.read(path)
+            data["texts"] = {"Forge": "Smithy", "Return to the Town": "Go home", "Words long gone": "Dead words"}
+            page_server.write(path, data)
+            with unittest.mock.patch.object(ui_texts_page, "DATA", path), unittest.mock.patch.object(windows_page, "TEXTS", path):
+                stamp = page_server.file_stamp(path)
+                self.assertEqual(ui_texts_page.save({"stamp": stamp, "texts": {"Not enough Gold": "Too poor"}}), [])
+                self.assertEqual(page_server.read(path)["texts"],
+                                 {"Forge": "Smithy", "Not enough Gold": "Too poor", "Words long gone": "Dead words"})
+                # The Windows tab may still take one away.
+                stamps = {"texts": page_server.file_stamp(path)}
+                self.assertEqual(windows_page.save({"stamps": stamps, "texts": {"Words long gone": ""}}), [])
+                self.assertEqual(list(page_server.read(path)["texts"]), ["Forge", "Not enough Gold"])
+
     def test_a_drawn_preview_is_kept_until_what_it_shows_changes(self):
         drawn = []
 
@@ -351,6 +370,75 @@ class WritersChangeOnlyWhatWasEdited(unittest.TestCase):
             self.assertEqual(path.read_bytes(), before, name)
 
 
+class SavesOfSeveralFiles(unittest.TestCase):
+    """A save that one file refuses leaves every file as it was."""
+
+    def setUp(self):
+        self.folder = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.folder)
+        shutil.copytree(REPO / "data", self.folder / "data")
+        self.data = self.folder / "data"
+
+    def files(self) -> dict:
+        return {path.name: path.read_bytes() for path in self.data.glob("*.json")}
+
+    def test_texts(self):
+        import text_pages
+        buildings = json.loads((self.data / "buildings.json").read_text(encoding="utf-8"))
+        path = next(each["path"] for each in page_server.texts(buildings))
+
+        def body(mana_text: str) -> dict:
+            return {"files": {
+                "buildings.json": {"stamp": page_server.file_stamp(self.data / "buildings.json"),
+                                   "changes": [{"path": path, "value": "Other words."}]},
+                "mage_guild.json": {"stamp": page_server.file_stamp(self.data / "mage_guild.json"),
+                                    "changes": [{"path": ["texts", "mana_text"], "value": mana_text}]}}}
+
+        before = self.files()
+        with unittest.mock.patch.object(text_pages, "DATA", self.data):
+            self.assertTrue(text_pages._save_files(body("Lost its hole.")))
+            self.assertEqual(self.files(), before, "nothing written")
+            self.assertEqual(text_pages._save_files(body("Gives %s more.")), [])
+        changed = sorted(name for name, content in self.files().items() if content != before[name])
+        self.assertEqual(changed, ["buildings.json", "mage_guild.json"])
+
+    def test_windows(self):
+        import ui_texts_page
+        import windows_page
+        size = {"file": "feel.json", "path": ["grail_puzzle", "seer_size", 0]}
+        was = windows_page._value(page_server.read(self.data / "feel.json"), size["path"])
+
+        def body(value: int) -> dict:
+            return {"stamps": {"texts": page_server.file_stamp(self.data / "ui_texts.json")},
+                    "texts": {"Not enough Gold": "Too poor"}, "data": [{**size, "value": value, "was": was}]}
+
+        before = self.files()
+        with unittest.mock.patch.multiple(windows_page, DATA=self.data, TEXTS=self.data / "ui_texts.json"), \
+                unittest.mock.patch.object(ui_texts_page, "DATA", self.data / "ui_texts.json"):
+            self.assertTrue(windows_page.save(body(5)))
+            self.assertEqual(self.files(), before, "nothing written")
+            self.assertEqual(windows_page.save(body(was + 1)), [])
+        changed = sorted(name for name, content in self.files().items() if content != before[name])
+        self.assertEqual(changed, ["feel.json", "ui_texts.json"])
+
+    def test_words_never_go_to_a_neighbour(self):
+        import windows_page
+        skills = page_server.read(self.data / "skills.json")
+        path = ["skills", 1, "level_descriptions", 0]
+        change = {"file": "skills.json", "path": path, "was": windows_page._value(skills, path), "value": "New words."}
+        with unittest.mock.patch.object(windows_page, "DATA", self.data):
+            del skills["skills"][0]
+            page_server.write_changes(self.data / "skills.json", skills)
+            before = self.files()
+            errors = windows_page.save({"data": [change]})
+            self.assertTrue(errors and "changed on disk" in errors[0], errors)
+            self.assertEqual(self.files(), before, "nothing written")
+            # Another entry's change doesn't stand in the way.
+            path[1] = 0
+            self.assertEqual(windows_page.save({"data": [change]}), [])
+        self.assertEqual(windows_page._value(page_server.read(self.data / "skills.json"), path), "New words.")
+
+
 class OptionsTab(unittest.TestCase):
     """The Options tab knows the game's settings and refuses what the game can't read."""
 
@@ -413,6 +501,15 @@ class AbilitiesTab(unittest.TestCase):
 class Server(unittest.TestCase):
     """The editors' server (tools/page_server.py)."""
 
+    @unittest.skipUnless(os.name == "nt", "only Windows lets two servers share a port")
+    def test_a_second_server_cannot_share_the_port(self):
+        first = page_server.EditorServer(("127.0.0.1", 0), None)
+        try:
+            with self.assertRaises(OSError):
+                page_server.EditorServer(first.server_address, None).server_close()
+        finally:
+            first.server_close()
+
     def test_pictures_are_kept_and_a_broken_tab_says_why(self):
         import contextlib
         import http.client
@@ -425,13 +522,13 @@ class Server(unittest.TestCase):
             sys.exit("the file is gone")
 
         servers = []
-        real = page_server.ThreadingHTTPServer
+        real = page_server.EditorServer
 
         def made(*args):
             servers.append(real(("127.0.0.1", 0), args[1]))
             return servers[-1]
 
-        page_server.ThreadingHTTPServer = made
+        page_server.EditorServer = made
         tool = page_server.Tool("odd", "Odd", lambda: "", broken, lambda body: [], lambda path: (b"picture", "image/png"),
                                 posts={"flags": lambda body: ["no"]})
         try:
@@ -457,13 +554,52 @@ class Server(unittest.TestCase):
                 self.assertEqual(ask("POST", "/odd/save", {"X-Tool": "odd"})[:2], (200, b'{"errors": []}'))
                 self.assertEqual(ask("POST", "/odd/flags", {"X-Tool": "odd"})[:2], (200, b'{"errors": ["no"]}'))
                 self.assertEqual(ask("POST", "/odd/flags", {})[0], 403)
+                # Another site's name that leads to this computer.
+                port = servers[0].server_address[1]
+                for host, code in ((f"localhost:{port}", 200), (f"evil.example:{port}", 403)):
+                    self.assertEqual(ask("GET", "/odd/a.png", {"Host": host})[0], code, host)
+                    self.assertEqual(ask("POST", "/odd/save", {"Host": host, "X-Tool": "odd"})[0], code, host)
                 line.close()
                 servers[0].shutdown()
                 thread.join(10)
         finally:
-            page_server.ThreadingHTTPServer = real
+            page_server.EditorServer = real
             for server in servers:
                 server.server_close()
+
+
+class DifficultyTab(unittest.TestCase):
+    """The Difficulty tab's page gets every number it works with."""
+
+    def test_the_page_is_sent_what_it_reads(self):
+        import difficulty_page
+        state = difficulty_page.state()
+        page = (page_server.COMMON / "difficulty_page.html").read_text(encoding="utf-8")
+        for block in ("enemies", "spawner"):
+            read = set(re.findall(rf"\bD\.{block}\.(\w+)", page))
+            self.assertGreater(len(read), 3, block)
+            self.assertEqual(sorted(read - set(state[block])), [], f"the page reads {block} keys it isn't sent")
+        self.assertTrue(all("speed" in creature for creature in state["creatures"]))
+        self.assertIn("hero_speed", state)
+
+
+class MageGuildTab(unittest.TestCase):
+    """The Mage Guild tab takes the file as it is."""
+
+    def test_the_files_researches_pass(self):
+        import mage_guild_page
+        given = page_server.read(mage_guild_page.DATA)
+        # The pictures come from an install: they aren't what is tested.
+        with tempfile.TemporaryDirectory() as folder:
+            for research in given["researches"]:
+                icon = Path(folder) / (research["icon"] + ".png")
+                icon.parent.mkdir(parents=True, exist_ok=True)
+                icon.write_bytes(b"")
+            with unittest.mock.patch.object(mage_guild_page, "ART", Path(folder)):
+                errors, researches = mage_guild_page.check(given["tiers"], given["researches"])
+        self.assertEqual(errors, [])
+        self.assertEqual([list(r.items()) for r in researches], [list(r.items()) for r in given["researches"]])
+        self.assertNotIn("unlock", mage_guild_page.effects(), "not something a research gives")
 
 
 class HeroesTab(unittest.TestCase):
@@ -508,6 +644,14 @@ class AssetBrowser(unittest.TestCase):
         self.assertEqual(kept[0]["files"], ["creature/imp.png", "creature/imp/meta.json"])
         self.assertEqual(kept[0]["bytes"], 15)
 
+    def test_a_still_only_the_bot_saw_says_so(self):
+        import assets_page
+        items = [{"id": "creature/imp", "kind": "animation", "status": "unused", "id_from": "", "files": [], "bytes": 0, "from": []},
+                 {"id": "creature/imp", "kind": "picture", "status": "played", "seen": "2026-12-03", "seen_by": "bot",
+                  "id_from": "creature/", "files": [], "bytes": 0, "from": []}]
+        kept = assets_page._fold_stills(items)[0]
+        self.assertEqual((kept["seen"], kept.get("seen_by"), kept["id_from"]), ("2026-12-03", "bot", "creature/"))
+
     def test_facts_from_the_start_of_install_files(self):
         import struct
         import assets_page
@@ -543,6 +687,15 @@ class AssetBrowser(unittest.TestCase):
             for term in group["terms"]:
                 for code in term["code"]:
                     self.assertIn(code.split(".")[-1], known, f"{term['name']}: nothing is called {code}")
+
+    def test_terms_that_could_not_be_drawn_again_say_so(self):
+        import terminology
+        drawn = [{"blue.png": b"old"}, {}, {"blue.png": b"new"}]
+        with tempfile.TemporaryDirectory() as folder, unittest.mock.patch.object(kept_pictures, "FOLDER", Path(folder)), \
+                unittest.mock.patch.object(terminology, "_draw", lambda: drawn.pop(0)):
+            said = [terminology.file("terms/" + name)[0] for name in ("draw", "again", "draw", "again")]
+        self.assertEqual(said, [b"true", b"false", b"true", b"true"])
+        self.assertEqual(drawn, [])
 
     def test_unused_content_tells_held_back_and_enemy_only_apart(self):
         import unused_content as unused

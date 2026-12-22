@@ -60,12 +60,13 @@ function Get-Art {
 $StartArt = Get-Art
 
 # -Changed: the files changed since this branch left main (committed or not), and
-# the unit tests and smoke groups that cover them (tools\changed-tests.ps1).
+# the unit tests and smoke groups that cover them (tools\changed-tests.ps1). A
+# renamed file counts by both names: tests may still use the old one.
 $UnitTests = @()
 $SmokeGroups = @()
 if ($Changed) {
     $Base = git -C $Root merge-base main HEAD
-    $Files = @(@(git -C $Root diff --name-only $Base) + @(git -C $Root ls-files --others --exclude-standard) |
+    $Files = @(@(git -C $Root diff --name-only --no-renames $Base) + @(git -C $Root ls-files --others --exclude-standard) |
         Where-Object { $_ } | Select-Object -Unique)
     $Tests = & "$PSScriptRoot\changed-tests.ps1" $Files
     $UnitTests = @($Tests.Unit)
@@ -161,7 +162,9 @@ if ($Skip -notcontains 'names') {
 if ($Skip -notcontains 'data') {
     $Result = Wait-Check (Start-Check 'data' $Godot @('--headless', '--path', '.', '--script', 'tools/validate_data.gd'))
     $Summary = "$($Result.Lines | Where-Object { $_ -match '^validate_data: \d+ error' } | Select-Object -Last 1)" -replace '^validate_data: ', ''
-    $Passed = $Result.Code -eq 0 -and $Summary -match '^0 error'
+    # A script error stops the check it happens in, and the rest is still counted as clean.
+    $ScriptErrors = @($Result.Lines | Where-Object { $_ -match '^SCRIPT ERROR' })
+    $Passed = $Result.Code -eq 0 -and $Summary -match '^0 error' -and -not $ScriptErrors
     Show-Result 'data validator' $Passed $Summary ($Result.Lines | Where-Object { $_ -match '^(error|ERROR|SCRIPT ERROR)' })
 }
 if ($Skip -notcontains 'importer') {
@@ -178,6 +181,14 @@ if ($Smoke) {
     $Result = Wait-Check $Smoke
     $Summary = "$($Result.Lines | Where-Object { $_ -match '^smoke: ' } | Select-Object -Last 1)" -replace '^smoke: ', ''
     Show-Result 'smoke tests' ($Result.Code -eq 0) $Summary ($Result.Lines | Where-Object { $_ -notmatch '^smoke: ' })
+    # A group that passed only when run again: what failed the first time, with its seed.
+    if ($Result.Code -eq 0) {
+        $InFlaky = $false
+        foreach ($Line in $Result.Lines) {
+            if ($Line -match '^FLAKY: ') { $InFlaky = $true } elseif ($Line -notmatch '^  ') { $InFlaky = $false }
+            if ($InFlaky) { "      $Line" }
+        }
+    }
 }
 
 Remove-Item -Recurse -Force $Logs -ErrorAction SilentlyContinue

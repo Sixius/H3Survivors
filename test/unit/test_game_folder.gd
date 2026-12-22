@@ -1,13 +1,13 @@
 extends GutTest
 
+const PreRun := preload("res://test/support/pre_run.gd")
 const INSTALL_PLACE := "res://ui/install_place.gd"
 ## GameFolder's install checks: a HoMM3 folder itself, deeper inside one, or a
 ## folder holding other files is refused, so installing never touches HoMM3.
 ## The install screen offers Install and Exit, and its places fill the folder box.
 ## Only begin_install() is tried, into a test folder; no .exe is copied.
 
-var _base := GameFolder.clean(ProjectSettings.globalize_path("user://unit_test/%s/game_folder/" % \
-		ProjectSettings.globalize_path("res://").md5_text().left(8)))
+var _base := GameFolder.clean(ProjectSettings.globalize_path(PreRun.folder + "game_folder/"))
 
 
 func before_each() -> void:

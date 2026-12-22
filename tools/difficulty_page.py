@@ -4,13 +4,14 @@ difficulty's waves by Week, set beside the targets of the 0.6 rebalance
 
 For each difficulty and Week, worked out from data/balance.json as the game's
 Spawner and WeekMonthEvents do: the AI value a wave may spend (spawner.wave_budget
-at the difficulty's week_pace, times its heads for that Week) and in a whole Week, the
+at the difficulty's week_pace, times its heads) and in a whole Week, the
 Week's creature's aimed AI value (week_values) and so the heads that come, the
 share of buys that become blue and red stacks and a red stack's count, and the
 Hit Points of the Months' bosses (a level 7 creature, upgraded from
-upgraded_bosses_from_month, scaled by AI value: enemies.boss.by_value) and of the Week's mini boss (the upgrade of a creature
-the Week may draw). Heads are an estimate: the AI value a Week spends over the
-aim, as if every creature cost the aim; stacks, the terrain's creatures and the
+upgraded_bosses_from_month) and of the Week's mini boss (the upgrade of a creature
+the Week may draw): by enemies.life where it lists the difficulty, else by their
+multipliers and a boss's AI value (enemies.boss.by_value), more for slow ones
+(slow_life). Heads are an estimate: the AI value a Week spends over the aim, as if every creature cost the aim; stacks, the terrain's creatures and the
 alive limit (spawner.max_alive) aren't counted.
 
 The difficulties' heads, heads per Week and Week pace, the stack chances and red counts,
@@ -25,6 +26,7 @@ BALANCE = DATA / "balance.json"
 SPAWNER_KEYS = ("interval", "wave_budget", "wave_budget_after", "max_alive", "week_values", "week_band",
                 "week_band_widen", "stacks", "upgraded_from_value", "week_pace", "bosses_by_week_of_month",
                 "upgraded_bosses_from_month", "rare_creatures", "single_limit", "crowded_red", "crowded")
+SHOWN_ENEMIES = ("hp_scale", "boss", "mini_boss", "stacks", "life", "slow_life", "speed_curve")
 # What Save may change: spawner and enemies keys, and the whole of these.
 EDITABLE_SPAWNER = ("wave_budget", "week_values", "week_pace", "stacks", "single_limit", "crowded_red", "crowded")
 EDITABLE_ENEMIES = ("boss", "mini_boss")
@@ -35,12 +37,13 @@ def state() -> dict:
     calendar, the targets and every creature that may come."""
     balance = read(BALANCE)
     towns = {t["id"] for t in read(DATA / "towns.json")["towns"]}
-    creatures = [{key: c[key] for key in ("id", "name", "town", "level", "upgraded", "hp", "ai_value")}
+    creatures = [{key: c[key] for key in ("id", "name", "town", "level", "upgraded", "hp", "speed", "ai_value")}
                  for c in read(DATA / "creatures_h3.json")["creatures"] if c["town"] == "neutral" or c["town"] in towns]
     return {
         "difficulties": balance["difficulties"],
         "spawner": {key: balance["spawner"].get(key) for key in SPAWNER_KEYS},
-        "enemies": {key: balance["enemies"][key] for key in ("hp_scale", "boss", "mini_boss", "stacks")},
+        "enemies": {key: balance["enemies"].get(key) for key in SHOWN_ENEMIES},
+        "hero_speed": balance["stats"]["base"]["move_speed"],
         "calendar": balance["calendar"], "victory_days": balance["victory_days"],
         "targets": balance.get("targets", {}), "profiles": list(balance["autoplay"].get("towns", {})),
         "creatures": creatures, "stamp": file_stamp(BALANCE),

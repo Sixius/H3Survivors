@@ -5,7 +5,7 @@ How a playtest build differs from the stable game, so the next playtest is made 
 ## What makes a build the playtest
 
 - project.godot on the playtest's branch: `config/playtest=true` under `[application]` (`GameFolder.PLAYTEST_SETTING`). Every build of that branch is then a playtest; main never sets it.
-- The code that reads it: `GameFolder.playtest` (on only in an exported build, so the editor and tests are unchanged unless a test sets it), `ui/install_place.gd`, `UpdateCheck.version_url` and `newer_in`, and `scripts/main.gd` (the install screen's look).
+- The code that reads it: `GameFolder.playtest` (on only in an exported build, so the editor and tests are unchanged unless a test sets it), `ui/install_place.gd`, `UpdateCheck.version_url` and `newer_in`, and `scripts/main.gd` (the install screen's look). It is in main since 0.6.0 (2026-12-15).
 - Tests: `test/unit/test_game_folder.gd` (the five `test_the_playtest_*` / `test_a_playtest_*` tests) and `test/unit/test_update_check.gd` (`test_the_playtest_asks_its_own_address`, `test_the_playtest_hears_only_of_newer_playtests`).
 
 ## How it installs

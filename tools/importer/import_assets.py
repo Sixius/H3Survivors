@@ -17,6 +17,7 @@ import json
 import multiprocessing
 import multiprocessing.connection
 import os
+import struct
 import sys
 import threading
 import time
@@ -39,8 +40,9 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
 DEFAULT_OUT = REPO / "assets" / "imported"
 REPORT = "import_report.json"
-# Failures that spoil one asset but not the whole import.
-ASSET_ERRORS = (ArchiveError, ImageError, AudioError, KeyError, ValueError, zlib.error, OSError)
+# Failures that spoil one asset but not the whole import. A cut-short file gives
+# struct.error, a table with fewer rows than the map asks for IndexError.
+ASSET_ERRORS = (ArchiveError, ImageError, AudioError, KeyError, ValueError, IndexError, struct.error, zlib.error, OSError)
 # Job types whose assets take seconds each (a menu word takes about 3). They are
 # handed out first, one per batch, so they don't hold up the end of the import.
 SLOW_TYPES = {"menu_words"}
@@ -153,15 +155,27 @@ def find_game(argument, asset_map):
 
 
 class Game:
-    """Read-only access to the install. Later archives are fallbacks."""
+    """Read-only access to the install. Later archives are fallbacks. An archive that
+    can't be read stops everything only when the install requires it; else it is left
+    out and named in notes, and its assets are missing."""
 
     def __init__(self, folder, asset_map):
         self.folder = folder
         self.music_dir = asset_map["music_dir"]
         self.archives = {}
+        self.notes = []
         for kind, files in asset_map["archives"].items():
-            paths = [child(folder, f) for f in files]
-            self.archives[kind] = [open_archive(p) for p in paths if p.is_file()]
+            self.archives[kind] = []
+            for name in files:
+                path = child(folder, name)
+                if not path.is_file():
+                    continue
+                try:
+                    self.archives[kind].append(open_archive(path))
+                except ArchiveError as error:
+                    if name in asset_map["install"]["required"]:
+                        raise
+                    self.notes.append(f"left out: {error}")
 
     def _find(self, kind, name):
         return next((a for a in self.archives[kind] if name.lower() in a.entries), None)
@@ -286,19 +300,24 @@ def previous_files(previous):
     return {f for f in files if isinstance(f, str)} if isinstance(files, list) else set()
 
 
-def merge_reports(previous, partial):
+def merge_reports(previous, partial, tried=()):
     """The report after an --only import, which adds to what is already there.
     The map version and count stay the last full import's, so the game still
-    offers to import again when the map has changed (0: there never was one)."""
+    offers to import again when the map has changed (0: there never was one).
+    tried: the ids of the assets this import made or tried to; an earlier failure
+    of theirs goes. An earlier job that made one of the same files goes too: the
+    file on disk is no longer its, so it must not count as unchanged."""
     redone = set(partial["files"])
-    retried = {m["id"] for m in partial["missing"]}
+    retried = {m["id"] for m in partial["missing"]} | set(tried)
+    rewritten = {f for job in partial.get("jobs", {}).values() for f in job["files"]}
+    kept = {key: job for key, job in previous.get("jobs", {}).items() if rewritten.isdisjoint(job.get("files", []))}
     return dict(
         partial,
         map_version=previous.get("map_version", 0),
         imported=previous.get("imported", partial["imported"]),
         missing=[m for m in previous.get("missing", []) if m["id"] not in retried] + partial["missing"],
         files=[f for f in previous.get("files", []) if f not in redone] + partial["files"],
-        jobs={**previous.get("jobs", {}), **partial.get("jobs", {})},
+        jobs={**kept, **partial.get("jobs", {})},
     )
 
 
@@ -393,13 +412,15 @@ def fingerprint(job, stamp):
 
 def reusable_jobs(previous, prints, folder, elsewhere=frozenset()):
     """Job numbers whose output from the last import can stay: the same
-    fingerprint, and every file it made is still there, in the folder or kept
-    elsewhere (the names in elsewhere, as the game's art pack holds them)."""
+    fingerprint, nothing missing (a failure is tried again: a file may have been
+    held for a moment, or been added since), and every file it made is still there,
+    in the folder or kept elsewhere (the names in elsewhere, as the game's art pack
+    holds them)."""
     done = previous.get("jobs", {}) if isinstance(previous.get("jobs"), dict) else {}
     reuse = set()
     for number, key in prints.items():
         entry = done.get(key)
-        if isinstance(entry, dict) and all(
+        if isinstance(entry, dict) and not entry.get("missing") and all(
                 isinstance(f, str) and (f in elsewhere or (folder / f).is_file()) for f in entry.get("files", [])):
             reuse.add(number)
     return reuse
@@ -558,12 +579,13 @@ def run_import(args, asset_map, progress):
         "imported": len(tasks) - sum(1 for m in missing if not m["reason"].startswith("job ")),
         "redone": len(indexes),
         "missing": missing,
-        "notes": [],
+        "notes": game.notes,
         "files": files,
         "jobs": done,
     }
     if args.only:
-        report = merge_reports(previous, report)
+        tried = {tasks[index][0] for index in indexes} | {job["id"] for _number, job in jobs if "id" in job}
+        report = merge_reports(previous, report, tried)
     else:
         output.remove_stale(previous.get("files", []), files)
     # Written last, so a report means the import ran to the end.

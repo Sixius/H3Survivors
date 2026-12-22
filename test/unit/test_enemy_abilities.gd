@@ -371,6 +371,29 @@ func test_fear_holds_and_curse_weakens_the_heros_creatures() -> void:
 	EnemyAbilities.afflict(hero, "fear")
 	assert_true(hero.effects.has("curse") and hero.effects.has("fear"))
 	assert_eq(hero.effects.active().size(), 2)
+	# Fear: the living don't strike while it lasts; the undead do.
+	army._hero = hero
+	var living := _stack("pikeman", Vector2(200, 0))
+	var undead := _stack("skeleton", Vector2(-200, 0))
+	for stack: Ally in [living, undead]:
+		var foe := _enemy("ogre")
+		foe.max_hp = 1000000.0
+		foe.hp = foe.max_hp
+		foe.move_to(stack.position + Vector2(stack.radius + foe.radius, 0))
+		stack._next_attack = GameClock.now()
+		stack._fight()
+	assert_eq(living._attacks, 0, "a living stack holds back in fear")
+	assert_eq(undead._attacks, 1, "the undead strike on")
+	# Curse: every roll at the bottom of the damage range.
+	var lowest := int(living.raw["dmg_min"])
+	assert_lt(lowest, int(living.raw["dmg_max"]), "a range to roll in")
+	for i in 20:
+		assert_eq(living._roll(), lowest, "cursed")
+	hero.effects.clear()
+	living._attacks = 0
+	living._fight()
+	assert_eq(living._attacks, 1, "it strikes again once the fear is gone")
+	assert_gt(range(20).map(func(_i: int) -> int: return living._roll()).max(), lowest, "and rolls higher uncursed")
 
 
 func test_an_ogre_mage_casts_bloodlust_on_a_friend() -> void:

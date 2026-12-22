@@ -2,8 +2,9 @@ extends GutTest
 ## Uninstall's checks and its keeping of the save, in test folders. The script that
 ## removes the folder never runs here (Uninstall.launch is off outside an export).
 
-var _base := GameFolder.clean(ProjectSettings.globalize_path("user://unit_test/%s/uninstall/" % \
-		ProjectSettings.globalize_path("res://").md5_text().left(8)))
+const PreRun := preload("res://test/support/pre_run.gd")
+
+var _base := GameFolder.clean(ProjectSettings.globalize_path(PreRun.folder + "uninstall/"))
 
 
 func before_each() -> void:

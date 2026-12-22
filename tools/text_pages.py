@@ -13,7 +13,7 @@ added in the tab for that file, or by hand.
 import json
 
 from previews import with_previews
-from page_server import ART, COMMON, REPO, Tool, entries_tool, file_stamp, mana_cost_mult, read, texts, write_strings
+from page_server import ART, COMMON, REPO, Tool, changed_values, entries_tool, file_stamp, mana_cost_mult, read, texts
 
 DATA = REPO / "data"
 SPELLS = DATA / "spells.json"
@@ -34,10 +34,15 @@ def _save_files(body: dict) -> list:
             return [f"There is no data file {name}."]
         if part.get("stamp") != file_stamp(path):
             return [f"data/{name} was changed on disk since this page loaded. Reload to see it (your changes here are lost)."]
-    errors = []
+    # All are checked before the first is written: a refused one leaves none half saved.
+    errors, made = [], {}
     for name, part in files.items():
         if part.get("changes"):
-            errors += write_strings(DATA / name, part["changes"], _schema(DATA / name))
+            wrong, made[DATA / name] = changed_values(DATA / name, part["changes"], _schema(DATA / name), numbers=False)
+            errors += wrong
+    if not errors:
+        for path, content in made.items():
+            path.write_bytes(content)
     return errors
 
 

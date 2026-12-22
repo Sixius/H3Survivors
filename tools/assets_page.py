@@ -842,7 +842,7 @@ def _fold_stills(items: list) -> list:
         whole["bytes"] += item["bytes"]
         whole["from"] = sorted(set(whole["from"]) | set(item["from"]))
         if RANK.get(item["status"], -1) > RANK.get(whole["status"], -1):
-            for key in ("status", "named_as", "where", "named", "seen"):
+            for key in ("status", "named_as", "id_from", "where", "named", "seen", "seen_by"):
                 if key in item:
                     whole[key] = item[key]
     return kept

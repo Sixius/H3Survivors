@@ -7,7 +7,8 @@
 # script (its file, class or scene), scene or data file; a unit test also when it
 # is named after the script. Smoke groups are taken by $Areas too, and a changed
 # game file that brings no group at all brings every group: most scripts are
-# only reached through a run, which no test file says.
+# only reached through a run, which no test file says. A changed file in
+# test/fixtures or test/support brings every unit test.
 
 param([string[]]$Files)
 $ErrorActionPreference = 'Stop'
@@ -33,11 +34,13 @@ foreach ($File in Get-ChildItem "$Root\test\smoke" -Filter *.gd | Where-Object B
 $Unit = @()
 $Smoke = @()
 $AllWords = @()
+$AllUnit = $false
 foreach ($File in $Files) {
     if ($File -match '^test/unit/(.+/)?test_\w+\.gd$') {
         if (Test-Path (Join-Path $Root $File)) { $Unit += "res://$File" }
         continue
     }
+    if ($File -match '^test/(fixtures|support)/') { $AllUnit = $true }
     $Groups = @()
     if ($File -match '^test/smoke/(\w+)\.gd$' -and $SmokeTexts.Contains($Matches[1])) { $Groups += $Matches[1] }
     foreach ($Area in $Areas.Keys) {
@@ -62,11 +65,11 @@ foreach ($File in $Files) {
     if ($Groups -contains '*' -or ($File -match $GameFile -and -not $Groups)) { $Groups = @($SmokeTexts.Keys) }
     $Smoke += $Groups
 }
-if ($AllWords) {
+if ($AllWords -or $AllUnit) {
     $Pattern = '\b(' + (($AllWords | Select-Object -Unique | ForEach-Object { [regex]::Escape($_) }) -join '|') + ')\b'
     $Names = @($AllWords | ForEach-Object { "test_$([IO.Path]::GetFileNameWithoutExtension($_))" })
     foreach ($Test in Get-ChildItem "$Root\test\unit" -Recurse -Filter 'test_*.gd') {
-        if ($Names -contains $Test.BaseName -or [IO.File]::ReadAllText($Test.FullName) -cmatch $Pattern) {
+        if ($AllUnit -or $Names -contains $Test.BaseName -or [IO.File]::ReadAllText($Test.FullName) -cmatch $Pattern) {
             $Unit += 'res://' + ($Test.FullName.Substring($Root.Length + 1) -replace '\\', '/')
         }
     }

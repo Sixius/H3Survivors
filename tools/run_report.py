@@ -196,6 +196,10 @@ def load(paths, quiet=False):
     for path in files(paths):
         with open(path, encoding="utf-8") as file:
             data = json.load(file)
+        if not isinstance(data, dict) or "runs" not in data:  # run_logs.py's seen.json lies among the exports
+            if not quiet:
+                print("%s: holds no runs, left out" % path)
+            continue
         if not quiet:
             print("%s: player %s, game %s, exported %s, %d runs, %d High Scores" % (
                 path, data.get("player", "unknown"), data.get("game_version"), data.get("exported"),
@@ -488,14 +492,12 @@ def summary(measured):
 
 def show(label, line, target, bot=None, good_wins=None):
     """Prints a group's summary beside its target. For the bot (bot: its difficulty's
-    calibration) the targets are moved by its gaps, and where the moved win share is
+    calibration; target: its bot_target) the wins are moved by its gap, and where the moved share is
     0 or less it is judged by survival: the Day reached against today's, which should
     fall when the targets ask fewer wins of the good players than they have now
     (good_wins), and the runs lost before the first danger Month."""
     wins = target["wins"] + (bot["wins_gap"] if bot else 0.0)
     low = target.get("low_hit_points")
-    if low is not None:
-        low = min(max(low + (bot["lowest_gap"] if bot else 0.0), 0.0), 1.0)
     boss = target.get("boss_seconds")
     if bot and wins <= 0.0:
         way = "" if good_wins is None else ", should fall" if target["wins"] < good_wins \
@@ -520,18 +522,33 @@ def show(label, line, target, bot=None, good_wins=None):
               ", Days sampled (lowest Hit Points and Days below miss some)" if line["sampled"] else ""))
 
 
+def bot_target(target):
+    """A difficulty's target with its low Hit Points share moved by the bot's gap, for
+    measuring the bot's runs and printing them alike."""
+    low = target.get("low_hit_points")
+    if low is None:
+        return target
+    return dict(target, low_hit_points=min(max(low + target.get("bot", {}).get("lowest_gap", 0.0), 0.0), 1.0))
+
+
 def targets_report(runs, calibrate=False):
     """Each difficulty's runs against data/balance.json's targets: the good players, the
-    other players and the bot by Town profile, apart. Runs left from System Options and
-    runs without a log are left out."""
+    other players and the bot by Town profile, apart. Runs left from System Options,
+    runs without a log and Impossible+N runs (they have no target) are left out."""
     targets = balance()["targets"]
     good = set(targets["good_players"])
     groups = collections.defaultdict(list)
+    plus_runs = 0
     for run in runs:
         if not run.get("log") or "left" in run or difficulty_id(run) not in targets["by_difficulty"]:
             continue
+        if plus_of(run):
+            plus_runs += 1
+            continue
         who = "bot" if run["_player"] == "bot" else "good" if run["_player"] in good else "other"
         groups[(difficulty_id(run), who, start_town(run) if who == "bot" else "")].append(run)
+    if plus_runs:
+        print("\n%d Impossible+N run(s) left out: the targets are for plain Impossible" % plus_runs)
     gaps = {}
     for difficulty in DIFFICULTIES:
         target = targets["by_difficulty"].get(difficulty)
@@ -549,25 +566,28 @@ def targets_report(runs, calibrate=False):
                 show("%s (%s)" % (label, ", ".join("%s %d" % item for item in sorted(towns.items()))),
                      lines[who], target)
         for town in sorted({key[2] for key in groups if key[0] == difficulty and key[1] == "bot"}):
-            line = summary([measure(run, target) for run in groups[(difficulty, "bot", town)]])
-            show("bot, %s Town" % town, line, target, target.get("bot", {"wins_gap": 0.0, "lowest_gap": 0.0, "days_today": 0}),
+            line = summary([measure(run, bot_target(target)) for run in groups[(difficulty, "bot", town)]])
+            show("bot, %s Town" % town, line, bot_target(target), target.get("bot", {"wins_gap": 0.0, "lowest_gap": 0.0, "days_today": 0}),
                  lines["good"]["wins"] if "good" in lines else None)
             if town in target["towns"]:
                 lines.setdefault("bot", line)
         if calibrate and "bot" in lines and "good" in lines:
             lowest = (lines["bot"]["lowest"] - lines["good"]["lowest"]) \
-                if lines["bot"]["lowest"] is not None and lines["good"]["lowest"] is not None else 0.0
+                if lines["bot"]["lowest"] is not None and lines["good"]["lowest"] is not None else None
             gaps[difficulty] = {"wins": lines["bot"]["wins"] - lines["good"]["wins"], "low_hit_points": lowest,
                                 "days": lines["bot"]["days"], "runs": (lines["bot"]["runs"], lines["good"]["runs"])}
     if calibrate:
         print("\n=== The bot against the good players on today's game (bot less good players)")
         for difficulty, entry in gaps.items():
-            print("  %-10s wins %+4d points, lowest Hit Points when won %+4d points (%d bot runs, %d good players' runs)" % (
-                difficulty, 100 * entry["wins"], 100 * entry["low_hit_points"], *entry["runs"]))
+            print("  %-10s wins %+4d points, lowest Hit Points when won %s (%d bot runs, %d good players' runs)" % (
+                difficulty, 100 * entry["wins"], "not measured (needs a won run of each)" if entry["low_hit_points"] is None
+                else "%+4d points" % (100 * entry["low_hit_points"]), *entry["runs"]))
         for difficulty, entry in gaps.items():
-            print("  suggested targets.by_difficulty.%s.bot: %s" % (difficulty, json.dumps(
-                {"wins_gap": round(entry["wins"], 2), "lowest_gap": round(entry["low_hit_points"], 2),
-                 "days_today": entry["days"]})))
+            suggested = {"wins_gap": round(entry["wins"], 2)}
+            if entry["low_hit_points"] is not None:
+                suggested["lowest_gap"] = round(entry["low_hit_points"], 2)
+            suggested["days_today"] = entry["days"]
+            print("  suggested targets.by_difficulty.%s.bot: %s" % (difficulty, json.dumps(suggested)))
 
 
 def tallies(runs):

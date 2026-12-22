@@ -109,6 +109,44 @@ class Archives(unittest.TestCase):
         self.assertEqual((archive.read("a.smk"), archive.read("b.smk")), (b"aa", b"bbb"))
 
 
+    def test_empty_and_cut_short_archives_say_which(self):
+        cut = struct.pack("<I40sI40sI", 2, b"a.smk", 92, b"b.smk", 200) + b"aabbb"
+        for name, data in (("x.vid", b""), ("x.snd", b""), ("x.lod", b"LOD\0"), ("cut.vid", cut)):
+            with self.assertRaisesRegex(ArchiveError, name):
+                open_archive(self.write(name, data))
+
+    def test_only_a_required_archive_that_cannot_be_read_stops_the_import(self):
+        self.write("main.snd", struct.pack("<I40sII", 1, b"HIT\0wav", 52, 3) + b"abc")
+        self.write("extra.vid", b"")
+        asset_map = {"music_dir": "Mp3", "install": {"required": ["main.snd"]},
+                     "archives": {"sounds": ["main.snd"], "videos": ["extra.vid", "absent.vid"]}}
+        game = import_assets.Game(self.folder, asset_map)
+        self.assertEqual(game.read("sounds", "hit.wav"), b"abc")
+        self.assertFalse(game.has("videos", "a.smk"))
+        self.assertEqual(len(game.notes), 1)
+        self.assertIn("extra.vid", game.notes[0])
+        asset_map["install"]["required"] = ["extra.vid"]
+        with self.assertRaises(ArchiveError):
+            import_assets.Game(self.folder, asset_map)
+
+    def test_a_short_table_is_one_missing_asset(self):
+        class Game:
+            def read(self, _kind, _name):
+                return b"one\r\ntwo"
+
+        job = {"type": "texts", "id": "text/x", "column": 0, "tables": {"GENRLTXT.TXT": {"quit": 40}}}
+        output = import_assets.Output(self.folder)
+        tasks = list(CONVERTERS["texts"](Game(), output, job))
+        files, missing = import_assets.run_task(tasks, output, 0)
+        self.assertEqual((files, missing["id"]), ([], "text/x"))
+
+    def test_a_cut_short_video_is_one_missing_asset(self):
+        from smacker import decode_smk
+        output = import_assets.Output(self.folder)
+        _files, missing = import_assets.run_task([("ui/film", lambda: decode_smk(b"SMK2" + b"\0" * 20))], output, 0)
+        self.assertEqual(missing["id"], "ui/film")
+
+
 class Videos(unittest.TestCase):
     def test_a_smacker_frame_filled_with_one_palette_color(self):
         from smacker import decode_smk
@@ -789,6 +827,16 @@ class Map(unittest.TestCase):
                                  import_assets.fingerprint(jobs[2], "other"): {"files": []}}}
             self.assertEqual(import_assets.reusable_jobs(previous, prints, folder), {0})
 
+    def test_a_job_with_something_missing_is_tried_again(self):
+        with tempfile.TemporaryDirectory() as temp:
+            folder = Path(temp).resolve()
+            (folder / "a.png").write_bytes(b"x")
+            gone = [{"id": "b", "reason": "music file 'b' is missing"}]
+            previous = {"jobs": {"none": {"files": [], "missing": gone}, "some": {"files": ["a.png"], "missing": gone},
+                                 "all": {"files": ["a.png"], "missing": []}}}
+            prints = {0: "none", 1: "some", 2: "all"}
+            self.assertEqual(import_assets.reusable_jobs(previous, prints, folder), {2})
+
     def test_jobs_kept_in_the_games_pack_count_as_there(self):
         with tempfile.TemporaryDirectory() as temp:
             folder = Path(temp).resolve()
@@ -815,6 +863,17 @@ class Map(unittest.TestCase):
         self.assertEqual((merged["map_version"], merged["imported"]), (1, 2))
         self.assertEqual(merged["missing"], previous["missing"])
         self.assertEqual(import_assets.merge_reports({}, partial)["map_version"], 0)
+
+    def test_partial_import_takes_over_its_files_and_failures(self):
+        previous = {"map_version": 1, "imported": 2, "files": ["a.png", "b.png"],
+                    "missing": [{"id": "x", "reason": "old"}, {"id": "y", "reason": "old"}],
+                    "jobs": {"a as it was": {"files": ["a.png"], "missing": []}, "b": {"files": ["b.png"], "missing": []}}}
+        partial = {"map_version": 1, "imported": 2, "files": ["a.png", "x.png"], "missing": [],
+                   "jobs": {"a on trial": {"files": ["a.png", "x.png"], "missing": []}}}
+        merged = import_assets.merge_reports(previous, partial, {"a", "x"})
+        self.assertEqual(sorted(merged["jobs"]), ["a on trial", "b"],
+                         "a's entry put back must not count as unchanged")
+        self.assertEqual(merged["missing"], [{"id": "y", "reason": "old"}], "x was repaired")
 
     def test_output_cannot_escape(self):
         with tempfile.TemporaryDirectory() as temp:

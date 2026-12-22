@@ -84,7 +84,8 @@ function draw() {
   }
   if (rows.length > 500) list.append(el('p', {textContent: `${rows.length - 500} more: pick a window or search.`}));
   if (D.gone.length && !win) {
-    list.append(el('h2', {textContent: 'Rewritten, but the code no longer has these words'}),
+    list.append(el('h2', {textContent: 'Rewritten, but not found in the code as a sentence'}),
+      el('p', {textContent: 'Words the code no longer has, or single words of the Forge (Ultimate tab). Saving here keeps them.'}),
       ...D.gone.map(g => el('p', {textContent: `"${g.text}" → "${g.new}"`})));
   }
   count();

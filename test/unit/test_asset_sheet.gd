@@ -2,20 +2,22 @@ extends GutTest
 ## AssetDB's animation sheets: which groups a meta.json may bring, and which of
 ## them UnitSprite shows for a blow taken and a blow struck.
 
-const FOLDER := "user://test_asset_sheet"
+const PreRun := preload("res://test/support/pre_run.gd")
+
+var _folder := PreRun.folder + "asset_sheet"
 
 
 func before_each() -> void:
-	DirAccess.make_dir_recursive_absolute(FOLDER)
+	DirAccess.make_dir_recursive_absolute(_folder)
 	var image := Image.create(2, 2, false, Image.FORMAT_RGBA8)
 	image.fill(Color.WHITE)
-	image.save_png(FOLDER + "/sheet.png")
+	image.save_png(_folder + "/sheet.png")
 
 
 func after_each() -> void:
 	for file: String in ["sheet.png", "meta.json"]:
-		DirAccess.remove_absolute(FOLDER + "/" + file)
-	DirAccess.remove_absolute(FOLDER)
+		DirAccess.remove_absolute(_folder + "/" + file)
+	DirAccess.remove_absolute(_folder)
 
 
 # A sheet's meta.json with two tiny frames for each animation named.
@@ -23,14 +25,14 @@ func _write_meta(groups: Array[String]) -> void:
 	var meta := {}
 	for group in groups:
 		meta[group] = {"fps": 10, "anchor": [1, 2], "size": [2, 2], "frames": [[0, 0, 2, 2, 0, 0], [0, 0, 1, 1, 0, 0]]}
-	var file := FileAccess.open(FOLDER + "/meta.json", FileAccess.WRITE)
+	var file := FileAccess.open(_folder + "/meta.json", FileAccess.WRITE)
 	file.store_string(JSON.stringify(meta))
 	file.close()
 
 
 func test_a_creature_s_defending_and_blows_up_and_down_load_once_played() -> void:
 	_write_meta(["idle", "attack", "defend", "attack_up", "attack_down"])
-	var frames := AssetDB._load_sheet(FOLDER)
+	var frames := AssetDB._load_sheet(_folder)
 	for group in AssetDB.MELEE_GROUPS:
 		assert_true(frames.has_animation(group), "%s is loaded" % group)
 		assert_false(frames.get_animation_loop(group), "%s plays once" % group)
@@ -39,7 +41,7 @@ func test_a_creature_s_defending_and_blows_up_and_down_load_once_played() -> voi
 
 func test_art_without_them_has_none() -> void:
 	_write_meta(["idle", "attack"])
-	var frames := AssetDB._load_sheet(FOLDER)
+	var frames := AssetDB._load_sheet(_folder)
 	for group in AssetDB.MELEE_GROUPS:
 		assert_false(frames.has_animation(group), "no %s borrowed from idle" % group)
 
@@ -50,7 +52,7 @@ func _sprite_with(groups: Array[String]) -> UnitSprite:
 	var sprite := UnitSprite.new()
 	add_child_autofree(sprite)
 	sprite.setup("creature/zz_none")
-	sprite._sprite.sprite_frames = AssetDB._load_sheet(FOLDER)
+	sprite._sprite.sprite_frames = AssetDB._load_sheet(_folder)
 	sprite.play("idle")
 	return sprite
 

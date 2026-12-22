@@ -3,8 +3,9 @@ extends GutTest
 ## and the loose files, older packs and unpacked Python deleted afterwards.
 ## Works in a test folder standing in for GameFolder.
 
-var _base := GameFolder.clean(ProjectSettings.globalize_path("user://unit_test/%s/art_pack/" % \
-		ProjectSettings.globalize_path("res://").md5_text().left(8)))
+const PreRun := preload("res://test/support/pre_run.gd")
+
+var _base := GameFolder.clean(ProjectSettings.globalize_path(PreRun.folder + "art_pack/"))
 
 
 func before_each() -> void:

@@ -6,12 +6,12 @@ extends GutTest
 ## with a log goes without its history; a second export holds only the runs
 ## begun since the first.
 
+const PreRun := preload("res://test/support/pre_run.gd")
 const OLD_RUNS := "res://test/fixtures/runs/old-runs.json"
 const SAVES := "res://test/fixtures/saves/"
 
 var _path := ""
-var _folder := ProjectSettings.globalize_path("user://unit_test/%s/old_runs/" % \
-		ProjectSettings.globalize_path("res://").md5_text().left(8))
+var _folder := ProjectSettings.globalize_path(PreRun.folder + "old_runs/")
 var _written := ""
 
 
@@ -27,10 +27,7 @@ func after_each() -> void:
 		DirAccess.remove_absolute(_written)
 		_written = ""
 	RunExport.folder_override = ""
-	for file in DirAccess.get_files_at(_folder.path_join("exports")):
-		DirAccess.remove_absolute(_folder.path_join("exports").path_join(file))
-	for file in DirAccess.get_files_at(_folder):
-		DirAccess.remove_absolute(_folder.path_join(file))
+	PreRun.remove_folder(_folder)
 
 
 func test_every_old_run_is_exported_as_saved() -> void:

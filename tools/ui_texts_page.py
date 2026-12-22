@@ -105,10 +105,11 @@ def words_problem(text: str, words: str) -> str:
     return ""
 
 
-def save(body: dict) -> list:
-    """Saves the rewordings that differ from the code's words and keep their %s and %d."""
+def rewordings(body: dict) -> tuple:
+    """(errors, the file with the body's texts in place of its own): the rewordings
+    that differ from the code's words and keep their %s and %d. Writes nothing."""
     if body.get("stamp") != file_stamp(DATA):
-        return ["data/ui_texts.json was changed on disk since this page loaded. Reload to see it (your changes here are lost)."]
+        return ["data/ui_texts.json was changed on disk since this page loaded. Reload to see it (your changes here are lost)."], {}
     new = body.get("texts", {})
     errors = []
     clean = {}
@@ -121,14 +122,21 @@ def save(body: dict) -> list:
             continue
         clean[text] = words
     if errors:
-        return errors
+        return errors, {}
     data = read(DATA)
     data["texts"] = dict(sorted(clean.items()))
-    errors = check(read(SCHEMA), data)
-    if errors:
-        return errors
-    write(DATA, data)
-    return []
+    return check(read(SCHEMA), data), data
+
+
+def save(body: dict) -> list:
+    """Saves the Window texts tab's rewordings. Those the tab can't send stay: words
+    the code no longer has, and the Forge's single words (the Ultimate tab)."""
+    found = scan()
+    unseen = {text: words for text, words in read(DATA).get("texts", {}).items() if text not in found}
+    errors, data = rewordings({**body, "texts": {**unseen, **body.get("texts", {})}})
+    if not errors:
+        write(DATA, data)
+    return errors
 
 
 TOOL = Tool("ui_texts", "Window texts", lambda: (COMMON / "ui_texts_page.html").read_text(encoding="utf-8"), state, save)

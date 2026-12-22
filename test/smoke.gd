@@ -50,6 +50,7 @@ const TESTS := [
 	["spells", "_test_mana"],
 	["spells", "_test_more_spells"],
 	["spells", "_test_more_spells_2"],
+	["spells", "_test_more_spells_3"],
 	["spells", "_test_ultimate_spells"],
 	["run", "_test_enemies"],
 	["towns", "_test_towns"],
@@ -118,6 +119,9 @@ func _initialize() -> void:
 			printerr("FAIL: no smoke group '%s'" % group)
 			quit(1)
 			return
+	for forgotten in _uncalled_tests():
+		printerr("FAIL: %s is never run: list it in TESTS or call it from a listed test" % forgotten)
+		_failures += 1
 	await process_frame
 	_shared = load(GROUPS % "smoke_group").new(self)
 	DirAccess.make_dir_recursive_absolute(_shared._folder)
@@ -163,3 +167,20 @@ func _initialize() -> void:
 			_checks, _failures, "%d skipped without the art, " % _skipped if _skipped > 0 else "",
 			Time.get_ticks_msec() / 1000.0])
 	quit(1 if _failures > 0 else 0)
+
+
+# The _test_* functions, as group.method, that are neither in TESTS nor called in
+# their group's own file: they would look like tests and never run.
+func _uncalled_tests() -> Array[String]:
+	var result: Array[String] = []
+	var definition := RegEx.create_from_string("(?m)^func (_test_\\w+)\\(")
+	for file in DirAccess.get_files_at(GROUPS.get_base_dir()):
+		if file.get_extension() != "gd":
+			continue
+		var group := file.get_basename()
+		var text := FileAccess.get_file_as_string(GROUPS % group)
+		for found in definition.search_all(text):
+			var method := found.get_string(1)
+			if not [group, method] in TESTS and text.count(method + "(") < 2:
+				result.append("%s.%s" % [group, method])
+	return result

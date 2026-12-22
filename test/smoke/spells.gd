@@ -515,6 +515,8 @@ func _test_more_spells_3() -> void:
 	run.start("sandro")
 	run.set_spawning(false)
 	run.experience.set_process(false)
+	# No stack yet, so none goes after an enemy these checks free.
+	run.allies.remove("skeleton")
 	await _frames(2)
 	var hero: Node2D = run.hero
 	var book: Node = hero.spellbook
@@ -555,6 +557,7 @@ func _test_more_spells_3() -> void:
 	run.allies.dismiss_spell_guests(0.01)
 	await _frames(2)
 
+	run.allies.add("skeleton")
 	run.allies.add_creatures(1, 20.0)
 	var stack: Node2D = run.allies.all()[0]
 	var own: int = stack.own_count()
@@ -585,6 +588,9 @@ func _test_more_spells_3() -> void:
 	hero.struck.emit(attacker)
 	_check(attacker.hp == left, "Basic Counterstrike answers once a second")
 	book.remove("counterstrike")
+	# Off the field as in the game first: the stacks after it let it go.
+	attacker.vanish()
+	await _frames(1)
 	attacker.queue_free()
 
 	book.acquire("sacrifice")

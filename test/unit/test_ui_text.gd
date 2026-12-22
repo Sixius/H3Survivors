@@ -2,24 +2,26 @@ extends GutTest
 ## The windows' words as rewritten (data/ui_texts.json): labels,
 ## cards, gold keywords and patterns all show the new words.
 
-const TEST_PATH := "user://test_ui_texts.json"
+const PreRun := preload("res://test/support/pre_run.gd")
 const OLD := "Return to the town"
 const NEW := "Back to the town"
 
+var _test_path := PreRun.folder + "ui_texts.json"
+
 
 func before_each() -> void:
-	var file := FileAccess.open(TEST_PATH, FileAccess.WRITE)
+	var file := FileAccess.open(_test_path, FileAccess.WRITE)
 	file.store_string(JSON.stringify({"texts": {OLD: NEW, "Bought so far: +%d.": "Owned: +%d.",
 			"Trade {anything} here.": "Swap {anything} here."}}))
 	file.close()
-	UIText.path = TEST_PATH
+	UIText.path = _test_path
 	UIText.install()
 
 
 func after_each() -> void:
 	UIText.path = UIText.PATH
 	UIText.install()
-	DirAccess.remove_absolute(TEST_PATH)
+	DirAccess.remove_absolute(_test_path)
 
 
 func test_rewritten_words_and_patterns() -> void:

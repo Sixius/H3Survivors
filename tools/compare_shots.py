@@ -32,7 +32,7 @@ HEAD = 20
 GAP = 10
 # A change over more of the picture than this is shown whole.
 WHOLE_SHARE = 0.6
-# Colour steps a pixel may differ by and still count as the same.
+# Colour steps a pixel may differ by in each channel and still count as the same.
 SAME_WITHIN = 8
 
 
@@ -51,8 +51,10 @@ def changed_box(before, after):
     """The box round the pixels that differ, None if none do; the whole picture if the sizes differ."""
     if before.size != after.size:
         return (0, 0, max(before.width, after.width), max(before.height, after.height))
-    difference = ImageChops.difference(before, after).convert("L").point(lambda step: 255 if step > SAME_WITHIN else 0)
-    return difference.getbbox()
+    # The channel that changed most: as grey, a clear change of blue alone would count as the same.
+    red, green, blue = ImageChops.difference(before.convert("RGB"), after.convert("RGB")).split()
+    difference = ImageChops.lighter(ImageChops.lighter(red, green), blue)
+    return difference.point(lambda step: 255 if step > SAME_WITHIN else 0).getbbox()
 
 
 def cut(box, size, margin, whole):

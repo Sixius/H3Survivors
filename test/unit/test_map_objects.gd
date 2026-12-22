@@ -69,7 +69,7 @@ func test_no_place_is_left_out_on_any_map() -> void:
 		assert_eq(ids.count("obelisk"), 8, "seed %d" % run_seed)
 		var banks := spots.filter(func(spot: Dictionary) -> bool:
 			return spot["entry"]["effect"]["type"] == "creature_bank").size()
-		assert_eq(banks, _bank_kinds().size(), "seed %d: one bank of every kind" % run_seed)
+		assert_eq(banks, _bank_kinds("impossible").size(), "seed %d: one bank of every kind" % run_seed)
 		assert_eq(spots.size() - banks, wanted, "seed %d" % run_seed)
 		# However near they stand, none is laid over another's ground.
 		var grounds: Array[Rect2i] = []
@@ -338,50 +338,61 @@ func test_at_most_one_prison_in_a_run() -> void:
 		assert_eq(ids.count("prison"), 1, "seed %d" % run_seed)
 
 
-func test_the_dragon_utopia_takes_a_corner_in_every_run() -> void:
+func test_the_dragon_utopia_takes_a_corner_on_impossible() -> void:
 	for run_seed in range(1, 31):
-		var ids := MapObjectManager.layout(map, run_seed, MapObjectManager.entries(), rules).map(
+		var ids := MapObjectManager.layout(map, run_seed, _entries_on("impossible"), rules).map(
 				func(spot: Dictionary) -> String: return spot["entry"]["id"])
 		assert_eq(ids.count("dragon_utopia"), 1, "seed %d" % run_seed)
 
 
 func test_a_creature_bank_stands_towards_each_corner() -> void:
 	var start := map.cell_at(Vector2.ZERO)
-	for run_seed: int in [1, 2, 3, 4, 5, 6]:
-		var spots := MapObjectManager.layout(map, run_seed, MapObjectManager.entries(), rules)
-		var strongest := _bank_kinds()
+	for difficulty: String in ["normal", "impossible"]:
+		var strongest := _bank_kinds(difficulty)
 		strongest.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 			return a["effect"]["least_waves"] > b["effect"]["least_waves"])
 		strongest = strongest.slice(0, 4)
-		var corners := {}
-		for spot: Dictionary in spots:
-			if not spot["entry"] in strongest:
-				continue
-			var offset := Vector2(map.cell_at(spot["position"]) - start)
-			corners[Vector2i(signi(roundi(offset.x)), signi(roundi(offset.y)))] = true
-		assert_eq(corners.size(), 4, "seed %d: a strong one in each corner" % run_seed)
+		for run_seed: int in [1, 2, 3, 4, 5, 6]:
+			var corners := {}
+			for spot: Dictionary in MapObjectManager.layout(map, run_seed, _entries_on(difficulty), rules):
+				if not spot["entry"] in strongest:
+					continue
+				var offset := Vector2(map.cell_at(spot["position"]) - start)
+				corners[Vector2i(signi(roundi(offset.x)), signi(roundi(offset.y)))] = true
+			assert_eq(corners.size(), 4, "%s, seed %d: a strong one in each corner" % [difficulty, run_seed])
 
 
 func test_every_kind_of_bank_is_on_every_map_the_easy_ones_nearer() -> void:
 	var start := map.cell_at(Vector2.ZERO)
-	var far := {}
-	for run_seed in range(1, 31):
-		var spots := MapObjectManager.layout(map, run_seed, MapObjectManager.entries(), rules).filter(
-				func(spot: Dictionary) -> bool: return spot["entry"]["effect"]["type"] == "creature_bank")
-		var ids := spots.map(func(spot: Dictionary) -> String: return spot["entry"]["id"])
-		for kind: Dictionary in _bank_kinds():
-			assert_eq(ids.count(kind["id"]), 1, "seed %d: %s" % [run_seed, kind["id"]])
-		for spot: Dictionary in spots:
-			var id: String = spot["entry"]["id"]
-			far[id] = far.get(id, 0.0) + Vector2(map.cell_at(spot["position"]) - start).length() / 30.0
-	for easy: String in ["crypt", "imp_cache", "dwarven_treasury", "dragon_fly_hive"]:
-		for strong: String in ["cyclops_stockpile", "naga_bank", "griffin_conservatory", "dragon_utopia"]:
-			assert_lt(far[easy], far[strong], "%s nearer the middle than %s" % [easy, strong])
+	for difficulty: String in ["normal", "impossible"]:
+		var far := {}
+		for run_seed in range(1, 31):
+			var spots := MapObjectManager.layout(map, run_seed, _entries_on(difficulty), rules).filter(
+					func(spot: Dictionary) -> bool: return spot["entry"]["effect"]["type"] == "creature_bank")
+			var ids := spots.map(func(spot: Dictionary) -> String: return spot["entry"]["id"])
+			for kind: Dictionary in _bank_kinds(difficulty):
+				assert_eq(ids.count(kind["id"]), 1, "%s, seed %d: %s" % [difficulty, run_seed, kind["id"]])
+			for spot: Dictionary in spots:
+				var id: String = spot["entry"]["id"]
+				far[id] = far.get(id, 0.0) + Vector2(map.cell_at(spot["position"]) - start).length() / 30.0
+		assert_eq(far.has("dragon_utopia"), difficulty == "impossible", "%s: a Dragon Utopia" % difficulty)
+		var strongest := ["cyclops_stockpile", "naga_bank", "griffin_conservatory"]
+		if difficulty == "impossible":
+			strongest.append("dragon_utopia")
+		for easy: String in ["crypt", "imp_cache", "dwarven_treasury", "dragon_fly_hive"]:
+			for strong: String in strongest:
+				assert_lt(far[easy], far[strong], "%s: %s nearer the middle than %s" % [difficulty, easy, strong])
 
 
-# The kinds of creature bank that are laid.
-func _bank_kinds() -> Array:
+# The places a run on that difficulty may lay: some are kept to a few (difficulties).
+func _entries_on(difficulty: String) -> Array:
 	return MapObjectManager.entries().filter(func(entry: Dictionary) -> bool:
+		return difficulty in entry.get("difficulties", [difficulty]))
+
+
+# The kinds of creature bank that are laid on that difficulty.
+func _bank_kinds(difficulty: String) -> Array:
+	return _entries_on(difficulty).filter(func(entry: Dictionary) -> bool:
 		return entry["effect"]["type"] == "creature_bank" and entry["placement"] == "map" and int(entry.get("count", 0)) > 0)
 
 
@@ -671,9 +682,16 @@ func test_no_place_stands_on_the_grail() -> void:
 
 
 func test_a_run_lays_eight_obelisks_spread_over_the_map() -> void:
-	var spots := MapObjectManager.layout(map, 5, MapObjectManager.entries(), rules)
-	var obelisks := spots.filter(func(spot: Dictionary) -> bool: return spot["entry"]["id"] == "obelisk")
-	assert_eq(obelisks.size(), 8)
+	var nearest := float(rules["spacing"]) * float(rules["closer"].min())
+	for run_seed: int in [1, 2, 3, 4, 5]:
+		var cells: Array[Vector2i] = []
+		for spot in MapObjectManager.layout(map, run_seed, MapObjectManager.entries(), rules):
+			if spot["entry"]["id"] == "obelisk":
+				cells.append(map.cell_at(spot["position"]))
+		assert_eq(cells.size(), 8, "seed %d" % run_seed)
+		for i in cells.size():
+			for j in i:
+				assert_gte(Vector2(cells[i] - cells[j]).length(), nearest, "seed %d: two Obelisks apart" % run_seed)
 
 
 func test_grail_buildings_start_their_towns_artifact_hunt_and_never_add_obelisks() -> void:
@@ -755,7 +773,7 @@ func test_each_obelisk_uncovers_its_share_of_the_48_pieces() -> void:
 func test_the_pieces_come_from_the_game_in_its_order() -> void:
 	var pieces := PuzzleWindow.pieces_of("castle")
 	if pieces.is_empty():
-		pass_test("the game's puzzle table is not imported")
+		pending("the game's puzzle table is not imported")
 		return
 	var ranks := pieces.map(func(piece: Array) -> int: return int(piece[2]))
 	ranks.sort()

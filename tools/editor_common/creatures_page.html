@@ -98,6 +98,8 @@ function card(c) {
   if (defend > 0) lines.push('Hold' + fmt(T(': %s a creature. Slows enemies %d%%.'),
     String(Math.round(defend)), Math.round(slow * 100)));
   else lines.push(fmt(T('Slows enemies %d%%.'), Math.round(slow * 100)));
+  const asEnemy = D().enemy_abilities[c.id] || [];
+  if (asEnemy.length) lines.push(fmt(T('As an enemy: %s.'), asEnemy.join(', ')));
   return Entries.card(c.name, 'art/ui/creature_big/' + c.id + '.png', lines);
 }
 // How far its blow reaches the Hero, as the game draws it (tools/range_preview.py):

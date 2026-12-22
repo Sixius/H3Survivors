@@ -352,7 +352,12 @@ function codeField(code) {
 }
 function dataField(d) {
   const key = dataKey(d), now = D.edits.data[key]?.value ?? d.text;
-  return field(`${d.file} ${d.path.join('.')}`, now, d.text, v => { D.edits.data[key] = {file: d.file, path: d.path, value: v, was: d.text, window: win().id}; }, v => keep(d.text, v));
+  return field(`${d.file} ${d.path.join('.')}`, now, d.text, v => {
+    // What the file held when the edit began, so a Save sees a change made elsewhere;
+    // once the file holds the edit (Undo past a Save), that is what it goes from.
+    const made = D.edits.data[key], was = made && made.value !== d.text ? made.was : d.text;
+    D.edits.data[key] = {file: d.file, path: d.path, value: v, was, window: win().id};
+  }, v => keep(d.text, v));
 }
 // A new picture makes the boxes again: the one being written in keeps its cursor,
 // and each keeps the height it was dragged to.
@@ -410,9 +415,10 @@ function body() {
   };
   D.windows.forEach((w, i) => { for (const [place, v] of Object.entries(w.places)) walk(w.id, place, v, (old.windows[i] || {})[place], []); });
   for (const [code, words] of Object.entries(D.edits.texts)) if (words !== (D.texts[code] ?? code)) out.texts[code] = words === code ? '' : words;
-  for (const d of Object.values(D.edits.data)) out.data.push(d);
+  for (const d of Object.values(D.edits.data)) if (d.value !== d.was) out.data.push(d);
   for (const [wid, rows] of Object.entries(D.extras)) rows.forEach((row, j) => row.value.forEach((v, n) => {
-    if (v !== old.extras[wid][j].value[n]) out.data.push({file: row.file, path: [...row.path, n], value: v});
+    const was = old.extras[wid][j].value[n];
+    if (v !== was) out.data.push({file: row.file, path: [...row.path, n], value: v, was});
   }));
   return out;
 }

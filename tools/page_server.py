@@ -349,6 +349,15 @@ def write_values(path: Path, changes: list, schema: Optional[dict] = None, numbe
     ([{path, value}], each of the same kind as the one it replaces), leaving
     every other byte as it was. Returns the errors; nothing is written when
     there are some."""
+    errors, content = changed_values(path, changes, schema, numbers)
+    if not errors:
+        path.write_bytes(content)
+    return errors
+
+
+def changed_values(path: Path, changes: list, schema: Optional[dict] = None, numbers: bool = True) -> tuple:
+    """(errors, the file's bytes) with write_values's changes in, and nothing written:
+    a save of several files checks them all before it writes the first."""
     raw = path.read_bytes()
     text = raw.decode("utf-8")
     spans = _parse(text)[1]
@@ -361,16 +370,15 @@ def write_values(path: Path, changes: list, schema: Optional[dict] = None, numbe
         is_number = isinstance(value, (int, float)) and not isinstance(value, bool)
         if span is None or not (was_text and isinstance(value, str)
                                 or numbers and not was_text and is_number and text[span[0]] in "-0123456789"):
-            return [f"{path.name}: there is no {'value' if numbers else 'text'} at {'.'.join(map(str, where))} to change."]
+            return [f"{path.name}: there is no {'value' if numbers else 'text'} at {'.'.join(map(str, where))} to change."], b""
         edits.append((span, json.dumps(value, ensure_ascii=False)))
     for (start, end), new in sorted(edits, reverse=True):
         text = text[:start] + new + text[end:]
     if schema is not None:
         errors = check(schema, json.loads(text))
         if errors:
-            return [f"{path.name}: {error}" for error in errors]
-    path.write_bytes(text.encode("utf-8"))
-    return []
+            return [f"{path.name}: {error}" for error in errors], b""
+    return [], text.encode("utf-8")
 
 
 # ---------------------------------------------------------------- the numbers the game uses
@@ -915,6 +923,12 @@ TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=u
          ".css": "text/css; charset=utf-8", ".png": "image/png", ".json": "application/json"}
 
 
+class EditorServer(ThreadingHTTPServer):
+    """The editors' server. On Windows, reusing an address would let a second one share
+    the first's port, and the browser might get the other checkout's pages."""
+    allow_reuse_address = os.name != "nt"
+
+
 def serve(tools: list, port: int, open_page: bool = True, first: str = "") -> None:
     """Serves the tools on 127.0.0.1 (another port if that one is taken) and opens the
     browser, until Ctrl+C. GET serves pages, data and art inside their folders; POST to
@@ -968,7 +982,19 @@ def serve(tools: list, port: int, open_page: bool = True, first: str = "") -> No
         def text(self, text: str, code: int = 200) -> None:
             self.answer(text.encode("utf-8"), "text/plain; charset=utf-8", code)
 
+        def own_host(self) -> bool:
+            """Whether the page was asked for by this computer's own name: another
+            site's name that leads here (DNS rebinding) is refused, with 403 sent."""
+            port = self.server.server_address[1]
+            if self.headers.get("Host") in (f"127.0.0.1:{port}", f"localhost:{port}"):
+                return True
+            self.close_connection = True  # a body is left unread
+            self.text("", 403)
+            return False
+
         def do_GET(self) -> None:
+            if not self.own_host():
+                return
             try:
                 self.get()
             except ConnectionError:
@@ -1034,6 +1060,8 @@ def serve(tools: list, port: int, open_page: bool = True, first: str = "") -> No
                     self.text("", 404)
 
         def do_POST(self) -> None:
+            if not self.own_host():
+                return
             name, _, rest = self.path.lstrip("/").partition("/")
             tool = by_name.get(name)
             # Only the page itself may save: another site can't send this header.
@@ -1053,9 +1081,9 @@ def serve(tools: list, port: int, open_page: bool = True, first: str = "") -> No
             self.answer(json.dumps(reply, ensure_ascii=False).encode("utf-8"), TYPES[".json"])
 
     try:
-        server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+        server = EditorServer(("127.0.0.1", port), Handler)
     except OSError:
-        server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        server = EditorServer(("127.0.0.1", 0), Handler)
     url = f"http://127.0.0.1:{server.server_address[1]}/"
     if len(tools) == 1:
         url += tools[0].name + "/"

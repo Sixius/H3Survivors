@@ -17,7 +17,7 @@ func after_each() -> void:
 func test_the_music_goes_on_when_sounds_are_read_afresh() -> void:
 	AudioDB.play_music("music/main_menu")
 	if AudioDB._music.stream == null:
-		pass_test("no main menu music in this project's art")
+		pending("no main menu music in this project's art")
 		return
 	assert_true(AudioDB._music.playing)
 	AudioDB.clear_cache(true)

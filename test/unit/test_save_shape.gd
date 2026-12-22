@@ -16,8 +16,7 @@ const KEPT_BY_RESET: Array[String] = ["war_machine_options"]
 const KEPT_BY_PRESTIGE: Array[String] = ["high_scores", "recent_runs", "prestige"]
 
 var _path := ""
-var _folder := ProjectSettings.globalize_path("user://unit_test/%s/save_shape/" % \
-		ProjectSettings.globalize_path("res://").md5_text().left(8))
+var _folder := ProjectSettings.globalize_path(PreRun.folder + "save_shape/")
 var _save := _folder.path_join(SaveData.SAVE_FILE)
 var _candidate := _folder.path_join("candidate.json")
 ## A new save's value of each field.

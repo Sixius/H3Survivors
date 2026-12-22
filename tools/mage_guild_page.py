@@ -36,6 +36,8 @@ ICON_FOLDERS = ["spell", "skill", "artifact", "ui/primary"]
 # goes last, on a line of its own.
 HEAD = ["id", "icon", "name", "tier", "requires"]
 TAIL = ["spot", "text"]
+# Words that aren't something it gives and aren't changed here: kept where they stand.
+KEPT = ["unlock"]
 ID = re.compile(r"^[a-z0-9_]+$")
 VECTOR = re.compile(r"Vector2\((\d+), (\d+)\)")
 
@@ -72,7 +74,7 @@ def window_layout() -> dict:
 def effects() -> dict:
     """What a research can give, from the schema: {field: its schema}."""
     props = json.loads(SCHEMA.read_text(encoding="utf-8"))["properties"]["researches"]["items"]["properties"]
-    return {key: value for key, value in props.items() if key not in HEAD + TAIL}
+    return {key: value for key, value in props.items() if key not in HEAD + TAIL + KEPT}
 
 
 def state() -> dict:
@@ -134,6 +136,10 @@ def check(tiers: list, researches: list) -> tuple:
                 entry["spot"] = [round(v) for v in spot]
         for key, value in entry.items():
             if key in HEAD + TAIL:
+                continue
+            if key in KEPT:
+                if not isinstance(value, str):
+                    errors.append(where + f"{key} must be a word.")
                 continue
             rule = gives.get(key)
             if rule is None:
@@ -284,7 +290,7 @@ PAGE = r"""<!doctype html>
 <script>
 const SCROLL = [83, 61], SIZE = [800, 600], VIEW_AT = [332, 76], ICON = [57, 48];
 const RESOURCES = ['wood', 'mercury', 'ore', 'sulfur', 'crystal', 'gems', 'gold'];
-const BASE = ['id', 'icon', 'name', 'tier', 'requires', 'spot', 'text'];
+const BASE = ['id', 'icon', 'name', 'tier', 'requires', 'spot', 'text', 'unlock'];
 let D = null, sel = null, dirty = false, saved = [];
 // Tells the tabs (tools/main_editor.py) whether there are unsaved changes.
 const tell = () => {

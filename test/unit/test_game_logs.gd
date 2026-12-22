@@ -3,8 +3,9 @@ extends GutTest
 ## beside its .exe; the editor and tests keep Godot's own place. Everything
 ## happens in a test folder.
 
-var _base := GameFolder.clean(ProjectSettings.globalize_path("user://unit_test/%s/game_logs/" % \
-		ProjectSettings.globalize_path("res://").md5_text().left(8)))
+const PreRun := preload("res://test/support/pre_run.gd")
+
+var _base := GameFolder.clean(ProjectSettings.globalize_path(PreRun.folder + "game_logs/"))
 
 
 func before_each() -> void:

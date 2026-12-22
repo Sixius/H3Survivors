@@ -28,7 +28,7 @@ from pathlib import Path
 import ui_texts_page
 import hidden_game
 import kept_pictures
-from page_server import COMMON, REPO, Tool, file_stamp, godot, read, write_values
+from page_server import COMMON, REPO, Tool, changed_values, file_stamp, godot, read, write
 
 LAYOUTS = REPO / "data" / "window_layouts.json"
 LAYOUTS_SCHEMA = REPO / "data" / "schemas" / "window_layouts.schema.json"
@@ -206,7 +206,7 @@ def file(path: str):
 
 def save(body: dict) -> list:
     """body: {stamps, places: [{window, place, key, value}], texts: {code's words: new words or ""},
-    data: [{file, path, value}]}."""
+    data: [{file, path, value, was}]}. was: what the page knows the file to hold there."""
     stamps = body.get("stamps", {})
     places = body.get("places", [])
     texts = body.get("texts", {})
@@ -216,7 +216,16 @@ def save(body: dict) -> list:
     for change in data:
         if change.get("file") in SKIP_DATA or not (DATA / str(change.get("file"))).is_file() or "/" in str(change.get("file")):
             return [f"{change.get('file')} can't be changed here."]
-    errors = []
+        # A path holds places in lists, which a change made elsewhere may have moved.
+        try:
+            now = _value(read(DATA / change["file"]), change["path"])
+        except (KeyError, IndexError, TypeError):
+            now = None
+        if now not in (change.get("was"), change["value"]):
+            return [f"data/{change['file']} was changed on disk since this page loaded: {'.'.join(map(str, change['path']))} "
+                    "now says something else. Reload to see it (your changes here are lost)."]
+    errors: list = []
+    reworded: dict = {}
     if texts:
         merged = dict(read(TEXTS).get("texts", {}))
         for text, words in texts.items():
@@ -224,19 +233,27 @@ def save(body: dict) -> list:
                 merged[text] = words
             else:
                 merged.pop(text, None)
-        errors += ui_texts_page.save({"stamp": stamps.get("texts"), "texts": merged})
-    if not errors and places:
-        errors += write_values(LAYOUTS, [{"path": ["windows", c["window"], "places", c["place"], *c["key"]], "value": c["value"]}
-                                         for c in places], read(LAYOUTS_SCHEMA))
+        errors, reworded = ui_texts_page.rewordings({"stamp": stamps.get("texts"), "texts": merged})
+    # All the files are checked before the first is written: a refused one leaves none half saved.
+    made: dict = {}
+    if places:
+        wrong, made[LAYOUTS] = changed_values(LAYOUTS, [{"path": ["windows", c["window"], "places", c["place"], *c["key"]],
+                                                         "value": c["value"]} for c in places], read(LAYOUTS_SCHEMA))
+        errors += wrong
     by_file: dict = {}
     for change in data:
         by_file.setdefault(change["file"], []).append({"path": change["path"], "value": change["value"]})
     for name, changes in by_file.items():
-        if errors:
-            break
         schema = DATA / "schemas" / (name[:-5] + ".schema.json")
-        errors += write_values(DATA / name, changes, read(schema) if schema.is_file() else None)
-    return errors
+        wrong, made[DATA / name] = changed_values(DATA / name, changes, read(schema) if schema.is_file() else None)
+        errors += wrong
+    if errors:
+        return errors
+    if texts:
+        write(TEXTS, reworded)
+    for path, content in made.items():
+        path.write_bytes(content)
+    return []
 
 
 TOOL = Tool("windows", "Windows", lambda: (COMMON / "windows_page.html").read_text(encoding="utf-8"), state, save,

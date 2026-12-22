@@ -31,13 +31,57 @@ function Invoke-Git {
     if ($LASTEXITCODE) { throw "git $args failed" }
 }
 
+# Whether git still keeps $Folder as a worktree.
+function Test-Listed {
+    $Listed = @(git -C $Main worktree list --porcelain | Where-Object { $_ -match '^worktree ' } |
+        ForEach-Object { ($_ -replace '^worktree ', '') -replace '/', '\' })
+    if (-not $Listed) { throw 'git worktree list gave nothing' }
+    $Listed -contains $Folder
+}
+
+# The note written once git has let go of a folder it found clean but could not empty:
+# only then may a rerun delete a folder that git no longer knows.
+function Get-LetGo { Join-Path (git -C $Main rev-parse --absolute-git-dir) "h3-let-go-$Name" }
+
+# Every junction and link in a folder, without looking inside them.
+function Get-Links([string]$Path) {
+    foreach ($Item in Get-ChildItem -LiteralPath $Path -Force) {
+        if ($Item.Attributes -band [IO.FileAttributes]::ReparsePoint) { $Item.FullName }
+        elseif ($Item.PSIsContainer) { Get-Links $Item.FullName }
+    }
+}
+
+# Deletes what git left of a worktree it has let go of. Whoever calls it has made
+# sure that git found nothing uncommitted there. Any link left in it stops this, so
+# that nothing outside the folder (the shared art) can be deleted through one.
+function Remove-Leftovers {
+    if ((Split-Path $Folder) -ne (Join-Path (Split-Path $Main) 'worktrees') -or $Name -match '^\.+$') {
+        throw "$Folder is not a task's folder; nothing was deleted"
+    }
+    $Links = @(Get-Links $Folder)
+    if ($Links) { throw "$Folder still holds a link, so it was left alone; remove by hand: $($Links -join ', ')" }
+    foreach ($Try in 1..10) {
+        $ErrorActionPreference = 'Continue'
+        cmd /c rmdir /s /q "$Folder" 2>&1 | Out-Null
+        $ErrorActionPreference = 'Stop'
+        if (-not (Test-Path -LiteralPath $Folder)) { return }
+        Start-Sleep -Seconds 2
+    }
+}
+
 switch ($Action) {
     'list' { Invoke-Git worktree list }
     'new' {
         if (-not $Name) { throw 'Give a task name, e.g. siege-stage-5' }
         if (Test-Path $Folder) { throw "$Folder already exists" }
+        # Left by an old task of this name whose folder was removed by hand.
+        Remove-Item (Get-LetGo) -ErrorAction SilentlyContinue
         Invoke-Git worktree add -b $Name $Folder main
         cmd /c mklink /J "$Folder\assets\imported" "$Main\assets\imported" | Out-Null
+        # A link to a folder that isn't there counts as there itself: look inside.
+        if (-not (Test-Path "$Folder\assets\imported\*")) {
+            Write-Warning "No imported art through the link $Folder\assets\imported: tests that need it are skipped there."
+        }
         # Main's save as it is now; from here on each folder plays its own.
         $MainSave = Join-Path $Main 'user_data\save'
         if (Test-Path $MainSave) {
@@ -58,8 +102,13 @@ switch ($Action) {
     'done' {
         if (-not $Name) { throw 'Give the task name' }
         if (-not (Test-Path $Folder)) { throw "$Folder does not exist" }
+        $LetGo = Get-LetGo
+        $Listed = Test-Listed
+        if (-not $Listed -and -not (Test-Path $LetGo)) {
+            throw "git does not know $Folder as a worktree, so it can't tell whether work in it is saved; look through it and remove it by hand"
+        }
         if ((git -C $Main branch --show-current) -ne 'main') { throw "The main folder ($Main) is not on branch main" }
-        if (git -C $Folder status --porcelain) { throw "$Folder has uncommitted changes; commit or discard them first" }
+        if ($Listed -and (git -C $Folder status --porcelain)) { throw "$Folder has uncommitted changes; commit or discard them first" }
         if (git -C $Main status --porcelain --untracked-files=no) { throw "Main folder has uncommitted changes; finish those first" }
         Invoke-Git merge --no-ff $Name -m "Merge branch '$Name'"
         # The backup drive follows main (a missing drive is only a warning).
@@ -74,18 +123,29 @@ switch ($Action) {
         $Link = Join-Path $Folder 'assets\imported'
         if ((Test-Path $Link) -and ((Get-Item $Link -Force).Attributes -match 'ReparsePoint')) {
             cmd /c rmdir "$Link"
+            if (Test-Path $Link) { throw "Merged $Name into main, but the link $Link could not be removed; remove it (not the art in it) and run 'done $Name' again." }
         }
         # A file Godot or the checks have only just let go of can still be held for a
-        # moment on Windows: try again for a while before giving up.
-        $Removed = $false
-        foreach ($Try in 1..10) {
-            git -C $Main worktree remove $Folder 2>&1 | Out-Null
-            if (-not $LASTEXITCODE) { $Removed = $true; break }
-            Start-Sleep -Seconds 2
+        # moment on Windows: try again for a while before giving up. When git fails half
+        # way it has already forgotten the worktree, and the rest is deleted here.
+        if ($Listed) {
+            foreach ($Try in 1..10) {
+                $ErrorActionPreference = 'Continue'
+                git -C $Main worktree remove $Folder 2>&1 | Out-Null
+                $ErrorActionPreference = 'Stop'
+                $Listed = Test-Listed
+                if (-not $Listed) {
+                    if (Test-Path $Folder) { New-Item -ItemType File -Force $LetGo | Out-Null }
+                    break
+                }
+                Start-Sleep -Seconds 2
+            }
         }
-        if (-not $Removed) {
+        if (-not $Listed -and (Test-Path $LetGo) -and (Test-Path $Folder)) { Remove-Leftovers }
+        if (Test-Path $Folder) {
             throw "Merged $Name into main, but $Folder could not be removed (a file in it is still open). Close what holds it and run 'done $Name' again."
         }
+        if (Test-Path $LetGo) { Remove-Item $LetGo }
         Invoke-Git branch -d $Name
         Write-Host "Merged $Name into main and removed $Folder."
     }

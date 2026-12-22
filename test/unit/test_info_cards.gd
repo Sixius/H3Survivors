@@ -97,6 +97,8 @@ func test_an_artifact_is_compared_with_the_one_worn_in_its_slot() -> void:
 	var alone := InfoCards.artifact_compared("necklace_of_dragonteeth", [])
 	add_child_autofree(alone)
 	assert_false(_texts(alone).contains(InfoCards.COMPARED), "nothing worn there: its own card")
+	# The worn cards are shared out into columns a moment later, while they still stand.
+	await wait_process_frames(1)
 
 
 func test_a_buildings_own_description_stands_in_for_the_fixed_words() -> void:

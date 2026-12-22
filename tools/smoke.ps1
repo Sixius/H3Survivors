@@ -68,13 +68,15 @@ function Read-Group([string]$Group, $Run) {
         # Stopped without a failed check: a script error, most likely.
         $Fails = @("FAIL: $Group stopped (exit code $($Run.Code)); its last lines:") + ($All | Select-Object -Last 15)
     }
-    [pscustomobject]@{ Group = $Group; Passed = $Passed; Fails = $Fails; Summary = $Summary; Out = $Out }
+    $Skipped = if ("$Summary" -match '(\d+) skipped without the art') { [int]$Matches[1] } else { 0 }
+    [pscustomobject]@{ Group = $Group; Passed = $Passed; Fails = $Fails; Summary = $Summary; Skipped = $Skipped; Out = $Out }
 }
 
 # A group that fails is run once more on its own (a fresh seed): failing again is a
 # failure; passing then is reported as flaky, with what failed the first time.
 $Failed = @()
 $Flaky = @()
+$Skipped = 0
 foreach ($Result in @(Invoke-Groups $Groups 1)) {
     if (-not $Result.Passed) {
         $Again = Invoke-Groups $Result.Group 2
@@ -88,6 +90,7 @@ foreach ($Result in @(Invoke-Groups $Groups 1)) {
             $Result.Fails
         }
     }
+    $Skipped += $Result.Skipped
     if ($Times) { $Result.Out | Where-Object { $_ -match '^\s*[\d.]+ s  ' } }
     if ($Result.Summary) { $Result.Summary }
 }
@@ -99,4 +102,5 @@ if ($Failed) {
     exit 1
 }
 $FlakyNote = if ($Flaky) { ", flaky: $($Flaky -join ', ')" } else { '' }
-"smoke: all $($Groups.Count) groups passed$FlakyNote ($Seconds s)"
+$SkippedNote = if ($Skipped) { ", $Skipped checks skipped without the art" } else { '' }
+"smoke: all $($Groups.Count) groups passed$FlakyNote$SkippedNote ($Seconds s)"

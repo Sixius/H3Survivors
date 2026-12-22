@@ -35,6 +35,7 @@ button:disabled { opacity: .45; cursor: default; }
 .f-val > .f-obj { flex: 1 1 100%; }
 .f-help { flex: 1 1 100%; color: #8a8474; font-size: calc(11px * var(--text, 1)); white-space: normal; margin-top: -2px; }
 .f-list { flex: 1 1 100%; display: flex; flex-direction: column; gap: 4px; }
+.f-text { display: flex; gap: 6px; align-items: flex-start; }
 .f-item { border: 1px solid #3e372b; border-radius: 4px; background: #221f1a; }
 .f-item > .f-head { display: flex; gap: 6px; align-items: center; padding: 3px 6px; cursor: pointer; }
 .f-item > .f-head:hover { background: #2c271f; }

@@ -141,9 +141,30 @@ const Form = (() => {
     return [el('b', {textContent: String(head)}), el('i', {textContent: rest})];
   }
 
+  // A list of texts: a box for each, with one to take it out and one to add.
+  function textList(arr) {
+    const node = el('div', {className: 'f-list f-texts'});
+    function render() {
+      node.replaceChildren(...arr.map((value, i) => {
+        const box = el('textarea', {value});
+        box.oninput = () => { arr[i] = box.value; api.changed(); };
+        const x = el('button', {className: 'small', textContent: '✕', title: 'Delete text ' + (i + 1)});
+        x.onclick = () => { if (confirm('Delete text ' + (i + 1) + '?')) { arr.splice(i, 1); api.changed(); render(); } };
+        return el('div', {className: 'f-text'}, box, x);
+      }));
+      const add = el('button', {className: 'small', textContent: '+ add', style: 'align-self:flex-start'});
+      add.onclick = () => { arr.push(''); api.changed(); render(); };
+      node.append(add);
+    }
+    render();
+    return node;
+  }
+
   function array(s, arr, key) {
     const item = resolve(s.items || {});
     const t = kind(item, arr.find(v => v !== undefined));
+    // Texts with commas or line breaks of their own: a box each.
+    if (t === 'string' && (key === 'level_descriptions' || arr.some(v => /[,\n]/.test(v)))) return textList(arr);
     if (scalar(t)) {
       // A list of plain values is one line: "a, b, c".
       const box = el('input', {type: 'text', value: arr.join(', '), title: (item.enum ? 'One of: ' + item.enum.join(', ') : '') + ' (separated by commas)'});

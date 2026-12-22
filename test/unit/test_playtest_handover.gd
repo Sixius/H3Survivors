@@ -4,12 +4,12 @@ extends GutTest
 ## playtest's save taken by the stable game. Only test folders are written; the
 ## real install records and shortcuts are never read or changed.
 
+const PreRun := preload("res://test/support/pre_run.gd")
 const MAIN_MENU := preload("res://ui/main_menu.tscn")
 const MAIN_MENU_SCRIPT := preload("res://ui/main_menu.gd")
 const OPTIONS := preload("res://ui/options.tscn")
 
-var _base := GameFolder.clean(ProjectSettings.globalize_path("user://unit_test/%s/playtest_handover/" % \
-		ProjectSettings.globalize_path("res://").md5_text().left(8)))
+var _base := GameFolder.clean(ProjectSettings.globalize_path(PreRun.folder + "playtest_handover/"))
 
 
 func before_each() -> void:

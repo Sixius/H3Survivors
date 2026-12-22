@@ -183,8 +183,19 @@ function lifeHp(d, c, kind, week) {
   const plus = Math.pow((D.difficulties.impossible.plus || {}).bordered_hp_mult || 1, d.plus);
   return armyDps(d, week) * seconds / danger * plus;
 }
+// EnemyFactory.slow_life_mult: more Hit Points for a slow one (enemies.slow_life).
+function slowLife(d, c, kind) {
+  const slow = D.enemies.slow_life || {}, share = (slow.by_difficulty || {})[d.base] || 0;
+  if (share <= 0) return 1;
+  const points = D.enemies.speed_curve, fastest = points[points.length - 1][1], hero = D.hero_speed;
+  const speed = curve(points, c.speed), danger = ((D.enemies.boss.by_value || {}).danger || {})[c.id] || 1;
+  const above = Math.max(fastest - Math.max(speed, hero), 0) * slow.above_hero;
+  const below = Math.max(hero - speed, 0) * (kind === 'boss' ? slow.below_hero_boss ?? slow.below_hero : slow.below_hero);
+  return 1 + (above + below) / 10 / danger * share;
+}
 function miniBossHp(d, week) {
-  return range(candidates(d, week).map(c => lifeHp(d, upgradeOf(c), 'mini_boss', week) || upgradeOf(c).hp * D.enemies.hp_scale * D.enemies.mini_boss.hp));
+  return range(candidates(d, week).map(upgradeOf).map(c => slowLife(d, c, 'mini_boss') *
+    (lifeHp(d, c, 'mini_boss', week) || c.hp * D.enemies.hp_scale * D.enemies.mini_boss.hp)));
 }
 // EnemyFactory.boss_ratio: a boss scaled by AI value for the Month and difficulty.
 function bossRatio(d, c, month, upgraded) {
@@ -201,12 +212,13 @@ function bossHp(d, month) {
   const upgraded = (D.spawner.upgraded_bosses_from_month || 0) > 0 && month >= D.spawner.upgraded_bosses_from_month;
   const r = D.spawner.rare_creatures || {};
   const pool = D.creatures.filter(c => c.level === 7 && !c.upgraded && !(rare(c) && month < (r.from_month || 1)));
-  return range(pool.map(c => upgraded ? upgradeOf(c) : c).map(c => lifeHp(d, c, 'boss', month * 4) ||
-    c.hp * D.enemies.hp_scale * D.enemies.boss.hp * bossRatio(d, c, month, upgraded)));
+  return range(pool.map(c => upgraded ? upgradeOf(c) : c).map(c => slowLife(d, c, 'boss') * (lifeHp(d, c, 'boss', month * 4) ||
+    c.hp * D.enemies.hp_scale * D.enemies.boss.hp * bossRatio(d, c, month, upgraded))));
 }
 const bossWeek = week => (D.spawner.bosses_by_week_of_month || {})[String((week - 1) % 4 + 1)] === 'boss' && week > 1;
 function week(d, w) {
-  const perWave = waveBudget(d, w) * headsAt(d, w);
+  // As Spawner._wave: times the difficulty's own share for the Week (Settings.wave_week).
+  const perWave = waveBudget(d, w) * headsAt(d, w) * ((D.difficulties[d.base].wave_weeks || [])[w - 1] ?? 1);
   const perWeek = perWave * wavesPerWeek();
   return {perWave, perWeek, aim: aim(d, w), heads: perWeek / Math.max(aim(d, w), 1), stacks: stackChances(d, w),
     red: redCount(d, w), mini: miniBossHp(d, w), boss: bossWeek(w) ? bossHp(d, monthOf(w)) : null};
@@ -396,7 +408,7 @@ function draw() {
   box.replaceChildren();
   const waves = wavesPerWeek();
   box.append(el('h1', {textContent: 'Difficulty by Week'}),
-    el('p', {className: 'legend', textContent: `Worked out from data/balance.json as the game's Spawner does: a wave every ${D.spawner.interval} s, ${waves.toFixed(1)} a Week (a Month is ${D.calendar.month_seconds} s). A wave spends spawner.wave_budget at the difficulty's Week pace, times its spawn rate. Heads are an estimate: a Week's AI value over the Week's aim (week_values), as if every creature cost the aim; stacks, the terrain's creatures and the limit of ${D.spawner.max_alive} alive aren't counted. Dashed lines: the targets' enemies alive in the last Month (a stack as one), for Weeks 9 to 12; they compare with the heads alive at once, not those that come in a Week.`}));
+    el('p', {className: 'legend', textContent: `Worked out from data/balance.json as the game's Spawner does: a wave every ${D.spawner.interval} s, ${waves.toFixed(1)} a Week (a Month is ${D.calendar.month_seconds} s). A wave spends spawner.wave_budget at the difficulty's Week pace, times its spawn rate and its share for the Week (wave_weeks). Heads are an estimate: a Week's AI value over the Week's aim (week_values), as if every creature cost the aim; stacks, the terrain's creatures and the limit of ${D.spawner.max_alive} alive aren't counted. Dashed lines: the targets' enemies alive in the last Month (a stack as one), for Weeks 9 to 12; they compare with the heads alive at once, not those that come in a Week.`}));
   const targets = lines().map(d => ({value: ((D.targets.by_difficulty || {})[d.base] || {}).alive_last_month, from: 9, color: d.color})).filter(t => t.value > 0);
   box.append(el('div', {className: 'charts'},
     chart('Heads that come each Week', (d, w) => week(d, w).heads, 'creatures', targets),
@@ -414,7 +426,7 @@ function draw() {
     el('label', {}, 'Mini boss Hit Points ×', num(() => D.enemies.mini_boss.hp, v => { D.enemies.mini_boss.hp = v ?? 1; }, () => orig.enemies.mini_boss.hp)),
     el('label', {}, 'Creatures\' Hit Points ×', el('input', {type: 'number', value: D.enemies.hp_scale, disabled: true, title: 'enemies.hp_scale: changed in the Balance tab'})));
   box.append(el('h2', {textContent: 'Bosses and mini bosses'}),
-    el('p', {className: 'legend', textContent: `A Month's boss is a level 7 creature${D.spawner.upgraded_bosses_from_month ? `, upgraded from Month ${D.spawner.upgraded_bosses_from_month}` : ''}: its HoMM3 Hit Points × ${D.enemies.hp_scale} × the boss multiplier. The Week's mini boss is the upgrade of a creature the Week may draw, × the mini boss multiplier. On the difficulties enemies.life lists, both instead live a set number of seconds against a typical army's damage a second, shorter for a deadly boss (Balance tab).`}),
+    el('p', {className: 'legend', textContent: `A Month's boss is a level 7 creature${D.spawner.upgraded_bosses_from_month ? `, upgraded from Month ${D.spawner.upgraded_bosses_from_month}` : ''}: its HoMM3 Hit Points × ${D.enemies.hp_scale} × the boss multiplier. The Week's mini boss is the upgrade of a creature the Week may draw, × the mini boss multiplier. On the difficulties enemies.life lists, both instead live a set number of seconds against a typical army's damage a second, shorter for a deadly boss, and slow ones have more (enemies.slow_life; Balance tab).`}),
     bossBox);
   box.append(el('h2', {textContent: 'Week by Week'}), weekTable());
   box.append(...listEditor('Wave budget (spawner.wave_budget)', 'wave_budget', `The AI value one wave may spend at each step; past the end it grows by ${D.spawner.wave_budget_after} of the last each step.`));

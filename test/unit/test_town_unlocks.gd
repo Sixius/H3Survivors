@@ -4,6 +4,17 @@ extends GutTest
 ## siege. Runs over the flags, so a Town marked later is checked with no change
 ## here. (The validator checks the flags are backed by Heroes and a castle.)
 
+
+
+## main.gd without its start, which claims the save and opens the menu.
+class QuietMain:
+	extends "res://scripts/main.gd"
+
+	func _ready() -> void:
+		add_child(_importer)
+		add_child(_installer)
+
+
 ## Seeds tried for a run that lays the Town's castle.
 const SEEDS := 200
 
@@ -59,13 +70,23 @@ func test_every_unlockable_town_can_be_chosen_first() -> void:
 		heroes.hero_chosen.connect(func(_id: String) -> void: hero_chosen[0] = true)
 		heroes.choose_button.pressed.emit()
 		assert_true(hero_chosen[0], "%s: a Hero can be chosen" % town)
+		var hero_id: String = heroes._open[0]
 		heroes.queue_free()
 		await wait_process_frames(1)
 
-		# What main.gd does once the Hero is chosen.
-		assert_true(SaveData.unlock_town(town), "%s: unlocked by the choice" % town)
-		assert_true(HeroData.is_town_unlocked(town))
+		# main.gd's own Hero pick: the Hero chosen there unlocks the Town.
+		var main := QuietMain.new()
+		add_child(main)
+		main._show_hero_pick(town)
+		assert_false(HeroData.is_town_unlocked(town), "%s: locked until the Hero is chosen" % town)
+		main._screen.hero_chosen.emit(hero_id)
+		await wait_process_frames(2)
+		assert_true(HeroData.is_town_unlocked(town), "%s: unlocked by the choice" % town)
+		assert_true(HeroData.is_unlocked(HeroData.find(hero_id)), "%s: its Hero too" % hero_id)
+		main.queue_free()
+		await wait_process_frames(1)
 		SaveData.reset_towns_unlocked()
+		SaveData.reset_heroes_freed()
 
 
 func test_every_siegable_castle_can_be_rolled_and_taken_whichever_town_came_first() -> void:

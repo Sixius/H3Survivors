@@ -5,11 +5,11 @@ extends GutTest
 ## SaveData.VERSION goes up, add a save the new version wrote, so the next
 ## version is tried against it too.
 
+const PreRun := preload("res://test/support/pre_run.gd")
 const FIXTURES := "res://test/fixtures/saves/"
 
 var _path := ""
-var _folder := ProjectSettings.globalize_path("user://unit_test/%s/real_saves/" % \
-		ProjectSettings.globalize_path("res://").md5_text().left(8))
+var _folder := ProjectSettings.globalize_path(PreRun.folder + "real_saves/")
 
 
 func before_each() -> void:

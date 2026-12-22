@@ -130,6 +130,48 @@ class Format9AndTargets(unittest.TestCase):
         self.assertIn("hard       wins", text)
         self.assertIn("suggested targets.by_difficulty.hard.bot", text)
 
+    def bot_run(self, difficulty, lowest):
+        """A won bot run from a new Town whose Hero fell to that share of Hit Points on Day 1 only."""
+        run = format_9(self.seven)
+        run["difficulty"], run["victory"] = difficulty, True
+        for day in run["log"]["days"]:
+            day["max_hit_points"], day["hit_points"], day["hit_points_low"] = 100, 100, 100
+        run["log"]["days"][0]["hit_points_low"] = 100 * lowest
+        return run
+
+    def test_the_bot_is_counted_at_the_threshold_printed(self):
+        target = run_report.balance()["targets"]["by_difficulty"]["normal"]
+        moved = run_report.bot_target(target)["low_hit_points"]
+        self.assertLess(moved, target["low_hit_points"], "the bot's gap moves it down on Normal")
+        for lowest, runs in ((moved + 0.05, 0), (moved - 0.05, 1)):
+            self.write("bot.json", {"player": "bot", "bot": {"town": "new"}, "runs": [self.bot_run("Normal", lowest)]})
+            self.assertIn("below %d%% in %d runs" % (100 * moved, runs), self.run_report(self.folder.name, "--targets"))
+
+    def test_impossible_plus_runs_are_not_counted_as_impossible(self):
+        plain, plus = self.bot_run("Impossible", 0.5), self.bot_run("Impossible+5", 0.5)
+        plus["log"]["settings"]["impossible_plus"] = 5
+        plus["seed"] = 5
+        plus["victory"] = False
+        self.write("bot.json", {"player": "bot", "bot": {"town": "built"}, "runs": [plain, plus]})
+        text = self.run_report(self.folder.name, "--targets")
+        self.assertIn("1 Impossible+N run(s) left out", text)
+        self.assertRegex(text, r"bot, built Town +1 runs")
+
+    def test_a_gap_without_won_runs_is_not_suggested(self):
+        good = run_report.balance()["targets"]["good_players"][0]
+        player, bot = self.bot_run("Hard", 0.5), self.bot_run("Hard", 0.5)
+        bot["victory"] = False
+        self.write("good.json", {"player": good, "runs": [player]})
+        self.write("bot.json", {"player": "bot", "bot": {"town": "half"}, "runs": [bot]})
+        text = self.run_report(self.folder.name, "--targets", "--calibrate")
+        self.assertIn("lowest Hit Points when won not measured", text)
+        self.assertNotIn("lowest_gap", text)
+
+    def test_other_json_in_the_folder_is_left_out(self):
+        self.write("seen.json", ["a run"])
+        self.write("runs.json", {"player": "x", "runs": [format_9(self.seven)]})
+        self.assertIn("seen.json: holds no runs", self.run_report(self.folder.name))
+
 
 class NewTallies(unittest.TestCase):
     """Gains line, spells that deal damage, Month bosses and the creature specialist's mark."""

@@ -23,11 +23,12 @@ def _towns() -> dict:
 
 
 def _creature_extra() -> dict:
-    """What the Creatures tab shows beside the stats: abilities, specialists and the allies'
+    """What the Creatures tab shows beside the stats: abilities (the Hero's side and as an enemy), specialists and the allies'
     rules."""
     abilities = read(DATA / "abilities.json")
     balance = read(BALANCE)
     names = {key: entry.get("name", key) for key, entry in abilities["abilities"].items()}
+    enemy_names = {key: entry.get("name", key) for key, entry in abilities["enemy_abilities"].items()}
     specialists: dict = {}
     for hero in read(HEROES)["heroes"]:
         creature = (hero.get("specialty") or {}).get("creature")
@@ -35,6 +36,8 @@ def _creature_extra() -> dict:
             specialists.setdefault(creature, []).append(hero["name"])
     return {"towns": _towns(),
             "abilities": {creature: [names.get(a, a) for a in own] for creature, own in abilities["creatures"].items()},
+            "enemy_abilities": {creature: [enemy_names.get(a, a) for a in own]
+                                for creature, own in abilities["enemy_creatures"].items()},
             "immune": sorted(abilities.get("spell_immunity", {})),
             "specialists": specialists,
             "allies": {key: balance["allies"].get(key, 0)

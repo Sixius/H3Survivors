@@ -26,7 +26,10 @@ class Archive:
         self.entries = {}  # name -> (offset, size, packed size)
         size = self.path.stat().st_size
         with open(self.path, "rb") as stream:
-            self._read_table(stream, size)
+            try:
+                self._read_table(stream, size)
+            except struct.error as error:
+                raise ArchiveError(f"{self.path.name}: not a readable archive, empty or cut short") from error
         for name, (offset, length, packed) in self.entries.items():
             if offset + (packed or length) > size:
                 raise ArchiveError(f"{self.path.name}: '{name}' points past the end of the file")
@@ -88,7 +91,9 @@ class VidArchive(Archive):
         table = [(_text(raw), offset) for raw, offset in self._unpack(stream, "<40sI", count, size)]
         ends = sorted(offset for _, offset in table) + [size]
         for name, offset in table:
-            end = next(e for e in ends if e > offset)
+            end = next((e for e in ends if e > offset), None)
+            if end is None:
+                raise ArchiveError(f"{self.path.name}: '{name}' points past the end of the file")
             self._add(name, (offset, end - offset, 0))
 
 

@@ -1,8 +1,10 @@
 extends GutTest
 ## The real data passes, and a broken copy of it says what is wrong where.
 
-## Per folder, so parallel sessions in worktrees don't share it.
-var _copy := "user://unit_test/%s/data" % ProjectSettings.globalize_path("res://").md5_text().left(8)
+const PreRun := preload("res://test/support/pre_run.gd")
+
+## Per run, so runs at the same time don't share it.
+var _copy := PreRun.folder + "data"
 
 
 func before_each() -> void:

@@ -169,7 +169,7 @@
   // mark: dirty => shows whether it differs from the file, and optionally
   // describe: (before, after) => a step's name, or null for the usual one}. It calls
   // Undo.loaded() after reading the file and Undo.touch() after a change
-  // (page.js does both). Keys ending in "stamp" are the file's fingerprints:
+  // (page.js does both). Keys ending in "stamp" or "stamps" are the files' fingerprints:
   // never undone.
   const Undo = (() => {
     const LIMIT = 100, JOIN_MS = 1200;
@@ -177,7 +177,7 @@
     const strip = value => {
       if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
       const out = {};
-      for (const [k, v] of Object.entries(value)) if (!/stamp$/.test(k)) out[k] = v;
+      for (const [k, v] of Object.entries(value)) if (!/stamps?$/.test(k)) out[k] = v;
       return out;
     };
     const take = () => JSON.stringify(strip(src.snap()));
@@ -238,11 +238,11 @@
       post();
     }
     async function go(to) {
-      if (!src || busy || to < 0 || to >= items.length || to === at) return;
+      if (!src || busy || document.body.inert || to < 0 || to >= items.length || to === at) return;
       busy = true;
       at = to;
       const value = JSON.parse(items[at].snap), now = src.snap();
-      if (now && typeof now === 'object') for (const k of Object.keys(now)) if (/stamp$/.test(k)) value[k] = now[k];
+      if (now && typeof now === 'object') for (const k of Object.keys(now)) if (/stamps?$/.test(k)) value[k] = now[k];
       try { await src.put(value); } finally { busy = false; }
       src.mark?.(items[at].snap !== savedSnap);
       lastTime = 0;

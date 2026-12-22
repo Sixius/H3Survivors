@@ -238,7 +238,10 @@ function specialtyLine(s) {
     if (spell.behavior === 'effect') return fmt(T('%s hinders enemies more with each Hero level, most weak creatures.'), title);
     return fmt(T('%s does more damage with each Hero level, most against weak creatures.'), title);
   }
-  if ('skill' in s) return fmt(T('The %s skill\'s bonus grows by %d%% of itself with each Hero level.'), title, Math.round((s.per_level || 0) * 100));
+  if ('skill' in s) {
+    const told = fmt(T('The %s skill\'s bonus grows by %d%% of itself with each Hero level.'), title, Math.round((s.per_level || 0) * 100));
+    return s.skill === D().specialties.mines?.skill ? told + ' ' + T('Captured mines give more as well.') : told;
+  }
   if ('stat' in s) {
     if ('value' in s) return fmt(T('+%d %s each Day of a run.'), Math.round(s.value), title);
     return fmt(T('%s found: more with each Hero level.'), title);
@@ -247,7 +250,11 @@ function specialtyLine(s) {
     const skill = byId('skills', byId('war_machines', s.war_machine).skill).name || '';
     return fmt(T('Every run starts with a %s%s.'), title, skill ? fmt(T(' and the %s skill'), skill) : '');
   }
-  if ('creature' in s) return fmt(T('%s and its upgrade: more Attack and Defense as the Hero levels, and +%d Speed.'), title, D().creature_specialty.speed);
+  if ('creature' in s) {
+    const rules = D().creature_specialty, more = (rules.growth_by_level || [])[byId('creatures', s.creature).level - 1] || 0;
+    return fmt(T('%s and its upgrade: more Attack and Defense as the Hero levels, and +%d Speed.'), title, rules.speed)
+      + (more > 0 ? ' ' + fmt(T('Weekly growth: +%d%%.'), Math.round(more * 100)) : '');
+  }
   if ('resource' in s) return D().specialty_weeks === 1 ? fmt(T('+%d %s each Week of a run.'), s.amount || 1, title)
     : fmt(T('+%d %s every %d Weeks of a run.'), s.amount || 1, title, D().specialty_weeks);
   return '';

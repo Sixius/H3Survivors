@@ -72,8 +72,16 @@ def file(path: str):
     name = path.removeprefix("terms/")
     about = [(REPO / each).read_text(encoding="utf-8") for each in (SCRIPT, kept_pictures.ART)]
     ids = [term["id"] for group in terms() for term in group["terms"]]
-    folder = SHELF.get([kept_pictures.stamp([ids, about])], _draw, again=name == "again")
+    drew = []
+
+    def draw() -> dict:
+        drew.append(_draw())
+        return drew[-1]
+
+    folder = SHELF.get([kept_pictures.stamp([ids, about])], draw, again=name == "again")
     if name in ("draw", "again"):
-        return (b"true" if folder else b"false"), "application/json"
+        # Asked for anew, the old ones still kept aren't an answer.
+        done = folder and (name == "draw" or any(drew))
+        return (b"true" if done else b"false"), "application/json"
     wanted = folder / name if folder and name.removesuffix(".png") in ids else None
     return (wanted.read_bytes(), "image/png") if wanted and wanted.is_file() else None

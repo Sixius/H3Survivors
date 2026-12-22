@@ -54,8 +54,18 @@ const Page = (() => {
   function notes(lines, ok) {
     $('notes').replaceChildren(...lines.map(text => Object.assign(document.createElement('div'), {textContent: text, className: ok ? 'ok' : ''})));
   }
+  // Nothing can be typed or undone meanwhile: the page then shows the file as saved,
+  // and what came in between would be lost.
   async function save() {
-    if (!unsaved) return;
+    if (!unsaved || document.body.inert) return;
+    const at = document.activeElement;
+    document.body.inert = true;
+    try { await send(); } finally {
+      document.body.inert = false;
+      if (at && at !== document.body && at.isConnected) at.focus({preventScroll: true});
+    }
+  }
+  async function send() {
     $('save').disabled = true;
     $('state').textContent = 'Saving...';
     let answer;

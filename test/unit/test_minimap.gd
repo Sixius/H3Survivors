@@ -39,16 +39,19 @@ func test_tiles_take_their_terrains_colours() -> void:
 	var rules := JsonFile.feel("minimap")
 	var open := map.cell_at(Vector2.ZERO)
 	assert_eq(minimap.tile_color(open), Color(rules["terrain"]["dirt"][0] as String), "open dirt")
+	var castle_tiles := 0
 	for cell in _cells():
 		var cover := map.cover_of(cell)
 		if map.has_siege() and map.siege.has_point(cell):
-			assert_eq(minimap.tile_color(cell), Color(rules["colors"]["castle"] as String))
-			return
+			castle_tiles += 1
+			assert_eq(minimap.tile_color(cell), Color(rules["colors"]["castle"] as String), "the castle's %s" % cell)
+			continue
 		if cover == "lake":
 			assert_eq(minimap.tile_color(cell), Color(rules["colors"]["water"] as String))
 		elif not cover.is_empty():
 			var pair: Array = rules["terrain"][map.terrain_of(cell)]
 			assert_eq(minimap.tile_color(cell), Color(pair[1] as String), "covered %s" % cell)
+	assert_gt(castle_tiles, 0, "this map has a castle")
 
 
 func test_world_points_and_minimap_points_match() -> void:

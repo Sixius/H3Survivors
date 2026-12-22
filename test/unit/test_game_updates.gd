@@ -4,8 +4,9 @@ extends GutTest
 ## from Downloads. Everything happens in a test folder; no .exe is copied, and
 ## the real user folder is never written.
 
-var _base := GameFolder.clean(ProjectSettings.globalize_path("user://unit_test/%s/game_updates/" % \
-		ProjectSettings.globalize_path("res://").md5_text().left(8)))
+const PreRun := preload("res://test/support/pre_run.gd")
+
+var _base := GameFolder.clean(ProjectSettings.globalize_path(PreRun.folder + "game_updates/"))
 var _install := _base.path_join("Install")
 
 

@@ -83,7 +83,10 @@ for ($Part = 0; $Part -lt $Results.Count; $Part++) {
     $Lines = @(($Result.Out + $Result.Err) | ForEach-Object { $_ -replace '\x1b\[[\d;]*m', '' })
     $Count = @{}
     foreach ($Line in $Lines) {
-        if ($Line -match '^(Scripts|Passing Tests|Failing Tests|Risky/Pending)\s+(\d+)') { $Count[$Matches[1]] = [int]$Matches[2] }
+        # GUT writes 0 as "none", as when every test of a share is pending.
+        if ($Line -match '^(Scripts|Passing Tests|Failing Tests|Risky/Pending)\s+(\d+|none)') {
+            $Count[$Matches[1]] = if ($Matches[2] -eq 'none') { 0 } else { [int]$Matches[2] }
+        }
     }
     foreach ($Key in $Count.Keys) { $Total[$Key] += $Count[$Key] }
     # GUT skips a test file it can't load (a parse error) with only a warning, and
@@ -92,7 +95,7 @@ for ($Part = 0; $Part -lt $Results.Count; $Part++) {
     $Unloaded += $Missing
     $Given = $Shares[$Part].Files.Count
     $AllRan = [int]$Count['Scripts'] -eq $Given
-    if ($Result.Code -eq 0 -and $Count['Passing Tests'] -and -not $Count['Failing Tests'] -and -not $Missing -and $AllRan) { continue }
+    if ($Result.Code -eq 0 -and $Count.ContainsKey('Passing Tests') -and -not $Count['Failing Tests'] -and -not $Missing -and $AllRan) { continue }
     $Failed = $true
     # A failed test's name is the "- test_..." line above its [Failed] line.
     $Detail = @()

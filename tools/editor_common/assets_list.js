@@ -646,6 +646,7 @@ function tiles(from = 0) {
     if (SOUNDS.includes(item.kind)) {
       const b = el('button', {className: 'small play', textContent: playingTile && player.src.endsWith(soundUrl(item)) ? '■' : '▶', title: 'Listen'});
       b.onclick = e => { e.stopPropagation(); toggleSound(item, b); };
+      if (b.textContent === '■') playingTile = b;  // the tile drawn before is gone
       pic.append(b);
     }
     if (list) tile.append(el('span', {className: 'col ' + STATUS[item.status][1], style: 'color:var(--c)', textContent: STATUS[item.status][0]}),

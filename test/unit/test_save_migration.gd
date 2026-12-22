@@ -138,8 +138,7 @@ const EMPTY := {
 }
 const PreRun := preload("res://test/support/pre_run.gd")
 
-var _folder := ProjectSettings.globalize_path("user://unit_test/%s/save_migration/" % \
-		ProjectSettings.globalize_path("res://").md5_text().left(8))
+var _folder := ProjectSettings.globalize_path(PreRun.folder + "save_migration/")
 
 
 # A save of that version that never played, with every field the steps before
