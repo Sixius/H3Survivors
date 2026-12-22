@@ -57,7 +57,7 @@ static func _find(foreign: int) -> Array:
 	if foreign == 0:
 		return [PLAIN, false, false]
 	for mirror: Array in MIRRORS:
-		var bits := _mirror(foreign, mirror[0], mirror[1])
+		var bits := mirrored(foreign, mirror[0], mirror[1])
 		var found := _canonical(bits)
 		if found != INVALID:
 			return [found, mirror[0], mirror[1]]
@@ -82,9 +82,9 @@ static func _canonical(bits: int) -> String:
 	return INVALID
 
 
-# The neighbour bits as seen in a mirror: left and right swapped (across),
-# top and bottom swapped (down), corners along with them.
-static func _mirror(bits: int, across: bool, down: bool) -> int:
+## The neighbour bits as seen in a mirror: left and right swapped (across),
+## top and bottom swapped (down), corners along with them.
+static func mirrored(bits: int, across: bool, down: bool) -> int:
 	if across:
 		bits = _swap(_swap(_swap(bits, L, R), TL, TR), BL, BR)
 	if down:

@@ -267,7 +267,7 @@ func walk(goal: Vector2, delta: float, look_at_creature: Creature, catch_up := f
 		still = true
 	var next := _kept_apart(at + velocity * delta, still, delta)
 	if _ally.is_flying():
-		_take_off_or_land(next.distance_to(goal))
+		_take_off_or_land(next.distance_to(goal), look_at_creature)
 	if ground_now != null and not _ally.airborne:
 		next = ground_now.slide(at, next)
 	var moved := (next - at) / maxf(delta, 0.001)
@@ -318,12 +318,18 @@ func _kept_apart(next: Vector2, still: bool, delta: float) -> Vector2:
 # A flyer's choice, left pixels from its goal: up once the Hero has ridden a
 # while, or for a long journey; down on arrival once the Hero has stood still a
 # while. Each lasts a least time, so short stops, dodges and blows nearby don't
-# keep it bobbing.
-func _take_off_or_land(left: float) -> void:
+# keep it bobbing. Beside its enemy it comes down and stays down while the enemy
+# is near, though the Hero rides on.
+func _take_off_or_land(left: float, enemy: Creature) -> void:
 	var rules := AllyManager.rules()
 	var airborne := _ally.airborne
 	var resting: bool = _hero.still_for() >= float(rules["land_after_still"])
 	var held: float = rules["min_air_seconds"] if airborne else rules["min_ground_seconds"]
+	var near := _gap_to(enemy)
+	if near <= float(rules["slide_distance"]) and _clear_of_castle():
+		if airborne and near <= float(rules["melee_reach"]) and GameClock.now() >= airborne_changed + held:
+			set_airborne(false)
+		return
 	if GameClock.now() >= airborne_changed + held:
 		if not airborne and GameClock.now() >= grounded_until \
 				and (_hero.moving_for() >= float(rules["takeoff_after_moving"]) or left > rules["takeoff_distance"]):
@@ -332,12 +338,38 @@ func _take_off_or_land(left: float) -> void:
 			set_airborne(false)
 
 
+# The room between the stack and an enemy, body to body; INF without a living one.
+func _gap_to(enemy: Creature) -> float:
+	if not AllyTargeting.alive(enemy):
+		return INF
+	return _ally.position.distance_to(enemy.position) - _ally.radius - enemy.radius
+
+
+# Off the castle's ground: on it a flyer that came down could be shut in.
+func _clear_of_castle() -> bool:
+	var ground_now := _hero.map.siege_ground if _hero.map != null else null
+	return ground_now == null or not ground_now.covers(_ally.position)
+
+
+# Whether a flyer on the ground slides after its enemy instead of flying: the
+# enemy is no further than slide_distance and it wasn't flying already. After a
+# blow it so keeps up with a slow enemy, or goes for one right beside it.
+func _slides(enemy: Creature) -> bool:
+	return _ally.is_flying() and not _ally.airborne and blink == null \
+			and _ally.sprite.current_group() not in ["move", "move_start"] \
+			and _gap_to(enemy) <= float(AllyManager.rules()["slide_distance"])
+
+
 # Shows the step just taken, at moved pixels a second: walking, standing, or
 # facing look_at_creature.
 func _show_motion(moved: Vector2, look_at_creature: Creature) -> void:
 	var rules := AllyManager.rules()
 	var sprite := _ally.sprite
 	var walking: bool = moved.length() > rules["still_speed"]
+	if walking and _slides(look_at_creature):
+		sprite.update_motion(Vector2.ZERO)
+		sprite.face(look_at_creature.position.x - _ally.position.x)
+		return
 	if walking:
 		moved_at = GameClock.now()
 		last_motion = moved

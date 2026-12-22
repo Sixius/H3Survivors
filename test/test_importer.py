@@ -18,7 +18,7 @@ import audio  # noqa: E402
 import import_assets  # noqa: E402
 from archives import ArchiveError, open_archive  # noqa: E402
 from audio import to_pcm_wav  # noqa: E402
-from converters import CONVERTERS, cycle_steps, paint_markers, snake_case  # noqa: E402
+from converters import CONVERTERS, cycle_steps, paint_markers, shadowed, snake_case  # noqa: E402
 from converters import _shift_hues, find_puzzle_table  # noqa: E402
 from converters import climax_frame, launch_points  # noqa: E402
 from images import Def, Image, decode_pcx, pack_sheet, sprite_colors  # noqa: E402
@@ -959,6 +959,11 @@ class PaletteCycleTest(unittest.TestCase):
         # At step 1 entry 10 shows at 11, and 12 wraps round to 10.
         self.assertEqual([steps[1][i][0] for i in (10, 11, 12, 20, 21)], [12, 10, 11, 21, 20])
         self.assertEqual(steps[1][9], colors[9])
+
+    def test_leftover_markers_become_shadow(self):
+        colors = [bytes((i, i, i, 255)) for i in range(12)]
+        self.assertEqual(shadowed(colors, [9]), colors[:9] + [bytes((0, 0, 0, 64))] + colors[10:])
+        self.assertEqual(shadowed(colors, []), colors)
 
     def test_no_cycle_is_one_step(self):
         colors = [bytes((i, 0, 0, 255)) for i in range(256)]

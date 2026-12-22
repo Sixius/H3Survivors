@@ -93,6 +93,8 @@ var level_ups: RunLevelUps
 var _ground := TerrainGround.new()
 ## The enemy castle, if the map has one: its moat on the ground, its walls with the units.
 var _siege := SiegeCastle.new()
+## Black over unseen land while the player looks around with the minimap.
+var _shroud := Shroud.new()
 ## The siege stats of the Town's special buildings are on (TownSpecials), and
 ## when that was last looked at.
 var _town_siege := false
@@ -187,6 +189,7 @@ func _ready() -> void:
 	grail_hunt.has_quest = func() -> bool: return not map_objects.dig_quests().is_empty()
 	treasure_arrows.spots = buried_treasures
 	add_child(treasure_arrows)
+	add_child(_shroud)
 	# Their shadows on the ground, just above the holes.
 	artifact_drops.z_index = -7
 	add_child(artifact_drops)
@@ -434,6 +437,8 @@ func _start_hud(data: Dictionary, ballista_refund: Dictionary) -> void:
 	var covered: Vector2 = _hud.covered()
 	(hero.get_node("Camera2D") as Camera2D).position = covered / 2.0
 	_hud.show_map(map, hero.get_node("Camera2D") as Camera2D, chests.positions, func() -> Array: return map_objects.sites)
+	_shroud.setup(map, int(JsonFile.feel("ground")["outside_tiles"]))
+	_hud.minimap.shroud = _shroud
 	_hud.minimap.areas = func() -> Array:
 		var shown: Array = JsonFile.feel("grail_puzzle")["seer_size"]
 		return map_objects.seer_areas(Vector2(float(shown[0]), float(shown[1])))
@@ -1021,13 +1026,14 @@ func _on_castle_taken() -> void:
 	_drop_siege_gold()
 
 
-# A stack of Gold beside the artifacts, by how strong the garrison was
-# (SiegeRules.gold_for). The amount, before the difficulty's part.
+# A stack of Gold beside the artifacts (to their side, so neither lies on the
+# other), by how strong the garrison was (SiegeRules.gold_for). The amount,
+# before the difficulty's part.
 func _drop_siege_gold() -> int:
 	var amount := SiegeRules.gold_for(_siege.rules(), _siege.garrison.guarded_value)
 	if amount > 0:
 		artifact_drops.spawn_piles(_siege.garrison.door, [{"resource": "gold", "amount": amount}], Rng.current_seed,
-				"siege", Vector2.DOWN)
+				"siege", Vector2(-1.0, 1.0), true)
 	return amount
 
 
@@ -1047,7 +1053,7 @@ func _drop_siege_reward() -> String:
 				ids.append(id)
 				break
 	if not ids.is_empty():
-		artifact_drops.spawn(_siege.garrison.door, ids, Rng.current_seed, Vector2.DOWN)
+		artifact_drops.spawn(_siege.garrison.door, ids, Rng.current_seed, Vector2.DOWN, true)
 	return ", ".join(ids)
 
 

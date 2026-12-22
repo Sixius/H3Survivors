@@ -342,9 +342,12 @@ func _test_resources() -> void:
 			"holding the minimap pauses and shows that spot")
 	minimap._end_peek()
 	_check(not clock.is_paused() and camera.position == home, "letting go goes back to the Hero")
+	_check(not run._shroud.visible, "no shroud over the map while riding")
 	minimap._start_peek(Vector2.ZERO)
-	_check(camera.position == home, "unseen land can't be looked at")
+	_check(camera.position != home and run._shroud.visible and not minimap.is_explored(Vector2i.ZERO),
+			"unseen land can be looked at too, under the shroud")
 	minimap._end_peek()
+	_check(camera.position == home and not run._shroud.visible, "the shroud goes with the look")
 	var settings := _node("Settings")
 	settings.minimap_look_pauses = false
 	minimap._start_peek(minimap.to_minimap(run.hero.position) + Vector2(8, 0))

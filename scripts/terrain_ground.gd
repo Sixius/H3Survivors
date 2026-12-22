@@ -16,6 +16,8 @@ extends Node2D
 const FEEL_PATH := "res://data/feel.json"
 const GRASS := "grass"
 const SNOW := "snow"
+## How the pictures of snow's own river begin (ui/river/icy_<frame>).
+const ICY_RIVER := "icy_"
 ## Each of these fades over those before it.
 const OVERLAP: Array[String] = ["sand", "dirt", "lava", "subterranean", "rough", "grass", "swamp", "snow"]
 ## Tiles along a chunk's side.
@@ -66,6 +68,8 @@ var _rivers_shown := true
 var _drawn := Rect2i()
 ## Settings.less_white_snow as last drawn.
 var _snow_greyed := false
+## The scenery ids drawn for snow alone (the catalog's "snow" list).
+var _snow_scenery: Dictionary[String, bool] = {}
 ## The materials for snowy art, each made once: scenery's (false), places' (true).
 static var _snow_materials: Dictionary[bool, ShaderMaterial] = {}
 
@@ -139,6 +143,7 @@ func _show(map: WorldMap, run_seed: int, drawn: Rect2i, roads: bool) -> void:
 	_rippling.clear()
 	_chunks.clear()
 	_rivers_shown = Settings.rivers
+	_read_snow_scenery()
 	for terrain in OVERLAP:
 		_art(terrain)
 	for x in range(drawn.position.x, drawn.end.x, CHUNK):
@@ -466,6 +471,13 @@ func _river_texture(name: String) -> Texture2D:
 				ripple.set_frame_texture(n, _whole(step, sheet if shared else null))
 			_rippling[ripple] = frames.get_animation_speed("idle")
 			art = ripple
+	# Snow's river lies in the snow, so it greys as the ground does.
+	if _snow_greyed and name.begins_with(ICY_RIVER) and art != null:
+		if art is AnimatedTexture:
+			for n in (art as AnimatedTexture).frames:
+				(art as AnimatedTexture).set_frame_texture(n, _greyed((art as AnimatedTexture).get_frame_texture(n)))
+		else:
+			art = _greyed(art)
 	_river_art[name] = art
 	return art
 
@@ -497,14 +509,14 @@ func _draw_plain_road(on: CanvasItem, middle: Vector2, sides: Array[Vector2i], j
 
 # Nearer pieces, those lower on screen, are drawn over farther ones. Still
 # pieces are painted together; an animated one is a sprite in its turn. With
-# Settings.less_white_snow, pieces on snow are painted in layers of their own,
-# greyed.
+# Settings.less_white_snow, snowy pieces (_is_snowy) are painted in layers of
+# their own, greyed.
 func _add_scenery(pieces: Array) -> void:
 	pieces.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["rect"].end.y < b["rect"].end.y)
 	var still: Array = []
 	var still_snowy := false
 	for piece: Dictionary in pieces:
-		var snowy := _snow_greyed and _on_snow(piece)
+		var snowy := _snow_greyed and _is_snowy(piece)
 		var frames := _scenery_frames(piece["id"])
 		if frames == null and (still.is_empty() or snowy == still_snowy):
 			still.append(piece)
@@ -531,7 +543,7 @@ func _add_scenery(pieces: Array) -> void:
 		_add_still(still, still_snowy)
 
 
-# A layer of still scenery pieces, greyed when they stand on snow.
+# A layer of still scenery pieces, greyed when they are snowy.
 func _add_still(pieces: Array, snowy: bool) -> void:
 	var layer := _add_layer(_draw_scenery.bind(pieces))
 	if snowy:
@@ -619,8 +631,22 @@ func _greyed(art: Texture2D) -> Texture2D:
 
 
 
-# Whether a scenery piece stands on snow: the ground under its middle.
-func _on_snow(piece: Dictionary) -> bool:
+# Reads which scenery art is snow's own.
+func _read_snow_scenery() -> void:
+	_snow_scenery.clear()
+	var path := AssetDB.imported_root() + WorldMap.CATALOG
+	if not FileAccess.file_exists(path):
+		return
+	for piece: Dictionary in JsonFile.load_dict(path).get(SNOW, []):
+		_snow_scenery[piece["id"]] = true
+
+
+# Whether a scenery piece greys with the snow: snow's own art, wherever it
+# stands (a mountain at the region's edge may have its middle on dirt), or any
+# other with snow under its middle.
+func _is_snowy(piece: Dictionary) -> bool:
+	if _snow_scenery.has(piece["id"]):
+		return true
 	var rect: Rect2i = piece["rect"]
 	return _map.terrain_of(rect.position + rect.size / 2) == SNOW
 

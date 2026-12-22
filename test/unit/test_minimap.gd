@@ -67,3 +67,34 @@ func _cells() -> Array[Vector2i]:
 		for y in map.size:
 			cells.append(Vector2i(x, y))
 	return cells
+
+
+func test_looking_at_unseen_land_shows_it_under_the_shroud() -> void:
+	var camera := Camera2D.new()
+	hero.add_child(camera)
+	add_child(hero)
+	var shroud: Shroud = add_child_autofree(Shroud.new())
+	shroud.setup(map, 4)
+	minimap.setup(map, hero, camera, Vector2.ZERO, Callable(), Callable())
+	minimap.shroud = shroud
+	assert_false(shroud.visible, "none while riding")
+	minimap._start_peek(Vector2.ZERO)
+	assert_true(minimap.is_peeking())
+	assert_eq(camera.position, map.bounds.position - hero.global_position, "the unseen corner is looked at")
+	assert_false(minimap.is_explored(Vector2i.ZERO), "looking there does not uncover it")
+	assert_true(shroud.visible)
+	var middle := map.cell_at(Vector2.ZERO)
+	assert_eq(shroud._image.get_pixelv(middle).r, 0.0, "seen land is clear")
+	assert_eq(shroud._image.get_pixelv(Vector2i.ZERO).r, 1.0, "unseen land is black")
+	minimap._end_peek()
+	assert_false(shroud.visible)
+	assert_eq(camera.position, Vector2.ZERO)
+	remove_child(hero)
+
+
+func test_the_shroud_has_a_tile_for_every_edge() -> void:
+	for bits in 256:
+		assert_false(Shroud.tiles_for(bits).is_empty(), "a tile for the seen neighbours %d" % bits)
+	assert_eq(Shroud.tiles_for(TerrainEdges.R), [Vector2i(2, 0), Vector2i(3, 0)] as Array[Vector2i], "open to the right")
+	assert_eq(Shroud.tiles_for(TerrainEdges.L | TerrainEdges.TL), [Vector2i(2, 1), Vector2i(3, 1)] as Array[Vector2i],
+			"mirrored; the corner goes with its side")

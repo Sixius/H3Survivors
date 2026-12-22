@@ -407,6 +407,10 @@ func rampage(creature: Creature, delta: float) -> void:
 	if creature.sprite.holds_still():
 		velocity = Vector2.ZERO
 	var next := _outside_hero(creature, creature.position + velocity * delta)
+	# On foot the castle's walls stop it, as they stop everyone else.
+	var ground := creature.target.map.siege_ground if creature.target.map != null else null
+	if ground != null and not creature.airborne:
+		next = ground.slide(creature.position, next)
 	creature.sprite.update_motion(velocity)
 	if not next.is_equal_approx(creature.position):
 		creature.move_to(next)

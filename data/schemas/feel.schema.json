@@ -47,6 +47,7 @@
     "popup_input_guard",
     "grail_dig",
     "grail_puzzle",
+    "reward_shine",
     "treasure_arrows",
     "level_up",
     "prison_show",
@@ -662,6 +663,22 @@
         "pile_distance": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "number", "minimum": 0}},
         "pile_spread": {"type": "number", "minimum": 0},
         "hop_rest": {"type": "number", "minimum": 0, "description": "Seconds an artifact lies on the ground after its last bounce before it can be picked up (made up, 2026-12-02)."}
+      }
+    },
+    "reward_shine": {
+      "type": "object",
+      "description": "A taken castle's treasure: it hops out after the first fireworks, one piece after another, and small glints twinkle on each until it is picked up.",
+      "required": ["wait", "spread", "rest", "count", "size", "seconds", "color"],
+      "additionalProperties": false,
+      "properties": {
+        "wait": {"type": "number", "minimum": 0, "description": "Seconds from taking the castle until the first piece hops out."},
+        "spread": {"type": "number", "minimum": 0, "description": "Seconds between one piece hopping out and the next."},
+        "rest": {"type": "number", "minimum": 0, "description": "Seconds a piece lies still before it can be picked up, so the player sees it even with the Hero beside it."},
+        "count": {"type": "integer", "minimum": 1, "description": "Glints on a piece at once."},
+        "size": {"type": "number", "minimum": 0, "description": "How far a glint's arms reach at its brightest, in pixels."},
+        "seconds": {"type": "number", "minimum": 0.01, "description": "Seconds a glint takes to brighten and fade."},
+        "color": {"type": "array", "items": {"type": "number", "minimum": 0, "maximum": 1}, "minItems": 4, "maxItems": 4, "description": "A glint's colour: red, green, blue and how strong, 0 to 1."},
+        "rim": {"type": "array", "items": {"type": "number", "minimum": 0, "maximum": 1}, "minItems": 4, "maxItems": 4, "description": "The colour round a glint, so it shows on snow. None when left out."}
       }
     },
     "treasure_arrows": {

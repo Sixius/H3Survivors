@@ -1,5 +1,5 @@
 {
-  "_meta": {"source": "Stats: the game's CRTRAITS.TXT. Town and level: the roster in towns.json.", "note": "Original HoMM3 values, unchanged. Town \"neutral\" is the creatures of no town; their levels (heroes.thelazy.net) and the Mummy being undead are not in the table. non_living (the elementals, golems and gargoyles, which Necromancy cannot raise) is not in the table either; the list is HoMM3's rule, checked against how VCMI marks them."},
+  "_meta": {"source": "Stats: the game's CRTRAITS.TXT. Town and level: the roster in towns.json.", "note": "Original HoMM3 values, unchanged. Town \"neutral\" is the creatures of no town; their levels (heroes.thelazy.net) and the Mummy being undead are not in the table. flying: the creature table in Heroes3.exe (the text table's own column is wrong for five), and the Devils, which teleport there. non_living (the elementals, golems and gargoyles, which Necromancy cannot raise) is not in the table either; the list is HoMM3's rule, checked against how VCMI marks them."},
   "creatures": [
     {"id": "pikeman", "name": "Pikeman", "town": "castle", "level": 1, "upgraded": false, "att": 4, "def": 5, "dmg_min": 1, "dmg_max": 3, "hp": 10, "speed": 4, "growth": 14, "ai_value": 80, "flags": []},
     {"id": "halberdier", "name": "Halberdier", "town": "castle", "level": 1, "upgraded": true, "att": 6, "def": 5, "dmg_min": 2, "dmg_max": 3, "hp": 10, "speed": 5, "growth": 14, "ai_value": 115, "flags": []},
@@ -47,14 +47,14 @@
     {"id": "familiar", "name": "Familiar", "town": "inferno", "level": 1, "upgraded": true, "att": 4, "def": 4, "dmg_min": 1, "dmg_max": 2, "hp": 4, "speed": 7, "growth": 15, "ai_value": 60, "flags": []},
     {"id": "gog", "name": "Gog", "town": "inferno", "level": 2, "upgraded": false, "att": 6, "def": 4, "dmg_min": 2, "dmg_max": 4, "hp": 13, "speed": 4, "growth": 8, "ai_value": 159, "flags": ["ranged"]},
     {"id": "magog", "name": "Magog", "town": "inferno", "level": 2, "upgraded": true, "att": 7, "def": 4, "dmg_min": 2, "dmg_max": 4, "hp": 13, "speed": 6, "growth": 8, "ai_value": 240, "flags": ["ranged"]},
-    {"id": "hell_hound", "name": "Hell Hound", "town": "inferno", "level": 3, "upgraded": false, "att": 10, "def": 6, "dmg_min": 2, "dmg_max": 7, "hp": 25, "speed": 7, "growth": 5, "ai_value": 357, "flags": ["flying"]},
-    {"id": "cerberus", "name": "Cerberus", "town": "inferno", "level": 3, "upgraded": true, "att": 10, "def": 8, "dmg_min": 2, "dmg_max": 5, "hp": 25, "speed": 8, "growth": 5, "ai_value": 392, "flags": ["flying"]},
+    {"id": "hell_hound", "name": "Hell Hound", "town": "inferno", "level": 3, "upgraded": false, "att": 10, "def": 6, "dmg_min": 2, "dmg_max": 7, "hp": 25, "speed": 7, "growth": 5, "ai_value": 357, "flags": []},
+    {"id": "cerberus", "name": "Cerberus", "town": "inferno", "level": 3, "upgraded": true, "att": 10, "def": 8, "dmg_min": 2, "dmg_max": 5, "hp": 25, "speed": 8, "growth": 5, "ai_value": 392, "flags": []},
     {"id": "demon", "name": "Demon", "town": "inferno", "level": 4, "upgraded": false, "att": 10, "def": 10, "dmg_min": 7, "dmg_max": 9, "hp": 35, "speed": 5, "growth": 4, "ai_value": 445, "flags": []},
     {"id": "horned_demon", "name": "Horned Demon", "town": "inferno", "level": 4, "upgraded": true, "att": 10, "def": 10, "dmg_min": 7, "dmg_max": 9, "hp": 40, "speed": 6, "growth": 4, "ai_value": 480, "flags": []},
     {"id": "pit_fiend", "name": "Pit Fiend", "town": "inferno", "level": 5, "upgraded": false, "att": 13, "def": 13, "dmg_min": 13, "dmg_max": 17, "hp": 45, "speed": 6, "growth": 3, "ai_value": 765, "flags": []},
     {"id": "pit_lord", "name": "Pit Lord", "town": "inferno", "level": 5, "upgraded": true, "att": 13, "def": 13, "dmg_min": 13, "dmg_max": 17, "hp": 45, "speed": 7, "growth": 3, "ai_value": 1224, "flags": []},
-    {"id": "efreeti", "name": "Efreeti", "town": "inferno", "level": 6, "upgraded": false, "att": 16, "def": 12, "dmg_min": 16, "dmg_max": 24, "hp": 90, "speed": 9, "growth": 2, "ai_value": 1670, "flags": []},
-    {"id": "efreet_sultan", "name": "Efreet Sultan", "town": "inferno", "level": 6, "upgraded": true, "att": 16, "def": 14, "dmg_min": 16, "dmg_max": 24, "hp": 90, "speed": 13, "growth": 2, "ai_value": 1848, "flags": []},
+    {"id": "efreeti", "name": "Efreeti", "town": "inferno", "level": 6, "upgraded": false, "att": 16, "def": 12, "dmg_min": 16, "dmg_max": 24, "hp": 90, "speed": 9, "growth": 2, "ai_value": 1670, "flags": ["flying"]},
+    {"id": "efreet_sultan", "name": "Efreet Sultan", "town": "inferno", "level": 6, "upgraded": true, "att": 16, "def": 14, "dmg_min": 16, "dmg_max": 24, "hp": 90, "speed": 13, "growth": 2, "ai_value": 1848, "flags": ["flying"]},
     {"id": "devil", "name": "Devil", "town": "inferno", "level": 7, "upgraded": false, "att": 19, "def": 21, "dmg_min": 30, "dmg_max": 40, "hp": 160, "speed": 11, "growth": 1, "ai_value": 5101, "flags": ["flying"]},
     {"id": "arch_devil", "name": "Arch Devil", "town": "inferno", "level": 7, "upgraded": true, "att": 26, "def": 28, "dmg_min": 30, "dmg_max": 40, "hp": 200, "speed": 17, "growth": 1, "ai_value": 7115, "flags": ["flying"]},
     {"id": "skeleton", "name": "Skeleton", "town": "necropolis", "level": 1, "upgraded": false, "att": 5, "def": 4, "dmg_min": 1, "dmg_max": 3, "hp": 6, "speed": 4, "growth": 12, "ai_value": 60, "flags": ["undead"]},
@@ -140,7 +140,7 @@
     {"id": "enchanter", "name": "Enchanter", "town": "neutral", "level": 6, "upgraded": false, "att": 17, "def": 12, "dmg_min": 14, "dmg_max": 14, "hp": 30, "speed": 9, "growth": 2, "ai_value": 1210, "flags": ["ranged"]},
     {"id": "faerie_dragon", "name": "Faerie Dragon", "town": "neutral", "level": 7, "upgraded": false, "att": 20, "def": 20, "dmg_min": 20, "dmg_max": 30, "hp": 500, "speed": 15, "growth": 1, "ai_value": 19580, "flags": ["flying"]},
     {"id": "rust_dragon", "name": "Rust Dragon", "town": "neutral", "level": 7, "upgraded": false, "att": 30, "def": 30, "dmg_min": 50, "dmg_max": 50, "hp": 750, "speed": 17, "growth": 1, "ai_value": 26433, "flags": ["flying"]},
-    {"id": "crystal_dragon", "name": "Crystal Dragon", "town": "neutral", "level": 7, "upgraded": false, "att": 40, "def": 40, "dmg_min": 60, "dmg_max": 75, "hp": 800, "speed": 16, "growth": 1, "ai_value": 39338, "flags": ["flying"]},
+    {"id": "crystal_dragon", "name": "Crystal Dragon", "town": "neutral", "level": 7, "upgraded": false, "att": 40, "def": 40, "dmg_min": 60, "dmg_max": 75, "hp": 800, "speed": 16, "growth": 1, "ai_value": 39338, "flags": []},
     {"id": "azure_dragon", "name": "Azure Dragon", "town": "neutral", "level": 7, "upgraded": false, "att": 50, "def": 50, "dmg_min": 70, "dmg_max": 80, "hp": 1000, "speed": 19, "growth": 1, "ai_value": 78845, "flags": ["flying"]}
   ]
 }

@@ -109,6 +109,16 @@ func test_normal_swaps_half_and_easy_none() -> void:
 	assert_eq(garrison.members(), first as Array[Creature])
 
 
+func test_infernos_hounds_stay_behind_the_walls_and_its_efreet_fly_over() -> void:
+	var roles := {}
+	for creature: Dictionary in JsonFile.load_dict("res://data/creatures_h3.json")["creatures"]:
+		roles[creature["id"]] = GarrisonBehavior.role_for(creature["flags"])
+	for id: String in ["hell_hound", "cerberus", "crystal_dragon"]:
+		assert_eq(roles[id], GarrisonBehavior.WALKER, id)
+	for id: String in ["efreeti", "efreet_sultan", "azure_dragon"]:
+		assert_eq(roles[id], GarrisonBehavior.FLYER, id)
+
+
 func test_the_highest_flyers_wait_for_a_breach() -> void:
 	if not AssetDB.has_texture("ui/siege/castle/keep"):
 		pending("needs the castle's art imported")

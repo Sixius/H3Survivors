@@ -16,6 +16,9 @@ const ART := "artifact/"
 const GRAIL_ART := "artifact/the_grail"
 const PILE_ART := "ui/resource_pile/"
 const SHADOW := Color(0, 0, 0, 0.35)
+## A castle's treasure lies over the units, its glints on top.
+const SHINING_Z := 3
+const GLINTS_Z := 4
 
 ## Takes a picked-up artifact: func(artifact_id: String).
 var collect: Callable = func(_id: String) -> void: pass
@@ -31,8 +34,17 @@ var _hero: Hero
 var _world: Node
 var _feel: Dictionary = {}
 var _pool := NodePool.new(PILE)
-## Each: {sprite, id, from, to, start}.
+## Each: {sprite, id, from, to, start, shine}.
 var _drops: Array[Dictionary] = []
+## The glints on a castle's treasure.
+var _glints := Node2D.new()
+
+
+func _ready() -> void:
+	_glints.z_as_relative = false
+	_glints.z_index = GLINTS_Z
+	_glints.draw.connect(_draw_glints)
+	add_child(_glints)
 
 
 ## The sprites go into world, to sort with the units.
@@ -48,12 +60,16 @@ func setup(hero: Hero, world: Node, tile: float) -> void:
 ## With toward (a way, such as Vector2.DOWN), they all hop that way, a little
 ## spread, turning only as little as blocked ground needs: the siege castle's
 ## treasure lands below its door, outside the walls.
-func spawn(from: Vector2, artifact_ids: Array[String], run_seed: int, toward := Vector2.ZERO) -> void:
+## shine: they come a moment later, one by one, and glints twinkle on each until
+## it is picked up, which waits a while so it is seen even beside the Hero
+## (feel.json reward_shine).
+func spawn(from: Vector2, artifact_ids: Array[String], run_seed: int, toward := Vector2.ZERO,
+		shine := false) -> void:
 	var drops: Array[Dictionary] = []
 	for id in artifact_ids:
 		drops.append({"id": id, "art": ART + id})
 	_spring(from, drops, run_seed, "", _feel.get("hop_distance", [2.2, 3.2]), float(_feel.get("hop_spread", 0.15)),
-			toward)
+			toward, shine)
 
 
 ## The Grail springing out of the hole at from, as an artifact does.
@@ -64,21 +80,27 @@ func spawn_grail(from: Vector2, run_seed: int) -> void:
 
 ## Resource piles springing out of the hole at from, in order, by the run's
 ## seed and key: piles as [{resource, amount}]. Nearer and quicker one after
-## another than artifacts (pile_distance, pile_spread). toward: as in spawn().
-func spawn_piles(from: Vector2, piles: Array, run_seed: int, key := "", toward := Vector2.ZERO) -> void:
+## another than artifacts (pile_distance, pile_spread). toward, shine: as in spawn().
+func spawn_piles(from: Vector2, piles: Array, run_seed: int, key := "", toward := Vector2.ZERO,
+		shine := false) -> void:
 	var drops: Array[Dictionary] = []
 	for pile: Dictionary in piles:
 		drops.append({"resource": pile["resource"], "amount": int(pile["amount"]),
 				"art": PILE_ART + String(pile["resource"])})
 	_spring(from, drops, run_seed, "piles" + key, _feel.get("pile_distance", [1.8, 3.4]),
-			float(_feel.get("pile_spread", 0.06)), toward)
+			float(_feel.get("pile_spread", 0.06)), toward, shine)
 
 
 # Sets drops (each with its art id) hopping off round from, evenly round the
 # hole with a little jitter, between reach tiles away.
 func _spring(from: Vector2, drops: Array[Dictionary], run_seed: int, key: String, reach: Array, spread: float,
-		toward := Vector2.ZERO) -> void:
+		toward := Vector2.ZERO, shine := false) -> void:
 	var tile := float(_feel.get("tile", 32.0))
+	var wait := 0.0
+	if shine:
+		var light := JsonFile.feel("reward_shine")
+		wait = float(light["wait"])
+		spread = float(light["spread"])
 	var turn := _roll(run_seed, key + "turn") * TAU
 	for i in drops.size():
 		var drop := drops[i]
@@ -93,10 +115,11 @@ func _spring(from: Vector2, drops: Array[Dictionary], run_seed: int, key: String
 		sprite.offset = Vector2(0.0, -sprite.texture.get_height() / 2.0) if sprite.texture != null else Vector2.ZERO
 		sprite.position = from
 		sprite.visible = false
+		sprite.z_index = SHINING_Z if shine else 0
 		drop.erase("art")
 		drop.merge({"sprite": sprite, "from": from,
 				"to": _landing(from, Vector2.from_angle(angle) * Vector2(1.0, 0.75) * distance, toward != Vector2.ZERO),
-				"start": GameClock.now() + i * spread})
+				"start": GameClock.now() + wait + i * spread, "shine": shine})
 		_drops.append(drop)
 	queue_redraw()
 
@@ -181,7 +204,12 @@ func spots() -> PackedVector2Array:
 
 ## Whether every one has landed and can be picked up.
 func landed() -> bool:
-	return _drops.all(func(drop: Dictionary) -> bool: return _age(drop) >= pickable_after())
+	return _drops.all(func(drop: Dictionary) -> bool: return _age(drop) >= _pickable_after(drop))
+
+
+# How long from springing out until this drop can be picked up.
+func _pickable_after(drop: Dictionary) -> float:
+	return hop_time() + float(JsonFile.feel("reward_shine")["rest"]) if drop["shine"] else pickable_after()
 
 
 ## How long from springing out until it can be picked up: lying still on the
@@ -212,17 +240,18 @@ func _process(_delta: float) -> void:
 		var sprite: Sprite2D = drop["sprite"]
 		sprite.visible = age >= 0.0
 		var lift := _place(drop, age, sprite)
-		if lift <= 0.0 and age >= pickable_after() and radius >= 0.0 \
+		if lift <= 0.0 and age >= _pickable_after(drop) and radius >= 0.0 \
 				and sprite.position.distance_to(_hero.position) <= radius:
 			_take(i)
 	queue_redraw()
+	_glints.queue_redraw()
 
 
 ## Hands over the landed drop whose picture lies within slack pixels of a point,
 ## wherever the Hero is. True when there was one.
 func take_at(at: Vector2, slack: float) -> bool:
 	for i in range(_drops.size() - 1, -1, -1):
-		if _age(_drops[i]) >= pickable_after() \
+		if _age(_drops[i]) >= _pickable_after(_drops[i]) \
 				and ResourceManager.reach_of(_drops[i]["sprite"], at) <= slack:
 			_take(i)
 			queue_redraw()
@@ -273,6 +302,21 @@ func _place(drop: Dictionary, age: float, sprite: Sprite2D) -> float:
 # Seconds since the drop sprang out; below 0 while it waits its turn.
 func _age(drop: Dictionary) -> float:
 	return GameClock.now() - float(drop["start"])
+
+
+# Whether glints twinkle on a drop: a castle's treasure, once it has landed.
+func _sparkles(drop: Dictionary) -> bool:
+	return drop["shine"] and drop.has("ground") and _age(drop) >= float(_feel.get("hop_seconds", 0.55))
+
+
+# The glints over the castle's treasure, spread over each piece's picture.
+func _draw_glints() -> void:
+	var rules := JsonFile.feel("reward_shine")
+	for drop in _drops:
+		if _sparkles(drop):
+			var sprite: Sprite2D = drop["sprite"]
+			var area := sprite.get_rect()
+			Sparkle.draw(_glints, (drop["to"] as Vector2) + area.get_center(), area.size / 2.0, rules)
 
 
 # The shadows, smaller while high.

@@ -234,7 +234,8 @@ func _draw() -> void:
 			draw_circle(Vector2.ZERO, float(_rules["marker_radius"]), Color(marker[0], marker[1], marker[2], marker[3]))
 			draw_set_transform(Vector2.ZERO)
 			if _sparkled:
-				_draw_sparkle(site)
+				# On the flat mark, squashed as it is.
+				Sparkle.draw(self, site["at"], Vector2(1.0, 0.5) * float(_rules["marker_radius"]), _rules["sparkle"])
 		else:
 			# Faint while reloading, plain when loaded, with the aim filling it.
 			var color := Color(ring[0], ring[1], ring[2], ring[3])
@@ -252,34 +253,6 @@ func _sparkling() -> bool:
 	if not _rules.has("sparkle") or _castle == null or _castle.is_taken():
 		return false
 	return _sites.any(func(site: Dictionary) -> bool: return site["sprite"] == null)
-
-
-# Each glint brightens and fades over its seconds, then shows at another spot on
-# the flat mark; the glints of a site are spread out in time.
-func _draw_sparkle(site: Dictionary) -> void:
-	var sparkle: Dictionary = _rules["sparkle"]
-	var parts: Array = sparkle["color"]
-	var seconds := float(sparkle["seconds"])
-	var count := int(sparkle["count"])
-	var radius := float(_rules["marker_radius"])
-	var at: Vector2 = site["at"]
-	for k in count:
-		var time := GameClock.now() / seconds + float(k) / count + fmod(at.x * 0.013 + at.y * 0.007, 1.0)
-		var cycle := floori(time)
-		var glow := sin((time - cycle) * PI)
-		var angle := _hashed([at, k, cycle, "angle"]) * TAU
-		var far := sqrt(_hashed([at, k, cycle, "far"])) * radius
-		# On the flat mark, squashed as it is.
-		var spot := at + Vector2(cos(angle) * far, sin(angle) * far * 0.5)
-		var arm := float(sparkle["size"]) * glow
-		var color := Color(parts[0], parts[1], parts[2], float(parts[3]) * glow)
-		draw_line(spot - Vector2(arm, 0.0), spot + Vector2(arm, 0.0), color, 1.0)
-		draw_line(spot - Vector2(0.0, arm), spot + Vector2(0.0, arm), color, 1.0)
-
-
-# From 0 up to 1, fixed by the key.
-static func _hashed(key: Array) -> float:
-	return posmod(hash(key), 1000000) / 1000000.0
 
 
 # Ultimate Ballistics: setting up a catapult sets up one on every other empty

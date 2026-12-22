@@ -5,14 +5,14 @@ extends "res://tools/window_shots.gd"
 ## on two versions (tools\ui-shots.ps1) and lay the pictures side by side
 ## (tools/compare_shots.py). Not run by the checks.
 ##     godot --path . --script tools/ui_shots.gd -- <out folder> [--seed=7] [set ...]
-## Sets: hud level_up hero end new_game town places spell_book skills spells artifacts options creatures browsers scores menu ground arrows; none named is
+## Sets: hud level_up hero end new_game town places spell_book skills spells artifacts options creatures browsers scores menu ground arrows siege_won shroud; none named is
 ## all of them. A picture is named <set>_<what>.png. Needs a window (not
 ## --headless). With --seed the map under the windows is the same every time,
 ## so two versions differ only where the change is. Uses window_shots' own save
 ## and settings files, removed at the end. The mouse is never moved: a hover is
 ## an input event of the script's own.
 
-const SETS := ["hud", "level_up", "hero", "end", "new_game", "town", "places", "spell_book", "skills", "spells", "artifacts", "options", "creatures", "browsers", "scores", "menu", "ground", "arrows"]
+const SETS := ["hud", "level_up", "hero", "end", "new_game", "town", "places", "spell_book", "skills", "spells", "artifacts", "options", "creatures", "browsers", "scores", "menu", "ground", "arrows", "siege_won", "shroud"]
 const VIEW := Rect2i(0, 0, 1280, 720)
 ## How wide the HUD's panel is, cut out and doubled as <name>_panel.png.
 const PANEL_WIDTH := 198
@@ -64,7 +64,63 @@ func _set_ground() -> void:
 	settings.less_white_snow = true
 	await _frames(12)
 	await _shot("snow_less_white")
+	# An icy river, and a snowy mountain whose middle stands on other ground, where the map has them.
+	for river: Dictionary in run.map.rivers:
+		if river["kind"] == "icy":
+			run.hero.position = run.map.middle_of(river["cells"][river["cells"].size() / 2])
+			await _frames(SETTLE_FRAMES)
+			await _shot("snow_river")
+			break
+	for piece: Dictionary in run.map.scenery:
+		var middle: Vector2i = piece["rect"].position + piece["rect"].size / 2
+		if (piece["id"] as String).contains("avlmtsn") and run.map.terrain_of(middle) != "snow":
+			run.hero.position = run.map.middle_of(middle) + Vector2(0, 100)
+			await _frames(SETTLE_FRAMES)
+			await _shot("snow_mountain")
+			break
 	settings.less_white_snow = false
+	await _free(run)
+
+
+# A castle taken: the treasure on its way, and lying there.
+func _set_siege_won() -> void:
+	var run := await _run()
+	run.hero.invulnerable = true
+	_do("siege_flag keep")
+	_do("garrison wake")
+	await _frames(SETTLE_FRAMES)
+	_do("siege_flag raise")
+	await _frames(75)
+	await _shot("hop")
+	await _frames(75)
+	await _shot("lies")
+	await _free(run)
+
+
+# Looking with the minimap at the edge of the seen land, at unseen land, and at
+# seen land with a ragged border and single tiles, for every kind of edge.
+func _set_shroud() -> void:
+	var run := await _run()
+	var minimap: Control = run._hud.minimap
+	var hero_at: Vector2 = minimap.to_minimap(run.hero.position)
+	for at: Array in [["edge", Vector2(16, 6)], ["unseen", Vector2(45, 30)]]:
+		minimap._start_peek(hero_at + (at[1] as Vector2))
+		await _frames(SETTLE_FRAMES)
+		await _shot(at[0])
+		minimap._end_peek()
+	# Away from the Hero, round whom all is seen again at once.
+	var away := hero_at + Vector2(-35, 25)
+	var middle: Vector2i = run.map.cell_at(minimap.to_world(away))
+	for y in range(-14, 14):
+		for x in range(-20, 20):
+			var cell := middle + Vector2i(x, y)
+			if run.map.has_cell(cell):
+				var seen: bool = hash([x, y]) % 5 < 2 if absi(x) > 5 else x * x + y * y < 90
+				minimap._explored[cell.y * run.map.size + cell.x] = 1 if seen else 0
+	minimap._start_peek(away)
+	await _frames(SETTLE_FRAMES)
+	await _shot("ragged")
+	minimap._end_peek()
 	await _free(run)
 
 

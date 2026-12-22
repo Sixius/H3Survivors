@@ -1012,7 +1012,7 @@
       "effect": {"type": "learn_spell", "spell_level": 1, "choices": 3,
         "text": "Learn one 1st level spell.",
         "nothing_text": "No 1st level spell to learn now.",
-        "full_text": "Spell book full (6 spells)."}
+        "full_text": "Spell book full."}
     },
     {
       "id": "shrine_of_magic_gesture",
@@ -1026,7 +1026,7 @@
       "effect": {"type": "learn_spell", "spell_level": 2, "choices": 3,
         "text": "Learn one 2nd level spell.",
         "nothing_text": "No 2nd level spell to learn now.",
-        "full_text": "Spell book full (6 spells)."}
+        "full_text": "Spell book full."}
     },
     {
       "id": "shrine_of_magic_thought",
@@ -1041,7 +1041,7 @@
         "text": "Learn one 3rd level spell.",
         "nothing_text": "No 3rd level spell to learn now.",
         "wisdom_text": "Needs Wisdom.",
-        "full_text": "Spell book full (6 spells)."}
+        "full_text": "Spell book full."}
     },
     {
       "id": "shrine_of_magic_mastery",
@@ -1057,7 +1057,7 @@
         "text": "Learn one 4th level spell.",
         "nothing_text": "No 4th level spell to learn now.",
         "wisdom_text": "Needs Advanced Wisdom.",
-        "full_text": "Spell book full (6 spells)."}
+        "full_text": "Spell book full."}
     },
     {
       "id": "mercenary_camp",

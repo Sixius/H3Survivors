@@ -669,12 +669,15 @@ def layers(game, output, job):
 @converter("tiles")
 def tiles(game, output, job):
     """Same-sized DEF frames laid out in a grid, as one larger repeating tile.
-    With "palette_cycle", <id>_<n>.png are its later steps (see cycle_steps)."""
+    With "palette_cycle", <id>_<n>.png are its later steps (see cycle_steps).
+    "shadow_colors" lists palette entries drawn as a shadow's edge: marker colors
+    left over in the art."""
     def work():
         sprite = _load_def(game, job["def"])
         columns = job["columns"]
         rows = -(-len(job["frames"]) // columns)
-        steps = cycle_steps(sprite_colors(sprite.palette), job.get("palette_cycle", []))
+        colors = shadowed(sprite_colors(sprite.palette), job.get("shadow_colors", []))
+        steps = cycle_steps(colors, job.get("palette_cycle", []))
         for step, colors in enumerate(steps):
             out = Image(sprite.width * columns, sprite.height * rows)
             for position, index in enumerate(job["frames"]):
@@ -683,6 +686,11 @@ def tiles(game, output, job):
             output.write(f"{job['id']}{f'_{step}' if step else ''}.png", out.to_png())
 
     yield job["id"], work
+
+
+def shadowed(colors, entries):
+    """The colors with these palette entries drawn as a shadow's edge."""
+    return [bytes((0, 0, 0, 64)) if i in entries else color for i, color in enumerate(colors)]
 
 
 def cycle_steps(colors, cycles):

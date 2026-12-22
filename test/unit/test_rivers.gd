@@ -143,3 +143,43 @@ func _map_with_river() -> WorldMap:
 		if not map.rivers.is_empty():
 			return map
 	return null
+
+
+func test_less_white_snow_greys_snows_river_and_snows_own_scenery() -> void:
+	if not AssetDB.has_texture("ui/river/icy_0") or not FileAccess.file_exists(AssetDB.imported_root() + WorldMap.CATALOG):
+		pending("needs the rivers' and scenery's art imported")
+		return
+	var map := WorldMap.new()
+	map.generate(1, "snow")
+	var ground: TerrainGround = add_child_autofree(TerrainGround.new())
+	ground.show_map(map, 1)
+	var white := _brightness(ground._river_texture("icy_0"))
+	var clear := _brightness(ground._river_texture("clear_0"))
+	Settings.less_white_snow = true
+	var greyed := _brightness(ground._river_texture("icy_0"))
+	assert_lt(greyed, white * 0.95, "the icy river greys")
+	assert_almost_eq(_brightness(ground._river_texture("clear_0")), clear, 0.001, "another river stays")
+	var away := Vector2i.ZERO
+	for x in map.size:
+		if map.terrain_of(Vector2i(x, 0)) != "snow":
+			away = Vector2i(x, 0)
+			break
+	assert_ne(map.terrain_of(away), "snow")
+	assert_true(ground._is_snowy({"id": "ui/scenery/avlmtsn1", "rect": Rect2i(away, Vector2i.ONE)}),
+			"a snowy mountain greys on other ground too")
+	assert_false(ground._is_snowy({"id": "ui/scenery/other", "rect": Rect2i(away, Vector2i.ONE)}))
+	Settings.less_white_snow = false
+
+
+# The mean brightness of a picture's solid pixels.
+func _brightness(art: Texture2D) -> float:
+	var image := art.get_image()
+	var sum := 0.0
+	var count := 0
+	for y in image.get_height():
+		for x in image.get_width():
+			var pixel := image.get_pixel(x, y)
+			if pixel.a > 0.5:
+				sum += pixel.get_luminance()
+				count += 1
+	return sum / maxi(count, 1)

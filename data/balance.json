@@ -328,6 +328,7 @@
     "fly_height": 26,
     "fly_climb_speed": 130,
     "takeoff_distance": 120,
+    "slide_distance": 40,
     "ground_seconds": 2.0,
     "slow_per_defense": 0.025,
     "defender_slow_bonus": 2,

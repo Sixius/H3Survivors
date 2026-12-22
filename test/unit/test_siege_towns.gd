@@ -215,3 +215,31 @@ func test_a_broken_section_keeps_its_outer_edge_on_both_sides() -> void:
 	assert_eq(strips.call("west")[0]["x"].x, west)
 	# Strips are cut from the picture's left, so the mirrored edge may differ by one.
 	assert_almost_eq(strips.call("east")[-1]["x"].y, east, float(castle._strip_width))
+
+
+func test_a_castles_treasure_waits_for_the_fireworks_and_then_shines() -> void:
+	var elapsed := GameClock._elapsed
+	GameClock._elapsed = 100.0
+	var drops: ArtifactDrops = add_child_autofree(ArtifactDrops.new())
+	drops.set_process(false)
+	drops.setup(null, add_child_autofree(Node2D.new()), 32.0)
+	drops.spawn_piles(Vector2.ZERO, [{"resource": "gold", "amount": 5}, {"resource": "ore", "amount": 5}], 1, "siege",
+			Vector2.DOWN, true)
+	drops.spawn_piles(Vector2.ZERO, [{"resource": "gold", "amount": 5}], 1, "plain")
+	var light := JsonFile.feel("reward_shine")
+	GameClock._elapsed += 5.0
+	assert_false(drops._sparkles(drops._drops[0]), "no glints before its first frame has placed it")
+	GameClock._elapsed -= 5.0
+	GameClock._elapsed += float(light["wait"]) * 0.5
+	drops._process(0.0)
+	assert_false(drops._drops[0]["sprite"].visible, "not out yet")
+	assert_true(drops._drops[2]["sprite"].visible, "other finds come at once")
+	assert_almost_eq(float(drops._drops[1]["start"]) - float(drops._drops[0]["start"]), float(light["spread"]), 0.001,
+			"one after the other")
+	GameClock._elapsed += 10.0
+	drops._process(0.0)
+	assert_true(drops._sparkles(drops._drops[0]), "glints twinkle on it")
+	assert_almost_eq(drops._pickable_after(drops._drops[0]), drops.hop_time() + float(light["rest"]), 0.001,
+			"it lies there a while before it is picked up")
+	assert_false(drops._sparkles(drops._drops[2]), "not on other finds")
+	GameClock._elapsed = elapsed

@@ -2023,6 +2023,7 @@
         "land_after_still",
         "takeoff_after_moving",
         "min_air_seconds",
+        "slide_distance",
         "min_ground_seconds",
         "still_speed"
       ],
@@ -2347,6 +2348,7 @@
           "minimum": 0,
           "description": "A flying ally that took off stays up at least this many seconds."
         },
+        "slide_distance": {"type": "number", "minimum": 0, "description": "A flying ally on the ground slides, without its flying frames, after an enemy no further from it than this many pixels, body to body; beside its enemy it comes down and stays down that long."},
         "min_ground_seconds": {
           "type": "number",
           "minimum": 0,

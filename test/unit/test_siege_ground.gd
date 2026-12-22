@@ -204,3 +204,28 @@ func test_a_new_way_is_laid_in_shares_while_the_old_one_serves() -> void:
 	ground._begin(field, target)
 	ground._advance(field, 0)
 	assert_eq(field.distance, in_shares, "the same way as one laid at once")
+
+
+func test_a_berserk_creature_does_not_walk_through_the_walls() -> void:
+	if ground == null:
+		return
+	var hero: Hero = add_child_autofree(preload("res://scenes/hero.tscn").instantiate())
+	hero.setup(HeroData.find("sandro"))
+	hero.set_process(false)
+	hero.spellbook.set_process(false)
+	hero.map = map
+	hero.position = outside + Vector2(-600, 0)
+	var foes: Array[Creature] = []
+	for at: Vector2 in [courtyard, outside]:
+		var foe: Creature = add_child_autofree(preload("res://scenes/creature.tscn").instantiate())
+		foe.launch(EnemyFactory.create(ContentFilter.creatures("castle")[0]), hero, null)
+		foe.set_process(false)
+		foe.move_to(at)
+		foes.append(foe)
+	foes[0].go_berserk(60.0, 2000.0)
+	for i in 1200:
+		foes[0].behavior.rampage(foes[0], 1.0 / 60.0)
+		if ground.is_blocked(foes[0].position) or not ground.is_inside(foes[0].position):
+			break
+	assert_ne(foes[0].position, courtyard, "it set out")
+	assert_true(ground.is_inside(foes[0].position), "still inside the sealed walls")

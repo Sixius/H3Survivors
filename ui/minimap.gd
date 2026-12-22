@@ -6,8 +6,8 @@ extends Control
 ## while Settings.rivers is on. The enemy castle shows in its
 ## owner's colour. Over that lie places (neutral grey, the Hero's red once
 ## flagged, darker once used), chests, the Hero, and a dashed box for what is on
-## screen. Holding the left button over seen land shows that spot, pausing the
-## game; letting go goes back to the Hero. Settings.minimap_look and
+## screen. Holding the left button shows that spot, pausing the game, with the
+## shroud over land not seen yet; letting go goes back to the Hero. Settings.minimap_look and
 ## minimap_look_pauses switch the looking and the pause. Settings are in feel.json under
 ## "minimap"; the colours are HoMM3's (see its _meta).
 
@@ -28,6 +28,8 @@ var _sites: Callable
 ## The land the Seer's maps show, outlined: areas() -> Array of Rect2 in the
 ## world. Unset, none.
 var areas: Callable
+## Lies over unseen land on the map while looking around, set by the run; null for none.
+var shroud: Shroud
 ## How much of the play area the HUD covers, right and bottom.
 var _covered := Vector2.ZERO
 var _rules: Dictionary = {}
@@ -110,6 +112,8 @@ func refresh() -> void:
 		return
 	if explore(_view_cells(_hero.global_position)):
 		_texture.update(_image)
+		if _peeking and shroud != null:
+			shroud.cover(_explored)
 	queue_redraw()
 
 
@@ -259,16 +263,18 @@ func _start_peek(at: Vector2) -> void:
 	_peeking = true
 	_camera_home = _camera.position
 	_peek_spot = Vector2.INF
+	if shroud != null:
+		shroud.cover(_explored)
 	if Settings.minimap_look_pauses:
 		GameClock.pause(PEEK_SOURCE)
 	_peek_at(at)
 
 
-# Only seen land can be looked at; elsewhere the view stays where it was.
+# Looks at a spot of the map, seen or not: the shroud lies over unseen land.
 func _peek_at(at: Vector2) -> void:
-	var spot := to_world(at.clamp(Vector2.ZERO, size))
-	if not is_explored(_map.cell_at(spot)) or not is_instance_valid(_hero):
+	if not is_instance_valid(_hero):
 		return
+	var spot := to_world(at.clamp(Vector2.ZERO, size))
 	_peek_spot = spot
 	_camera.position = _camera_home + spot - _hero.global_position
 	_camera.reset_smoothing()
@@ -281,6 +287,8 @@ func _end_peek() -> void:
 	if not _peeking:
 		return
 	_peeking = false
+	if is_instance_valid(shroud):
+		shroud.visible = false
 	if is_instance_valid(_camera):
 		_camera.position = _camera_home
 		_camera.force_update_scroll()
