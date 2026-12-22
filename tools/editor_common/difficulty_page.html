@@ -100,10 +100,13 @@ function waveBudget(d, week) {
   const list = D.spawner.wave_budget, s = step(d, week), last = list.length - 1;
   return s <= last ? list[Math.max(s, 0)] : list[last] * (1 + (D.spawner.wave_budget_after || 0) * (s - last));
 }
-const aim = (d, week) => D.spawner.week_values[Math.min(Math.max(step(d, week), 0), D.spawner.week_values.length - 1)];
+// A Week's own aim on a difficulty (spawner.week_aims), if it has one.
+const ownAim = (d, week) => ((D.spawner.week_aims || {})[d.base] || {})[week];
+const aim = (d, week) => ownAim(d, week) ?? D.spawner.week_values[Math.min(Math.max(step(d, week), 0), D.spawner.week_values.length - 1)];
 // The AI value range a Week may draw from (value_range).
 function band(d, week) {
   const a = aim(d, week), s = step(d, week), past = s - (D.spawner.week_values.length - 1);
+  if (ownAim(d, week) != null) return D.spawner.week_band.map(share => a * share);
   const low = s <= 0 ? 0 : a * D.spawner.week_band[0] * Math.pow(D.spawner.week_band_widen, Math.max(past, 0));
   return [low, past >= 0 ? Infinity : a * D.spawner.week_band[1]];
 }
@@ -362,7 +365,7 @@ function musterTable() {
       el('td', {}, blockNum(() => st.blue_growth, () => ost().blue_growth, id, 'least_worth', growth, {step: 0.05, title: 'a Warband is made of a creature worth at least this share of the most it may be; empty: any cheap enough'})),
       el('td', {}, blockNum(() => st.red_growth, () => ost().red_growth, id, 'per_week', growth, {step: 0.001, title: 'added to the Warhost chance each Week after its first'})),
       el('td', {}, blockNum(() => st.red_growth, () => ost().red_growth, id, 'most', growth, {step: 0.01, title: 'the highest the Warhost chance grows to'})),
-      el('td', {}, blockNum(() => D.spawner.crowded, () => orig.spawner.crowded, id, 'single_limit', [], {step: 10, common: D.spawner.single_limit, title: 'once this many enemies are out, every creature bought comes as a stack; empty: the common one'})),
+      el('td', {}, blockNum(() => D.spawner.crowded, () => orig.spawner.crowded, id, 'single_limit', [], {step: 10, common: D.spawner.single_limit, title: 'once this many of the waves\' creatures are out, every creature bought comes as a stack; empty: the common one'})),
       el('td', {}, blockNum(() => D.spawner.crowded, () => orig.spawner.crowded, id, 'red', [], {step: 0.05, common: D.spawner.crowded_red, title: "the share of those stacks that are Warhosts; empty: the common one"}))));
   }
   t.append(tb);

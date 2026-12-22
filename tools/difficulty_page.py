@@ -23,7 +23,7 @@ from page_server import COMMON, REPO, Tool, check, file_stamp, read, write_chang
 
 DATA = REPO / "data"
 BALANCE = DATA / "balance.json"
-SPAWNER_KEYS = ("interval", "wave_budget", "wave_budget_after", "max_alive", "week_values", "week_band",
+SPAWNER_KEYS = ("interval", "wave_budget", "wave_budget_after", "max_alive", "week_values", "week_aims", "week_band",
                 "week_band_widen", "stacks", "upgraded_from_value", "week_pace", "bosses_by_week_of_month",
                 "upgraded_bosses_from_month", "rare_creatures", "single_limit", "crowded_red", "crowded")
 SHOWN_ENEMIES = ("hp_scale", "boss", "mini_boss", "stacks", "life", "slow_life", "speed_curve")

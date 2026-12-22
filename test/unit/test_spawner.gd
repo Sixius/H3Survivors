@@ -62,6 +62,22 @@ func test_the_rest_may_be_worth_as_much_as_the_week_could_have_drawn() -> void:
 	assert_does_not_have(_ids(spawner.locals("grass")), "angel")
 
 
+func test_the_weakest_of_the_terrain_stay_away_once_dearer_ones_come() -> void:
+	var ids := func() -> Array: return spawner.locals("grass").map(func(c: Dictionary) -> String: return c["id"])
+	spawner._rules["terrain_least"] = 0.1
+	spawner.week_creature = _creature("gnoll")
+	spawner.week_value = 0.0
+	assert_has(ids.call(), "pixie", "all of them early on")
+	spawner.week_creature = _creature("behemoth")
+	spawner.week_value = 8000.0
+	var late: Array = ids.call()
+	assert_does_not_have(late, "pikeman")
+	assert_does_not_have(late, "pixie")
+	assert_has(late, "cavalier")
+	spawner._rules["terrain_least"] = 0.0
+	assert_has(ids.call(), "pikeman", "any without the rule")
+
+
 func test_creatures_of_no_town_have_no_terrain() -> void:
 	spawner.week_creature = _creature("troll")
 	assert_has(_ids(spawner.locals("rough")), "goblin")
@@ -170,6 +186,15 @@ func test_harder_difficulties_move_through_week_values_faster() -> void:
 	assert_eq([1, 2, 5, 8].map(events.value_for), [1.0, 2.0, 7.0, 12.0])
 
 
+func test_a_difficultys_week_may_have_an_aim_of_its_own() -> void:
+	var events := _events([50, 100, 5000])
+	events._aims = {"2": 1000, "5": 2000}
+	assert_eq([1, 2, 3, 5].map(events.value_for), [50.0, 1000.0, 5000.0, 2000.0])
+	assert_eq(events.value_range(2), [600.0, 1600.0])
+	assert_eq(events.value_range(5), [1200.0, 3200.0], "with a top past the list's end too")
+	assert_eq(events.value_range(3), [3000.0, INF], "the other Weeks as before")
+
+
 func test_an_upgraded_week_gives_the_plain_forms_experience() -> void:
 	var events: WeekMonthEvents = autofree(WeekMonthEvents.new())
 	var plain: Dictionary = _creature("skeleton")
@@ -275,6 +300,55 @@ func test_past_the_single_limit_every_buy_is_a_stack_where_the_week_allows() -> 
 	for i in 200:
 		seen[crowd.stack_tier()] = true
 	assert_true(seen.has("red") and seen.has("blue") and not seen.has(""), str(seen))
+	Calendar.week = week
+
+
+func test_only_the_waves_creatures_count_towards_the_single_limit() -> void:
+	spawner._rules = {"single_limit": 3}
+	var raw: Dictionary = _creature("skeleton")
+	var others := SpatialGrid.count()
+	for i in 5:
+		_put_out(EnemyFactory.create(raw))
+	assert_eq(SpatialGrid.count(), others + 5)
+	assert_false(spawner.crowded(), "a castle's garrison is no crowd")
+	for i in 3:
+		assert_false(spawner.crowded(), "%d of the waves' creatures" % i)
+		var stats := EnemyFactory.create(raw)
+		EnemyFactory.join_crowd(stats)
+		_put_out(stats)
+	assert_true(spawner.crowded())
+
+
+# A creature on the field, standing still, until the test ends.
+func _put_out(stats: Dictionary) -> void:
+	var enemy: Creature = add_child_autofree(preload("res://scenes/creature.tscn").instantiate())
+	enemy.launch(stats, null, null)
+	enemy.set_process(false)
+
+
+func test_level_7_creatures_never_come_alone() -> void:
+	var waves: Spawner = autofree(OffScreen.new())
+	var levels: Array[int] = []
+	waves.setup(null, func(stats: Dictionary, _at: Vector2) -> void: levels.append(int(stats["level"])))
+	waves._rules["top_level_run"] = 3
+	waves.week_creature = _creature("behemoth")
+	waves.week_value = 8000.0
+	var week := Calendar.week
+	Calendar.week = 11
+	for difficulty: String in ["normal", "impossible"]:
+		Settings.difficulty = difficulty
+		for terrain: String in ["grass", "sand", "lava"]:
+			levels.clear()
+			waves._buy(1000000.0, terrain)
+			assert_gt(levels.size(), 20)
+			assert_true(levels.has(7))
+			var run := 0
+			var longest := 0
+			for level in levels:
+				run = run + 1 if level >= 7 else 0
+				longest = maxi(longest, run)
+			assert_lte(longest, 3, "%s, %s" % [difficulty, terrain])
+	Settings.difficulty = "normal"
 	Calendar.week = week
 
 

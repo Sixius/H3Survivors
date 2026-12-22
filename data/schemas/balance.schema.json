@@ -1830,7 +1830,7 @@
         "single_limit": {
           "type": "integer",
           "minimum": 1,
-          "description": "Once this many enemies are out, every creature a wave buys comes in a blue or red stack where its Week allows one, so Hit Points on the field keep rising while the bodies stay within what the game can hold."
+          "description": "Once this many of the waves' creatures are out (not a castle's garrison, banks' guards or bosses), every creature a wave buys comes in a blue or red stack where its Week allows one, so Hit Points on the field keep rising while the bodies stay within what the game can hold."
         },
         "crowded_red": {
           "type": "number",
@@ -1842,7 +1842,7 @@
           "type": "object",
           "description": "Per difficulty id: its own single_limit and red (crowded_red's share) in place of the common ones, so a difficulty may turn its crowd into stacks sooner; the common ones for a difficulty not listed.",
           "additionalProperties": { "type": "object", "additionalProperties": false, "properties": {
-            "single_limit": { "type": "integer", "minimum": 1, "description": "Once this many enemies are out, every creature bought comes in a stack." },
+            "single_limit": { "type": "integer", "minimum": 1, "description": "Once this many of the waves' creatures are out, every creature bought comes in a stack." },
             "red": { "type": "number", "minimum": 0, "maximum": 1, "description": "The share of those stacks that are red." }
           } }
         },
@@ -1870,6 +1870,22 @@
           "minItems": 1,
           "items": { "type": "number", "minimum": 1 },
           "description": "The AI value the Week's creature aims at, one entry for each step of the run; the last one lasts."
+        },
+        "terrain_least": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "The terrain's creatures that come beside the Week's are worth at least this share of the dearest of them that may come that Week; 0 or left out: any."
+        },
+        "top_level_run": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "After this many level 7 arrivals of the waves in a row, single or stacks, the next is of a lower level; 0 or left out: no limit."
+        },
+        "week_aims": {
+          "type": "object",
+          "description": "Per difficulty id, by Week: the AI value that Week's creature aims at in place of week_values' own; week_band holds round it. The wave's budget stays as it is.",
+          "additionalProperties": { "type": "object", "additionalProperties": { "type": "number", "minimum": 1 } }
         },
         "week_band": {
           "type": "array",

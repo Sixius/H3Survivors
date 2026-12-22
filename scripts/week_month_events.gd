@@ -2,7 +2,8 @@ class_name WeekMonthEvents
 extends Node
 ## Every Week has its creature, the "Week of the ...". Each Week aims at an AI
 ## value that rises as the run goes on (spawner.week_values in balance.json),
-## faster on harder difficulties (spawner.week_pace), and draws a creature of
+## faster on harder difficulties (spawner.week_pace; spawner.week_aims may give
+## a difficulty's Week an aim of its own), and draws a creature of
 ## any level whose AI value lies near it (spawner.week_band). Past the list's
 ## end the aim stays, the band reaches further down each Week
 ## (spawner.week_band_widen) and has no top, so the great Dragons may come; the
@@ -24,6 +25,8 @@ var _spawner: Spawner
 var _spawn: Callable
 ## The AI value each step of the run aims at (spawner.week_values).
 var _values: Array = []
+## The run's difficulty's own aims by Week (spawner.week_aims), as text -> AI value.
+var _aims: Dictionary = {}
 ## The band round the aim, as [low, high] shares of it.
 var _band: Array = [0.0, 1.0]
 ## Past the list's end, the band's low share is multiplied by this each step.
@@ -57,6 +60,7 @@ func setup(spawner: Spawner, spawn: Callable) -> void:
 	var rules: Variant = JsonFile.load_field(BALANCE_PATH, "spawner")
 	if rules is Dictionary:
 		_values = rules.get("week_values", [])
+		_aims = rules.get("week_aims", {}).get(Settings.difficulty, {})
 		_band = rules.get("week_band", [0.0, 1.0])
 		_band_widen = float(rules.get("week_band_widen", 1.0))
 		_upgraded_from = float(rules.get("upgraded_from_value", {}).get(Settings.difficulty, -1.0))
@@ -85,8 +89,11 @@ func choose(creature: Dictionary) -> void:
 
 
 ## The AI value a Week aims at; the last one listed lasts. Week 1 is always the
-## first; each later Week moves on _pace steps (rounded down).
+## first; each later Week moves on _pace steps (rounded down). A Week with an aim
+## of its own (_aims) has that one.
 func value_for(week: int) -> float:
+	if _aims.has(str(week)):
+		return float(_aims[str(week)])
 	if _values.is_empty():
 		return 0.0
 	return float(_values[clampi(_step(week), 0, _values.size() - 1)])
@@ -94,9 +101,11 @@ func value_for(week: int) -> float:
 
 ## [lowest, highest] AI value a Week's creature may have. The list's first
 ## entry has no lowest (0); its last entry and beyond have no highest (INF), and
-## beyond it the lowest drops each step.
+## beyond it the lowest drops each step. A Week with an aim of its own has both.
 func value_range(week: int) -> Array:
 	var aim := value_for(week)
+	if _aims.has(str(week)):
+		return [aim * float(_band[0]), aim * float(_band[1])]
 	var step := _step(week)
 	var past := step - (_values.size() - 1)
 	var low := 0.0 if step <= 0 else aim * float(_band[0]) * pow(_band_widen, maxi(past, 0))

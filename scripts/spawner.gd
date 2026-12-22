@@ -16,10 +16,12 @@ extends Node
 ## to 100, more as the Weeks, the difficulty and Impossible+ go up; past a
 ## Throng only on Impossible+, stacks.red_count.most_by_plus) and hits much
 ## harder. It costs the wave the AI value of all its creatures. Once
-## spawner.single_limit enemies are out, every creature bought comes in a
+## spawner.single_limit of the waves' creatures are out, every creature bought comes in a
 ## stack (red by crowded_red's share; spawner.crowded may set both per
 ## difficulty), so the Hit Points on the field keep
 ## rising while the bodies stay within what the game can hold.
+## After spawner.top_level_run arrivals of level 7 in a row the next is of a
+## lower level, whatever it is (single, blue or red), so they never come alone.
 ## Experience per creature falls as a difficulty's heads rise above Normal's
 ## (xp_heads_power), so a Hero is about the same level on the same Day.
 ## Once Pandora's Box is opened (pandora) the horde comes for the rest of the
@@ -31,6 +33,7 @@ extends Node
 ## what the game can hold.
 
 const BALANCE_PATH := "res://data/balance.json"
+const TOP_LEVEL := 7
 
 ## The creature the Week is named after (ContentFilter), set by the Week's event.
 var week_creature: Dictionary = {}
@@ -57,6 +60,8 @@ var _next_relocate := 0.0
 ## AI value left to spend on creatures, carried over to the next wave; below 0
 ## while a creature bought on credit is paid off.
 var _owed := 0.0
+## How many level 7 arrivals came in a row, up to the latest.
+var _top_run := 0
 ## GameClock times of the latest defeats, oldest first, for the Hero's pace.
 var _defeats: Array[float] = []
 
@@ -72,6 +77,7 @@ func setup(hero: Hero, spawn: Callable) -> bool:
 	week_creature = {}
 	week_value = 0.0
 	pandora = false
+	_top_run = 0
 	_defeats.clear()
 	if not Events.creature_died.is_connected(_on_creature_died):
 		Events.creature_died.connect(_on_creature_died)
@@ -88,16 +94,25 @@ func setup(hero: Hero, spawn: Callable) -> bool:
 ## those of the Towns at home there, and those of no Town that
 ## spawner.terrain_creatures names for it (Nomads, Mummies and golems on sand). Other
 ## creatures of no Town have no terrain, so they only come in their own Week.
+## Those worth less than spawner.terrain_least of the dearest of them stay away,
+## so the weakest drop out as the Weeks go on.
 func locals(terrain: String) -> Array:
 	if week_creature.is_empty() or terrain.is_empty():
 		return []
 	var most := maxf(week_value, float(week_creature["ai_value"]))
 	var named: Array = _rules.get("terrain_creatures", {}).get(terrain, [])
-	return _creatures.filter(func(creature: Dictionary) -> bool:
+	var home := _creatures.filter(func(creature: Dictionary) -> bool:
 		return creature["id"] != week_creature["id"] \
 				and float(creature["ai_value"]) <= most \
 				and not creature["upgraded"] \
 				and (ContentFilter.native_terrain(creature) == terrain or creature["id"] in named))
+	var share := float(_rules.get("terrain_least", 0.0))
+	if share <= 0.0:
+		return home
+	var dearest := 0.0
+	for creature: Dictionary in home:
+		dearest = maxf(dearest, float(creature["ai_value"]))
+	return home.filter(func(creature: Dictionary) -> bool: return float(creature["ai_value"]) >= dearest * share)
 
 
 ## The creatures a stack of this tier and count may be made of: any that may
@@ -193,11 +208,19 @@ func _crowded_rule(key: String, common: String) -> Variant:
 	return own.get(key, _rules.get(common, 0.0))
 
 
-## Whether single_limit enemies are out, so creatures bought come in stacks.
+## Whether single_limit of the waves' creatures are out, so creatures bought
+## come in stacks. A castle's garrison, banks' guards and bosses don't count.
 func crowded() -> bool:
 	if not _rules.has("single_limit") and not _rules.get("crowded", {}).get(Settings.difficulty, {}).has("single_limit"):
 		return false
-	return SpatialGrid.count() >= int(_crowded_rule("single_limit", "single_limit"))
+	var limit := int(_crowded_rule("single_limit", "single_limit"))
+	if SpatialGrid.count() < limit:
+		return false
+	var out := 0
+	for creature in SpatialGrid.all():
+		if creature.crowd:
+			out += 1
+	return out >= limit
 
 
 ## How many creatures a stack of this tier holds now. A blue one is always its
@@ -220,9 +243,28 @@ func stack_count(tier: String) -> int:
 	return clampi(roundi(need), int(limits[0]), most)
 
 
+## Whether the next arrival must be below level 7: spawner.top_level_run of that
+## level came in a row (0 or left out: never).
+func lower_due() -> bool:
+	var most := int(_rules.get("top_level_run", 0))
+	return most > 0 and _top_run >= most
+
+
+# Those of the creatures below level 7.
+func _lower(creatures: Array) -> Array:
+	return creatures.filter(func(creature: Dictionary) -> bool: return int(creature["level"]) < TOP_LEVEL)
+
+
 ## A creature for a wave on a terrain, or {} before a Week's creature is set.
+## While lower_due() it is one of the terrain's below level 7, with growth times
+## AI value as their weight, so it is seldom one of the weakest.
 func pick(terrain: String) -> Dictionary:
 	var others := locals(terrain)
+	if lower_due():
+		others = _lower(others)
+		if not others.is_empty() and int(week_creature["level"]) >= TOP_LEVEL:
+			return Rng.pick_weighted(others, others.map(func(creature: Dictionary) -> float:
+				return float(creature["growth"]) * float(creature["ai_value"])))
 	if others.is_empty() or Rng.randf() < float(_rules["week_share"]):
 		return week_creature
 	var weights := others.map(func(creature: Dictionary) -> float: return creature["growth"])
@@ -406,6 +448,7 @@ func xp_factor() -> float:
 # Sends a creature in at the edge, its Experience cut by xp_factor(): rounded
 # up or down by chance, so a creature worth 1 gives that share on average.
 func _send(stats: Dictionary) -> void:
+	_top_run = _top_run + 1 if int(stats["level"]) >= TOP_LEVEL else 0
 	EnemyFactory.join_crowd(stats)
 	var factor := xp_factor()
 	if factor < 1.0:
@@ -515,11 +558,28 @@ func _stack_of(tier: String) -> Dictionary:
 		return {}
 	var weaker: Array = choices[0]
 	var count: int = choices[1]
+	if lower_due():
+		weaker = _lower_stack(tier, count)
+		if weaker.is_empty():
+			return {}
 	var raw: Dictionary = weaker[Rng.randi_range(0, weaker.size() - 1)]
 	var stats := EnemyFactory.create_stack(raw, tier, count, week_creature)
 	if stats.is_empty():
 		return {}
 	return {"stats": stats, "cost": EnemyFactory.stack_cost(raw, count)}
+
+
+# The creatures below level 7 a stack of this tier and count may be made of. A
+# blue one's keep blue_growth's least_worth as a share of the dearest of them.
+func _lower_stack(tier: String, count: int) -> Array:
+	var lower := _lower(stack_creatures(tier, count))
+	if tier != "blue":
+		return lower
+	var least := float(_rules.get("stacks", {}).get("blue_growth", {}).get(Settings.difficulty, {}).get("least_worth", 0.0))
+	var dearest := 0.0
+	for creature: Dictionary in lower:
+		dearest = maxf(dearest, float(creature["ai_value"]))
+	return lower.filter(func(creature: Dictionary) -> bool: return float(creature["ai_value"]) >= dearest * least)
 
 
 # What a stack of the tier is drawn from now, as [creatures, count], or [] for

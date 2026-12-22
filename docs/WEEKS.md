@@ -2,7 +2,7 @@
 
 The creatures that can have a Week, by creature level. Made from `data/creatures_h3.json` and `data/towns.json`.
 
-A Week is not tied to a level. Each Week aims at an AI value (`spawner.week_values` in `data/balance.json`) and draws at random one creature, of any level, worth between 0.6 and 1.6 times that (`spawner.week_band`) that has not had a Week yet in the run. Harder difficulties move along the list faster (`spawner.week_pace`).
+A Week is not tied to a level. Each Week aims at an AI value (`spawner.week_values` in `data/balance.json`) and draws at random one creature, of any level, worth between 0.6 and 1.6 times that (`spawner.week_band`) that has not had a Week yet in the run. Harder difficulties move along the list faster (`spawner.week_pace`), and a Week may have an aim of its own on a difficulty (`spawner.week_aims`): Week 8 on Impossible and Week 9 on Expert aim at 2800, between level 6 and level 7 creatures, and Week 11 on Hard at 3700.
 
 | Week (Normal) | Aims at | Lowest AI value | Highest AI value |
 | --- | --- | --- | --- |
@@ -22,6 +22,8 @@ A Week is not tied to a level. Each Week aims at an AI value (`spawner.week_valu
 | 14 | 8000 | 4800 | any |
 
 Past the list's end (Week 15 on Normal) the aim stays and the lowest AI value drops to 0.8 of itself each Week (`spawner.week_band_widen`), so long games keep drawing creatures that have not come yet. Plain creatures get Weeks at any time; upgraded ones only once the aim reaches `spawner.upgraded_from_value`, which is lower on harder difficulties: 6000 on Easy and Normal (Week 13), 1700 on Hard (Week 10), 440 on Expert (Week 6), and 0 on Impossible (from Week 1). Partway through a Week its creature's upgrade arrives as a mini boss. The four great Dragons are worth far more than any aim, so they only come from the last entry on, and seldom (`spawner.rare_creatures`).
+
+The terrain's creatures that come beside the Week's are worth at least a tenth of the dearest of them that may come that Week (`spawner.terrain_least`), so the weakest drop out late in a run. Level 7 creatures never come alone: after three arrivals of level 7 in a row, single or stacks, the next is of a lower level (`spawner.top_level_run`).
 
 The Ground column is the creature's native terrain. The ground no longer turns to it: a run's map is made once and stays.
 
