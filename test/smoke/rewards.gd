@@ -321,7 +321,7 @@ func _test_impossible_plus() -> void:
 	_fresh_save()
 
 
-# A goal in place of surviving wins at once, counts as the whole game's length and
+# A goal in place of surviving wins at once, scores the Days played and
 # sweeps in what the winning kill drops: here the second boss's artifact.
 func _test_goal_instead() -> void:
 	_fresh_save()
@@ -343,10 +343,24 @@ func _test_goal_instead() -> void:
 	_check(save.artifacts("necropolis").size() == int(goal["count"]), "with the last boss's artifact swept in: "
 			+ str(save.artifacts("necropolis").keys()))
 	var score := _score_of(_node("Rng").current_seed)
-	_check(score["victory"] and score["days"] == 50 and score.get("score") == roundi(_last_day * float(goal["reward_mult"])),
-			"it scores as the whole %d Days, times its reward: %s" % [_last_day, score.get("score")])
+	_check(score["victory"] and score["days"] == 50 and score.get("score") == roundi(50 * float(goal["reward_mult"])),
+			"it scores the 50 Days played, times its reward: %s" % score.get("score"))
 	_check(_node("Settings").difficulty_unlocked("hard"), "and opens the next difficulty")
 	await _leave(run)
+
+	# On Impossible such a win opens no Impossible+.
+	_fresh_save()
+	var settings := _node("Settings")
+	var before: String = settings.difficulty
+	settings.difficulty = "impossible"
+	save.set_tavern_goal("hero_level", "instead")
+	run = _start("sandro")
+	_node("DebugConsole").execute("goal met")
+	await _frames(1)
+	_check(run._end_screen != null and run._end_screen.stats["goal"]["won"] and not save.won_on("impossible")
+			and save.best_plus_won() == -1, "a goal in place of surviving on Impossible doesn't open Impossible+")
+	await _leave(run)
+	settings.difficulty = before
 
 	# Its score is found by its seed, which --seed= makes the same for both.
 	_fresh_save()

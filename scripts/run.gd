@@ -1171,7 +1171,6 @@ func _end_run(result: String) -> void:
 	stats["goal"] = _goal_stats(won, mult, goal_gold)
 	_close_run_stats(stats, {"pandora": {"opened": pandora_day > 0, "day": pandora_day,
 			"score_mult": pandora_mult if pandora_day > 0 else 1.0}})
-	# A goal's Victory in place of surviving counts as lasting the whole game.
 	# The Days since Pandora's Box was opened count pandora_mult times, and each
 	# Impossible+ tier multiplies the whole by plus.score_mult.
 	var score := -1
@@ -1180,11 +1179,11 @@ func _end_run(result: String) -> void:
 	var tier := Settings.plus_tier()
 	var difficulty_name := Settings.difficulty_name()
 	if victory_goal.is_active() or pandora_day > 0 or tier_mult != 1.0:
-		var lasted := victory_days if won and victory_goal.replaces_survival() else days
-		score = roundi(pandora_days(lasted) * mult * tier_mult)
+		score = roundi(pandora_days(days) * mult * tier_mult)
 	# A Victory on Impossible unlocks Impossible+, and one on any tier opens
-	# the tiers above it; add_high_score saves it.
-	if won:
+	# the tiers above it, unless a goal won it in place of surviving;
+	# add_high_score saves it.
+	if won and not (Settings.difficulty == "impossible" and victory_goal.replaces_survival()):
 		SaveData.add_difficulty_won(Settings.difficulty)
 		if Settings.difficulty == "impossible":
 			SaveData.add_plus_won(hero.hero_id, tier)
@@ -1255,13 +1254,30 @@ func open_pandora(score_mult: float) -> void:
 
 # The Tavern's goal, dropped when this map has nothing to meet it with.
 func _setup_victory_goal() -> void:
-	var has_bank := map_objects.sites.any(func(site: MapSite) -> bool:
-		return site.entry["effect"]["type"] == "creature_bank")
-	var has_prison := map_objects.sites.any(func(site: MapSite) -> bool:
-		return site.entry["effect"]["type"] == "free_hero")
-	victory_goal.setup(TavernGoals.for_hunt(TavernGoals.chosen(), grail_hunt.artifact_hunt), {"find_grail": grail_hunt.has_hunt(),
-			"take_castle": map.has_siege(), "clear_bank": has_bank, "free_prison": has_prison})
+	var goal := TavernGoals.for_hunt(TavernGoals.chosen(), grail_hunt.artifact_hunt)
+	victory_goal.setup(goal, _laid_for(goal))
 	victory_goal.met.connect(_on_goal_met)
+
+
+# How many of what a goal asks for this map holds; as many as it asks when they
+# don't come from the map.
+func _laid_for(goal: Dictionary) -> int:
+	match goal.get("kind", ""):
+		"find_grail":
+			return int(grail_hunt.has_hunt())
+		"take_castle":
+			return int(map.has_siege())
+		"clear_bank":
+			return map_objects.count_sites("creature_bank", goal.get("bank", ""))
+		"free_prison":
+			return map_objects.count_sites("free_hero")
+		"flag_mines":
+			return map_objects.count_sites("capture")
+		"solve_puzzle":
+			return map_objects.obelisks().y
+		"dig_treasures":
+			return map_objects.count_sites("dig_quest")
+	return int(goal.get("count", 1))
 
 
 # Says the Tavern's goal as the run begins, or that it was dropped.
@@ -1280,14 +1296,22 @@ func _goal_week_line(_week: int) -> String:
 	return UIText.t("Victory goal: %d of %d") % [victory_goal.progress, victory_goal.count()]
 
 
-# Each frame, gives the goal what the map shows now (level, Grail, castle, bank).
+# Each frame, gives the goal what the map shows now, only what its kind asks for.
 func _check_victory_goal() -> void:
 	if not victory_goal.is_active() or victory_goal.is_met or hero == null or _end_screen != null:
 		return
 	# With the Artifact hunt, digging up the artifacts finds the "Grail".
-	victory_goal.check({"level": experience.level, "grail": grail_hunt.carried or grail_hunt.hoard_found,
-			"castle": _siege.is_taken(), "bank": map_objects.sites.any(func(site: MapSite) -> bool:
-				return site.state.get("beaten", false))})
+	var state := {"level": experience.level, "grail": grail_hunt.carried or grail_hunt.hoard_found, "castle": _siege.is_taken()}
+	match victory_goal.goal["kind"]:
+		"clear_bank":
+			state["banks"] = map_objects.banks_beaten(victory_goal.goal.get("bank", ""))
+		"flag_mines":
+			state["mines"] = map_objects.owned_count()
+		"solve_puzzle":
+			state["obelisks"] = map_objects.obelisks().x
+		"dig_treasures":
+			state["treasures"] = map_objects.treasures_dug()
+	victory_goal.check(state)
 
 
 # In place of surviving the run is won at once; otherwise it is only said.

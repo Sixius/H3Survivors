@@ -227,6 +227,9 @@ static func sorted_offers() -> Array:
 func _update() -> void:
 	var goal := _worded(TavernGoals.find(selected))
 	_goal_text.text = TavernGoals.text(goal) if not goal.is_empty() else UIText.t("Nothing to be heard of.")
+	# What it asks differs by difficulty, so the line names the one chosen.
+	if goal.has("counts"):
+		_goal_text.text = UIText.t("%s (%s)") % [_goal_text.text, Settings.difficulty_name()]
 	for each: String in mode_buttons:
 		mode_buttons[each].set_pressed_no_signal(each == mode)
 	_mode_text.text = TavernGoals.mode_text(mode)

@@ -8,7 +8,7 @@ signal met
 
 ## The chosen goal with its "mode"; {} for a plain survival.
 var goal: Dictionary = {}
-## How far along: creatures, bosses or artifacts so far, the Hero's level, or 1
+## How far along: creatures, bosses, artifacts or places so far, the Hero's level, or 1
 ## when a one-off goal is done.
 var progress := 0
 var is_met := false
@@ -19,8 +19,8 @@ var _freed_at_start := 0
 
 
 ## goal: TavernGoals.chosen(). Dropped (a plain survival) when the map can't
-## offer it: possible holds what was laid, by kind.
-func setup(chosen: Dictionary, possible: Dictionary) -> void:
+## offer it: laid says how many of what it asks for the map holds.
+func setup(chosen: Dictionary, laid: int) -> void:
 	goal = chosen
 	progress = 0
 	is_met = false
@@ -28,7 +28,7 @@ func setup(chosen: Dictionary, possible: Dictionary) -> void:
 	_freed_at_start = SaveData.heroes_freed().size()
 	if goal.is_empty():
 		return
-	if not possible.get(goal["kind"], true):
+	if laid < count():
 		dropped = goal["name"]
 		goal = {}
 
@@ -70,7 +70,8 @@ func on_artifact_found(artifact_id: String) -> void:
 		_advance(progress + 1)
 
 
-## state: {level, grail (carried), castle (taken), bank (a guard beaten)}.
+## state: {level, grail (carried), castle (taken), banks (guards beaten, those
+## the goal counts), mines (flagged), obelisks (visited), treasures (Seers', dug up)}.
 func check(state: Dictionary) -> void:
 	if not is_active() or is_met:
 		return
@@ -84,8 +85,13 @@ func check(state: Dictionary) -> void:
 			if state.get("castle", false):
 				_advance(1)
 		"clear_bank":
-			if state.get("bank", false):
-				_advance(1)
+			_advance(int(state.get("banks", 0)))
+		"flag_mines":
+			_advance(int(state.get("mines", 0)))
+		"solve_puzzle":
+			_advance(int(state.get("obelisks", 0)))
+		"dig_treasures":
+			_advance(int(state.get("treasures", 0)))
 		"free_prison":
 			if SaveData.heroes_freed().size() > _freed_at_start:
 				_advance(1)

@@ -764,6 +764,25 @@ func show_seer_map(site: MapSite) -> void:
 	window_requested.emit(site, _behaviors["dig_quest"].seer_map(site, site.entry["effect"]["again_text"]))
 
 
+## How many places with an effect of that type the map holds; those of one id
+## only, when it is given.
+func count_sites(type: String, id := "") -> int:
+	return sites.filter(func(site: MapSite) -> bool:
+		return site.entry["effect"]["type"] == type and id in ["", site.entry["id"]]).size()
+
+
+## How many creature banks' guards were beaten this run (of that bank's id, when given).
+func banks_beaten(id := "") -> int:
+	return sites.filter(func(site: MapSite) -> bool:
+		return site.state.get("beaten", false) and id in ["", site.entry["id"]]).size()
+
+
+## How many Seers' treasures were dug up this run.
+func treasures_dug() -> int:
+	return sites.filter(func(site: MapSite) -> bool:
+		return site.entry["effect"]["type"] == "dig_quest" and site.used and site.state.has("quest")).size()
+
+
 ## How many places fly the Hero's flag.
 func owned_count() -> int:
 	return sites.filter(func(site: MapSite) -> bool: return site.owned).size()

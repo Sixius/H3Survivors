@@ -972,7 +972,10 @@ func _build_difficulties() -> void:
 		var hint := "Difficulty: %s" % title if open 				else UIText.t("%s: win a run on %s to unlock") % [title, blocks[ids[i - 1]]["name"] if i > 0 else title]
 		var spot := _window.hotspot(rect, hint, func() -> void:
 			Settings.difficulty = id
-			_show_difficulty())
+			_show_difficulty()
+			# A goal asks for more on a harder difficulty.
+			if _victory_text != null:
+				_show_goal())
 		InfoPopup.attach(spot, difficulty_card.bind(id))
 		if not open:
 			spot.set_enabled(false)

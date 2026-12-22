@@ -10,10 +10,13 @@ const HUNT_NAME := "Find the Artifacts"
 const HUNT_TEXT := "Dig up the buried artifacts"
 const PATH := "res://data/tavern.json"
 const BALANCE_PATH := "res://data/balance.json"
-## The chosen goal replaces surviving: Victory as it is met, Defeat at the last Day.
+## The chosen goal replaces surviving: Victory as it is met (scored by the Days
+## played, and no way to open Impossible+), Defeat at the last Day.
 const INSTEAD := "instead"
 ## Surviving still wins; the goal met as well brings its reward.
 const ALSO := "also"
+## Said of INSTEAD on Impossible; Impossible+ isn't named, as it is hidden until opened.
+const NO_IMPOSSIBLE_WIN := "It doesn't count as a win on Impossible."
 const MODES: Array[String] = [INSTEAD, ALSO]
 ## The building that offers them, in every Town; its own text is HoMM3's hiring.
 const BUILDING := "tavern"
@@ -71,9 +74,23 @@ static func choose_months(count: int) -> bool:
 	return true
 
 
-## Every goal in tavern.json.
+## Every goal in tavern.json, asking for what the chosen difficulty does.
 static func all() -> Array:
-	return rules().get("goals", [])
+	return rules().get("goals", []).map(_for_difficulty)
+
+
+## Whether the chosen difficulty's maps can hold what the goal asks (its difficulties).
+static func is_offered(goal: Dictionary) -> bool:
+	return Settings.difficulty in goal.get("difficulties", [Settings.difficulty])
+
+
+# A goal with its count for the chosen difficulty (counts) in place of its own.
+static func _for_difficulty(goal: Dictionary) -> Dictionary:
+	if not goal.has("counts"):
+		return goal
+	var fitted := goal.duplicate()
+	fitted["count"] = int(goal["counts"].get(Settings.difficulty, goal["count"]))
+	return fitted
 
 
 ## {} when there is no such goal.
@@ -100,6 +117,8 @@ static func for_hunt(goal: Dictionary, artifacts: bool) -> Dictionary:
 ## The goal's words with its count filled in ("Defeat 2500 creatures").
 static func text(goal: Dictionary) -> String:
 	var line: String = goal.get("text", "")
+	if int(goal.get("count", 1)) == 1:
+		line = goal.get("text_one", line)
 	return line % int(goal["count"]) if "%d" in line else line
 
 
@@ -110,7 +129,10 @@ static func mode_name(mode: String) -> String:
 
 ## The words that explain a mode.
 static func mode_text(mode: String) -> String:
-	return rules().get("modes", {}).get(mode, {}).get("text", "")
+	var words: String = rules().get("modes", {}).get(mode, {}).get("text", "")
+	if mode == INSTEAD and Settings.difficulty == "impossible":
+		return "%s %s" % [words, UIText.t(NO_IMPOSSIBLE_WIN)]
+	return words
 
 
 ## "x1.5 Gold and score".
@@ -132,11 +154,16 @@ static func can_afford_reroll() -> bool:
 		return int(owned.get(resource, 0)) >= int(cost[resource]))
 
 
-## Goal ids on offer now; drawn and saved on first asking.
+## Goal ids on offer now; drawn and saved on first asking. One gone from
+## tavern.json or not offered on the chosen difficulty makes way for another.
 static func offers() -> Array:
-	var saved := SaveData.tavern_offers().filter(func(id: String) -> bool: return not find(id).is_empty())
-	if saved.is_empty():
-		saved = draw(SaveData.tavern_offers() + [SaveData.tavern_goal().get("goal", "")])
+	var before := SaveData.tavern_offers()
+	var saved := before.filter(func(id: String) -> bool:
+		var goal := find(id)
+		return not goal.is_empty() and is_offered(goal))
+	if saved.is_empty() or saved.size() < before.size():
+		var others := draw(before + [SaveData.tavern_goal().get("goal", "")])
+		saved.append_array(others.slice(0, int(rules().get("offers", 3)) - saved.size()))
 		SaveData.set_tavern_offers(saved)
 	return saved
 
@@ -144,7 +171,7 @@ static func offers() -> Array:
 ## A new set of goal ids, none of those left out where enough others exist.
 static func draw(leave_out: Array) -> Array:
 	var count := int(rules().get("offers", 3))
-	var pool := all().map(func(goal: Dictionary) -> String: return goal["id"])
+	var pool := all().filter(is_offered).map(func(goal: Dictionary) -> String: return goal["id"])
 	var fresh := pool.filter(func(id: String) -> bool: return not id in leave_out)
 	var result := []
 	while result.size() < count and not pool.is_empty():

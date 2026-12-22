@@ -623,8 +623,8 @@ func _set_end() -> void:
 	# A Tactical retreat with the Tavern's goal met, which pays.
 	var retreat: Node = load("res://ui/defeat_screen.tscn").instantiate()
 	retreat.stats = _end_stats(ended.duplicate(true), true)
-	retreat.stats.merge({"retreat": true, "goal": {"name": "Slayer", "text": "Defeat 2500 creatures", "mode": "also",
-			"met": true, "won": false, "mult": 1.25, "gold": 1200, "progress": 2500, "count": 2500}}, true)
+	retreat.stats.merge({"retreat": true, "goal": {"name": "Slayer", "text": "Defeat 750 creatures", "mode": "also",
+			"met": true, "won": false, "mult": 1.05, "gold": 240, "progress": 750, "count": 750}}, true)
 	root.add_child(retreat)
 	await _shot("retreat_goal")
 	await _free(retreat)
@@ -1061,6 +1061,7 @@ func _towns_full() -> void:
 		screen._tavern.choose()
 		await _shot("tavern_chosen_" + town)
 		screen.close_tavern()
+		await _shot_new_goals(screen, town)
 		var guild: Control = screen.open_mage_guild()
 		for skill: String in ["attack", "defense", "growth"]:
 			for point in 12:
@@ -1074,6 +1075,22 @@ func _towns_full() -> void:
 		await _shot("guild_bought_" + town)
 		screen.close_mage_guild()
 		await _free(screen)
+
+
+# The Tavern's goals of places, on Impossible and in place of surviving: the longest words.
+func _shot_new_goals(screen: Control, town: String) -> void:
+	var save := root.get_node("SaveData")
+	var settings := root.get_node("Settings")
+	var before: String = settings.difficulty
+	settings.difficulty = "impossible"
+	save.set_tavern_offers(["flag_mines", "dig_treasures", "clear_utopia"])
+	screen.open_tavern()
+	screen._tavern.pick_mode("instead")
+	await _shot("tavern_places_" + town)
+	screen._tavern.pick("flag_mines")
+	await _shot("tavern_mines_" + town)
+	screen.close_tavern()
+	settings.difficulty = before
 
 
 # The windows that open during a run, on their own: the Artifact Merchants, the

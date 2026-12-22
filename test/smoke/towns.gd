@@ -610,9 +610,10 @@ func _test_tavern() -> void:
 	await _frames(2)
 	_check(run.victory_goal.is_active() and run.victory_goal.replaces_survival(), "the run plays the Tavern's goal")
 	run.resources.add_bonus("gold", 1000)
-	run.victory_goal.check({"level": 19})
-	_check(not run.victory_goal.is_met and run.victory_goal.progress == 19, "the goal follows the Hero's level")
-	run.victory_goal.check({"level": 20})
+	var asked: int = run.victory_goal.count()
+	run.victory_goal.check({"level": asked - 1})
+	_check(not run.victory_goal.is_met and run.victory_goal.progress == asked - 1, "the goal follows the Hero's level")
+	run.victory_goal.check({"level": asked})
 	await _frames(3)
 	var stats: Dictionary = ended[0][1] if not ended.is_empty() else {}
 	var gathered: int = stats["resources"]["gold"] - stats["goal"]["gold"] if not stats.is_empty() else 0
@@ -620,8 +621,8 @@ func _test_tavern() -> void:
 	_check(ended.size() == 1 and ended[0][0] == "victory" and stats["goal"]["met"] and gathered >= 1000
 			and stats["goal"]["gold"] == roundi(gathered * (1.05 - 1.0)),
 			"meeting it is a Victory at once, with x1.05 Gold: " + str(stats.get("goal")))
-	_check(save.high_scores()[0].get("goal") == "Seasoned Hero" and save.high_scores()[0]["score"] == 88,
-			"the high score names the goal and counts the whole game, times its reward")
+	_check(save.high_scores()[0].get("goal") == "Seasoned Hero" and save.high_scores()[0]["score"] == roundi(int(stats["days"]) * 1.05),
+			"the high score names the goal and counts the Days played, times its reward")
 	_check(goals.chosen().is_empty(), "the goal is used up by the run")
 	run.queue_free()
 	await _frames(2)

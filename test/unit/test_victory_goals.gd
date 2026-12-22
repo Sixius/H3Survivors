@@ -1,0 +1,93 @@
+extends GutTest
+## The Tavern's victory goals (TavernGoals, data/tavern.json) and following one
+## through a run (VictoryGoal).
+
+var _difficulty := ""
+
+
+func before_each() -> void:
+	_difficulty = Settings.difficulty
+
+
+func after_each() -> void:
+	Settings.difficulty = _difficulty
+
+
+func _follow(goal: Dictionary, laid := 99) -> VictoryGoal:
+	var followed := VictoryGoal.new()
+	followed.setup(goal.merged({"mode": TavernGoals.ALSO}), laid)
+	return followed
+
+
+func test_a_goal_asks_for_what_the_difficulty_does() -> void:
+	Settings.difficulty = "normal"
+	var normal := TavernGoals.find("defeat_creatures")
+	Settings.difficulty = "impossible"
+	var impossible := TavernGoals.find("defeat_creatures")
+	assert_eq(int(normal["count"]), int(normal["counts"]["normal"]))
+	assert_eq(int(impossible["count"]), int(impossible["counts"]["impossible"]))
+	assert_string_contains(TavernGoals.text(impossible), str(int(impossible["count"])))
+
+
+func test_no_difficulty_asks_for_less_than_an_easier_one() -> void:
+	for goal: Dictionary in TavernGoals.all():
+		var last := 0
+		for id: String in Settings.difficulty_ids():
+			var count := int(goal.get("counts", {}).get(id, goal["count"]))
+			assert_gte(count, last, "%s on %s" % [goal["id"], id])
+			last = count
+
+
+func test_a_count_of_one_has_its_own_words() -> void:
+	Settings.difficulty = "normal"
+	assert_eq(TavernGoals.text(TavernGoals.find("clear_bank")), "Defeat a creature bank's guards")
+	Settings.difficulty = "impossible"
+	assert_eq(TavernGoals.text(TavernGoals.find("clear_bank")), "Defeat the guards of 3 creature banks")
+
+
+func test_a_goal_is_offered_only_on_its_difficulties() -> void:
+	var utopia := TavernGoals.find("clear_utopia")
+	Settings.difficulty = "impossible"
+	assert_true(TavernGoals.is_offered(utopia))
+	Settings.difficulty = "normal"
+	assert_false(TavernGoals.is_offered(utopia))
+	for i in 30:
+		assert_false("clear_utopia" in TavernGoals.draw([]), "never drawn on Normal")
+
+
+func test_an_offer_the_difficulty_lacks_makes_way_for_another() -> void:
+	var kept := SaveData.tavern_offers()
+	Settings.difficulty = "normal"
+	SaveData.set_tavern_offers(["clear_utopia", "hero_level", "find_grail"])
+	var offers := TavernGoals.offers()
+	assert_eq(offers.size(), 3)
+	assert_eq(offers.slice(0, 2), ["hero_level", "find_grail"])
+	assert_false("clear_utopia" in offers)
+	SaveData.set_tavern_offers(kept)
+
+
+func test_the_utopias_difficulties_are_those_it_is_laid_on() -> void:
+	for place: Dictionary in JsonFile.load_field("res://data/map_objects.json", "objects"):
+		if place["id"] == "dragon_utopia":
+			assert_eq(TavernGoals.find("clear_utopia")["difficulties"], place["difficulties"])
+
+
+func test_places_meet_their_goals() -> void:
+	for pair: Array in [["flag_mines", "mines"], ["solve_puzzle", "obelisks"], ["dig_treasures", "treasures"],
+			["clear_bank", "banks"], ["clear_utopia", "banks"]]:
+		var followed := _follow(TavernGoals.find(pair[0]))
+		followed.check({pair[1]: followed.count() - 1})
+		assert_false(followed.is_met, "%s one short" % pair[0])
+		followed.check({pair[1]: followed.count()})
+		assert_true(followed.is_met, "%s met" % pair[0])
+
+
+func test_a_goal_is_dropped_when_the_map_holds_too_few() -> void:
+	var mines := TavernGoals.find("flag_mines")
+	assert_false(_follow(mines, int(mines["count"]) - 1).is_active())
+	assert_true(_follow(mines, int(mines["count"])).is_active())
+
+
+func test_goals_pay_from_1_05_to_1_2() -> void:
+	for goal: Dictionary in TavernGoals.all():
+		assert_between(float(goal["reward_mult"]), 1.05, 1.2, goal["id"])
