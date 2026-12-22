@@ -107,6 +107,8 @@ var _driver := CreatureDriver.new()
 var _shots := EnemyShots.new()
 var _spawner := Spawner.new()
 var _events := WeekMonthEvents.new()
+## Reads the art of the creatures to come before they come.
+var _art_ahead := ArtAhead.new(self, _spawner, _events)
 var _announcement := Label.new()
 ## A short word as plain text over the Hero's head (the Hill Fort's "No creatures to upgrade").
 var hero_note := HeroNote.new()
@@ -230,6 +232,7 @@ func _ready() -> void:
 	add_child(hoofbeats)
 	add_child(places)
 	add_child(level_ups)
+	add_child(_art_ahead)
 
 
 ## Call after the run is in the tree.
@@ -401,6 +404,7 @@ func _start_calendar() -> void:
 	_spawner.setup(hero, spawn_creature)
 	_events.begin()
 	victory_days = TavernGoals.victory_days()
+	_art_ahead.setup()
 
 
 # The HUD, the camera and the first announcements.

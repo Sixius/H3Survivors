@@ -568,6 +568,20 @@ func test_ultimate_resurrection_s_creature_stays_through_an_upgrade() -> void:
 	assert_almost_eq(allies.stack(1), had + 1.0, 0.0001)
 
 
+func test_basic_bless_passes_by_a_stack_whose_damage_is_always_the_same() -> void:
+	hero.town = "castle"
+	assert_eq(allies.add("angel"), "")
+	var spell := _learn("bless", 1)
+	assert_false(spell.has_target(), "nobody it would help: not cast")
+	assert_eq(allies.add("pikeman"), "")
+	assert_true(spell.fire())
+	assert_eq(allies.army_ally("pikeman").buff("max_damage"), 1.0)
+	assert_eq(allies.army_ally("angel").buff("max_damage"), 0.0)
+	_learn("bless", 3)
+	assert_true(spell.fire())
+	assert_gt(allies.army_ally("angel").buff("damage_bonus"), 0.0, "Expert's 10% more helps it too")
+
+
 func test_destroy_undead_below_ultimate_only_hurts() -> void:
 	var spell := _learn("destroy_undead", 3)
 	var undead := _enemy(Vector2(60, 0), "zombie")

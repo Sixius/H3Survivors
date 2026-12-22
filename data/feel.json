@@ -5,6 +5,7 @@
     "made_up": "Every other number.",
     "history": "Why a number is what it is: git log of this file."
   },
+  "art_ahead": {"most": 48, "seconds": 2.0, "near": 1900, "days": 3},
   "ground": {
     "fringe": 28,
     "outside_tiles": 44,

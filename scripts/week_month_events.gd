@@ -218,12 +218,38 @@ func _draw(week: int) -> Dictionary:
 	if pool.is_empty():
 		push_error("WeekMonthEvents: no creature for Week %d" % week)
 		return {}
+	return draw_from(_fresh(pool))
+
+
+# Those of a Week's candidates that have not had a Week yet, or all of them.
+func _fresh(pool: Array) -> Array:
 	var fresh: Array = pool.filter(func(creature: Dictionary) -> bool: return not _had.has(plain_id(creature)))
 	# Once every common one has had its Week, the rare ones left would be sure to
 	# come; they stay at their weight against all the rest instead.
 	if not fresh.is_empty() and (fresh.any(_is_common) or not pool.any(_is_common)):
-		pool = fresh
-	return draw_from(pool)
+		return fresh
+	return pool
+
+
+## The creatures the next Week may be drawn from and, when it opens with a
+## boss, those the boss may be, without drawing: for ArtAhead only, never to be
+## shown. As things stand now: a Month's start may let in a few rare ones more.
+func next_week() -> Array:
+	var pool := _fresh(candidates(Calendar.curve_week(Calendar.week + 1)))
+	var result := pool.duplicate()
+	if _upgraded_chance > 0.0:
+		result.append_array(pool.map(upgrade_of))
+	if _bosses.get(str(Calendar.week_of_month() % Calendar.WEEKS_PER_MONTH + 1), "") == "boss":
+		var upgraded := _upgraded_bosses_from > 0 and Calendar.curve_month() >= _upgraded_bosses_from
+		var kinds: Array[String] = []
+		for creature: Dictionary in pool:
+			var kind := ContentFilter.kinship(creature)
+			if kind in kinds:
+				continue
+			kinds.append(kind)
+			for boss: Dictionary in allowed(_boss_kin(creature)):
+				result.append(upgrade_of(boss) if upgraded else boss)
+	return result
 
 
 # Whether a creature is not one of spawner.rare_creatures.
@@ -259,12 +285,9 @@ func draw_from(creatures: Array) -> Dictionary:
 func _send_boss() -> String:
 	if _spawner.week_creature.is_empty():
 		return ""
-	var kinship: String = ContentFilter.kinship(_spawner.week_creature)
-	var candidates: Array = ContentFilter.all_creatures().filter(func(creature: Dictionary) -> bool:
-		return int(creature["level"]) == BOSS_LEVEL and not creature["upgraded"] \
-				and (kinship == "no_town" or ContentFilter.kinship(creature) == kinship))
+	var candidates := _boss_kin(_spawner.week_creature)
 	if candidates.is_empty():
-		push_error("WeekMonthEvents: no boss of kind %s" % kinship)
+		push_error("WeekMonthEvents: no boss of kind %s" % ContentFilter.kinship(_spawner.week_creature))
 		return ""
 	candidates = allowed(candidates)
 	if candidates.is_empty():
@@ -275,6 +298,14 @@ func _send_boss() -> String:
 		raw = upgrade_of(raw)
 	send_boss(raw, upgraded)
 	return raw["name"]
+
+
+# The plain creatures the boss of a Week of this creature may be.
+static func _boss_kin(week_creature: Dictionary) -> Array:
+	var kinship: String = ContentFilter.kinship(week_creature)
+	return ContentFilter.all_creatures().filter(func(creature: Dictionary) -> bool:
+		return int(creature["level"]) == BOSS_LEVEL and not creature["upgraded"] \
+				and (kinship == "no_town" or ContentFilter.kinship(creature) == kinship))
 
 
 ## The Month's boss of raw, scaled by AI value for the Month and difficulty

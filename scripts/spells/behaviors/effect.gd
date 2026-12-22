@@ -626,6 +626,8 @@ func _eligible() -> Array[Ally]:
 	var never: Array = rules().get("not_stack_flags", [])
 	# A raising spell passes by a stack it would add nothing to.
 	var points := _raise_points() if stat("raise") > 0.0 else 0.0
+	# So does Bless below Expert, by one whose damage is always the same (Angels).
+	var highest_only := stat("max_damage") > 0.0 and stat("damage_bonus") <= 0.0
 	for ally in manager.allies.all():
 		if morale and ally.ignores_morale():
 			continue
@@ -634,6 +636,8 @@ func _eligible() -> Array[Ally]:
 				or never.any(func(flag: String) -> bool: return flag in flags):
 			continue
 		if points > 0.0 and _raised(ally, points) <= 0:
+			continue
+		if highest_only and ally.raw["dmg_min"] == ally.raw["dmg_max"]:
 			continue
 		if (roles.is_empty() or ally.role in roles) and not (walkers_only and ally.is_flying()):
 			result.append(ally)

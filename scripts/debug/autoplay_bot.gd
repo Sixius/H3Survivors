@@ -29,6 +29,8 @@ extends Node
 ##                          into that folder, for tools/run_report.py
 ##   --hitches=<ms>         in a window, prints each frame slower than that, with the Day, the script
 ##                          time and the render pipelines prepared in it and the frame before
+##   --art-loads            prints every art load on the main thread and the frames they held up
+##                          (ArtLoads); in a window with --fixed-fps 60 in front of "--"
 ##
 ## It rides through the movement actions, as a player would. It starts from an
 ## empty save of its own, so your scores, resources and Towns are left alone.
@@ -75,6 +77,8 @@ var _done := false
 ## pipelines prepared so far at the last frame and the one before.
 var _hitch := 0.0
 var _pipelines := [0, 0]
+## --art-loads: what times them, null without it.
+var _art_loads: ArtLoads = null
 ## The window being filled: {day, seconds, frames, worst, alive, draws}, draws
 ## the draw calls added up over its frames.
 var _window: Dictionary = {}
@@ -115,7 +119,7 @@ static func options() -> Dictionary:
 	var result := {}
 	for argument in OS.get_cmdline_user_args():
 		var name := argument.trim_prefix("--").get_slice("=", 0)
-		if name in ["autoplay", "stress", "seconds", "spread", "difficulty", "plus", "god", "slot", "hero", "grails", "trace", "pandora", "abilities-off", "town", "export", "tune", "hitches"]:
+		if name in ["autoplay", "stress", "seconds", "spread", "difficulty", "plus", "god", "slot", "hero", "grails", "trace", "pandora", "abilities-off", "town", "export", "tune", "hitches", "art-loads"]:
 			result[name] = argument.get_slice("=", 1) if "=" in argument else ""
 	return result
 
@@ -274,6 +278,10 @@ func _begin() -> void:
 	if months.is_valid_int() and months.to_int() > 0:
 		_run.victory_days = months.to_int() * Calendar.DAYS_PER_WEEK * Calendar.WEEKS_PER_MONTH
 	_warmup = _rules["warmup_seconds"]
+	if _options.has("art-loads"):
+		_art_loads = ArtLoads.new()
+		add_child(_art_loads)
+		_art_loads.start()
 	if _options.has("stress"):
 		_fill(int(_options["stress"]))
 
@@ -862,6 +870,9 @@ func _report(ending: String) -> void:
 	_report_damage()
 	_report_hurt()
 	_report_time()
+	if _art_loads != null:
+		print("")
+		print("\n".join(_art_loads.report()))
 	_quit(0)
 
 

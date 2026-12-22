@@ -24,6 +24,7 @@
   },
   "required": [
     "_meta",
+    "art_ahead",
     "skill_effects",
     "damage_numbers",
     "immune_text",
@@ -66,6 +67,18 @@
   "properties": {
     "_meta": {
       "type": "object"
+    },
+    "art_ahead": {
+      "description": "Reading the coming creatures' art from disk before they come, so their first sight doesn't hold up a frame. It changes nothing in the game itself.",
+      "type": "object",
+      "required": ["most", "seconds", "near", "days"],
+      "additionalProperties": false,
+      "properties": {
+        "most": { "type": "integer", "minimum": 0, "description": "How many creatures' art may be read and not used yet, about 2 MB of memory each; 0 reads none ahead." },
+        "seconds": { "type": "number", "minimum": 0.1, "description": "Seconds between looking again at which creatures may come." },
+        "near": { "type": "number", "minimum": 0, "description": "Pixels from the Hero within which a map place's guards and the enemy castle's garrison are read; more than the distance at which they appear (map_objects.json rules.bank.show, siege.json garrison.near). The creatures of the ground half as far away are read too." },
+        "days": { "type": "integer", "minimum": 0, "description": "In the last this many Days of a Week, the creatures and bosses the next Week may be drawn from are read too." }
+      }
     },
     "ground": {
       "description": "How the ground is drawn: edges, animated tiles, decorations and the colours of roads, rivers and scenery.",

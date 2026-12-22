@@ -21,7 +21,10 @@ var _previous_focus: Control
 ## The last slow loads, oldest first: {id, msec, at (GameClock's seconds)}.
 var _slow_loads: Array[Dictionary] = []
 var _slow_load_count := 0
-var _load_started_usec := 0
+## When the loads under way started, the innermost last.
+var _loads_started: Array[int] = []
+## Told of every load, slow or not, as (id, msec); for ArtLoads.
+var load_listener := Callable()
 
 
 func _ready() -> void:
@@ -144,9 +147,13 @@ func _on_submitted(line: String) -> void:
 # a frame. This times each read, so a stutter can be laid at its door or not.
 func _watch_load(id: String, starting: bool) -> void:
 	if starting:
-		_load_started_usec = Time.get_ticks_usec()
+		_loads_started.append(Time.get_ticks_usec())
 	else:
-		note_load(id, (Time.get_ticks_usec() - _load_started_usec) / 1000.0)
+		var msec: float = (Time.get_ticks_usec() - _loads_started.pop_back()) / 1000.0
+		note_load(id, msec)
+		# One inside another is part of that one's time.
+		if load_listener.is_valid() and _loads_started.is_empty():
+			load_listener.call(id, msec)
 
 
 ## Keeps a load of msec milliseconds for slow_loads, if it was slow.

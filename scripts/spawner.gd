@@ -510,6 +510,21 @@ func _on_creature_died(_creature_id: String, _at: Vector2, _xp: int) -> void:
 func _stack_of(tier: String) -> Dictionary:
 	if tier.is_empty():
 		return {}
+	var choices := _stack_choices(tier)
+	if choices.is_empty():
+		return {}
+	var weaker: Array = choices[0]
+	var count: int = choices[1]
+	var raw: Dictionary = weaker[Rng.randi_range(0, weaker.size() - 1)]
+	var stats := EnemyFactory.create_stack(raw, tier, count, week_creature)
+	if stats.is_empty():
+		return {}
+	return {"stats": stats, "cost": EnemyFactory.stack_cost(raw, count)}
+
+
+# What a stack of the tier is drawn from now, as [creatures, count], or [] for
+# no creature weak enough.
+func _stack_choices(tier: String) -> Array:
 	var count := stack_count(tier)
 	var weaker := stack_creatures(tier, count)
 	if weaker.is_empty() and tier == "red":
@@ -521,13 +536,24 @@ func _stack_of(tier: String) -> Dictionary:
 		var least := int(EnemyFactory.stack_rules().get(tier, {}).get("count", [1, 1])[0])
 		count = floori(_stack_worth(tier) / maxf(weakest, 1.0))
 		if count < least:
-			return {}
+			return []
 		weaker = stack_creatures(tier, count)
-	if weaker.is_empty():
-		return {}
-	weaker = _dear_enough(weaker, tier, count)
-	var raw: Dictionary = weaker[Rng.randi_range(0, weaker.size() - 1)]
-	var stats := EnemyFactory.create_stack(raw, tier, count, week_creature)
-	if stats.is_empty():
-		return {}
-	return {"stats": stats, "cost": EnemyFactory.stack_cost(raw, count)}
+	return [] if weaker.is_empty() else [_dear_enough(weaker, tier, count), count]
+
+
+## The creatures this Week's waves may bring on a terrain, without rolling: the
+## Week's, those at home there and those of the stacks the difficulty has.
+func may_come(terrain: String) -> Array:
+	if week_creature.is_empty():
+		return []
+	var result: Array = [week_creature]
+	result.append_array(locals(terrain))
+	var stacks: Dictionary = _rules.get("stacks", {})
+	for tier: String in ["blue", "red"]:
+		if Calendar.curve_week() < int(stacks.get("from_week", {}).get(tier, 1)):
+			continue
+		if _grown_chance(tier) > 0.0 or crowded() or pandora:
+			var choices := _stack_choices(tier)
+			if not choices.is_empty():
+				result.append_array(choices[0])
+	return result

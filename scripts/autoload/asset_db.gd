@@ -58,7 +58,8 @@ const U_COLOR := Color(1.0, 0.85, 0.3)
 const U_EDGE := Color(0.1, 0.05, 0.0)
 
 ## For the debug console's slow_loads: called with (id, true) before art is
-## read from disk and with (id, false) after.
+## read from disk and with (id, false) after; the same with "size of <id>"
+## round measuring a creature's picture.
 var load_watcher := Callable()
 
 var _textures: Dictionary[String, Texture2D] = {}
@@ -74,10 +75,13 @@ var _has_art: Dictionary[String, bool] = {}
 var _roots: Array[String] = [imported_root(), "res://assets/placeholder/"]
 ## The player's colour the art now loaded was looked up for.
 var _player_color := 0
+## Reads art before its first use (load_ahead()).
+var _queue := ArtQueue.new()
 
 
 func _ready() -> void:
 	_player_color = Settings.player_color
+	add_child(_queue)
 	AssetUse.start(imported_root())
 	# The windows' words as rewritten (data/ui_texts.json).
 	UIText.install()
@@ -120,14 +124,15 @@ static func imported_root() -> String:
 ## Never null: missing art comes back as a coloured square.
 func get_texture(id: String) -> Texture2D:
 	if not _textures.has(id):
-		_watch(id, true)
+		watch(id, true)
 		_textures[id] = _load_texture(id)
-		_watch(id, false)
+		watch(id, false)
 	return _textures[id]
 
 
 # Fonts must go before the text server does, or they are reported as leaked.
 func _exit_tree() -> void:
+	_queue.drop()
 	_fonts.clear()
 	AssetUse.save()
 
@@ -160,8 +165,10 @@ func unit_scale(id: String) -> float:
 ## Width in pixels of what is drawn in the first idle frame, before scaling.
 func body_width(id: String) -> float:
 	if not _body_widths.has(id):
-		var image := get_frames(id).get_frame_texture("idle", 0).get_image()
-		_body_widths[id] = image.get_used_rect().size.x
+		var frames := get_frames(id)
+		watch("size of " + id, true)
+		_measure_size(id, frames)
+		watch("size of " + id, false)
 	return _body_widths[id]
 
 
@@ -170,16 +177,31 @@ func body_width(id: String) -> float:
 func body_height(id: String) -> float:
 	if not _body_heights.has(id):
 		var frames := get_frames(id)
-		var texture := frames.get_frame_texture("idle", 0)
-		var image := texture.get_image()
-		# A frame cut from a sheet keeps the empty space above it as a margin,
-		# which its image leaves out; the anchor counts from the top of the whole
-		# frame (the boss Air Elemental's bar stood 29 px too high).
-		var top := (texture as AtlasTexture).margin.position.y if texture is AtlasTexture else 0.0
-		var anchors: Dictionary = frames.get_meta("anchors", {})
-		var feet: float = (anchors.get("idle", Vector2(0.0, top + image.get_height())) as Vector2).y
-		_body_heights[id] = maxf(feet - top - image.get_used_rect().position.y, 0.0)
+		watch("size of " + id, true)
+		_measure_size(id, frames)
+		watch("size of " + id, false)
 	return _body_heights[id]
+
+
+# Works out body_width() and body_height() together. sheet: the picture the
+# frames are cut from where it is at hand, as reading a texture back from the
+# graphics card holds up the frame (1 to 4 ms).
+func _measure_size(id: String, frames: SpriteFrames, sheet: Image = null) -> void:
+	var texture := frames.get_frame_texture("idle", 0)
+	var image: Image = null
+	if sheet != null and texture is AtlasTexture:
+		image = sheet.get_region(Rect2i((texture as AtlasTexture).region))
+	else:
+		image = texture.get_image()
+	var used := image.get_used_rect()
+	# A frame cut from a sheet keeps the empty space above it as a margin,
+	# which its image leaves out; the anchor counts from the top of the whole
+	# frame (the boss Air Elemental's bar stood 29 px too high).
+	var top := (texture as AtlasTexture).margin.position.y if texture is AtlasTexture else 0.0
+	var anchors: Dictionary = frames.get_meta("anchors", {})
+	var feet: float = (anchors.get("idle", Vector2(0.0, top + image.get_height())) as Vector2).y
+	_body_widths[id] = used.size.x
+	_body_heights[id] = maxf(feet - top - used.position.y, 0.0)
 
 
 ## How far in front of its feet the middle of a creature's body is, in pixels
@@ -344,17 +366,77 @@ func _is_png(path: String) -> bool:
 	return Image.new().load_png_from_buffer(FileAccess.get_file_as_bytes(path)) == OK
 
 
+## The animations for an id, loaded once and kept (sooner by load_ahead()).
 ## Every group in GROUPS exists in the result. Anchors, where the art has them,
 ## are in the "anchors" metadata as {group: Vector2}.
 func get_frames(id: String) -> SpriteFrames:
 	if not _frames.has(id):
-		_watch(id, true)
-		_frames[id] = _load_frames(id)
-		_watch(id, false)
+		watch(id, true)
+		var ahead := _queue.take(id)
+		_frames[id] = ahead if ahead != null else _load_frames(id)
+		watch(id, false)
 	return _frames[id]
 
 
-func _watch(id: String, starting: bool) -> void:
+## Reads these animations from disk before they are first used, the first ones
+## first and at most `most` of them at once, in place of those asked for before
+## (none: stop, and let go of what wasn't used). See ArtQueue.
+func load_ahead(ids: Array[String], most: int) -> void:
+	if ids.is_empty():
+		_queue.drop()
+	else:
+		_queue.want(ids, most)
+
+
+## Whether an id's animations are loaded and in use.
+func has_frames(id: String) -> bool:
+	return _frames.has(id)
+
+
+## The folder with an id's animation sheet that get_frames() would read, or ""
+## when it would draw something else (a single picture, a packed resource).
+func sheet_folder(id: String) -> String:
+	for root in _roots:
+		for name: String in _colored(id):
+			var folder := root + name
+			if FileAccess.file_exists(folder + "/sheet.png"):
+				return folder if FileAccess.file_exists(folder + "/meta.json") else ""
+			if FileAccess.file_exists(folder + ".png") or ResourceLoader.exists(folder + "/sheet.png") \
+					or ResourceLoader.exists(folder + ".png"):
+				return ""
+	return ""
+
+
+## Reads into["folder"]'s sheet into "image" and "meta", left out when they
+## can't be read. For ArtQueue's worker thread: only files and an Image of its
+## own, no textures and nothing else of AssetDB's.
+static func read_sheet(into: Dictionary) -> void:
+	var image := Image.new()
+	if image.load_png_from_buffer(FileAccess.get_file_as_bytes(into["folder"] + "/sheet.png")) != OK:
+		return
+	var meta: Variant = JSON.parse_string(FileAccess.get_file_as_string(into["folder"] + "/meta.json"))
+	if meta is Dictionary:
+		into["image"] = image
+		into["meta"] = meta
+
+
+## Counts a sheet read ahead as used (AssetUse), once it is.
+func count_sheet(folder: String) -> void:
+	AssetUse.seen(folder + "/sheet.png")
+
+
+## The frames of a sheet already read from folder: ArtQueue's last step.
+func frames_from(id: String, folder: String, image: Image, meta: Dictionary) -> SpriteFrames:
+	watch("ahead " + id, true)
+	var frames := _build_sheet(ImageTexture.create_from_image(image), meta, folder + "/meta.json")
+	if frames != null:
+		_measure_size(id, frames, image)
+	watch("ahead " + id, false)
+	return frames
+
+
+## Tells load_watcher that something the art holds a frame up with starts or ends.
+func watch(id: String, starting: bool) -> void:
 	if load_watcher.is_valid():
 		load_watcher.call(id, starting)
 
@@ -411,6 +493,7 @@ func add_stand_in_root(folder: String) -> void:
 
 ## Forget loaded files, so replaced art is picked up without a restart.
 func clear_cache() -> void:
+	_queue.drop()
 	ArtifactForge.clear_cache()
 	_textures.clear()
 	_frames.clear()
@@ -547,7 +630,12 @@ func _load_sheet(folder: String) -> SpriteFrames:
 	if sheet == null:
 		return null
 	var meta_path := folder + "/meta.json"
-	var meta := _load_meta(meta_path)
+	return _build_sheet(sheet, _load_meta(meta_path), meta_path)
+
+
+# The groups meta names, cut from the sheet. Null, with an error, when it names
+# none.
+func _build_sheet(sheet: Texture2D, meta: Dictionary, meta_path: String) -> SpriteFrames:
 	var known := GROUPS + _directional_groups() + OPTIONAL_GROUPS + AIMED_GROUPS + MELEE_GROUPS \
 			+ CAST_GROUPS + STEP_GROUPS + [TURN_GROUP]
 	var found: Array = meta.keys().filter(func(group: Variant) -> bool: return group in known)

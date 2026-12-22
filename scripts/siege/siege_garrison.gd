@@ -458,6 +458,17 @@ func _roll(level := 0) -> Dictionary:
 	return picked
 
 
+## The creatures the garrison may field this Week, plain and upgraded, the
+## highest first as they come (_fill).
+func roster() -> Array:
+	var top := top_level()
+	var result := ContentFilter.creatures(_town).filter(func(creature: Dictionary) -> bool:
+		return int(creature["level"]) <= top)
+	result.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return int(a["level"]) > int(b["level"]) if a["level"] != b["level"] else a["id"] < b["id"])
+	return result
+
+
 # How often each of these comes: _weight, the low levels' cut together so they
 # make up no more than the difficulty's share (low_share). Without higher levels
 # to take their place they are left as they are.
