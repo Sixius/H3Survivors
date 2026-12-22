@@ -64,10 +64,10 @@ func drop(resource: String, amount: int, at: Vector2, kept := false) -> void:
 	# Never on or under scenery.
 	if _hero != null and _hero.map != null:
 		at = _hero.map.open_spot(at)
-	var node: Sprite2D = _pool.take(_world)
+	var node: PileSprite = _pool.take(_world)
 	# On whole pixels, as the ground is, or it shivers against it as the view moves.
 	node.position = at.round()
-	node.texture = AssetDB.get_texture(ART + resource)
+	node.show_art(ART + resource)
 	_piles.append({"node": node, "resource": resource, "amount": amount, "kept": kept})
 
 

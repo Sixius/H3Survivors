@@ -402,7 +402,9 @@
         "hero_hold_seconds",
         "min_sideways",
         "settle_seconds",
-        "dead_zone"
+        "dead_zone",
+        "turn_seconds",
+        "landed"
       ],
       "additionalProperties": false,
       "properties": {
@@ -426,6 +428,16 @@
           "type": "number",
           "minimum": 0,
           "maximum": 1
+        },
+        "turn_seconds": {
+          "description": "How long a creature's turning animation takes, there and round, for looks only: it moves and strikes meanwhile. 0 flips at once.",
+          "type": "number",
+          "minimum": 0
+        },
+        "landed": {
+          "description": "Creatures whose turning art shows them standing on the ground: on the move they flip instead, and turn only when standing.",
+          "type": "array",
+          "items": { "type": "string" }
         }
       }
     },

@@ -4,7 +4,7 @@
     "version": "Raise it after editing, so the game offers to import again.",
     "player_color": "Art with \"player_color\": 0 is in the first player's colour (red). The importer also makes it for players 1 to 7 (blue, tan, green, orange, purple, teal, pink) as <id>_player<n>, which the game shows for Settings.player_color. Another number (the lobby's blue frame) is made in that colour only. The Hero's crest has a frame per player, listed by hand."
   },
-  "version": 140,
+  "version": 144,
 
   "install": {
     "candidates": [
@@ -33,9 +33,9 @@
       "id_prefix": "creature/",
       "sound_prefix": "sfx/creature/",
       "launch_table": "cranim.txt",
-      "groups": {"idle": [2], "move": [0], "attack": [12, 15, 11], "shoot": [15, 14, 16], "shoot_up": [14], "shoot_down": [16], "hit": [3], "death": [5], "vanish": [], "appear": [], "defend": [4], "attack_up": [11], "attack_down": [13], "cast": [18, 17, 19], "cast_up": [17], "cast_down": [19], "move_start": [20], "move_stop": [21]},
-      "fps": {"idle": 8, "move": 12, "attack": 12, "shoot": 12, "shoot_up": 12, "shoot_down": 12, "hit": 10, "death": 10, "vanish": 20, "appear": 20, "defend": 10, "attack_up": 12, "attack_down": 12, "cast": 12, "cast_up": 12, "cast_down": 12, "move_start": 12, "move_stop": 12},
-      "own_crop": ["cast", "cast_up", "cast_down", "move_start", "move_stop"],
+      "groups": {"idle": [2], "move": [0], "attack": [12, 15, 11], "shoot": [15, 14, 16], "shoot_up": [14], "shoot_down": [16], "hit": [3], "death": [5], "vanish": [], "appear": [], "defend": [4], "attack_up": [11], "attack_down": [13], "cast": [18, 17, 19], "cast_up": [17], "cast_down": [19], "move_start": [20], "move_stop": [21], "turn": [7]},
+      "fps": {"idle": 8, "move": 12, "attack": 12, "shoot": 12, "shoot_up": 12, "shoot_down": 12, "hit": 10, "death": 10, "vanish": 20, "appear": 20, "defend": 10, "attack_up": 12, "attack_down": 12, "cast": 12, "cast_up": 12, "cast_down": 12, "move_start": 12, "move_stop": 12, "turn": 12},
+      "own_crop": ["cast", "cast_up", "cast_down", "move_start", "move_stop", "turn"],
       "sound_suffixes": {"attack": "attk", "defend": "dfnd", "death": "kill", "move": "move", "shoot": "shot", "wince": "wnce"},
       "items": {
         "pikeman": {"def": "cpkman.def", "sound": "pike"},
@@ -600,9 +600,12 @@
       "ui/map_object/school_of_war": {"def": "AVSwar20.def", "fps": 6, "anchor": "bottom"},
       "ui/map_object/school_of_magic": {"def": "AVSschm0.def", "fps": 6, "anchor": "bottom"},
       "ui/map_object/arena": {"def": "AVSarna0.def", "fps": 6, "anchor": "bottom"},
-      "ui/map_object/library_of_enlightenment": {"def": "AVSlibr0.def", "fps": 6, "anchor": "bottom"}
+      "ui/map_object/library_of_enlightenment": {"def": "AVSlibr0.def", "fps": 6, "anchor": "bottom"},
+      "ui/chest": {"def": "avtchst0.def", "fps": 6, "trim": true},
+      "ui/resource_pile/crystal": {"def": "avtcrys0.def", "fps": 6, "trim": true},
+      "ui/resource_pile/gems": {"def": "avtgems0.def", "fps": 6, "trim": true},
+      "ui/resource_pile/gold": {"def": "avtgold0.def", "fps": 6, "trim": true}
     }},
-    {"type": "frames", "def": "avtchst0.def", "trim": true, "items": {"ui/chest": 0}},
     {"type": "frames", "def": "avlhold0.def", "items": {"ui/map_object/hole_dirt": 0}},
     {"type": "frames", "def": "avlholg0.def", "items": {"ui/map_object/hole_grass": 0}},
     {"type": "frames", "def": "avlholl0.def", "items": {"ui/map_object/hole_lava": 0}},
@@ -615,9 +618,6 @@
     {"type": "frames", "def": "avtmerc0.def", "trim": true, "items": {"ui/resource_pile/mercury": 0}},
     {"type": "frames", "def": "avtore0.def", "trim": true, "items": {"ui/resource_pile/ore": 0}},
     {"type": "frames", "def": "avtsulf0.def", "trim": true, "items": {"ui/resource_pile/sulfur": 0}},
-    {"type": "frames", "def": "avtcrys0.def", "trim": true, "items": {"ui/resource_pile/crystal": 0}},
-    {"type": "frames", "def": "avtgems0.def", "trim": true, "items": {"ui/resource_pile/gems": 0}},
-    {"type": "frames", "def": "avtgold0.def", "trim": true, "items": {"ui/resource_pile/gold": 0}},
     {"type": "fonts", "items": {"ui/font/tiny": "tiny.fnt", "ui/font/small": "smalfont.fnt", "ui/font/medium": "medfont.fnt", "ui/font/big": "bigfont.fnt"}},
     {"type": "image", "id": "ui/level_up_bg", "source": "lvlupbkg.pcx", "player_color": 0},
     {"type": "image", "id": "ui/stack_count", "source": "cmnumwin.pcx"},

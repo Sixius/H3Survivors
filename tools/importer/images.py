@@ -119,6 +119,15 @@ class Image:
         cols = [c for c in range(self.width) if any(alpha[c::self.width])]
         return cols[0], rows[0], cols[-1] + 1, rows[-1] + 1
 
+    def middle(self):
+        """Where the body's middle lies, as a column, or None: the average of the
+        visible pixels, each column weighing its count squared, so that a wing, a
+        tail or a lance hardly pulls it off the trunk."""
+        alpha = self.pixels[3::4]
+        weights = [(self.height - alpha[c::self.width].count(0)) ** 2 for c in range(self.width)]
+        total = sum(weights)
+        return sum((c + 0.5) * n for c, n in enumerate(weights)) / total if total else None
+
     def to_png(self):
         """The picture as PNG bytes."""
         stride = self.width * 4

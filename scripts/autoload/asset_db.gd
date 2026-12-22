@@ -36,6 +36,9 @@ const MELEE_GROUPS: Array[String] = ["defend", "attack_up", "attack_down"]
 const CAST_GROUPS: Array[String] = ["cast", "cast_up", "cast_down"]
 ## HoMM3's steps into and out of a walk, where the art has them.
 const STEP_GROUPS: Array[String] = ["move_start", "move_stop"]
+## A creature turning from facing right to facing the player, played by UnitSprite
+## as it turns round, then mirrored and backwards.
+const TURN_GROUP := "turn"
 const DIRECTIONS: Array[String] = ["up", "up_right", "down_right", "down"]
 const BALANCE_PATH := "res://data/balance.json"
 ## Used by single-image art, which has no meta.json.
@@ -546,7 +549,7 @@ func _load_sheet(folder: String) -> SpriteFrames:
 	var meta_path := folder + "/meta.json"
 	var meta := _load_meta(meta_path)
 	var known := GROUPS + _directional_groups() + OPTIONAL_GROUPS + AIMED_GROUPS + MELEE_GROUPS \
-			+ CAST_GROUPS + STEP_GROUPS
+			+ CAST_GROUPS + STEP_GROUPS + [TURN_GROUP]
 	var found: Array = meta.keys().filter(func(group: Variant) -> bool: return group in known)
 	if found.is_empty():
 		push_error("AssetDB: %s names no animation" % meta_path)
@@ -555,7 +558,8 @@ func _load_sheet(folder: String) -> SpriteFrames:
 	var anchors: Dictionary[String, Vector2] = {}
 	var stand_in: String = "idle" if found.has("idle") else found[0]
 	var wanted := GROUPS.duplicate()
-	for group in _directional_groups() + OPTIONAL_GROUPS + AIMED_GROUPS + MELEE_GROUPS + CAST_GROUPS + STEP_GROUPS:
+	for group in _directional_groups() + OPTIONAL_GROUPS + AIMED_GROUPS + MELEE_GROUPS + CAST_GROUPS + STEP_GROUPS \
+			+ [TURN_GROUP]:
 		if found.has(group):
 			wanted.append(group)
 			frames.add_animation(group)

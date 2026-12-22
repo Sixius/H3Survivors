@@ -58,10 +58,10 @@ func drop(at: Vector2, outward := Vector2.ZERO) -> void:
 					break
 				spot = _hero.map.open_spot(at + outward.normalized() * _hero.map.tile * (step + 1))
 		at = spot
-	var node: Sprite2D = _pool.take(_world)
+	var node: PileSprite = _pool.take(_world)
 	# On whole pixels, as the ground is, or it shivers against it as the view moves.
 	node.position = at.round()
-	node.texture = AssetDB.get_texture(ART)
+	node.show_art(ART)
 	_chests.append(node)
 
 

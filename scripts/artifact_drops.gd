@@ -51,14 +51,14 @@ func setup(hero: Hero, world: Node, tile: float) -> void:
 func spawn(from: Vector2, artifact_ids: Array[String], run_seed: int, toward := Vector2.ZERO) -> void:
 	var drops: Array[Dictionary] = []
 	for id in artifact_ids:
-		drops.append({"id": id, "texture": AssetDB.get_texture(ART + id)})
+		drops.append({"id": id, "art": ART + id})
 	_spring(from, drops, run_seed, "", _feel.get("hop_distance", [2.2, 3.2]), float(_feel.get("hop_spread", 0.15)),
 			toward)
 
 
 ## The Grail springing out of the hole at from, as an artifact does.
 func spawn_grail(from: Vector2, run_seed: int) -> void:
-	var drops: Array[Dictionary] = [{"grail": true, "texture": AssetDB.get_texture(GRAIL_ART)}]
+	var drops: Array[Dictionary] = [{"grail": true, "art": GRAIL_ART}]
 	_spring(from, drops, run_seed, "grail", _feel.get("hop_distance", [2.2, 3.2]), 0.0)
 
 
@@ -69,12 +69,12 @@ func spawn_piles(from: Vector2, piles: Array, run_seed: int, key := "") -> void:
 	var drops: Array[Dictionary] = []
 	for pile: Dictionary in piles:
 		drops.append({"resource": pile["resource"], "amount": int(pile["amount"]),
-				"texture": AssetDB.get_texture(PILE_ART + String(pile["resource"]))})
+				"art": PILE_ART + String(pile["resource"])})
 	_spring(from, drops, run_seed, "piles" + key, _feel.get("pile_distance", [1.8, 3.4]),
 			float(_feel.get("pile_spread", 0.06)))
 
 
-# Sets drops (each with its texture) hopping off round from, evenly round the
+# Sets drops (each with its art id) hopping off round from, evenly round the
 # hole with a little jitter, between reach tiles away.
 func _spring(from: Vector2, drops: Array[Dictionary], run_seed: int, key: String, reach: Array, spread: float,
 		toward := Vector2.ZERO) -> void:
@@ -88,12 +88,12 @@ func _spring(from: Vector2, drops: Array[Dictionary], run_seed: int, key: String
 			var fan := (i - (drops.size() - 1) / 2.0) * TAU / 18.0
 			angle = toward.angle() + fan + (_roll(run_seed, key + "fan%d" % i) - 0.5) * 0.3
 		var distance := lerpf(float(reach[0]), float(reach[1]), _roll(run_seed, key + "far%d" % i)) * tile
-		var sprite: Sprite2D = _pool.take(_world)
-		sprite.texture = drop["texture"]
+		var sprite: PileSprite = _pool.take(_world)
+		sprite.show_art(drop["art"])
 		sprite.offset = Vector2(0.0, -sprite.texture.get_height() / 2.0) if sprite.texture != null else Vector2.ZERO
 		sprite.position = from
 		sprite.visible = false
-		drop.erase("texture")
+		drop.erase("art")
 		drop.merge({"sprite": sprite, "from": from,
 				"to": _landing(from, Vector2.from_angle(angle) * Vector2(1.0, 0.75) * distance, toward != Vector2.ZERO),
 				"start": GameClock.now() + i * spread})

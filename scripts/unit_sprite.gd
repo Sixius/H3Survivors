@@ -5,7 +5,10 @@ extends Node2D
 ## Settings.hero_directions is on; otherwise it faces left or right. After a
 ## turn it keeps its facing for a moment, and it turns only once the new way has
 ## been wanted for a moment without a break ("turning" in feel.json), so a unit
-## jostled in a crowd doesn't flick back and forth.
+## jostled in a crowd doesn't flick back and forth. A creature idling or walking
+## shows HoMM3's turning as it turns; it moves, and counts as facing the new way,
+## from the start, and anything else it does cuts the turning short. One whose
+## turning art stands on the ground ("landed") flips in flight instead.
 
 signal finished(group: String)
 
@@ -55,6 +58,12 @@ var _want_left := false
 var _want_since := 0.0
 ## Whether the unit faces left. The sprite's scale says so too, except mid-spin.
 var _left := false
+## Seconds HoMM3's turning takes, there and round; 0 flips at once.
+var _turn_seconds := 0.0
+## When the turning on screen started, on GameClock; below 0 when not turning.
+var _turning_from := -1.0
+## Whether its turning art stands on the ground, so it isn't shown on the move.
+var _turns_landed := false
 ## feel.json's attack_spin when this unit spins as it attacks, else {}.
 var _spin: Dictionary = {}
 ## When the spin started, on GameClock; below 0 when not spinning.
@@ -114,6 +123,9 @@ func setup(id: String) -> void:
 	_min_sideways = float(turning.get("min_sideways", 0.0)) if creature else 0.0
 	_settle = float(turning.get("settle_seconds", 0.0)) if creature else 0.0
 	_dead_zone = float(turning.get("dead_zone", 0.0)) if creature else 0.0
+	_turn_seconds = float(turning.get("turn_seconds", 0.0)) if creature else 0.0
+	_turning_from = -1.0
+	_turns_landed = creature and id.trim_prefix("creature/") in (turning.get("landed", []) as Array)
 	_end_spin()
 	var spin := JsonFile.feel("attack_spin")
 	_spin = spin if creature and id.trim_prefix("creature/") in (spin.get("creatures", []) as Array) else {}
@@ -178,6 +190,8 @@ func _fit_outline() -> void:
 
 ## Holds the animation still, or lets it play on (Tactics).
 func hold(on: bool) -> void:
+	if on and _turning_from >= 0.0:
+		_start(_base_group)
 	_held = on
 	_sprite.speed_scale = 0.0 if on else _pace
 
@@ -201,12 +215,14 @@ func is_flashing() -> bool:
 	return _flashing
 
 
-# Runs only while flashing or spinning: ends the flash on time, turns the spin.
+# Runs only while flashing, spinning or turning: ends the flash on time, moves the others on.
 func _process(_delta: float) -> void:
 	if _flashing and GameClock.now() >= _flash_until:
 		_end_flash()
 	if _spin_from >= 0.0:
 		_turn_spin()
+	if _turning_from >= 0.0:
+		_turn_round()
 
 
 # Back to the outline (or no material) after a flash.
@@ -215,7 +231,7 @@ func _end_flash() -> void:
 	if _outline != null:
 		_outline.set_shader_parameter("flash_color", Color(0.0, 0.0, 0.0, 0.0))
 	_sprite.material = _outline
-	set_process(_spin_from >= 0.0)
+	set_process(_is_moving_art())
 
 
 # Starts the attack spin (feel.json attack_spin), the way the unit faces. It
@@ -248,7 +264,51 @@ func _end_spin() -> void:
 	_spin_from = -1.0
 	_sprite.scale.x = -1.0 if _left else 1.0
 	_sprite.position = Vector2.ZERO
-	set_process(_flashing)
+	set_process(_flashing or _is_moving_art())
+
+
+# Whether a spin or a turning is on.
+func _is_moving_art() -> bool:
+	return _spin_from >= 0.0 or _turning_from >= 0.0
+
+
+# Starts HoMM3's turning, from the way the sprite is still drawn to _left. False
+# when it can't show now: no art for it, or something else is playing.
+func _start_turning() -> bool:
+	if _turns_landed and _base_group == "move":
+		return false
+	if _turn_seconds <= 0.0 or _held or _spin_from >= 0.0 or not _sprite.sprite_frames.has_animation(AssetDB.TURN_GROUP) \
+			or not (_group in AssetDB.LOOPING_GROUPS or _group in AssetDB.STEP_GROUPS):
+		return false
+	_group = _base_group
+	_turning_from = GameClock.now()
+	_show(AssetDB.TURN_GROUP)
+	_sprite.pause()
+	set_process(true)
+	return true
+
+
+# The turning's picture due now: to facing the player, then on to the other side,
+# the same pictures mirrored and backwards. Then back to idle or move.
+func _turn_round() -> void:
+	var share := (GameClock.now() - _turning_from) / _turn_seconds
+	if share >= 1.0:
+		_start(_base_group)
+		return
+	var count := _sprite.sprite_frames.get_frame_count(AssetDB.TURN_GROUP)
+	var step := int(share * count * 2)
+	var round_now := step >= count
+	_sprite.scale.x = -1.0 if _left == round_now else 1.0
+	_sprite.frame = count * 2 - 1 - step if round_now else step
+
+
+# Drops the turning, if any: the sprite is drawn the way the unit faces.
+func _end_turning() -> void:
+	if _turning_from < 0.0:
+		return
+	_turning_from = -1.0
+	_sprite.scale.x = -1.0 if _left else 1.0
+	set_process(_flashing or _is_moving_art())
 
 
 ## "attack", "shoot", "hit" and "defend" return to idle or move when done.
@@ -277,6 +337,9 @@ func _play(group: String, aim: String, within := 0.0, faster := 1.0) -> void:
 		return
 	if group in AssetDB.LOOPING_GROUPS:
 		_base_group = group
+		if _turning_from >= 0.0:
+			_group = group
+			return
 		if _group == group and _sprite.is_playing():
 			_face_direction()
 			return
@@ -291,6 +354,8 @@ func _play(group: String, aim: String, within := 0.0, faster := 1.0) -> void:
 
 ## Call each frame with the unit's velocity to pick idle or move and the facing.
 func update_motion(velocity: Vector2) -> void:
+	# First, as a turn looks at whether the unit is on the move.
+	_base_group = "idle" if velocity.is_zero_approx() else "move"
 	var directional := Settings.hero_directions
 	if directional:
 		var frames := _sprite.sprite_frames
@@ -305,8 +370,10 @@ func update_motion(velocity: Vector2) -> void:
 	elif not velocity.is_zero_approx():
 		var sector := posmod(roundi(velocity.angle() / (PI / 4.0)), 8)
 		_turn(SECTOR_DIRECTIONS[sector], sector in MIRRORED_SECTORS)
-	_base_group = "idle" if velocity.is_zero_approx() else "move"
 	if _braced and _group == "defend":
+		return
+	if _turning_from >= 0.0:
+		_group = _base_group
 		return
 	# HoMM3's step into a walk and out of it, where the art has them.
 	var step := "move_start" if _group == "idle" and _base_group == "move" \
@@ -344,6 +411,9 @@ func _turn(direction: String, left: bool, at_once := false) -> void:
 	_turn_until = now + turn_hold
 	_direction = direction
 	_left = left
+	if not at_once and _start_turning():
+		return
+	_end_turning()
 	if _spin_from < 0.0:
 		_sprite.scale.x = -1.0 if left else 1.0
 
@@ -485,6 +555,7 @@ func _face_direction() -> void:
 # Starts a group from its beginning, or a loop at the unit's own phase so a
 # crowd doesn't walk in step.
 func _start(group: String) -> void:
+	_end_turning()
 	_group = group
 	_pace = 1.0
 	_sprite.speed_scale = 0.0 if _held else 1.0

@@ -176,6 +176,32 @@ def _crop_box(sprite, sources):
     return left, top, max(r[0] + r[2] for r in rects) - left, max(r[1] + r[3] for r in rects) - top
 
 
+def _middles(sprite, source):
+    """The column of the body's middle in each frame of a DEF group."""
+    colors = sprite_colors(sprite.palette, shadows=False)
+    found = [sprite.frame(source, i, colors).middle() for i in range(len(sprite.groups[source]))]
+    return [m for m in found if m is not None] or [sprite.width / 2]
+
+
+def _centring(sprite, chosen, anchor):
+    """How far sideways each frame moves so a turning creature stays on its spot:
+    {group: [pixels per frame]}. Each turning frame has its body's middle on the
+    anchor, and so has the walk or flight on the whole; the steps into and out of
+    it pass from one to the other."""
+    shifts = {"turn": [round(anchor - m) for m in _middles(sprite, chosen["turn"])]}
+    if "move" not in chosen:
+        return shifts
+    middles = _middles(sprite, chosen["move"])
+    moving = round(anchor - sum(middles) / len(middles))
+    shifts["move"] = [moving] * len(sprite.groups[chosen["move"]])
+    for group in ("move_start", "move_stop"):
+        if group in chosen:
+            count = len(sprite.groups[chosen[group]])
+            steps = [round(moving * (i + 1) / (count + 1)) for i in range(count)]
+            shifts[group] = steps if group == "move_start" else steps[::-1]
+    return shifts
+
+
 def _animation(game, output, job, asset_id, item):
     """One creature or Hero mount: the job's groups found in its DEF, all cropped alike
     around the frames, the anchor between the feet (or fixed), and a shooter's launch
@@ -204,27 +230,40 @@ def _animation(game, output, job, asset_id, item):
         # A fixed point on the DEF's canvas, for sprites that share one layout.
         anchor = [item["anchor"][0] - left, item["anchor"][1] - top]
     else:
-        # Between the feet: bottom centre of the idle pose without shadow.
+        # Under the body: bottom of the idle pose without shadow, and its centre, or
+        # for a creature that turns, its body's middle (Image.middle()), as the game
+        # mirrors it there.
         body = sprite.frame(chosen["idle"], 0, sprite_colors(sprite.palette, shadows=False)).bounds()
         if body is None:
             raise ImageError(f"{item['def']}: the idle frame is empty")
-        anchor = [(body[0] + body[2]) // 2 - left, body[3] - top]
+        middle = (body[0] + body[2]) // 2
+        if "turn" in chosen:
+            middles = _middles(sprite, chosen["idle"])
+            middle = round(sum(middles) / len(middles))
+        anchor = [middle - left, body[3] - top]
 
+    shifts = _centring(sprite, chosen, anchor[0] + left) if "turn" in chosen else {}
     colors = sprite_colors(sprite.palette)
     groups, meta = {}, {}
     for group, source in chosen.items():
         g_left, g_top, g_width, g_height = left, top, width, height
         if group in own:
             g_left, g_top, g_width, g_height = _crop_box(sprite, [source]) or box
+        moved = shifts.get(group, [0] * len(sprite.groups[source]))
+        if group in own:
+            room = max(map(abs, moved))
+            g_left, g_width = g_left - room, g_width + 2 * room
         groups[group] = []
         for index in range(len(sprite.groups[source])):
             canvas = Image(g_width, g_height)
             x, y, w, h = sprite.rect(source, index)
             if w and h:
-                canvas.copy_into(sprite.part(source, index, colors), x - g_left, y - g_top)
+                canvas.copy_into(sprite.part(source, index, colors),
+                                 x - g_left + (moved[index] if group in own else 0), y - g_top)
             groups[group].append(canvas)
         meta[group] = {"fps": job["fps"][group],
-                       "anchor": [anchor[0] + left - g_left, anchor[1] + top - g_top]}
+                       "anchor": [anchor[0] + left - g_left - (0 if group in own else moved[0]),
+                                  anchor[1] + top - g_top]}
     if "launch_row" in item:
         table = game.read("bitmaps", job["launch_table"])
         meta["launch"] = launch_points(table, item["launch_row"], [anchor[0] + left, anchor[1] + top])
@@ -478,7 +517,8 @@ def effects(game, output, job):
     turns palette colors with a hue in that range (degrees) to the given hue,
     keeping their brightness and strength (Cure's purple sparkles made blue).
     "group" takes that group of the DEF instead of its first (the battle Hero's
-    casting). "flag_mask" also writes <id>_flag, frame for frame on the same
+    casting). "trim" cuts off the empty border all its frames share (not with
+    "rotate", "anchor_at" or "flag_mask"). "flag_mask" also writes <id>_flag, frame for frame on the same
     canvas: only the owner's flag of a map place (palette entry 5), in white, for
     the game to tint in the owner's colour."""
     def work(asset_id, item):
@@ -510,6 +550,11 @@ def effects(game, output, job):
             return frames
 
         frames = drawn_frames(colors)
+        if item.get("trim"):
+            boxes = [b for b in (frame.bounds() for frame in frames) if b]
+            x, y = min(b[0] for b in boxes), min(b[1] for b in boxes)
+            width, height = max(b[2] for b in boxes) - x, max(b[3] for b in boxes) - y
+            frames = [frame.crop(x, y, width, height) for frame in frames]
         output.write(f"{asset_id}.png", frames[count // 2].to_png())
         size = (height, width) if turn else (width, height)
         bottom = item.get("anchor") == "bottom"

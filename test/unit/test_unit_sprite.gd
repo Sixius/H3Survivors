@@ -68,3 +68,74 @@ func test_a_body_is_measured_from_its_feet_to_its_top_not_the_frame_s_cut() -> v
 		return
 	# Its first idle frame: feet at 127 in a 135 tall frame, drawn from 29 down.
 	assert_eq(AssetDB.body_height("creature/air_elemental"), 98.0)
+
+
+# Gives the sprite turning art of two frames beside its stand-in groups.
+func _give_turning() -> void:
+	var frames := sprite._sprite.sprite_frames.duplicate() as SpriteFrames
+	frames.add_animation("turn")
+	frames.set_animation_loop("turn", false)
+	for i in 2:
+		frames.add_frame("turn", PlaceholderTexture2D.new())
+	sprite._sprite.sprite_frames = frames
+	sprite._turn_seconds = 1.0
+
+
+# Sets how far through its turning the sprite is, from 0 to 1, and draws that.
+func _turn_to(share: float) -> void:
+	sprite._turning_from = GameClock.now() - share
+	sprite._turn_round()
+
+
+func test_a_turning_creature_flips_half_way_on_the_same_picture() -> void:
+	_give_turning()
+	assert_true(sprite._start_turning())
+	sprite._left = true
+	var shown: Array = []
+	for share: float in [0.0, 0.3, 0.6, 0.8]:
+		_turn_to(share)
+		shown.append([sprite._sprite.frame, sprite._sprite.scale.x])
+	assert_eq(shown, [[0, 1.0], [1, 1.0], [1, -1.0], [0, -1.0]])
+	_turn_to(1.0)
+	assert_eq(sprite.current_animation(), "idle")
+	assert_eq(sprite._sprite.scale.x, -1.0)
+
+
+func test_walking_on_does_not_cut_a_turning_short_but_a_blow_does() -> void:
+	_give_turning()
+	sprite._settle = 0.0
+	sprite.update_motion(Vector2(-50, 0))
+	assert_true(sprite.is_facing_left(), "it counts as facing the new way at once")
+	assert_eq(sprite.current_animation(), "turn")
+	sprite.update_motion(Vector2(-50, 0))
+	assert_eq(sprite.current_animation(), "turn")
+	assert_eq(sprite.current_group(), "move")
+	sprite.play("attack")
+	assert_eq(sprite.current_animation(), "attack")
+	assert_eq(sprite._sprite.scale.x, -1.0, "struck facing the new way")
+
+
+func test_turning_for_a_blow_flips_at_once() -> void:
+	_give_turning()
+	sprite.face(-50.0, true)
+	assert_eq(sprite.current_animation(), "idle")
+	assert_eq(sprite._sprite.scale.x, -1.0)
+
+
+func test_a_creature_that_turns_landed_flips_in_flight() -> void:
+	_give_turning()
+	sprite._turns_landed = true
+	sprite._settle = 0.0
+	sprite.update_motion(Vector2(50, 0))
+	sprite.update_motion(Vector2(-50, 0))
+	assert_eq(sprite.current_animation(), "move", "no landed turning in the air")
+	assert_eq(sprite._sprite.scale.x, -1.0)
+
+
+func test_a_creature_that_turns_landed_still_turns_when_standing() -> void:
+	_give_turning()
+	sprite._turns_landed = true
+	sprite._settle = 0.0
+	sprite._dead_zone = 0.0
+	sprite.face(-50.0)
+	assert_eq(sprite.current_animation(), "turn")

@@ -163,12 +163,12 @@
     "towers": {
       "shooter": "archer",
       "posts": [
-        {"stand": [595, 80], "cut": 46, "covers": [{"art": "ui/siege/castle/top_tower_roof", "at": [557, 24]}]},
-        {"stand": [647, 566], "cut": 532, "covers": [
+        {"stand": [598, 80], "cut": 46, "covers": [{"art": "ui/siege/castle/top_tower_roof", "at": [557, 24]}]},
+        {"stand": [650, 566], "cut": 532, "covers": [
           {"art": "ui/siege/castle/bottom_tower_roof", "at": [602, 500], "rows": [28, 52]},
           {"art": "ui/siege/castle/corner_tower", "at": [628, 519], "rows": [33, 54]}
         ]},
-        {"stand": [800, 252], "cut": 212, "middle": true, "covers": [{"art": "ui/siege/castle/keep_roof", "at": [720, 158], "both": true}]}
+        {"stand": [803, 252], "cut": 212, "middle": true, "covers": [{"art": "ui/siege/castle/keep_roof", "at": [720, 158], "both": true}]}
       ],
       "shoot_height": 45,
       "interval": 2,
@@ -190,12 +190,12 @@
         "towers": {
           "shooter": "lich",
           "posts": [
-            {"stand": [593, 102], "cut": 43, "covers": [{"art": "ui/siege/necropolis/top_tower_roof", "at": [561, 26]}]},
-            {"stand": [625, 582], "cut": 531, "covers": [
+            {"stand": [592, 102], "cut": 43, "covers": [{"art": "ui/siege/necropolis/top_tower_roof", "at": [561, 26]}]},
+            {"stand": [624, 582], "cut": 531, "covers": [
               {"art": "ui/siege/necropolis/bottom_tower_roof", "at": [592, 512], "rows": [18, 44]},
               {"art": "ui/siege/necropolis/corner_tower", "at": [592, 512], "rows": [44, 64]}
             ]},
-            {"stand": [755, 377], "cut": 318, "own_side": true, "covers": [{"art": "ui/siege/necropolis/keep_roof", "at": [730, 164]}]}
+            {"stand": [754, 377], "cut": 318, "own_side": true, "covers": [{"art": "ui/siege/necropolis/keep_roof", "at": [730, 164]}]}
           ]
         }
       },
@@ -230,12 +230,12 @@
         "towers": {
           "shooter": "mage",
           "posts": [
-            {"stand": [607, 103], "cut": 48, "covers": [{"art": "ui/siege/tower/top_tower_roof", "at": [580, 36]}]},
-            {"stand": [616, 589], "cut": 526, "covers": [
+            {"stand": [606, 103], "cut": 48, "covers": [{"art": "ui/siege/tower/top_tower_roof", "at": [580, 36]}]},
+            {"stand": [615, 589], "cut": 526, "covers": [
               {"art": "ui/siege/tower/bottom_tower_roof", "at": [592, 516]},
               {"art": "ui/siege/tower/corner_tower", "at": [592, 516], "rows": [40, 60]}
             ]},
-            {"stand": [760, 262], "cut": 204, "own_side": true, "covers": [{"art": "ui/siege/tower/keep_roof", "at": [726, 148]}]}
+            {"stand": [759, 262], "cut": 204, "own_side": true, "covers": [{"art": "ui/siege/tower/keep_roof", "at": [726, 148]}]}
           ]
         }
       },
@@ -280,12 +280,12 @@
         "towers": {
           "shooter": "wood_elf",
           "posts": [
-            {"stand": [594, 81], "cut": 46, "covers": [{"art": "ui/siege/rampart/top_tower_roof", "at": [566, 31]}]},
-            {"stand": [624, 563], "cut": 529, "covers": [
+            {"stand": [596, 81], "cut": 46, "covers": [{"art": "ui/siege/rampart/top_tower_roof", "at": [566, 31]}]},
+            {"stand": [626, 563], "cut": 529, "covers": [
               {"art": "ui/siege/rampart/bottom_tower_roof", "at": [594, 511]},
               {"art": "ui/siege/rampart/corner_tower", "at": [594, 511], "rows": [42, 62]}
             ]},
-            {"stand": [800, 240], "cut": 212, "middle": true, "covers": [{"art": "ui/siege/rampart/keep_roof", "at": [724, 189], "both": true}]}
+            {"stand": [802, 240], "cut": 212, "middle": true, "covers": [{"art": "ui/siege/rampart/keep_roof", "at": [724, 189], "both": true}]}
           ]
         }
       },
@@ -321,11 +321,11 @@
         "towers": {
           "shooter": "gog",
           "posts": [
-            {"stand": [594, 80], "cut": 46, "covers": [{"art": "ui/siege/inferno/top_tower_roof", "at": [569, 27]}]},
-            {"stand": [622, 565], "cut": 531, "covers": [
+            {"stand": [597, 80], "cut": 46, "covers": [{"art": "ui/siege/inferno/top_tower_roof", "at": [569, 27]}]},
+            {"stand": [625, 565], "cut": 531, "covers": [
               {"art": "ui/siege/inferno/bottom_tower_roof", "at": [595, 514]}
             ]},
-            {"stand": [764, 230], "cut": 196, "own_side": true, "covers": [{"art": "ui/siege/inferno/keep_roof", "at": [730, 179]}]}
+            {"stand": [767, 230], "cut": 196, "own_side": true, "covers": [{"art": "ui/siege/inferno/keep_roof", "at": [730, 179]}]}
           ]
         }
       },
@@ -362,11 +362,11 @@
         "towers": {
           "shooter": "medusa",
           "posts": [
-            {"stand": [610, 80], "cut": 46, "covers": [{"art": "ui/siege/dungeon/top_tower_roof", "at": [562, 15]}]},
-            {"stand": [637, 560], "cut": 526, "covers": [
+            {"stand": [598, 80], "cut": 46, "covers": [{"art": "ui/siege/dungeon/top_tower_roof", "at": [562, 15]}]},
+            {"stand": [625, 560], "cut": 526, "covers": [
               {"art": "ui/siege/dungeon/bottom_tower_roof", "at": [595, 496]}
             ]},
-            {"stand": [815, 217], "cut": 183, "middle": true, "covers": [{"art": "ui/siege/dungeon/keep_roof", "at": [732, 162], "both": true}]}
+            {"stand": [803, 217], "cut": 183, "middle": true, "covers": [{"art": "ui/siege/dungeon/keep_roof", "at": [732, 162], "both": true}]}
           ]
         }
       },
@@ -402,11 +402,11 @@
         "towers": {
           "shooter": "orc",
           "posts": [
-            {"stand": [595, 80], "cut": 46, "covers": [{"art": "ui/siege/stronghold/top_tower_roof", "at": [568, 30]}]},
-            {"stand": [614, 557], "cut": 523, "covers": [
+            {"stand": [596, 80], "cut": 46, "covers": [{"art": "ui/siege/stronghold/top_tower_roof", "at": [568, 30]}]},
+            {"stand": [615, 557], "cut": 523, "covers": [
               {"art": "ui/siege/stronghold/bottom_tower_roof", "at": [586, 508]}
             ]},
-            {"stand": [775, 222], "cut": 188, "own_side": true, "covers": [{"art": "ui/siege/stronghold/keep_roof", "at": [731, 168]}]}
+            {"stand": [776, 222], "cut": 188, "own_side": true, "covers": [{"art": "ui/siege/stronghold/keep_roof", "at": [731, 168]}]}
           ]
         }
       },
@@ -442,11 +442,11 @@
         "towers": {
           "shooter": "lizardman",
           "posts": [
-            {"stand": [579, 85], "cut": 51, "covers": [{"art": "ui/siege/fortress/top_tower_roof", "at": [548, 27]}]},
-            {"stand": [625, 575], "cut": 541, "covers": [
+            {"stand": [580, 85], "cut": 51, "covers": [{"art": "ui/siege/fortress/top_tower_roof", "at": [548, 27]}]},
+            {"stand": [626, 575], "cut": 541, "covers": [
               {"art": "ui/siege/fortress/bottom_tower_roof", "at": [599, 505]}
             ]},
-            {"stand": [800, 230], "cut": 196, "middle": true, "covers": [{"art": "ui/siege/fortress/keep_roof", "at": [721, 178], "both": true}]}
+            {"stand": [801, 230], "cut": 196, "middle": true, "covers": [{"art": "ui/siege/fortress/keep_roof", "at": [721, 178], "both": true}]}
           ]
         }
       },
@@ -481,11 +481,11 @@
         "towers": {
           "shooter": "storm_elemental",
           "posts": [
-            {"stand": [594, 105], "cut": 71, "covers": [{"art": "ui/siege/conflux/top_tower_roof", "at": [576, 28]}]},
-            {"stand": [635, 575], "cut": 541, "covers": [
+            {"stand": [595, 105], "cut": 71, "covers": [{"art": "ui/siege/conflux/top_tower_roof", "at": [576, 28]}]},
+            {"stand": [636, 575], "cut": 541, "covers": [
               {"art": "ui/siege/conflux/bottom_tower_roof", "at": [608, 505]}
             ]},
-            {"stand": [800, 225], "cut": 191, "middle": true, "covers": [{"art": "ui/siege/conflux/keep_roof", "at": [736, 159], "both": true}]}
+            {"stand": [801, 225], "cut": 191, "middle": true, "covers": [{"art": "ui/siege/conflux/keep_roof", "at": [736, 159], "both": true}]}
           ]
         }
       },
