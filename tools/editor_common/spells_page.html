@@ -127,7 +127,8 @@ Entries.init({
     if (s.status !== 'enabled') { shown = D().heroes3[s.id] || []; if (shown.length) ref.push(T('In Heroes III:')); }
     if (!shown.length) ref.push(desc);
     else shown.slice(0, s.status === 'enabled' ? 4 : 3).forEach((t, i) => ref.push(`${LEVELS[i]}: ${t}`));
-    const level = Number($('level').value);
+    // As SpellBase.most_level: no Ultimate where the rules in force have none.
+    const level = Math.min(Number($('level').value), (side(s).levels || {}).ultimate ? 3 : 2);
     return [{title: 'The spell browser\'s card', node: Entries.card(s.name, icon, ref, true)},
       {title: 'The card of one level (level-up, spell book)', node: Entries.card(s.name, icon, [`${LEVELS[level]}, ${school}`, texts[level] ?? desc, fmt(T('Spell Points: %d'), mana(s))])}];
   },

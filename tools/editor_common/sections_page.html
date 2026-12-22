@@ -97,6 +97,6 @@ function show() {
 Form.changed = () => { if ($('part')._wrap) D.data[sel] = $('part')._wrap[sel]; touched(); };
 $('find').oninput = list;
 Page.init({tool: location.pathname.split('/')[1], load, body: () => ({data: D.data, stamp: D.stamp}),
-  snap: () => (D ? {data: D.data} : null),
+  snap: () => (D ? {data: D.data} : null), stamps: () => ({stamp: D.stamp}),
   put: value => { D.data = value.data; list(); show(); }});
 </script>

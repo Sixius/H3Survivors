@@ -73,6 +73,8 @@ var _give_amounts: Dictionary[String, Label] = {}
 var _get_amounts: Dictionary[String, Label] = {}
 var _trader: Label
 var _showcases: Array[Dictionary] = []
+## A trade was just made: the trader says so until the slider moves or another
+## resource is picked.
 var _traded := false
 
 
@@ -102,7 +104,10 @@ func _init(title := "Marketplace", exit_hint := "Return to the Town", trade_rate
 	_arrow("ui/market/right", "More", Vector2(SLIDER.end.x - ARROW, SLIDER.position.y), 1)
 	slider = TradeSlider.new(Vector2(SLIDER.size.x - 2.0 * ARROW, SLIDER.size.y))
 	slider.position = SLIDER.position + Vector2(ARROW, 0)
-	slider.changed.connect(func(_value: int) -> void: _update())
+	slider.changed.connect(func(value: int) -> void:
+		if value > 0:
+			_traded = false
+		_update())
 	add_child(slider)
 
 	status_bar(STATUS)
@@ -193,11 +198,13 @@ func _update() -> void:
 		var icon: TextureRect = showcase["icon"]
 		icon.texture = AssetDB.get_texture("ui/resource/" + pair[i]) if can_trade else null
 		showcase["amount"].text = str((lot.x if i == 0 else lot.y) * slider.value) if can_trade else ""
-	if can_trade:
+	if _traded:
+		trader_text = UIText.t(HINT_DONE)
+	elif can_trade:
 		trader_text = UIText.t("I can offer you %d %s for %d %s.") % [lot.y, get_resource.capitalize(),
 				lot.x, give.capitalize()]
 	else:
-		trader_text = UIText.t(HINT_DONE) if _traded else UIText.t(HINT_START)
+		trader_text = UIText.t(HINT_START)
 	_trader.text = UIKit.balanced(trader_text, TRADER.size.x, _trader.theme_type_variation)
 	max_button.set_enabled(can_trade and slider.max_value > 0)
 	trade_button.set_enabled(can_trade and slider.value > 0)

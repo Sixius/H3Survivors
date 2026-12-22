@@ -115,7 +115,24 @@ func filter() -> Dictionary:
 ## The highest level a spell may reach now: its 4th, Ultimate, only once Ultimate
 ## Spells are unlocked (docs/ULTIMATE-PLAN.md).
 static func top_level(spell: Dictionary) -> int:
-	return Ultimate.top_level(int(spell.get("max_level", 0)), "spells")
+	return Ultimate.top_level(most_level(spell), "spells")
+
+
+## The highest level a spell has, unlocked or not: its max_level, held at Expert
+## while the rules in force (SpellData.side) have no Ultimate block (Shield and
+## Air Shield on creatures).
+static func most_level(spell: Dictionary) -> int:
+	var most := int(spell.get("max_level", 0))
+	if most > Ultimate.BASE_LEVELS and not (SpellData.side(spell).get("levels", {}) as Dictionary).has("ultimate"):
+		return Ultimate.BASE_LEVELS
+	return most
+
+
+## The level it works at now, for the texts: below its own when it went on
+## creatures (Settings.protection_on_creatures) after it was raised past what
+## it has there.
+func shown_level() -> int:
+	return mini(level, maxi(most_level(data), 1))
 
 
 ## Raises the spell a level. False when it is at the highest it may reach now.

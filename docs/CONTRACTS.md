@@ -25,7 +25,7 @@ All in `scripts/autoload/`.
 
 ## Signals on `Events`
 
-`run_started`, `run_ended` (`result` is `defeat` or `victory`; its `stats` keys are under "Data keys" in SHARED-NAMES), `creature_died`, `hero_damaged`, `level_up`, `day_started`, `week_started`, `month_started`, `upgrade_chosen`. Signatures are in `scripts/autoload/events.gd`.
+`run_started`, `run_ended` (`result` is `defeat` or `victory`; its `stats` keys are under "Data keys" in SHARED-NAMES), `creature_died`, `hero_damaged`, `level_up`, `day_started`, `week_started`, `month_started`, `upgrade_chosen`, `console_used`. Signatures are in `scripts/autoload/events.gd`.
 
 Signals the run wires on single nodes: `Creature.hurt`, `ExperienceManager.collected_at`, `ChestManager.opened`, `MapObjectManager.window_requested`, `Run.creature_spawned`, `ResourceManager.picked_up`, `Run.towns_requested` (`MainMenu.open_towns()` opens Towns as its button does).
 

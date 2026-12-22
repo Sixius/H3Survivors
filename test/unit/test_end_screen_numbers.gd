@@ -33,4 +33,7 @@ func test_a_goal_paid_on_a_retreat_says_what_it_paid() -> void:
 func test_a_kept_run_names_the_town_it_was_played_for() -> void:
 	assert_eq(END_SCREEN.run_town({"hero": "sandro", "log": {"start": {"town": "castle"}}}), "castle",
 			"not the Town the Hero belongs to today")
-	assert_eq(END_SCREEN.run_town({"hero": "sandro"}), "necropolis", "a High Score keeps no log")
+	assert_eq(END_SCREEN.run_town({"hero": "sandro"}), "necropolis", "an older High Score keeps neither log nor Town")
+	var kept: Dictionary = Run.high_score_review({"hero": "sandro", "log": {"start": {"town": "castle"}}})
+	assert_false(kept.has("log"))
+	assert_eq(END_SCREEN.run_town(kept), "castle", "a High Score keeps the Town alone")

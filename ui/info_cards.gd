@@ -232,7 +232,7 @@ static func spell(id: String, level: int, hero: Hero = null, width := 0) -> Homm
 		return null
 	if SpellData.is_name_only(data):
 		return card(SpellData.shown_name(data), AssetDB.get_texture("spell/" + id), [])
-	level = clampi(level, 1, LevelUpPool.LEVEL_NAMES.size())
+	level = clampi(level, 1, maxi(SpellBase.most_level(data), 1))
 	var school: String = data["school"]
 	var levels := _marked_levels(SpellData.level_texts(data))
 	var lines: Array = ["%s, %s" % [LevelUpPool.LEVEL_NAMES[level - 1],
@@ -240,7 +240,7 @@ static func spell(id: String, level: int, hero: Hero = null, width := 0) -> Homm
 			levels[level - 1] if levels.size() >= level else SpellData.side(data)["description"]]
 	lines.append(SpellData.power_note(data))
 	var known: SpellBase = hero.spellbook.get_spell(id) if hero != null else null
-	if known != null and known.level == level:
+	if known != null and known.shown_level() == level:
 		lines.append(UIText.t("Spell Points: %d") % roundi(known.mana_cost()))
 		if data["base"].has("damage"):
 			lines.append("Damage: %d" % roundi(known.stat("damage")))

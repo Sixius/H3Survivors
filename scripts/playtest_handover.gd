@@ -133,6 +133,21 @@ static func back_up_for_stable(stable: String) -> String:
 			GameFolder.install_version(stable) if not stable.is_empty() else "", stable_saves)
 
 
+## The save an uninstalled playtest left (Uninstall.kept_saves), when a playtest
+## being installed takes it over other_file, the save it would else copy ("" for
+## none): this game can read it and suggests_playtest() prefers it. Else "".
+static func kept_save_over(other_file: String) -> String:
+	var kept := Uninstall.kept_saves(true) + SaveData.SAVE_FILE
+	return kept if GameFolder.playtest and can_take(kept) and suggests_playtest(kept, other_file) else ""
+
+
+## A playtest is installed with another save than the kept one: backs the kept
+## one up into HANDOVER_FOLDER beside it, as later uninstalls put theirs in its place.
+static func back_up_kept_save() -> void:
+	var saves := Uninstall.kept_saves(true)
+	back_up(saves, "kept", "", "", saves)
+
+
 # --- In the stable game ------------------------------------------------------
 
 

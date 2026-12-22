@@ -525,6 +525,70 @@ class OutputFolder(unittest.TestCase):
         self.assertIsNone(import_assets.output_problem(Path(self.temp.name) / "Game" / "imported", self.game))
 
 
+class Language(unittest.TestCase):
+    """Only a HoMM3 clearly in another language is refused."""
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.folder = Path(temp.name)
+        self.known = import_assets.load_map()["install"]["english"]
+
+    def table(self, table, renamed=0, other="Zauber"):
+        """A whole table of that shape, that many of the known names in other words."""
+        names = [f"{other} {n}" if n < renamed else name for n, name in enumerate(self.known[table])]
+        rows = ["\tDescription", "Name\tBasic"] + [f'{name}\t"{{x}}\n\ntext"' for name in names + [f"{other} more {n}" for n in range(20)]]
+        return "\r\n".join(rows).encode("cp1251")
+
+    def refused(self, tables):
+        class Game:
+            def read(self, _kind, name):
+                if name not in tables:
+                    raise ArchiveError(name)
+                return tables[name]
+        return import_assets.is_translated(Game(), {"install": {"english": self.known}})
+
+    def test_translated_tables_are_refused(self):
+        for other in ("Zauber", "Магия"):
+            self.assertTrue(self.refused({name: self.table(name, 10, other) for name in self.known}), other)
+            self.assertTrue(self.refused({name: self.table(name, 9, other) for name in self.known}), "one name alike")
+
+    def test_anything_less_clear_passes(self):
+        english = {name: self.table(name) for name in self.known}
+        self.assertFalse(self.refused(english))
+        self.assertFalse(self.refused({name: self.table(name, 7) for name in self.known}), "a mod's names")
+        self.assertFalse(self.refused({name: table.upper() for name, table in english.items()}))
+        for name in self.known:
+            self.assertFalse(self.refused({**english, name: self.table(name, 10)}), "one table only")
+        self.assertFalse(self.refused({}), "no tables")
+        self.assertFalse(self.refused({name: b"Zauber\tx\r\n" for name in self.known}), "cut short")
+
+    def test_the_import_stops_before_it_touches_anything(self):
+        game, art = self.folder / "game", self.folder / "art"
+        for folder in (game / "Data", art):
+            folder.mkdir(parents=True)
+        for name in ("H3sprite.lod", "Heroes3.snd", "H3bitmap.lod"):
+            entries = [(table, self.table(table, 10)) for table in self.known] if name == "H3bitmap.lod" else []
+            data, place = b"LOD\0" + bytes(4) + struct.pack("<I", len(entries)) + bytes(80), 92 + 32 * 10000
+            for table, text in entries:
+                data += struct.pack("<16sIIII", table.encode(), place, len(text), 0, 0)
+                place += len(text)
+            data = data.ljust(92 + 32 * 10000, b"\0") + b"".join(text for _table, text in entries)
+            (game / "Data" / name).write_bytes(struct.pack("<I", 0) if name.endswith("snd") else data)
+        (art / "import_report.json").write_text('{"files": ["kept.png"]}', encoding="utf-8")
+        (art / "kept.png").write_bytes(b"art")
+        progress = self.folder / "import_progress.json"
+        argv = sys.argv
+        sys.argv = ["import_assets.py", "import", "--game", str(game), "--out", str(art), "--progress", str(progress)]
+        try:
+            self.assertEqual(import_assets.main(), 1)
+        finally:
+            sys.argv = argv
+        self.assertIn("needs an English install", json.loads(progress.read_text(encoding="utf-8"))["error"])
+        self.assertEqual({p.name: p.read_bytes() for p in art.iterdir()},
+                         {"import_report.json": b'{"files": ["kept.png"]}', "kept.png": b"art"})
+
+
 class UnexpectedFailure(unittest.TestCase):
     def test_the_game_hears_of_it_and_a_log_is_kept(self):
         with tempfile.TemporaryDirectory() as temp:

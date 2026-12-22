@@ -4,7 +4,7 @@
 // the page's global D by default and shows an earlier step by running load()
 // with that step in place of the file's data (Page.restoring is true then: a
 // page keeps its "as saved" copy). A page whose data isn't D passes snap() and
-// put(data) as well.
+// put(data) as well, and stamps() when its snap leaves the files' stamps out.
 // The windows' words as rewritten in the Window texts tab (data/ui_texts.json),
 // so a preview says what the game says. T(text) is UIText.t; fmt(pattern, ...)
 // fills %s and %d as GDScript's % does. Previews write the code's own words
@@ -36,9 +36,9 @@ const Page = (() => {
     Undo.touch();
   }
   // Reads the file again, as the newest step of the history.
-  async function reload() {
+  async function reload(ownSave = false) {
     await opts.load();
-    Undo.loaded();
+    Undo.loaded(ownSave);
   }
   // The default undo: the page's D, shown again through its own load().
   async function put(value) {
@@ -58,6 +58,8 @@ const Page = (() => {
   // and what came in between would be lost.
   async function save() {
     if (!unsaved || document.body.inert) return;
+    const outdated = Undo.outdated();
+    if (outdated) { notes([outdated]); mark(true, outdated); said(false, [outdated]); return; }
     const at = document.activeElement;
     document.body.inert = true;
     try { await send(); } finally {
@@ -71,7 +73,7 @@ const Page = (() => {
     let answer;
     try {
       answer = await (await fetch('save', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Tool': opts.tool},
-        body: JSON.stringify(opts.body())})).json();
+        body: JSON.stringify({...opts.body(), based: Undo.stamps()})})).json();
     } catch (e) {
       answer = {errors: ['The editor server did not answer: is tools/main_editor.py still running?']};
     }
@@ -80,7 +82,7 @@ const Page = (() => {
       return;
     }
     notes(['Saved. Run tools\\check.ps1 before committing.'], true);
-    await reload();
+    await reload(!answer.moved);
     mark(false, 'Saved');
     said(true, []);
   }
@@ -94,10 +96,11 @@ const Page = (() => {
       Undo.attach({
         snap: opts.snap || (() => (typeof D === 'undefined' ? null : D)),
         put: opts.put || put,
+        stamps: opts.stamps,
         mark: dirty => mark(dirty),
         describe: opts.describe,
       });
-      loadTexts().then(reload);
+      loadTexts().then(() => reload());
     },
     dirty: () => mark(true),
     clean: () => mark(false),

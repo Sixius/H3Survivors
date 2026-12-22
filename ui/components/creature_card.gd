@@ -55,8 +55,9 @@ const DESCRIPTION_MARGIN := 10.0
 ## (red sides, plain middle) repeated to fill the room.
 const GROW_AT := 246.0
 const GROW_BAND := 10.0
-## Where a window with a button puts it: over the last of the art's five boxes.
-const OK := Rect2(232, 185, 48, 40)
+## A window's OK button, at the right of the description, and the room between them.
+const OK := Rect2(230, 235, 48, 40)
+const OK_GAP := 6.0
 ## The art's last three boxes, HoMM3's for the spells on the stack, each the
 ## size of a small spell picture; and the room for the seconds left, at a box's foot.
 const EFFECT_BOXES: Array[Vector2] = [Vector2(127, 186), Vector2(179, 186), Vector2(231, 186)]
@@ -75,6 +76,7 @@ var effects: Array[String] = []
 var role_row: Control
 var growth_row: Control
 var _text: TermText
+var _ok: HommButton
 ## Pixels added to the art's height for lines that don't fit.
 var _grown := 0.0
 var _pieces: Array[Control] = []
@@ -236,6 +238,15 @@ func show_effects(effects_now: Array[Dictionary]) -> void:
 			label(foot, str(ceili(effect["left"])), &"HommStackCount", HORIZONTAL_ALIGNMENT_RIGHT)
 
 
+## Adds a window's OK button beside the description, which gets narrower.
+func add_ok(hint: String) -> HommButton:
+	_ok = image_button("ui/exit", "OK", OK, hint)
+	if _text != null:
+		_text.size.x = OK.position.x - OK_GAP - DESCRIPTION.position.x
+		_fit_text()
+	return _ok
+
+
 ## Adds a line under the description, such as Necromancy's tally.
 func add_note(line: String) -> void:
 	if _text == null or line.is_empty():
@@ -263,6 +274,8 @@ func _fit_text() -> void:
 	_text.size.y = DESCRIPTION.size.y + extra
 	size = SIZE + Vector2(0.0, extra)
 	custom_minimum_size = size
+	if _ok != null:
+		_ok.position.y = OK.position.y + extra
 	var art := get_child(0) as TextureRect
 	if art == null:
 		var panel := get_child(0) as Control

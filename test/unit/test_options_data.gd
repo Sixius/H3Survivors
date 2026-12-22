@@ -45,6 +45,12 @@ func test_every_setting_is_one_of_settings() -> void:
 			assert_true(fits, "%s: value is of the setting's type" % id)
 
 
+func test_every_shown_setting_is_saved() -> void:
+	for id: String in OptionsData.data()["settings"]:
+		if OptionsData.data()["settings"][id].get("state", "shown") == "shown":
+			assert_true(_property(id) in SaveData.SAVED_SETTINGS, "%s is kept for the next start" % id)
+
+
 func test_every_row_names_a_setting() -> void:
 	var seen := {}
 	for tab: Dictionary in OptionsData.tabs():

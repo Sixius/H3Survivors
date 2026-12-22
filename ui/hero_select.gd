@@ -932,8 +932,7 @@ func _build_difficulties() -> void:
 		var title: String = blocks[id]["name"]
 		var rect := Rect2(DIFFICULTY_AT + Vector2(i * DIFFICULTY_STEP, 0), DIFFICULTY_BOX)
 		var open := Settings.difficulty_unlocked(id)
-		var note := String(blocks[id].get("town_note", ""))
-		var hint := ("Difficulty: %s" % title + ("" if note.is_empty() else ". " + note)) if open 				else UIText.t("%s: win a run on %s to unlock") % [title, blocks[ids[i - 1]]["name"] if i > 0 else title]
+		var hint := "Difficulty: %s" % title if open 				else UIText.t("%s: win a run on %s to unlock") % [title, blocks[ids[i - 1]]["name"] if i > 0 else title]
 		var spot := _window.hotspot(rect, hint, func() -> void:
 			Settings.difficulty = id
 			_show_difficulty())
@@ -987,16 +986,9 @@ func step_impossible_plus(step: int) -> void:
 	_show_difficulty()
 
 
-## A difficulty's right-click card: its name, the Town it is meant for
-## (town_note) and what it changes.
+## A difficulty's right-click card: its name and what it changes.
 static func difficulty_card(id: String) -> Control:
-	var blocks: Variant = JsonFile.cached_field(BALANCE_PATH, "difficulties")
-	var block: Dictionary = blocks.get(id, {}) if blocks is Dictionary else {}
-	var lines: Array = []
-	if not String(block.get("town_note", "")).is_empty():
-		lines.append(String(block["town_note"]))
-	lines.append_array(difficulty_lines(id))
-	return InfoCards.card(Settings.difficulty_name(id), null, lines)
+	return InfoCards.card(Settings.difficulty_name(id), null, difficulty_lines(id))
 
 
 ## What a difficulty changes, as short lines: creatures against Normal (and

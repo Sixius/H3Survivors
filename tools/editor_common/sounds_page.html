@@ -359,6 +359,7 @@ Page.init({
   tool: 'sounds', load,
   body: () => ({stamp: D.stamp, changes}),
   snap: () => JSON.parse(JSON.stringify(changes)),
+  stamps: () => ({stamp: D.stamp}),
   put: value => { changes = value || {}; list(); show(); if (picking) picker(); },
   describe: (before, after) => {
     const ids = [...new Set([...Object.keys(before || {}), ...Object.keys(after || {})])].filter(id => (before || {})[id] !== (after || {})[id]);

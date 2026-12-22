@@ -73,6 +73,9 @@ var burst_window := 0.0
 ## What its shots are multiplied by for coming with the waves
 ## (Settings.crowd_shots()); 1 for bosses, guards, garrisons and the Hero's own.
 var crowd_shots := 1.0
+## Whether it came with the waves (EnemyFactory.join_crowd()): what is raised
+## from it hits as they do.
+var crowd := false
 ## Flying creatures in the air: they pass over others and are drawn above them.
 var airborne := false
 ## A flyer forced down by a flying ally can't take off before this time.
@@ -186,6 +189,7 @@ func setup(id: String, hit_points: float, body_radius: float, experience := 0) -
 	burst_share = 0.0
 	burst_window = 0.0
 	crowd_shots = 1.0
+	crowd = false
 	_burst_start = -INF
 	_burst_taken = 0.0
 	stack_size = 0
@@ -240,6 +244,7 @@ func launch(stats: Dictionary, hero: Hero, enemy_shots: EnemyShots) -> void:
 	defense = stats["defense"]
 	attack = float(stats.get("attack", 0.0))
 	crowd_shots = float(stats.get("crowd_shots", 1.0))
+	crowd = stats.get("crowd", false)
 	is_boss = stats.get("boss", false)
 	elite = stats.get("elite", "")
 	life_rule = String(stats.get("life", {}).get("rule", ""))

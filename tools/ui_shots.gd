@@ -16,7 +16,7 @@ const SETS := ["hud", "level_up", "hero", "end", "new_game", "town", "places", "
 const VIEW := Rect2i(0, 0, 1280, 720)
 ## How wide the HUD's panel is, cut out and doubled as <name>_panel.png.
 const PANEL_WIDTH := 198
-const HUD_SPELLS := ["magic_arrow", "lightning_bolt", "slow", "haste", "bless", "fireball", "ice_bolt", "stone_skin"]
+const HUD_SPELLS := ["magic_arrow", "lightning_bolt", "slow", "cure", "bless", "fireball", "ice_bolt", "stone_skin"]
 const HUD_SKILLS := ["offense", "archery", "wisdom", "logistics", "leadership", "luck", "armorer", "tactics", "estates"]
 const HUD_ALLIES := ["pikeman", "archer", "griffin", "swordsman", "monk", "cavalier", "angel"]
 ## Places whose window shows only once their guards are beaten or they give at once.
@@ -102,6 +102,8 @@ func _set_hud() -> void:
 	await _hud_shot("full")
 	await _hud_cards(run)
 	await _hud_hovers(run)
+	await _wear_ironfist()
+	await _hud_shot("ten_spells")
 	await _free(run)
 
 	_do("research castle all")
@@ -117,6 +119,9 @@ func _set_hud() -> void:
 	_hud_fill(5, 5, 5)
 	await _hud_shot("secondary")
 	await _hover(run._hud.secondary_box, "hover_secondary")
+	_hud_fill(6, 5, 7)
+	await _wear_ironfist()
+	await _hud_shot("secondary_ten_spells")
 	await _free(run)
 
 
@@ -129,6 +134,12 @@ func _hud_fill(spells: int, skills: int, allies: int) -> void:
 			_do("give_skill " + HUD_SKILLS[i])
 	for id: String in HUD_ALLIES.slice(0, allies):
 		_do("give_ally " + id)
+
+
+# Puts on the Ironfist of the Ogre, whose four spells come beside the Hero's six.
+func _wear_ironfist() -> void:
+	_do("give_artifact ironfist_of_the_ogre")
+	await _frames(4)
 
 
 # The whole view, and the HUD's panel alone at twice its size.
@@ -183,11 +194,17 @@ func _set_level_up() -> void:
 	_do("research tower all")
 	_do("grail_buildings 6")
 	await _level_ups("solmyr", "solmyr", 2, ["wisdom", "wisdom", "wisdom", "sorcery", "sorcery", "sorcery"])
+	# Two spells learned beside the Ironfist's four.
+	root.get_node("Settings").level_up_spells = true
+	await _level_ups("ironfist", "orrin", 2, ["wisdom"], true)
 
 
 # Levels that Hero up that many times: the window, the second offer picked, the cards.
-func _level_ups(name: String, hero: String, times: int, skills: Array) -> void:
+func _level_ups(name: String, hero: String, times: int, skills: Array, ironfist := false) -> void:
 	var run := await _run(hero)
+	if ironfist:
+		_hud_fill(2, 0, 0)
+		await _wear_ironfist()
 	for skill: String in skills:
 		_do("give_skill " + skill)
 	for time in times:
@@ -262,6 +279,13 @@ func _set_hero() -> void:
 		run.hero.effects.apply(pair[0], pair[1], 8.0)
 	run.open_hero_screen()
 	await _shot("effects_many")
+	await _free(run)
+
+	run = await _run()
+	_hud_fill(6, 0, 0)
+	await _wear_ironfist()
+	run.open_hero_screen()
+	await _shot("ten_spells")
 	await _free(run)
 
 
@@ -445,6 +469,13 @@ func _set_town() -> void:
 					spot.pressed.emit()
 			await _frames(4)
 			_save(root.get_texture().get_image(), "market_picked")
+			screen._market.slider.set_value(2)
+			screen._market.make_trade()
+			await _frames(4)
+			_save(root.get_texture().get_image(), "market_traded")
+			screen._market.slider.set_value(1)
+			await _frames(4)
+			_save(root.get_texture().get_image(), "market_moved")
 		screen.call("close_" + window)
 		await _frames(3)
 	await _free(screen)
@@ -482,6 +513,27 @@ func _set_spell_book() -> void:
 	await _frames(20)
 	await _shot("book")
 	await _free(run)
+	run = await _run()
+	_hud_fill(6, 0, 0)
+	await _wear_ironfist()
+	run.open_spell_book()
+	await _frames(20)
+	await _shot("ironfist")
+	await _free(run)
+	# A shrine for a Hero with two learned beside the Ironfist's four, and with six.
+	for learned: int in [2, 6]:
+		run = await _run()
+		_hud_fill(learned, 0, 0)
+		await _wear_ironfist()
+		run.map_objects.place(run.map_objects.find("shrine_of_magic_incantation"), run.hero.position)
+		await _frames(6)
+		await _shot("shrine_%d_learned" % learned)
+		await _free(run)
+	# Town Portal's choice for a Hero whose Town isn't the first.
+	var portal: Control = load("res://ui/town_portal_window.gd").new(["castle", "rampart", "necropolis"], "necropolis")
+	root.add_child(portal)
+	await _shot("portal")
+	await _free(portal)
 
 
 # The Artifacts screen with a few artifacts and with many, its slot filter, a

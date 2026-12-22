@@ -7,8 +7,7 @@ extends SpellBase
 ## shown before it lands. Ultimate: with burn, the ground burns for that many
 ## seconds after, hurting those on it every burn_interval for burn_mult of the
 ## damage (Fireball); a Fire Field (the spell's "burn" art) lies there meanwhile,
-## fading in and out (feel.json spells.burn_width, burn_fade). With echo, a second blast follows echo_delay later at the
-## same spot, its animation played backwards (Frost Ring). With repeat, that many
+## fading in and out (feel.json spells.burn_width, burn_fade). With repeat, that many
 ## more blasts land on the same spot, repeat_delay apart (Inferno). With
 ## from_hero (Ultimate Frost Ring) the blast starts at the Hero instead and
 ## spreads out over ring_spread_seconds to 1 + ring_spread times its area,
@@ -121,7 +120,7 @@ func _spread() -> void:
 
 
 # Burning ground hurts; each blast due lands, hitting what stands in its area
-# (or ring), plays its art and sound, and may leave fire or an echo.
+# (or ring), plays its art and sound, and may leave fire or a repeat.
 func update(_delta: float) -> void:
 	_burn()
 	_spread()
@@ -141,15 +140,10 @@ func update(_delta: float) -> void:
 		var shown := manager.animate(art("effect"), blast["spot"], size)
 		if shown == null:
 			manager.flash(art("effect"), blast["spot"], size, JsonFile.feel("spells")["blast_seconds"])
-		elif blast.get("echo", false):
-			shown.play_backwards()
 		play_cast_sound()
 		_pending.remove_at(i)
 		if stat("burn") > 0.0:
 			_start_burning(blast["spot"])
-		if stat("echo") > 0.0 and not blast.get("echo", false):
-			_pending.append({"spot": blast["spot"], "at": GameClock.now() + stat("echo_delay"), "mark": null,
-					"echo": true})
 		if int(blast.get("repeat", 0)) > 0:
 			_pending.append({"spot": blast["spot"], "at": GameClock.now() + stat("repeat_delay"), "mark": null,
 					"repeat": int(blast["repeat"]) - 1})

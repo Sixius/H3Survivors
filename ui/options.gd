@@ -727,11 +727,6 @@ func _after_reset() -> void:
 	buttons["return"].grab_focus()
 
 
-## How many files that aren't the game's the Uninstall question names; the rest
-## are counted.
-const UNINSTALL_FOREIGN_SHOWN := 5
-
-
 ## Uninstall: says what goes, with a choice to keep the save and settings (Yes at
 ## first), then closes the game so Uninstall's step can remove it.
 func ask_uninstall() -> void:
@@ -744,13 +739,9 @@ func ask_uninstall() -> void:
 			% folder.replace("/", "\\")
 	if not Uninstall.playtest_inside(folder).is_empty():
 		text += "\n" + UIText.t("The playtest installed inside it goes too.")
-	var others := Uninstall.foreign(folder)
+	var others := Uninstall.foreign_text(folder)
 	if not others.is_empty():
-		var shown: Array = others.slice(0, UNINSTALL_FOREIGN_SHOWN).map(func(path: String) -> String:
-			return path.trim_prefix(folder + "/").replace("/", "\\"))
-		if others.size() > UNINSTALL_FOREIGN_SHOWN:
-			shown.append(UIText.t("%d more") % (others.size() - UNINSTALL_FOREIGN_SHOWN))
-		text += "\n\n" + UIText.t("These aren't the game's, so they stay, with the folder: %s") % ", ".join(shown)
+		text += "\n\n" + UIText.t("These aren't the game's, so they stay, with the folder: %s") % others
 	var keep := HommButton.new("", UIText.t("Keep your progress and settings for a later install; No sends them to the Recycle Bin too"))
 	keep.toggle_mode = true
 	keep.custom_minimum_size.x *= 1.5

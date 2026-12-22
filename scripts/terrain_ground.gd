@@ -66,8 +66,8 @@ var _rivers_shown := true
 var _drawn := Rect2i()
 ## Settings.less_white_snow as last drawn.
 var _snow_greyed := false
-## The material that greys snowy sprites, made once.
-static var _snow_material: ShaderMaterial
+## The materials for snowy art, each made once: scenery's (false), places' (true).
+static var _snow_materials: Dictionary[bool, ShaderMaterial] = {}
 
 
 func _init() -> void:
@@ -625,11 +625,15 @@ func _on_snow(piece: Dictionary) -> bool:
 	return _map.terrain_of(rect.position + rect.size / 2) == SNOW
 
 
-## The material that greys snowy art for Settings.less_white_snow, as the
-## ground's snow is greyed (rules: feel.json's ground).
-static func snow_material(rules: Dictionary) -> ShaderMaterial:
-	if _snow_material == null:
-		_snow_material = ShaderMaterial.new()
-		_snow_material.shader = preload("res://scripts/effects/less_white_snow.gdshader")
-		_snow_material.set_shader_parameter("tint", Color(rules.get("less_white_snow", "ffffff") as String))
-	return _snow_material
+## The material for snowy art with Settings.less_white_snow, by feel.json's
+## ground (rules): scenery is darkened by less_white_scenery; a map place, by
+## less_white_snow as the ground is, as the snow at its feet must match it.
+static func snow_material(rules: Dictionary, place := false) -> ShaderMaterial:
+	if not _snow_materials.has(place):
+		var material := ShaderMaterial.new()
+		material.shader = preload("res://scripts/effects/less_white_snow.gdshader")
+		material.set_shader_parameter("tint",
+				Color(rules.get("less_white_snow" if place else "less_white_scenery", "ffffff") as String))
+		material.set_shader_parameter("power", 2.0 if place else 1.0)
+		_snow_materials[place] = material
+	return _snow_materials[place]

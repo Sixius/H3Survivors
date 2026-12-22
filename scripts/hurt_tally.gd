@@ -16,12 +16,12 @@ static var enabled := false
 ## it together), else what hurt names: "moat", "mine", "collision", "other".
 ## taken: Hit Points lost. blocked: what Defense, Armorer, artifacts, spells and
 ## stopped of hits that landed (not what the max damage per hit cut off). prevented: whole hits that
-## never landed (Resistance, thrown back by Shield or Air Shield, the Sanctuary's
+## never landed (Resistance, the first blows Ultimate Shield blocks, the Sanctuary's
 ## or Rebirth's safety). blocked_by and prevented_by: cause -> damage, adding up
 ## to blocked and prevented. Causes: "defense", a
 ## StatBlock modifier source that lowers damage ("skill_armorer", "spell_shield",
-## "artifacts", ...), "skill_resistance", "spell_shield" and "spell_air_shield"
-## (thrown back), what made the Hero safe ("map_object/sanctuary", "rebirth"),
+## "artifacts", ...), "skill_resistance", "spell_shield"
+## (a blow blocked whole), what made the Hero safe ("map_object/sanctuary", "rebirth"),
 ## "other". hits: blows, shots and the like that took Hit Points (enemies
 ## pressing on the Hero aren't hits).
 static var taken: Dictionary = {}

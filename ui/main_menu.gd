@@ -460,6 +460,9 @@ func _offer_playtest_removal(playtest: String) -> bool:
 	var saves := SaveData.path.get_base_dir() + "/"
 	var text := UIText.t("The old playtest folder is no longer needed:\n%s\n\nMove it to the Recycle Bin?\nIts save is backed up first.") % \
 			ProjectSettings.globalize_path(playtest).replace("/", "\\")
+	var others := Uninstall.foreign_text(playtest)
+	if not others.is_empty():
+		text += "\n\n" + UIText.t("These aren't the game's, but go too: %s") % others
 	var dialog := HommDialog.new("", text)
 	dialog.name = "playtest_removal"
 	dialog.confirmed.connect(func() -> void:

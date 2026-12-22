@@ -189,3 +189,28 @@ func _seed_for(town: String, unlocked: Array) -> int:
 		if SiegeRules.pick_from(_castles, run_seed, unlocked) == town:
 			return run_seed
 	return 0
+
+
+func test_the_bots_town_profiles_unlock_more_and_more_towns() -> void:
+	const BOT := preload("res://scripts/debug/autoplay_bot.gd")
+	var every := TownUnlocks.unlockable()
+	var profiles: Dictionary = JsonFile.load_field("res://data/balance.json", "autoplay")["towns"]
+	var shares: Array[float] = []
+	for profile: String in ["new", "half", "built", "built_finds"]:
+		var count := int(profiles[profile]["towns_unlocked"])
+		var towns := BOT.towns_to_unlock("necropolis", count, 7)
+		assert_eq(towns.size(), mini(count, every.size()), profile)
+		assert_eq(towns[0], "necropolis", "%s: the Hero's own Town" % profile)
+		for town in towns:
+			assert_eq(towns.count(town), 1, "%s: %s once" % [profile, town])
+			assert_has(every, town)
+		assert_eq(BOT.towns_to_unlock("necropolis", count, 7), towns, "%s: the same for the same seed" % profile)
+		shares.append(SiegeRules.unlock_share(towns))
+	assert_eq(shares[0], 0.0, "new: the garrison as for a first game")
+	assert_lt(shares[0], shares[1])
+	assert_lt(shares[1], shares[2])
+	assert_eq(shares[3], 1.0, "built_finds: every Town")
+	var picks := {}
+	for run_seed in 20:
+		picks[BOT.towns_to_unlock("necropolis", 6, run_seed)] = true
+	assert_gt(picks.size(), 1, "which Towns goes by the seed")

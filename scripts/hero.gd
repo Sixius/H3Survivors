@@ -98,8 +98,6 @@ var _blocks_until := 0.0
 signal defeated
 ## A hit slid off (Resistance).
 signal resisted
-## A blow or shot was thrown back by Ultimate Shield or Air Shield.
-signal reflected
 ## Defense, Armorer, artifacts and spells stopped amount of a blow or shot that
 ## would have done whole without them.
 signal blocked(amount: float, whole: float)
@@ -314,9 +312,7 @@ func shield_until(time: float, why := "") -> void:
 ## invulnerable. shot: an enemy's projectile, which does too, for its own while
 ## (shot_invulnerable_seconds), so shooters can't land together. Shield cuts
 ## the first, Air Shield the second. A resisted hit counts for nothing. source: what dealt it, for hurt.
-## attacker: the creature that dealt it, if any; Ultimate Shield and Air Shield
-## may throw a blow or a shot back at it (contact_reflect_chance,
-## shot_reflect_chance), and the Hero then takes nothing.
+## attacker: the creature that dealt it, if any (for struck and strike_back()).
 ## follow_up: the second blow of a creature that strikes twice, which the short
 ## safety after a blow doesn't stop (the Sanctuary still does).
 ## attack: the striking creature's Attack; NO_ATTACK for damage Defense doesn't
@@ -341,17 +337,6 @@ func take_damage(amount: float, contact := false, shot := false, source := "", a
 		_safe_until = GameClock.now() + _grace * stats.get_stat("blow_grace_mult")
 		HurtTally.add(source, 0.0, {}, {"spell_shield": amount})
 		blocked.emit(amount, amount)
-		return 0.0
-	var reflect := stats.get_stat("contact_reflect_chance") if contact else \
-			(stats.get_stat("shot_reflect_chance") if shot else 0.0)
-	if reflect > 0.0 and attacker != null and Rng.randf() < reflect:
-		if contact:
-			_safe_until = GameClock.now() + _grace * stats.get_stat("blow_grace_mult")
-		if attacker.is_alive():
-			DamageTally.add("spell/shield" if contact else "spell/air_shield", attacker, amount)
-			attacker.take_damage(amount)
-		HurtTally.add(source, 0.0, {}, {"spell_shield" if contact else "spell_air_shield": amount})
-		reflected.emit()
 		return 0.0
 	wind = 0.0
 	if contact:

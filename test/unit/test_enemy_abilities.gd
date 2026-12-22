@@ -442,6 +442,39 @@ func test_a_pit_lord_raises_a_demon_from_a_dead_friend_once() -> void:
 	assert_eq(raised.size(), 1, "once each")
 
 
+func test_what_is_raised_from_a_waves_dead_hits_as_the_wave_does() -> void:
+	var was: String = Settings.difficulty
+	var raised: Array = []
+	EnemyAbilities.spawn = func(stats: Dictionary, at: Vector2) -> Creature:
+		raised.append(stats)
+		return _enemy(stats["id"], at)
+	# Raiser, the one that falls, what rises, the difficulty.
+	for row: Array in [["pit_lord", "imp", "demon", "hard"], ["archangel", "archer", "archer", "expert"]]:
+		Settings.difficulty = row[3]
+		var plain := EnemyFactory.create(EnemyAbilities.raw_of(row[2]))
+		for wave: bool in [true, false]:
+			raised.clear()
+			var raiser := _enemy(row[0], Vector2(7000, 0))
+			var stats := EnemyFactory.create(EnemyAbilities.raw_of(row[1]))
+			if wave:
+				EnemyFactory.join_crowd(stats)
+			var dead := _enemy(row[1], Vector2(7030, 0))
+			dead.launch(stats, hero, null)
+			dead.set_process(false)
+			assert_eq(dead.crowd, wave)
+			dead.take_damage(dead.hp, true)
+			await wait_process_frames(2)
+			assert_eq(raised.size(), 1, row[0])
+			var blows := Settings.crowd_blows() if wave else 1.0
+			assert_almost_eq(float(raised[0]["damage"]), float(plain["damage"]) * blows, 0.001, row[0])
+			assert_almost_eq(float(raised[0]["min_damage"]), float(plain["min_damage"]) * blows, 0.001, row[0])
+			assert_almost_eq(float(raised[0].get("crowd_shots", 1.0)), Settings.crowd_shots() if wave else 1.0, 0.001, row[0])
+			raiser.take_damage(raiser.hp, true)
+			await wait_process_frames(2)
+	assert_ne(Settings.crowd_shots(), 1.0, "Expert has its own")
+	Settings.difficulty = was
+
+
 func test_cure_and_a_new_run_take_everything_off() -> void:
 	EnemyAbilities.afflict(hero, "weakness")
 	assert_true(hero.effects.any())
@@ -579,21 +612,18 @@ func test_a_shot_whose_shooter_became_another_creature_is_nobodys() -> void:
 	var shots: EnemyShots = add_child_autofree(EnemyShots.new())
 	shots.setup(self)
 	shots.set_process(false)
-	hero.stats.add_modifier("test", "shot_reflect_chance", "flat", 1.0)
+	watch_signals(hero)
 	for again: bool in [false, true]:
 		GameClock._elapsed += 5.0
 		hero.hp = hero.max_hp()
-		lich.hp = lich.max_hp
 		shots.fire(lich.position, hero, 10.0, "lich", 5, null, 0.0, 0.0, -1.0, lich)
 		if again:
 			# It fell, and a spawn took its node while the shot flew.
 			lich.serial += 1
 		while shots.in_flight() > 0:
 			shots._process(0.02)
-		if again:
-			assert_eq(lich.hp, lich.max_hp, "nothing thrown back at the newcomer")
-		else:
-			assert_lt(lich.hp, lich.max_hp, "thrown back at the shooter")
+		assert_lt(hero.hp, hero.max_hp(), "the shot lands either way")
+		assert_signal_emit_count(hero, "struck", 1, "the newcomer struck nobody" if again else "by the shooter")
 
 
 func test_ultimate_slow_also_slows_the_castles_shooters() -> void:

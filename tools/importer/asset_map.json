@@ -16,7 +16,11 @@
       "C:/Program Files (x86)/GOG Galaxy/Games/Heroes of Might and Magic 3 Complete",
       "C:/Program Files (x86)/GOG.com/Heroes of Might and Magic III Complete"
     ],
-    "required": ["Data/H3sprite.lod", "Data/H3bitmap.lod", "Data/Heroes3.snd"]
+    "required": ["Data/H3sprite.lod", "Data/H3bitmap.lod", "Data/Heroes3.snd"],
+    "english": {
+      "sstraits.txt": ["Pathfinding", "Archery", "Scouting", "Leadership", "Wisdom", "Eagle Eye", "Estates", "Learning", "Sorcery", "First Aid"],
+      "sptraits.txt": ["Summon Boat", "Town Portal", "Land Mine", "Fire Wall", "Magic Arrow", "Lightning Bolt", "Stone Skin", "Haste", "Slow", "Blind"]
+    }
   },
 
   "archives": {

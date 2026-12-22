@@ -19,6 +19,17 @@ func test_a_method_with_defaults_may_be_typed_short() -> void:
 	assert_string_contains(DebugConsole.execute(NAME + " a b c d"), "takes 1 to 3 argument(s)")
 
 
+func test_only_a_command_the_player_types_is_told_of() -> void:
+	DebugConsole.register_command(NAME, func() -> void: pass)
+	watch_signals(Events)
+	DebugConsole.execute(NAME)
+	for line: String in ["help", " ", "no_such_command"]:
+		DebugConsole._on_submitted(line)
+	assert_signal_not_emitted(Events, "console_used", "code's own calls and harmless lines don't count")
+	DebugConsole._on_submitted(" %s " % NAME)
+	assert_signal_emitted_with_parameters(Events, "console_used", [NAME])
+
+
 # A lambda can't tell which arguments have defaults: without a count given it
 # takes all of them, with one the last that many may be left out.
 func test_a_lambda_takes_the_count_it_is_given() -> void:

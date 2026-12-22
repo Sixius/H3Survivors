@@ -206,8 +206,6 @@ static func _draw_skills(hero: Hero, pool: Array, count: int, rules: Dictionary,
 static func candidates(hero: Hero, rules: Dictionary) -> Array:
 	var result: Array = []
 	var known := hero.spellbook.ids()
-	# A spell an artifact casts takes no room in the Spellbook.
-	var learned := known.filter(func(id: String) -> bool: return not SpellData.is_artifact_only(SpellData.find(id)))
 	var guild_top := ContentFilter.guild_top_level(hero.town)
 	for spell: Dictionary in SpellData.all():
 		if spell["status"] != "enabled" or SpellData.is_artifact_only(spell):
@@ -228,7 +226,7 @@ static func candidates(hero: Hero, rules: Dictionary) -> Array:
 			# level, so it is learned once and never offered again.
 			if level < SpellBase.top_level(spell) and not SpellData.is_name_only(spell):
 				result.append(_offer("spell", spell, level, maxf(chance, 1.0) * rules["owned_weight"]))
-		elif (chance > 0 or SpellData.is_always_offered(spell)) and learned.size() < int(rules["spell_cap"]) \
+		elif (chance > 0 or SpellData.is_always_offered(spell)) and hero.spellbook.learned_count() < int(rules["spell_cap"]) \
 				and int(spell["spell_level"]) <= hero.stats.get_stat("max_spell_level"):
 			result.append(_offer("spell", spell, 0, maxf(chance, 1.0)))
 

@@ -24,11 +24,12 @@ import re
 import subprocess
 import tempfile
 from pathlib import Path
+from typing import Optional
 
 import ui_texts_page
 import hidden_game
 import kept_pictures
-from page_server import COMMON, REPO, Tool, changed_values, file_stamp, godot, read, write
+from page_server import COMMON, REPO, Tool, changed_values, file_stamp, godot, read, stamp, write
 
 LAYOUTS = REPO / "data" / "window_layouts.json"
 LAYOUTS_SCHEMA = REPO / "data" / "schemas" / "window_layouts.schema.json"
@@ -130,16 +131,26 @@ def sources(words: list, heard: list, changes: dict) -> list:
     return out
 
 
+def _extras() -> dict:
+    """The extra rows, with their values."""
+    return {window: [dict(row, value=_value(read(DATA / row["file"]), row["path"])) for row in rows]
+            for window, rows in EXTRAS.items()}
+
+
+def _stamps(extras: Optional[dict] = None) -> dict:
+    """The files' stamps; of the extra rows' files only the rows."""
+    return {"stamps": {"layouts": file_stamp(LAYOUTS), "texts": file_stamp(TEXTS),
+                       "extras": stamp(_extras() if extras is None else extras)}}
+
+
 def state() -> dict:
     """The page's data: the windows with their places, the rewritten words and the extra
     rows."""
-    extras = {}
-    for window, rows in EXTRAS.items():
-        extras[window] = [dict(row, value=_value(read(DATA / row["file"]), row["path"])) for row in rows]
+    extras = _extras()
     return {"windows": [dict(info, id=wid, places=read(LAYOUTS)["windows"].get(wid, {}).get("places", {}))
                         for wid, info in WINDOWS.items()],
             "texts": read(TEXTS).get("texts", {}), "extras": extras,
-            "stamps": {"layouts": file_stamp(LAYOUTS), "texts": file_stamp(TEXTS)}}
+            **_stamps(extras)}
 
 
 def _value(data, path):
@@ -257,7 +268,7 @@ def save(body: dict) -> list:
 
 
 TOOL = Tool("windows", "Windows", lambda: (COMMON / "windows_page.html").read_text(encoding="utf-8"), state, save,
-            file=file)
+            file=file, stamps=_stamps)
 
 if __name__ == "__main__":
     print(json.dumps(state())[:2000])

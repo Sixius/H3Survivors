@@ -17,6 +17,7 @@
     "road_color": "8a765a",
     "river_color": "3a6ab0",
     "less_white_snow": "b4bcc4",
+    "less_white_scenery": "9ca4ae",
     "scenery_colors": {"forest": "1f4a24c0", "mountain": "5d5249e0", "lake": "2a4a7ac0", "crater": "4a3a2ac0", "rock": "6a6258c0", "plant": "4a6a30a0"}
   },
   "minimap": {
@@ -252,7 +253,6 @@
     "burn_width": 2.3,
     "burn_fade": 0.35,
     "ring_width": 2.2,
-    "beam_width": 4.0,
     "patch_width": 2.2, "field_lean": 19, "field_lean_long": 1.1, "sand_width": 2.327,
     "chain_ray": { "outer": "#6fa8ff", "core": "#ffffff", "width": 3.0, "first_scale": 0.7, "jag": 9, "flicker": 0.05,
       "sparks": 3, "spark_length": 26, "leap_gap": 0.32 },

@@ -50,9 +50,10 @@ var _mark: TextureRect
 var _names: Dictionary[String, Label] = {}
 
 
-## town_ids: the Towns to offer, in order (the first ROWS of them). _home_id:
-## the Hero's own now, which the list no longer marks.
-func _init(town_ids: Array = [], _home_id := "") -> void:
+## town_ids: the Towns to offer, in order (the first ROWS of them). home_id: the
+## Hero's own now, picked to begin with, so a slip of a key is a plain retreat
+## ; the first Town when it isn't in the list.
+func _init(town_ids: Array = [], home_id := "") -> void:
 	var center := UIKit.center_window(self)
 	_window = ArtWindow.new(ART, SIZE)
 	center.add_child(_window)
@@ -87,7 +88,7 @@ func _init(town_ids: Array = [], _home_id := "") -> void:
 		cover.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_window.add_child(cover)
 	if not shown.is_empty():
-		select(shown[0])
+		select(home_id if home_id in shown else shown[0])
 
 
 # Starts on the picked row.

@@ -170,10 +170,12 @@
   // describe: (before, after) => a step's name, or null for the usual one}. It calls
   // Undo.loaded() after reading the file and Undo.touch() after a change
   // (page.js does both). Keys ending in "stamp" or "stamps" are the files' fingerprints:
-  // never undone.
+  // never undone. Every step remembers those it was made on: once a file was changed
+  // elsewhere, an older step can still be looked at, but not saved (Undo.outdated()).
+  // A page whose snap leaves the fingerprints out also attaches stamps: () => {name: them}.
   const Undo = (() => {
     const LIMIT = 100, JOIN_MS = 1200;
-    let src = null, items = [], at = -1, savedSnap = null, lastTime = 0, busy = false, queued = false;
+    let src = null, items = [], at = -1, savedSnap = null, fileState = '', lastTime = 0, busy = false, queued = false;
     const strip = value => {
       if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
       const out = {};
@@ -181,6 +183,8 @@
       return out;
     };
     const take = () => JSON.stringify(strip(src.snap()));
+    const stamps = () => src.stamps ? src.stamps()
+      : Object.fromEntries(Object.entries(src.snap() || {}).filter(([k]) => /stamps?$/.test(k)));
     const clock = () => new Date().toLocaleTimeString([], {hour: '2-digit', minute: '2-digit', second: '2-digit'});
     // The name of a step: the first changed place, with old and new values.
     const short = v => { const s = typeof v === 'string' ? JSON.stringify(v) : JSON.stringify(v) ?? 'nothing'; return s.length > 32 ? s.slice(0, 30) + '…' : s; };
@@ -214,9 +218,11 @@
       return out.length > 1 ? `${text} (+${out.length - 1} more)` : text;
     }
     const post = () => tell({history: {items: items.map(i => ({label: i.label, time: i.time, saved: i.snap === savedSnap})), at}});
-    function push(snap, label) {
+    // The file state a step was made on; one that shows what the file holds is on the file as it is.
+    const baseOf = item => item.snap === savedSnap ? fileState : item.base;
+    function push(snap, label, base) {
       items = items.slice(0, at + 1);
-      items.push({snap, label, time: clock()});
+      items.push({snap, label, base, time: clock()});
       if (items.length > LIMIT) items.shift();
       at = items.length - 1;
       lastTime = Date.now();
@@ -234,7 +240,7 @@
         const before = JSON.parse(items[at - 1].snap);
         Object.assign(top, {snap, label: describe(before, JSON.parse(snap)), time: clock()});
         lastTime = Date.now();
-      } else push(snap, label);
+      } else push(snap, label, baseOf(top));
       post();
     }
     async function go(to) {
@@ -253,11 +259,16 @@
       attached: () => !!src,
       // After reading the file: the first step, or back at the saved state
       // (after Save), or a new step (after Revert, so it can be undone).
-      loaded() {
+      // ownSave: only this page changed the files, so the steps made on them as they
+      // were can still be saved.
+      loaded(ownSave = false) {
         if (!src || busy) return;
-        const snap = take();
+        const snap = take(), before = at < 0 ? '' : baseOf(items[at]);
+        fileState = JSON.stringify(stamps());
+        if (ownSave) for (const item of items) if (item.base === before) item.base = fileState;
         savedSnap = snap;
-        if (at < 0 || items[at].snap !== snap) push(snap, at < 0 ? 'Opened' : 'Read from the file (Revert)');
+        if (at < 0 || items[at].snap !== snap) push(snap, at < 0 ? 'Opened' : 'Read from the file (Revert)', fileState);
+        items[at].base = fileState;
         lastTime = 0;
         post();
       },
@@ -266,6 +277,11 @@
       redo: () => go(at + 1),
       go,
       busy: () => busy,
+      // The files' fingerprints as the page last read them.
+      stamps: () => src ? stamps() : {},
+      // Why the step shown can't be saved, or ''.
+      outdated: () => at >= 0 && baseOf(items[at]) !== fileState
+        ? 'Not saved: this step is from before the file was changed elsewhere. Copy what you need from it, then press Revert and make the change again.' : '',
     };
   })();
   window.Undo = Undo;

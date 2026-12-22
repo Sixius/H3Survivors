@@ -21,7 +21,6 @@ const BEHAVIORS := {
 	"orbit": preload("res://scripts/spells/behaviors/orbit.gd"),
 	"aura": preload("res://scripts/spells/behaviors/aura.gd"),
 	"burst": preload("res://scripts/spells/behaviors/burst.gd"),
-	"line": preload("res://scripts/spells/behaviors/line.gd"),
 	"effect": preload("res://scripts/spells/behaviors/effect.gd"),
 	"chain": preload("res://scripts/spells/behaviors/chain.gd"),
 	"ground": preload("res://scripts/spells/behaviors/ground.gd"),
@@ -273,6 +272,12 @@ func get_spell(id: String) -> SpellBase:
 ## The ids of the known spells, in the order learned.
 func ids() -> Array:
 	return _spells.keys()
+
+
+## How many spells the Hero learned: those a worn artifact casts take no room
+## in the Spellbook (progression.json spell_cap).
+func learned_count() -> int:
+	return _spells.size() - _from_artifacts.size()
 
 
 ## From 0 to 1: how much of the spell's mana has come in.

@@ -80,6 +80,7 @@ const SAVED_SETTINGS: Array[String] = [
 	"damage_numbers", "blocked_hits_shown", "ultimate_procs_recoloured", "ultimate_procs_stacked",
 	"spell_charge_percent", "excess_damage_shown", "last_hero", "last_hero_random", "hero_directions", "hero_hp_bar", "camera_shake",
 	"spread_animations", "attacks_hold_still", "cast_when_full", "castle_courtyard", "rivers", "less_white_snow", "mountain_hop",
+	"held_no_contact",
 	"grail_hunt", "class_odds_all_levels", "level_up_spells", "town_spell_bans", "enemy_morale_luck", "town_portal_cancel", "forge_combinations_shown",
 	"one_stack_target", "protection_on_creatures", "mass_spells_at", "spell_circles",
 	"rapid_sounds_quieter", "new_week_sound", "hoofbeats", "run_music", "skill_place_windows", "minimap_look", "minimap_look_pauses", "minimap_seer_area",
@@ -1306,8 +1307,7 @@ func choose_artifact_preset(town_id: String, index: int) -> void:
 
 
 ## Makes a combination artifact from one copy of each part in a Town's
-## collection, which are used up. A part with no copy left comes off the Town's
-## presets. False if a part is missing.
+## collection, which are used up (_take_artifact). False if a part is missing.
 func forge_artifact(town_id: String, artifact_id: String) -> bool:
 	# Loaded, not named: the checks run scripts where class names aren't known yet.
 	var manager: Script = load("res://scripts/artifact_manager.gd")
@@ -1315,20 +1315,15 @@ func forge_artifact(town_id: String, artifact_id: String) -> bool:
 	if not manager.can_forge(artifact_id, owned):
 		return false
 	for part: String in manager.find(artifact_id)["parts"]:
-		owned[part] = int(owned[part]) - 1
-		if owned[part] <= 0:
-			owned.erase(part)
-			for preset: Array in _presets.get(town_id, []):
-				preset.erase(part)
+		_take_artifact(town_id, part)
 	owned[artifact_id] = int(owned.get(artifact_id, 0)) + 1
 	save()
 	return true
 
 
 ## Ultimate's Forge (ArtifactForge, which checks the rules): one copy of each
-## part in the Town's collection and the cost are used up, and the forged item is
-## added. A part with no copy left comes off the Town's presets. False if a copy
-## or a resource is short.
+## part in the Town's collection and the cost are used up (_take_artifact), and
+## the forged item is added. False if a copy or a resource is short.
 func forge_ultimate_artifact(town_id: String, part_ids: Array, forged_id: String, cost: Dictionary) -> bool:
 	var owned: Dictionary = _artifacts.get(town_id, {})
 	for part: String in part_ids:
@@ -1356,14 +1351,23 @@ func trash_artifact(town_id: String, artifact_id: String) -> bool:
 	return true
 
 
-# One copy less; with none left it also comes off the Town's presets.
+# One copy less. While more of the Town's presets wear it than copies are left, it
+# comes off the last of them, the chosen preset's only when no other wears it.
 func _take_artifact(town_id: String, artifact_id: String) -> void:
 	var owned: Dictionary = _artifacts[town_id]
-	owned[artifact_id] = int(owned[artifact_id]) - 1
-	if owned[artifact_id] <= 0:
+	var left := maxi(int(owned[artifact_id]) - 1, 0)
+	owned[artifact_id] = left
+	if left == 0:
 		owned.erase(artifact_id)
-		for preset: Array in _presets.get(town_id, []):
-			preset.erase(artifact_id)
+	var presets: Array = _presets.get(town_id, [])
+	var wearing := range(presets.size()).filter(func(i: int) -> bool: return artifact_id in presets[i])
+	var chosen := chosen_artifact_preset(town_id)
+	if chosen in wearing:
+		# First, so it is the last to lose it.
+		wearing.erase(chosen)
+		wearing.push_front(chosen)
+	for i: int in wearing.slice(left):
+		presets[i].erase(artifact_id)
 
 
 ## Forgets all progress: high scores and recent runs, resources, what the Towns have built, the

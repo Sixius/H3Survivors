@@ -207,10 +207,6 @@ func _on_the_hero() -> bool:
 	var changes: Dictionary = rules().get("hero_stat", {"stat": "move_speed", "kind": "percent"})
 	# A specialty in this spell (Xsi's Stone Skin) counts the Hero as level 1.
 	hero.stats.add_modifier(_source(), changes["stat"], changes["kind"], stat("effect") * hero.skills.spell_mult(id, 1))
-	# Ultimate Shield and Air Shield: a chance that what it guards against is
-	# thrown back at whoever dealt it.
-	if stat("reflect") > 0.0 and rules().has("reflect_stat"):
-		hero.stats.add_modifier(_source(), rules()["reflect_stat"], "flat", stat("reflect"))
 	# Ultimate Stone Skin: small blows do nothing.
 	if stat("blow_floor") > 0.0:
 		hero.stats.add_modifier(_source(), "blow_floor", "flat", stat("blow_floor"))

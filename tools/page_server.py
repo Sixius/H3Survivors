@@ -48,6 +48,9 @@ class Tool:
     group: str = ""
     # A line under its name in the side menu: what it edits.
     about: str = ""
+    # For a page of several files, whose Save checks only those it writes: the stamps of all
+    # of them, as its state has them. A Save based on others is answered with "moved".
+    stamps: Optional[Callable[[], dict]] = None
 
 
 def godot() -> str:
@@ -1073,11 +1076,16 @@ def serve(tools: list, port: int, open_page: bool = True, first: str = "") -> No
                 return
             try:
                 body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))))
+                based = body.pop("based", None) if rest == "save" else None
+                moved = based is not None and tool.stamps is not None \
+                    and any(based.get(key) != value for key, value in tool.stamps().items())
                 result = write(body)
             except (ValueError, KeyError, TypeError, AttributeError, IndexError) as error:
                 result = [f"The page sent something this tool can't read ({error})."]
             # A list of errors, or a whole answer that has "errors".
             reply = result if isinstance(result, dict) else {"errors": result}
+            if not reply["errors"] and moved:
+                reply["moved"] = True
             self.answer(json.dumps(reply, ensure_ascii=False).encode("utf-8"), TYPES[".json"])
 
     try:

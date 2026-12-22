@@ -84,6 +84,8 @@ const OWN_NAMES: Array[String] = [
 ## In the kept saves' SAVE_FOLDER: what was there before the install's saves were
 ## copied over it, replaced at each uninstall.
 const BEFORE_FOLDER := "before-uninstall/"
+## How many files that aren't the game's a question names; the rest are counted.
+const FOREIGN_SHOWN := 5
 
 ## Whether start() runs the script: only in an exported game, so editor runs and
 ## tests never remove a real install.
@@ -167,6 +169,17 @@ static func own_paths(folder: String) -> Array[String]:
 ## paths: kept by Uninstall, and named before it starts.
 static func foreign(folder: String) -> Array[String]:
 	return _paths(folder, false)
+
+
+## The files and folders in folder that aren't the game's (foreign), as a question
+## names them: the first FOREIGN_SHOWN, then how many more; "" for none.
+static func foreign_text(folder: String) -> String:
+	var others := foreign(folder)
+	var shown: Array = others.slice(0, FOREIGN_SHOWN).map(func(path: String) -> String:
+		return path.trim_prefix(GameFolder.clean(folder) + "/").replace("/", "\\"))
+	if others.size() > FOREIGN_SHOWN:
+		shown.append(UIText.t("%d more") % (others.size() - FOREIGN_SHOWN))
+	return ", ".join(shown)
 
 
 ## The folders the script removes once emptied, innermost first: a playtest's

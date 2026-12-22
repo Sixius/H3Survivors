@@ -501,7 +501,8 @@ static func reborn(creature: Creature) -> bool:
 
 
 ## A creature died: an Archangel near it may raise it, or a Pit Lord a Demon
-## from it, once each. What rises gives no Experience and is not raised again.
+## from it, once each. What rises gives no Experience and is not raised again;
+## from a wave's creature it hits as the waves do.
 static func on_died(dead: Creature) -> void:
 	if dead.ability_state.get("raised", false) or dead.is_boss or dead.stack_size > 0 or not spawn.is_valid():
 		return
@@ -521,6 +522,8 @@ static func on_died(dead: Creature) -> void:
 			count(ability)
 			var stats := EnemyFactory.create(raw)
 			stats["xp"] = 0
+			if dead.crowd:
+				EnemyFactory.join_crowd(stats)
 			# Deferred: this arrives while the dead creature is still being dealt with.
 			_raise.call_deferred(stats, dead.position)
 			return

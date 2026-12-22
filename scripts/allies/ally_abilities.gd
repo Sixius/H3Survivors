@@ -374,7 +374,7 @@ static func on_kill(ally: Ally, enemy: Creature, manager: AllyManager) -> Ally:
 
 
 ## What a stack does by itself each round: its regeneration heals the Hero, an
-## Azure Dragon frightens, casters cast. Ally calls it every frame.
+## Azure Dragon frightens, casters cast. Ally calls it every frame it isn't held.
 static func update(ally: Ally, hero: Hero) -> void:
 	var now := GameClock.now()
 	if now < ally.ability_next:

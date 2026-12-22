@@ -155,11 +155,42 @@ func test_ultimate_shield_stops_the_first_blows_and_goes_with_the_spell() -> voi
 	var shield := _learn("shield", 4)
 	assert_true(shield.fire())
 	assert_eq(hero.blocks_left(), 3)
-	assert_eq(hero.stats.get_stat("contact_reflect_chance"), 0.0, "nothing is thrown back any more")
 	assert_almost_eq(hero.stats.get_stat("contact_damage_reduction"), 0.3, 0.0001, "Expert's share")
 	hero.spellbook.remove("shield")
 	assert_eq(hero.blocks_left(), 0, "gone with the spell")
 	Settings.protection_on_creatures = was
+
+
+func test_shield_and_air_shield_on_creatures_stop_at_expert() -> void:
+	var was: bool = Settings.protection_on_creatures
+	Settings.protection_on_creatures = false
+	var own := _learn("shield", 4)
+	assert_eq(own.level, 4, "on the Hero it has an Ultimate level")
+	Settings.protection_on_creatures = true
+	assert_eq(own.shown_level(), 3, "raised before it went on creatures")
+	for id: String in ["shield", "air_shield"]:
+		hero.spellbook.remove(id)
+		var spell := _learn(id, 4)
+		assert_eq(spell.level, 3, id)
+		assert_eq(SpellBase.top_level(spell.data), 3, id)
+		assert_eq(spell.shown_level(), 3, id)
+		var rules: Dictionary = JsonFile.load_dict(LevelUpPool.PATH)
+		assert_false(LevelUpPool.candidates(hero, rules).any(
+				func(offer: Dictionary) -> bool: return offer["id"] == id), id + " is offered no more")
+		var card := InfoCards.spell(id, 4)
+		assert_false(_says(card, "Ultimate"), id + "'s card")
+		card.free()
+		var reference := InfoCards.spell_reference(id)
+		assert_false(_says(reference, "Ultimate"), id + " in the browser")
+		reference.free()
+	assert_eq(_learn("stone_skin", 4).level, 4, "Stone Skin has one there")
+	Settings.protection_on_creatures = was
+
+
+# Whether any label in node has the word.
+func _says(node: Node, word: String) -> bool:
+	return ("text" in node and word in String(node.get("text"))) \
+			or node.get_children().any(func(child: Node) -> bool: return _says(child, word))
 
 
 func test_a_hero_moved_by_town_portal_belongs_to_the_new_town() -> void:
@@ -266,11 +297,14 @@ func test_the_town_portal_window_has_no_cancel_unless_the_option_allows_it() -> 
 	Settings.town_portal_cancel = false
 	var forced: TownPortalWindow = add_child_autofree(TownPortalWindow.new(["castle", "necropolis"], "necropolis"))
 	assert_null(forced.cancel_button)
-	assert_eq(forced.selected, "castle", "the first Town is picked to begin with")
-	forced.select("necropolis")
+	assert_eq(forced.selected, "necropolis", "the Hero's own Town is picked to begin with")
+	assert_true(forced.town_buttons["necropolis"].has_focus(), "and has the keyboard")
+	forced.select("castle")
 	watch_signals(forced)
 	forced.ok_button.pressed.emit()
-	assert_signal_emitted_with_parameters(forced, "chosen", ["necropolis"])
+	assert_signal_emitted_with_parameters(forced, "chosen", ["castle"])
+	var strange: TownPortalWindow = add_child_autofree(TownPortalWindow.new(["castle", "necropolis"], "tower"))
+	assert_eq(strange.selected, "castle", "the first Town when the Hero's own isn't listed")
 	Settings.town_portal_cancel = true
 	var free: TownPortalWindow = add_child_autofree(TownPortalWindow.new(["castle", "necropolis"], "necropolis"))
 	assert_not_null(free.cancel_button)

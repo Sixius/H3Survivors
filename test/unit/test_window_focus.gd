@@ -38,6 +38,27 @@ func test_the_marketplace() -> void:
 	assert_eq(_focus(), window.give_slots["wood"], "nothing left to trade")
 
 
+func test_the_trader_says_done_until_the_slider_moves() -> void:
+	SaveData.add_resource("wood", 3)
+	var window: Control = add_child_autofree(MARKET.new())
+	window.pick_give("wood")
+	window.pick_get("gold")
+	var offer: String = window.trader_text
+	window.slider.set_value(1)
+	assert_eq(window.trader_text, offer)
+	window.make_trade()
+	assert_eq(window.trader_text, UIText.t(MARKET.HINT_DONE))
+	window.slider.set_value(1)
+	assert_eq(window.trader_text, offer, "the offer is back")
+	window.slider.set_value(0)
+	assert_eq(window.trader_text, offer, "and stays")
+	window.slider.set_value(2)
+	window.make_trade()
+	assert_eq(window.trader_text, UIText.t(MARKET.HINT_DONE), "nothing left to trade")
+	window.pick_get("ore")
+	assert_ne(window.trader_text, UIText.t(MARKET.HINT_DONE), "another pick")
+
+
 func test_the_recruit_window() -> void:
 	SaveData.add_resource("gold", 1000)
 	var offer := {"town": "castle", "id": "pikeman", "name": "Pikemen", "available": 3, "price": 10}

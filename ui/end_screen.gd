@@ -195,12 +195,12 @@ func _results_panel() -> PanelContainer:
 	return panel
 
 
-## The Hero's Town in that run, as its log has it; without a log (High Scores),
-## the Town they belong to today.
+## The Hero's Town in that run, as its log has it, or a High Score's "town" (none
+## in older ones); without either, the Town they belong to today.
 static func run_town(run: Dictionary) -> String:
 	var log: Variant = run.get("log")
 	var start: Variant = log.get("start") if log is Dictionary else null
-	var town := str(start.get("town", "")) if start is Dictionary else ""
+	var town := str(start.get("town", "")) if start is Dictionary else str(run.get("town", ""))
 	return town if not town.is_empty() else str(HeroData.find(str(run.get("hero", ""))).get("town", ""))
 
 

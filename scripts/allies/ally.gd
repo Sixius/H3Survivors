@@ -87,7 +87,7 @@ var _count_box: StackCountBox
 ## strikes half again as fast) and pierce_shots (its shots fly on through
 ## enemies). What enemy creatures'
 ## abilities leave on it is kept here too (afflict), under AFFLICTION + id, with
-## min_damage (Curse) and held (Paralyze, Stone gaze: it stands and can't strike).
+## min_damage (Curse) and held (Paralyze, Stone gaze: it stands and can't strike or cast).
 var _buffs: Dictionary[String, Dictionary] = {}
 ## Whether it wears the tint of an affliction now.
 var _tinted := false
@@ -396,8 +396,9 @@ func _process(delta: float) -> void:
 		_show_afflicted()
 	if _ring != null and _ring.visible:
 		_ring.visible = _ring.advance()
-	AllyAbilities.update(self, _hero)
-	# Held by an enemy's ability, it stands where it is and can't strike.
+	# Held by an enemy's ability, it stands where it is and can't strike, cast or
+	# heal. Its rounds stand still too, as a held enemy's do: one that came due
+	# meanwhile is had as soon as it is free.
 	if is_held():
 		_drop_begun()
 		# Held while it fades out (Devils), it comes back into view where it stands.
@@ -409,6 +410,7 @@ func _process(delta: float) -> void:
 		_ram = {}
 		_defend()
 		return
+	AllyAbilities.update(self, _hero)
 	# Given up whole, it has nobody left to finish a blow or shot begun; a shooter
 	# would stand waiting for it.
 	if fighting <= 0:

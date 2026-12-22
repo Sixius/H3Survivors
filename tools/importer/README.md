@@ -1,6 +1,6 @@
 # Asset importer
 
-Converts art, sound and music from your own HoMM3 Complete install into `assets/imported/`, which is gitignored. The install is only read. Python 3.8 or newer, standard library only.
+Converts art, sound and music from your own HoMM3 Complete install into `assets/imported/`, which is gitignored. The install is only read, and must be in English: a translated one is refused before anything is written (`install.english` in `asset_map.json` has the names looked for). Python 3.8 or newer, standard library only.
 
 The game runs this on first start, and again by itself after the map's `version` has gone up, while the menus stay usable. You can also run it by hand from the repo root:
 

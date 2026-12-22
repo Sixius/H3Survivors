@@ -37,3 +37,22 @@ func test_hold_names_the_levels_it_stops() -> void:
 	# A level 1 stack stops nothing more than allies.defend.levels_above past its own.
 	var top := 1 + int(AllyManager.rules()["defend"]["levels_above"])
 	assert_string_ends_with(CreatureCard.hold_examples(100000.0, 1), "Level %d and up: only slowed" % (top + 1))
+
+
+func test_a_windows_ok_button_covers_no_box_and_no_text() -> void:
+	var window: Control = load("res://ui/creature_window.gd").new("necropolis", "dread_knight")
+	add_child_autofree(window)
+	var button := Rect2(window.ok_button.position, window.ok_button.size)
+	for box: Vector2 in CreatureCard.EFFECT_BOXES:
+		assert_false(button.intersects(Rect2(box, CreatureCard.EFFECT_SIZE)), "the boxes stay free")
+	var text: Control = window.card.find_children("*", "TermText", true, false)[0]
+	assert_false(button.intersects(Rect2(text.position, text.size)), "the description ends before it")
+	assert_lt(button.end.y, window.card.size.y - CreatureCard.SIZE.y + 277.0, "above the red frame, however tall")
+
+
+func test_the_difficulty_cards_tell_only_what_changes() -> void:
+	var select: Script = load("res://ui/hero_select.gd")
+	for id: String in Settings.difficulty_ids():
+		var card: Control = autofree(select.difficulty_card(id))
+		var words: Array = card.find_children("*", "Label", true, false).map(func(label: Label) -> String: return label.text)
+		assert_eq(" ".join(words).count("For a"), 0, id)

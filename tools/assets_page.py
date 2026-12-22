@@ -1408,4 +1408,5 @@ def problem() -> str:
 
 
 TOOL = Tool("assets", "Assets", lambda: (COMMON / "assets_page.html").read_text(encoding="utf-8"), state,
-            save, file=file, posts={"flags": save_flags}, problem=problem)
+            save, file=file, posts={"flags": save_flags}, problem=problem,
+            stamps=content_switches.stamps)

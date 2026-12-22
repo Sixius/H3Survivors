@@ -7,6 +7,9 @@ const PAUSE_SOURCE := "debug_console"
 ## of a frame at 60 a second.
 const SLOW_LOAD_MSEC := 4.0
 const SLOW_LOADS_KEPT := 40
+## The console's own commands: they change nothing in a run, so typing one
+## doesn't count as using the console (Events.console_used).
+const HARMLESS: Array[String] = ["help", "echo", "pause", "resume", "slow_loads"]
 
 var _commands: Dictionary[String, Callable] = {}
 ## How many of a command's last arguments may be left out, by name (absent: none).
@@ -124,10 +127,14 @@ func _build() -> void:
 	add_child(_panel)
 
 
-# Echoes the typed line, runs it and prints what it answered.
+# Echoes the typed line, runs it and prints what it answered. Only here is a
+# command known to be the player's: tests, tools and shot scripts call execute().
 func _on_submitted(line: String) -> void:
 	_input_line.clear()
 	_output.add_text("> %s\n" % line)
+	var command := line.strip_edges().get_slice(" ", 0)
+	if _commands.has(command) and _commands[command].is_valid() and command not in HARMLESS:
+		Events.console_used.emit(command)
 	var result := execute(line)
 	if not result.is_empty():
 		_output.add_text(result + "\n")

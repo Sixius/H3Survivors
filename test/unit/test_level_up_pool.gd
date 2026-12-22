@@ -66,6 +66,29 @@ func test_at_the_caps_only_owned_things_are_offered() -> void:
 	assert_eq(_ids("skill"), ["sorcery", "necromancy"])
 
 
+func test_spells_an_artifact_casts_take_no_room() -> void:
+	hero.artifacts.setup(hero.stats)
+	assert_true(hero.artifacts.equip("ironfist_of_the_ogre"))
+	hero.spellbook._keep_artifact_spells()
+	assert_eq(hero.spellbook.ids().size(), 5, "Slow and the Ironfist's four")
+	assert_eq(hero.spellbook.learned_count(), 1)
+	rules["spell_cap"] = 2
+	assert_has(_ids("spell"), "magic_arrow", "room for one more")
+	hero.spellbook.acquire("magic_arrow")
+	assert_eq(_ids("spell").filter(func(id: String) -> bool: return not id in hero.spellbook.ids()), [], "full")
+	hero.artifacts.take_off("ironfist_of_the_ogre")
+	hero.spellbook._keep_artifact_spells()
+	assert_eq(hero.spellbook.learned_count(), 2, "they leave with it")
+
+
+func test_a_known_spell_an_artifact_casts_too_keeps_its_place() -> void:
+	hero.spellbook.acquire("haste")
+	hero.artifacts.setup(hero.stats)
+	hero.artifacts.equip("ironfist_of_the_ogre")
+	hero.spellbook._keep_artifact_spells()
+	assert_eq(hero.spellbook.learned_count(), 2, "Slow and Haste")
+
+
 func test_offers_are_never_repeated_within_a_level() -> void:
 	var choices := LevelUpPool.choice_count()
 	for level in range(2, 200):

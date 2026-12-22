@@ -198,6 +198,30 @@ class Game:
         return path.read_bytes()
 
 
+# A translated table keeps its rows but none of these names, or the odd one spelled alike.
+FEW_NAMES = 4  # fewer than one in this many
+TABLE_ROWS = 20
+
+
+def is_translated(game, asset_map):
+    """Whether the install is clearly in another language: each table in
+    install.english can be read and is a whole one, and hardly any of the English
+    names listed for it are in its first column. The names make the asset ids, so
+    such an install would give ids the game doesn't know. In doubt False: a mod may
+    rename some, and a table that can't be read says nothing."""
+    tables = asset_map["install"].get("english", {})
+    for table, known in tables.items():
+        try:
+            text = game.read("bitmaps", table).decode("cp1252", "replace")
+        except ASSET_ERRORS:
+            return False
+        names = {row.split("\t")[0].strip().lower() for row in text.splitlines() if "\t" in row} - {""}
+        found = sum(name.lower() in names for name in known)
+        if len(names) < TABLE_ROWS or found * FEW_NAMES >= len(known):
+            return False
+    return bool(tables)
+
+
 def _replace(source, target):
     """os.replace, waiting a little while the game has the target open."""
     for attempt in range(50):
@@ -529,6 +553,9 @@ def run_import(args, asset_map, progress):
     if not jobs:
         raise ImportFailed(f"no job matches --only '{args.only}'")
     game = Game(folder, asset_map)
+    # Also before anything is touched: the art of an earlier import stays.
+    if is_translated(game, asset_map):
+        raise ImportFailed("this HoMM3 is in another language. The game needs an English install.")
     output = Output(target)
     target.mkdir(parents=True, exist_ok=True)
     # The last report stays until this import has finished, so the game can go

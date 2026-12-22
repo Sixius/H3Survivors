@@ -355,7 +355,9 @@ func _test_enemy_abilities() -> void:
 	var card: Control = load("res://ui/components/creature_card.gd").new("necropolis", "black_knight")
 	_check("As an enemy: Curses enemies." in card.description, "the creature window says what it does as an enemy")
 	card.free()
+	_node("DebugConsole")._on_submitted("check_invariants")
 	var report: Dictionary = run.log.finish()
+	_check(report["console"] == ["check_invariants"], "the log names only the debug commands typed: %s" % [report["console"]])
 	_check(report["format"] == RunLog.FORMAT and int(report["enemy_abilities"]["landed"].get("binding", 0)) >= 1
 			and report["enemy_abilities"].has("hatred"), "the run log counts what landed, and hatred")
 	_check(int(report["enemy_abilities"]["tally"]["binding"]["creatures"]) == 1

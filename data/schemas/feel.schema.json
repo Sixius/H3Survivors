@@ -124,6 +124,7 @@
         "road_color": { "type": "string" },
         "river_color": { "type": "string", "description": "A river's colour where its art is missing." },
         "less_white_snow": { "type": "string", "description": "With Settings.less_white_snow, the colour snow's whitest pixels are multiplied by; darker pixels change less (by their brightness squared), so the dirt in snow's edge tiles stays nearly as it is." },
+        "less_white_scenery": { "type": "string", "description": "With Settings.less_white_snow, the colour the whitest pixels of scenery on snow are multiplied by; darker pixels change less (by their brightness)." },
         "scenery_colors": { "type": "object", "additionalProperties": { "type": "string" } }
       }
     },
@@ -1135,7 +1136,6 @@
         "burn_width",
         "burn_fade",
         "ring_width",
-        "beam_width",
         "patch_width",
         "chain_ray",
         "berserk_tint"
@@ -1223,10 +1223,6 @@
           "description": "Seconds the burning ground takes to fade in at the start and out at the end."
         },
         "ring_width": {
-          "type": "number",
-          "minimum": 0.01
-        },
-        "beam_width": {
           "type": "number",
           "minimum": 0.01
         },

@@ -271,7 +271,7 @@ func _caption(id: String) -> String:
 	var spell := _hero.spellbook.get_spell(id)
 	if SpellData.is_name_only(spell.data):
 		return ""
-	return UIText.t("%s/%s\nSpell Points: %d") % [level_words(id), LevelUpPool.LEVEL_NAMES[spell.level - 1],
+	return UIText.t("%s/%s\nSpell Points: %d") % [level_words(id), LevelUpPool.LEVEL_NAMES[spell.shown_level() - 1],
 			roundi(spell.mana_cost())]
 
 
@@ -288,7 +288,7 @@ func _hint(id: String) -> String:
 	if SpellData.is_name_only(data):
 		return SpellData.shown_name(data)
 	var levels: Array = SpellData.level_texts(data)
-	var level := _hero.spellbook.get_spell(id).level
+	var level := _hero.spellbook.get_spell(id).shown_level()
 	return "%s: %s" % [data["name"], levels[level - 1] if levels.size() >= level else SpellData.side(data)["description"]]
 
 

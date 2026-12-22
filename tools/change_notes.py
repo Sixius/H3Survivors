@@ -12,7 +12,7 @@ refused for a note that another tab changed in the meantime.
 """
 import re
 
-from page_server import REPO
+from page_server import REPO, stamp
 
 NOTES = REPO / "docs" / "CHANGE-NOTES.md"
 # The kinds of entry, as the file's headings name them, in the file's order.
@@ -118,8 +118,12 @@ def with_notes(tool, kinds: dict):
     Save before anything is written; the notes are written once the data is."""
     plain_state, plain_save = tool.state, tool.save
 
+    def notes_of() -> dict:
+        return {kind: of_kind(kind) for kind in kinds}
+
     def state() -> dict:
-        return {**plain_state(), "notes": {kind: of_kind(kind) for kind in kinds}}
+        notes = notes_of()
+        return {**plain_state(), "notes": notes, "notes_stamp": stamp(notes)}
 
     def save(body: dict):
         changes = body.pop("notes", None) or {}
@@ -136,4 +140,5 @@ def with_notes(tool, kinds: dict):
         return answer
 
     tool.state, tool.save = state, save
+    tool.stamps = lambda: {"notes_stamp": stamp(notes_of())}
     return tool

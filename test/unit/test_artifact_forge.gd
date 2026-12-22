@@ -207,6 +207,38 @@ func test_a_part_as_many_presets_wear_as_there_are_copies_stays_off_the_anvil() 
 	assert_true(window.can_add(AXE))
 
 
+func test_with_fewer_copies_than_presets_the_last_not_chosen_loses_it() -> void:
+	for i in 2:
+		SaveData.add_artifact(TOWN, AXE)
+	for preset in 3:
+		SaveData.set_artifact_preset(TOWN, preset, [AXE, HELM] if preset == 0 else [AXE])
+	SaveData.choose_artifact_preset(TOWN, 2)
+	assert_true(SaveData.trash_artifact(TOWN, AXE), "3 copies in 3 presets, one gone")
+	assert_eq(_wearing(AXE), [0, 2], "the last but the chosen one loses it")
+	assert_true(SaveData.trash_artifact(TOWN, AXE))
+	assert_eq(_wearing(AXE), [2], "the chosen one keeps it longest")
+	assert_eq(SaveData.artifact_preset(TOWN, 0), [HELM], "the rest stays on")
+	assert_true(SaveData.trash_artifact(TOWN, AXE))
+	assert_eq(_wearing(AXE), [], "none left")
+
+
+func test_a_combination_artifact_takes_its_part_off_a_preset_too_many() -> void:
+	var combined := "armor_of_the_damned"
+	for id: String in ArtifactManager.find(combined)["parts"]:
+		SaveData.add_artifact(TOWN, id)
+	assert_eq(int(SaveData.artifacts(TOWN)[SHARD]), 2)
+	SaveData.set_artifact_preset(TOWN, 0, [SHARD])
+	SaveData.set_artifact_preset(TOWN, 1, [SHARD])
+	SaveData.choose_artifact_preset(TOWN, 1)
+	assert_true(SaveData.forge_artifact(TOWN, combined))
+	assert_eq(_wearing(SHARD), [1], "one copy left, for the chosen preset")
+
+
+# The presets that wear the artifact.
+func _wearing(id: String) -> Array:
+	return range(SaveData.ARTIFACT_PRESETS).filter(func(i: int) -> bool: return id in SaveData.artifact_preset(TOWN, i))
+
+
 # The Attack the artifacts add to the Hero's own.
 func _attack_bonus(stats: StatBlock) -> int:
 	return int(stats.primary_skills().get("attack", 0)) - int(stats.base_primary_skills().get("attack", 0))

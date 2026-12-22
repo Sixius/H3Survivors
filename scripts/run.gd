@@ -1031,7 +1031,7 @@ func _drop_siege_gold() -> int:
 # carry. How many, and how many Weeks ahead the rank is read, go by the
 # difficulty (reward.by_difficulty). Their ids, or "" when every one is carried.
 func _drop_siege_reward() -> String:
-	var carried: Array = hero.artifacts.ids() + hero.artifacts.backpack()
+	var carried: Array = hero.artifacts.held()
 	var reward := SiegeRules.reward_on(_siege.rules(), Settings.difficulty)
 	var classes := SiegeRules.reward_classes(_siege.rules(), Calendar.week + int(reward["weeks_ahead"]))
 	var ids: Array[String] = []
@@ -1096,13 +1096,16 @@ func _ride_through_portal(town_id: String) -> void:
 
 
 ## What a high score keeps of a run's stats to show its end screen again: all
-## but the run log, of which only the Hero's build at the end ("end").
+## but the run log, of which only the Hero's build at the end ("end") and the
+## Town the run was played for ("town").
 static func high_score_review(stats: Dictionary) -> Dictionary:
 	var review := stats.duplicate(true)
 	var log: Variant = review.get("log")
 	review.erase("log")
 	if log is Dictionary and log.get("end") is Dictionary:
 		review["end"] = log["end"]
+	if log is Dictionary and log.get("start") is Dictionary and log["start"].get("town") is String:
+		review["town"] = log["start"]["town"]
 	return review
 
 

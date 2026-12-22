@@ -120,3 +120,25 @@ func test_an_older_save_gains_no_ticks() -> void:
 	var result: Dictionary = SaveData._migrate({"version": 19.0, "difficulties_won": []})
 	assert_eq(int(result["version"]), SaveData.VERSION)
 	assert_eq(result["war_machine_options"], {})
+
+
+func test_a_ballista_specialist_is_paid_back_the_one_bought() -> void:
+	var hero: Hero = add_child_autofree(HERO.instantiate())
+	hero.setup(HeroData.find("christian"))
+	hero.set_process(false)
+	var gold := _gold()
+	var brought := WarMachines.refund_own(hero, ["ballista", "ammo_cart"])
+	assert_eq(brought[0], ["ammo_cart"])
+	assert_eq(int(brought[1]["gold"]), _cost("ballista"))
+	assert_eq(_gold(), gold + _cost("ballista"))
+	WarMachines.equip(hero, brought[0])
+	assert_eq(WarMachines.owned("ballista", hero), 2, "two ride all the same")
+
+
+func test_nothing_is_paid_back_with_no_ballista_of_their_own() -> void:
+	var hero: Hero = add_child_autofree(HERO.instantiate())
+	hero.setup(HeroData.find("sandro"))
+	hero.set_process(false)
+	var gold := _gold()
+	assert_eq(WarMachines.refund_own(hero, ["ballista"]), [["ballista"], {}])
+	assert_eq(_gold(), gold)

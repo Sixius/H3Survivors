@@ -21,7 +21,8 @@ extends Node
 ##   --abilities-off=<ids>  enemy creatures' abilities switched off (abilities.json enemy_abilities),
 ##                          with commas between; "all" for every one
 ##   --town=<profile>       the Hero's Town starts as one of autoplay.towns in balance.json: its
-##                          buildings built and its artifacts worn (new, half, built, built_finds)
+##                          buildings built, its artifacts worn and other Towns unlocked (new,
+##                          half, built, built_finds)
 ##   --tune=<key:n,...>     the bot's own numbers (balance.json autoplay) for this run only, with
 ##                          commas between, e.g. --tune=goal_weight:1.2,sight:400
 ##   --export=<folder>      as the run ends, writes it with its log as an export (RunExport's shape)
@@ -278,8 +279,9 @@ func _begin() -> void:
 
 
 # The Town as the profile has it (autoplay.towns), in the bot's own save: its
-# buildings, and its artifacts found and worn as the chosen preset. Buildings
-# the Town doesn't have (another Town's own) are left out, and said so.
+# buildings, its artifacts found and worn as the chosen preset, and the Towns
+# unlocked. Buildings the Town doesn't have (another Town's own) are left out,
+# and said so.
 func _build_town(town: String, profile: String) -> void:
 	var entry: Dictionary = _rules["towns"][profile]
 	var skipped: Array = []
@@ -292,9 +294,23 @@ func _build_town(town: String, profile: String) -> void:
 		SaveData.add_artifact(town, artifact)
 	var preset := SaveData.chosen_artifact_preset(town)
 	SaveData.set_artifact_preset(town, preset, entry["artifacts"])
-	print("Town %s as '%s': %d buildings, %d artifacts%s" % [town, profile, SaveData.built(town).size(),
-			SaveData.artifact_preset(town, preset).size(),
+	for unlocked in towns_to_unlock(town, int(entry["towns_unlocked"]), Rng.current_seed):
+		SaveData.unlock_town(unlocked)
+	print("Town %s as '%s': %d buildings, %d artifacts, %d Towns unlocked%s" % [town, profile,
+			SaveData.built(town).size(), SaveData.artifact_preset(town, preset).size(), SaveData.towns_unlocked().size(),
 			"; not this Town's: %s" % ", ".join(skipped) if not skipped.is_empty() else ""])
+
+
+## The Towns a profile has unlocked: the Hero's own and others, count in all (every one that
+## can be unlocked when there are fewer). The seed picks the others, without drawing from Rng,
+## so the castles left to lay differ from seed to seed.
+static func towns_to_unlock(own: String, count: int, run_seed: int) -> Array[String]:
+	var others := TownUnlocks.unlockable().filter(func(town: String) -> bool: return town != own)
+	var place := func(town: String) -> int: return hash([run_seed, "towns_unlocked", town])
+	others.sort_custom(func(a: String, b: String) -> bool: return place.call(a) < place.call(b))
+	var towns: Array[String] = [own]
+	towns.append_array(others.slice(0, maxi(count - 1, 0)))
+	return towns
 
 
 # Creatures of every level, scattered over the view at once.

@@ -98,8 +98,7 @@ function body() {
   const files = {};
   for (const [k, value] of Object.entries(changes)) {
     const [file, path] = [k.slice(0, k.indexOf('|')), JSON.parse(k.slice(k.indexOf('|') + 1))];
-    const f = D.files.find(x => x.file === file);
-    (files[file] ??= {stamp: f.stamp, changes: []}).changes.push({path, value});
+    (files[file] ??= {stamp: D.stamps[file], changes: []}).changes.push({path, value});
   }
   return {files};
 }
@@ -107,7 +106,7 @@ $('file').onchange = draw;
 $('find').oninput = draw;
 $('only').onchange = draw;
 // Undo keeps the changed texts only (D is the file's).
-Page.init({tool: 'texts', load, body, snap: () => ({changes}), describe: (before, after) => {
+Page.init({tool: 'texts', load, body, snap: () => ({changes}), stamps: () => ({stamps: D.stamps}), describe: (before, after) => {
   // The step's name: where the first changed text is, with its words before and after.
   for (const f of D.files) for (const t of f.texts) {
     const k = key(f.file, t), a = before.changes[k] ?? t.value, b = after.changes[k] ?? t.value;

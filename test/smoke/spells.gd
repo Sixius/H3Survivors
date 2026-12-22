@@ -622,8 +622,28 @@ func _test_more_spells_3() -> void:
 	_check(["bloodlust", "fire_shield", "counterstrike"].all(func(id: String) -> bool:
 		return id in book.ids() and book.get_spell(id).level == 3) and book.get_spell("haste").level == 1,
 			"Ironfist of the Ogre casts its spells at Expert, and leaves a known one as it is")
+	var spell_row: Control = run._hud.spell_row
+	var skill_row: Control = run._hud.skill_row
+	var skills_at := skill_row.global_position.y
+	var more := ["magic_arrow", "slow", "bless", "cure", "shield"]
+	for id: String in more:
+		book.acquire(id)
 	hero.artifacts.take_off("ironfist_of_the_ogre")
+	book.remove("haste")
+	hero.artifacts.equip("ironfist_of_the_ogre")
+	book.acquire("stone_skin")
+	await _frames(4)
+	_check(book.ids().size() == 10 and book.learned_count() == 6 and spell_row.get_child_count() == 10
+			and is_equal_approx(skill_row.global_position.y, skills_at),
+			"ten spells have a box each, and the skills below stay where they are")
+	hero.artifacts.take_off("ironfist_of_the_ogre")
+	for id: String in more + ["stone_skin"]:
+		book.remove(id)
 	await _frames(2)
+	book.acquire("haste")
+	await _frames(4)
+	_check(spell_row.get_child_count() == 6 and is_equal_approx(skill_row.global_position.y, skills_at),
+			"without them the boxes are as before")
 	_check(book.ids() == ["haste"], "they leave with it, the known one stays")
 	_check(Data.is_offered(Data.find("inferno")) and not Data.is_offered(Data.find("armageddon"))
 			and Pool.spell_offers(hero, 4, 99, "test").all(func(offer: Dictionary) -> bool:

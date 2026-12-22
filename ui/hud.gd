@@ -16,8 +16,13 @@ signal seer_requested
 const ART := "ui/adventure/"
 const PRIMARY: Array[String] = ["attack", "defense", "spell_power", "knowledge"]
 const SLOTS_PER_ROW := 3
+## With more spells than the Spellbook has places (an artifact's beside them),
+## the spells' boxes are smaller, this many a row, in the room of the usual rows.
+const CROWDED_PER_ROW := 4
 ## Between the boxes of a row.
 const SLOT_GAP := 2
+## Between the rows of boxes.
+const SLOT_ROW_GAP := 1
 ## With a Secondary Hero the skill grid has all its rows, the picture in the last box.
 const SECONDARY_ROWS := 3
 ## Loaded when needed: the Secondary Hero's card (pair_card).
@@ -307,7 +312,7 @@ func _refresh() -> void:
 	# A spell known by its name only (Town Portal) has no level letter.
 	var spells: Array = _hero.spellbook.ids().map(func(id: String) -> Array:
 		var spell := _hero.spellbook.get_spell(id)
-		return [id, 0 if SpellData.is_name_only(spell.data) else spell.level])
+		return [id, 0 if SpellData.is_name_only(spell.data) else spell.shown_level()])
 	var skills: Array = _hero.skills.ids().map(func(id: String) -> Array: return [id, _hero.skills.level(id)])
 	var current := str(spells) + str(skills)
 	if current != _shown:
@@ -315,6 +320,7 @@ func _refresh() -> void:
 		_spells = spells
 		_skills = skills
 		# HoMM3's own small spell pictures are the boxes' size; without them, the large.
+		_fit_spell_boxes(spells.size())
 		_fill(spell_row, spells, func(id: String, _level: int) -> String:
 			var small := "spell/%s/small" % id
 			return small if AssetDB.has_texture(small) else "spell/" + id)
@@ -356,6 +362,30 @@ func effect_lines() -> Array[String]:
 		for effect: Dictionary in ally.afflictions():
 			lines.append("%s: %s  %d" % [ally.raw.get("name", ally.creature_id), effect["name"], ceili(effect["left"])])
 	return lines
+
+
+# The spells' boxes for that many: past the Spellbook's places they shrink, so
+# the skills and Hit Points below stay where they are; boxes no longer needed go.
+func _fit_spell_boxes(count: int) -> void:
+	var places := int(JsonFile.load_dict(LevelUpPool.PATH).get("spell_cap", 0))
+	while spell_row.get_child_count() > maxi(places, count):
+		var extra := spell_row.get_child(-1)
+		spell_row.remove_child(extra)
+		extra.queue_free()
+	while spell_row.get_child_count() < count:
+		spell_row.add_child(_slot(spell_row))
+	var box := Vector2(UIKit.size("hud_slot_width"), UIKit.size("hud_slot_height"))
+	spell_row.columns = SLOTS_PER_ROW
+	if count > places:
+		var usual := ceili(float(places) / SLOTS_PER_ROW)
+		var rows := maxi(ceili(float(count) / CROWDED_PER_ROW), usual)
+		var wide := SLOTS_PER_ROW * box.x + (SLOTS_PER_ROW - 1) * SLOT_GAP
+		var high := usual * box.y + (usual - 1) * SLOT_ROW_GAP
+		box = Vector2(floorf((wide - (CROWDED_PER_ROW - 1) * SLOT_GAP) / CROWDED_PER_ROW),
+				floorf((high - (rows - 1) * SLOT_ROW_GAP) / rows))
+		spell_row.columns = CROWDED_PER_ROW
+	for slot: SpellSlot in spell_row.get_children():
+		slot.custom_minimum_size = box
 
 
 # Shows entries in the boxes, adding boxes if there are more than there is room for.
@@ -498,7 +528,7 @@ func _build_panel() -> void:
 			slots = LevelUpPool.skill_cap(_hero)
 		grid.columns = SLOTS_PER_ROW
 		# Close rows leave the Hit Points clear of the Hero's box below.
-		grid.add_theme_constant_override("v_separation", 1)
+		grid.add_theme_constant_override("v_separation", SLOT_ROW_GAP)
 		# The three boxes, and the bars under them, are as wide as the leather.
 		grid.add_theme_constant_override("h_separation", SLOT_GAP)
 		grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER

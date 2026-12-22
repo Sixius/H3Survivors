@@ -53,7 +53,7 @@ func _nothing_text(effect: Dictionary) -> String:
 	if effect.has("wisdom_text") and int(effect["spell_level"]) > hero.stats.get_stat("max_spell_level"):
 		return effect["wisdom_text"]
 	var cap := int(JsonFile.load_dict(LevelUpPool.PATH)["spell_cap"])
-	if effect.has("full_text") and hero.spellbook.ids().size() >= cap:
+	if effect.has("full_text") and hero.spellbook.learned_count() >= cap:
 		return effect["full_text"]
 	return effect["nothing_text"]
 

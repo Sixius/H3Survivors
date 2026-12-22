@@ -167,6 +167,19 @@ class Format9AndTargets(unittest.TestCase):
         self.assertIn("lowest Hit Points when won not measured", text)
         self.assertNotIn("lowest_gap", text)
 
+    def test_runs_played_with_the_debug_console_are_left_out(self):
+        plain, typed = format_9(self.seven), format_9(self.seven)
+        plain["log"]["console"] = []
+        typed["seed"], typed["log"]["console"] = 5, ["set_day", "give_spell"]
+        self.write("runs.json", {"player": "x", "runs": [plain, typed]})
+        text = self.run_report(self.folder.name)
+        said = "1 run(s) left out, played with the debug console: give_spell, set_day"
+        self.assertIn(said, text)
+        self.assertIn("1 runs, 1 with a log", text)
+        self.assertIn(said, self.run_report(self.folder.name, "--targets"))
+        self.write("runs.json", {"player": "x", "runs": [plain, format_9(self.seven)]})
+        self.assertNotIn("debug console", self.run_report(self.folder.name))
+
     def test_other_json_in_the_folder_is_left_out(self):
         self.write("seen.json", ["a run"])
         self.write("runs.json", {"player": "x", "runs": [format_9(self.seven)]})

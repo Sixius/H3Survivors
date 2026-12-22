@@ -13,6 +13,17 @@ extends RefCounted
 const BALANCE_PATH := "res://data/balance.json"
 
 
+## Makes stats a creature of the waves: its blows and shots by the difficulty's
+## crowd_blows and crowd_shots. For what the waves send and what is raised from
+## their dead; not for bosses, banks' guards or a castle's garrison.
+static func join_crowd(stats: Dictionary) -> void:
+	var blows := Settings.crowd_blows()
+	stats["damage"] *= blows
+	stats["min_damage"] *= blows
+	stats["crowd_shots"] = Settings.crowd_shots()
+	stats["crowd"] = true
+
+
 ## {id, level, hit_points, speed, damage, min_damage, defense, attack, xp, radius, scale, flags}, or {} after
 ## an error. elite is "", "mini_boss" or "boss": tougher, harder hitting, larger,
 ## with the Hit Points of elite_life(). A Month's boss comes from create_boss()

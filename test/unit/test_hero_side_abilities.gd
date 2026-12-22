@@ -84,6 +84,34 @@ func test_regeneration_heals_the_hero_each_round() -> void:
 	assert_eq(hero.hp, before, "nothing more before the next round")
 
 
+func test_a_held_stack_heals_and_casts_only_once_it_is_free() -> void:
+	var wight := _guest("wight")
+	var mage := _guest("ogre_mage")
+	var pikeman := _guest("pikeman")
+	hero.hp = hero.max_hp() - 10.0
+	var before := hero.hp
+	mage.ability_round = int(AllyAbilities.entry("bloodlust")["every_rounds"]) - 1
+	for ally: Ally in [wight, mage]:
+		ally.ability_next = GameClock.now()
+		ally.afflict("hold", {"held": 1.0}, 5.0, "Paralyzed")
+	var rounds := mage.ability_round
+	for i in 3:
+		wight._process(0.01)
+		mage._process(0.01)
+		GameClock._elapsed += AllyAbilities.round_seconds()
+	assert_eq(hero.hp, before, "no healing while held")
+	assert_false(pikeman.has_buff(AllyAbilities.BLOODLUST) or mage.has_buff(AllyAbilities.BLOODLUST), "and no cast")
+	assert_eq(mage.ability_round, rounds, "its rounds stand still")
+	wight.cure()
+	mage.cure()
+	for i in 2:
+		wight._process(0.01)
+		mage._process(0.01)
+	assert_almost_eq(hero.hp, before + float(AllyAbilities.entry("regeneration")["heal"]), 0.001,
+			"free, it has the one round that came due")
+	assert_true(pikeman.has_buff(AllyAbilities.BLOODLUST) or mage.has_buff(AllyAbilities.BLOODLUST))
+
+
 func test_phoenix_raises_the_hero_once() -> void:
 	_guest("phoenix")
 	hero.lose(hero.max_hp() * 2.0, "test")

@@ -371,7 +371,8 @@ static func problem(folder: String) -> String:
 
 ## Starts installing into the folder: makes it with MARKER, carries over the
 ## save and settings (into SAVE_FOLDER) and imported art when the folder has none, from carry_from (an
-## earlier install elsewhere) first, else from the user folder, and from then on
+## earlier install elsewhere) first, else from the user folder (a playtest: from
+## an uninstalled one's kept save when that has more progress), and from then on
 ## keeps this session's files there too (root()). Updating an install keeps its
 ## own. A new install keeps its saves outside when saves_outside is true (then
 ## they are carried into outside's SAVE_FOLDER when it has none); an update keeps
@@ -416,6 +417,13 @@ static func begin_install(folder: String, carry_from := "", saves_outside := fal
 		sources.push_front(carry_from + "/")
 		sources.push_front(save_root_of(carry_from) + SAVE_FOLDER)
 	var save_folder := save_root_of(folder) + SAVE_FOLDER
+	if playtest and not FileAccess.file_exists(save_folder + SaveData.SAVE_FILE):
+		var at := sources.find_custom(func(source: String) -> bool: return FileAccess.file_exists(source + SaveData.SAVE_FILE))
+		var kept := PlaytestHandover.kept_save_over(sources[at] + SaveData.SAVE_FILE if at >= 0 else "")
+		if kept.is_empty():
+			PlaytestHandover.back_up_kept_save()
+		else:
+			sources.push_front(kept.get_base_dir() + "/")
 	for file in CARRIED_FILES:
 		for source in sources:
 			if source == save_folder:

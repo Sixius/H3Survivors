@@ -60,11 +60,6 @@ func play_once() -> float:
 	return frames.get_frame_count("death") / frames.get_animation_speed("death")
 
 
-## After play_once: runs the frames from the last to the first instead.
-func play_backwards() -> void:
-	_sprite.play_backwards("death")
-
-
 ## Draws the picture (and any ray) height pixels above the node's ground position.
 func lift(height: float) -> void:
 	_sprite.position = Vector2(0, -height)

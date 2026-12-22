@@ -48,17 +48,24 @@ def _save_files(body: dict) -> list:
 
 # ---------------------------------------------------------------- Texts
 
+def _texts_stamps() -> dict:
+    """Every data file's stamp, by its name."""
+    return {"stamps": {path.name: file_stamp(path) for path in sorted(DATA.glob("*.json"))}}
+
+
 def texts_state() -> dict:
-    """The Texts page's data: every data file's texts, with its stamp."""
+    """The Texts page's data: every data file's texts, and the files' stamps."""
+    stamps = _texts_stamps()
     files = []
     for path in sorted(DATA.glob("*.json")):
         found = texts(read(path))
         if found:
-            files.append({"file": path.name, "stamp": file_stamp(path), "texts": found})
-    return {"files": files}
+            files.append({"file": path.name, "texts": found})
+    return {"files": files, **stamps}
 
 
-TEXTS = Tool("texts", "Texts", lambda: (COMMON / "texts_page.html").read_text(encoding="utf-8"), texts_state, _save_files)
+TEXTS = Tool("texts", "Texts", lambda: (COMMON / "texts_page.html").read_text(encoding="utf-8"), texts_state, _save_files,
+             stamps=_texts_stamps)
 
 
 # ---------------------------------------------------------------- Spells and Skills

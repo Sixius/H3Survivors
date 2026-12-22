@@ -406,13 +406,7 @@ func xp_factor() -> float:
 # Sends a creature in at the edge, its Experience cut by xp_factor(): rounded
 # up or down by chance, so a creature worth 1 gives that share on average.
 func _send(stats: Dictionary) -> void:
-	# The crowd's blows by difficulty (its crowd_blows; crowd_shots for shots
-	# alone): wave creatures and
-	# stacks, not bosses, banks' guards or a castle's garrison.
-	var crowd := Settings.crowd_blows()
-	stats["damage"] *= crowd
-	stats["min_damage"] *= crowd
-	stats["crowd_shots"] = Settings.crowd_shots()
+	EnemyFactory.join_crowd(stats)
 	var factor := xp_factor()
 	if factor < 1.0:
 		var share := int(stats["xp"]) * factor

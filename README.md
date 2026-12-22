@@ -27,7 +27,7 @@ It is in beta: a run plays from start to finish, and parts are still to come. Wh
 
 ## Playing
 
-You need Windows and your own copy of **Heroes of Might and Magic III Complete** (for example from GOG). Nothing else: the game carries what it needs.
+You need Windows and your own copy of **Heroes of Might and Magic III Complete** (for example from GOG), in English: other languages can't be imported yet. Nothing else: the game carries what it needs.
 
 1. Download the latest build from [Releases](https://github.com/Sixius/H3Survivors/releases) and start it.
 2. On first start it offers to install itself, then asks for your HoMM3 folder and converts its art, sound and music. This takes a few minutes; you can look round the main menu meanwhile.

@@ -57,11 +57,13 @@ func test_only_what_the_waves_send_shoots_at_the_crowds_share() -> void:
 	enemy.launch(sent[0], null, null)
 	enemy.set_process(false)
 	assert_almost_eq(enemy.shot_mult(), share, 0.0001, "a wave's creature")
+	assert_true(enemy.crowd)
 	enemy.forget(0.5, 10.0)
 	assert_almost_eq(enemy.shot_mult(), share * 0.5, 0.0001, "Forgetfulness on top")
 	enemy.launch(EnemyFactory.create(ContentFilter.creatures("castle")[0]), null, null)
 	enemy.set_process(false)
 	assert_almost_eq(enemy.shot_mult(), 1.0, 0.0001, "a guard, a garrison or a boss, pooled after it")
+	assert_false(enemy.crowd)
 
 
 func test_heads_leave_the_weeks_wave_sizes_out() -> void:

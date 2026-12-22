@@ -212,12 +212,17 @@ def forge_texts() -> list:
     return out
 
 
+def _stamps() -> dict:
+    """The stamps of the three files the page writes."""
+    return {"stamp": _text_stamp(), "market_stamp": file_stamp(MAP_OBJECTS), "forge_stamp": file_stamp(ui_texts_page.DATA)}
+
+
 def state() -> dict:
     """The page's data: the entries, the notes, and the Market's and the Forge's words."""
-    return {"entries": _entries(), "notes": read_notes(_text_stamp()), "stamp": _text_stamp(),
+    return {"entries": _entries(), "notes": read_notes(_text_stamp()), **_stamps(),
             "file": "docs/ULTIMATE-CHANGES.md",
-            "market": market_texts(), "market_stamp": file_stamp(MAP_OBJECTS),
-            "forge": forge_texts(), "forge_stamp": file_stamp(ui_texts_page.DATA)}
+            "market": market_texts(),
+            "forge": forge_texts()}
 
 
 def save(body: dict) -> list:

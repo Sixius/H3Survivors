@@ -200,6 +200,15 @@ func ids() -> Array[String]:
 	return _worn.duplicate()
 
 
+## The plain artifacts the Hero has with them, worn or in the backpack, those
+## inside a combination artifact or a forged item too.
+func held() -> Array[String]:
+	var result: Array[String] = []
+	for id: String in _worn + _backpack:
+		result.append_array(members(id))
+	return result
+
+
 ## Puts on a preset's artifacts, after what is worn. Ones that aren't working,
 ## or don't fit, are left off.
 func wear(artifact_ids: Array) -> void:
@@ -263,7 +272,8 @@ func find_one(artifact_class: String) -> String:
 
 ## Chooses a working artifact of the class by the run's seed, without taking
 ## it yet, leaving out the ids in leave_out. One not worn, carried or chosen
-## before in this run comes first; a repeat only once the class has no other.
+## before in this run comes first (a part inside a combination artifact counts
+## as carried); a repeat only once the class has no other.
 ## "" when the class has none. Combination artifacts are never found: they are
 ## only forged from their parts. One with a found_in comes
 ## only from that map place: place is the id of the one giving it, if any.
@@ -275,8 +285,9 @@ func pick(artifact_class: String, leave_out: Array = [], place := "") -> String:
 	_found += 1
 	if choices.is_empty():
 		return ""
+	var with_hero := held()
 	var fresh := choices.filter(func(a: Dictionary) -> bool:
-		return not (_picked.has(a["id"]) or a["id"] in _worn or a["id"] in _backpack))
+		return not (_picked.has(a["id"]) or a["id"] in with_hero))
 	if not fresh.is_empty():
 		choices = fresh
 	var id: String = choices[posmod(hash([Rng.current_seed, "artifact", number]), choices.size())]["id"]

@@ -27,7 +27,7 @@
     "edge_scatter": { "type": "number", "minimum": 0, "description": "Dragged Experience lies up to this many pixels further out than edge_margin, each piece at its own depth, so it never lines up in a single row." },
     "skill_choices": { "description": "How many cards a level-up offers.", "type": "integer", "minimum": 0, "maximum": 4 },
     "extra_choices": { "description": "Extra cards a level-up offers when the option to offer Spells at level-up is on.", "type": "integer", "minimum": 0, "maximum": 4 },
-    "spell_cap": { "description": "Most Spells a Hero can know; past it, level-ups only offer better levels of known ones.", "type": "integer", "minimum": 1 },
+    "spell_cap": { "description": "Most Spells a Hero can learn, not counting those a worn artifact casts; past it, level-ups only offer better levels of known ones.", "type": "integer", "minimum": 1 },
     "skill_cap": { "description": "Most Secondary skills a Hero can learn; the Town's Mage Guild research can add more.", "type": "integer", "minimum": 1 },
     "owned_weight": { "description": "How much more likely a level-up offers a better level of a Spell or skill the Hero already has, than a new one.", "type": "number", "minimum": 0 },
     "banned_spell_weight": { "description": "The weight a spell with a chance of 0 for the Hero's Town (spells.json) is offered at: one above its Mage Guild's top level always, one the Town bans only while the Town spell bans option is off.", "type": "number", "minimum": 0 },

@@ -623,12 +623,13 @@ document.addEventListener('keydown', ev => {
 
 $('save').onclick = async () => {
   if (!dirty) return;
-  const answer = await (await fetch('save', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Tool': 'mage-guild'},
+  const outdated = Undo.outdated();
+  const answer = outdated ? {errors: [outdated]} : await (await fetch('save', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Tool': 'mage-guild'},
       body: JSON.stringify({tiers: D.tiers, researches: D.researches, stamp: D.stamp,
         texts: Object.fromEntries(Object.entries(D.texts).map(([k, t]) => [k, t.value]))})})).json();
   saved = answer.errors.length ? answer.errors : ['Saved.'];
   if (!answer.errors.length) { D.stamp = answer.stamp; dirty = false; tell(); $('state').textContent = 'Saved to data/mage_guild.json. Run tools\\check.ps1.'; }
-  if (!answer.errors.length) Undo.loaded();
+  if (!answer.errors.length) Undo.loaded(true);
   if (parent !== window) parent.postMessage({tool: 'mage_guild', saved: {ok: !answer.errors.length, errors: answer.errors}}, '*');
   drawNotes();
 };

@@ -82,13 +82,12 @@ static func owned(id: String, hero: Hero) -> int:
 
 
 ## A Hero who starts with Artillery's Ballista gets back what a Ballista bought
-## for the run cost; a Ballista specialist keeps it, and
-## rides with two. Returns the war machines left to bring,
-## and the refund's cost ({} for none).
+## for the run cost; so does a Ballista specialist, who
+## rides with two either way. Returns the war machines left
+## to bring, and the refund's cost ({} for none).
 static func refund_own(hero: Hero, taken: Array) -> Array:
 	var cost := {}
-	if "ballista" in taken and hero.skills.level("artillery") > 0 \
-			and not "ballista" in hero.skills.specialty_war_machines():
+	if "ballista" in taken and hero.skills.level("artillery") > 0:
 		taken = taken.duplicate()
 		taken.erase("ballista")
 		cost = find("ballista").get("cost", {})

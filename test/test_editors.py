@@ -498,6 +498,103 @@ class AbilitiesTab(unittest.TestCase):
             self.assertIn(target, page)
 
 
+# The page's scripts in Node, with just enough of a browser: a file {text, stamp} behind
+# data and save, and a page that keeps the whole of it (whole) or its changes only.
+UNDO_SCRIPT = r"""
+const fs = require('fs'), vm = require('vm');
+const node = () => ({style: {setProperty() {}}, classList: {add() {}, toggle() {}}, dataset: {}, append() {}, replaceChildren(...kids) { this.kids = kids; },
+  focus() {}, querySelector: () => null, querySelectorAll: () => []});
+const run = async whole => {
+  const nodes = {}, file = {text: 'a', stamp: 1}, out = [];
+  let moved = false;
+  const answer = value => ({ok: true, json: async () => JSON.parse(JSON.stringify(value)), clone() { return this; }});
+  const w = {console, setTimeout, setInterval() {}, addEventListener() {}, confirm: () => true, getComputedStyle: () => ({}),
+    location: {pathname: '/odd/', hash: ''}, localStorage: {getItem: () => null, setItem() {}, removeItem() {}},
+    Response: function (text) { return answer(JSON.parse(text)); },
+    document: {body: Object.assign(node(), {inert: false}), head: node(), documentElement: node(), readyState: 'loading', activeElement: null,
+      createElement: node, addEventListener() {}, querySelectorAll: () => [], getElementById: id => (nodes[id] ??= node())},
+    fetch: async (url, options) => {
+      if (url === 'data') return answer(file);
+      if (url !== 'save') return answer({});
+      const sent = JSON.parse(options.body);
+      if (sent.stamp !== file.stamp) return answer({errors: ['changed on disk']});
+      file.text = sent.text; file.stamp++;
+      return answer(moved ? {errors: [], moved} : {errors: []});
+    }};
+  w.window = w.parent = w;
+  vm.createContext(w);
+  for (const name of ['panels.js', 'page.js']) vm.runInContext(fs.readFileSync(process.argv[1] + '/' + name, 'utf8'), w);
+  vm.runInContext(whole
+    ? `let D = null; const type = text => { D.text = text; Page.dirty(); }; const shown = () => D.text;
+       const load = async () => { D = await (await fetch('data')).json(); Page.clean(); };
+       Page.init({tool: 'odd', load, body: () => ({stamp: D.stamp, text: D.text})});`
+    : `let D = null, change = {}; const type = text => { change = {text}; Page.dirty(); }; const shown = () => change.text ?? D.text;
+       const load = async () => { D = await (await fetch('data')).json(); change = {}; Page.clean(); };
+       Page.init({tool: 'odd', load, body: () => ({stamp: D.stamp, text: shown()}), snap: () => ({change}),
+         stamps: () => ({stamp: D.stamp}), put: value => { change = value.change; }});`, w);
+  const rest = () => new Promise(done => setTimeout(done, 5));
+  const js = code => vm.runInContext(code, w);
+  const type = async text => { js(`type(${JSON.stringify(text)})`); await rest(); };
+  const press = async id => { nodes[id].disabled = false; await nodes[id].onclick(); await rest(); };
+  const step = async way => { js(`Undo.${way}()`); await rest(); };
+  // What the page shows, what the file holds, and whether the Save was refused.
+  const save = async () => { await press('save'); const note = nodes.notes.kids?.[0]?.textContent || ''; out.push([js('shown()'), file.text, note.startsWith('Not saved: this step') ? 'old step' : note.startsWith('Saved') ? 'saved' : note]); };
+  await rest();
+  await type('b'); await save();
+  await step('undo'); await type('c'); await save();      // only this page wrote: older steps still save
+  await type('d');
+  file.text = 'other'; file.stamp += 10;                  // changed elsewhere
+  await save();
+  await press('revert'); await step('undo'); await save();  // back at d: to look at only
+  await type('d2'); await save();                         // nor what is typed on it
+  await press('revert'); await type('e'); await save();
+  moved = true;                                           // another of its files was changed meanwhile
+  await type('f'); await save();
+  await step('undo'); if (js('shown()') === 'other') await step('undo');
+  await type('g'); await save();
+  return out;
+};
+(async () => console.log(JSON.stringify([await run(true), await run(false)])))();
+"""
+
+
+class UndoAfterAForeignChange(unittest.TestCase):
+    """Undo (editor_common/panels.js) shows a step from before a file was changed elsewhere,
+    and Save (page.js) refuses it."""
+
+    @unittest.skipUnless(shutil.which("node"), "needs node")
+    def test_an_older_step_is_shown_but_not_saved(self):
+        import subprocess
+        answer = subprocess.run(["node", "-e", UNDO_SCRIPT, str(page_server.COMMON)], capture_output=True, text=True, timeout=30)
+        self.assertTrue(answer.stdout, answer.stderr)
+        for steps in json.loads(answer.stdout):
+            self.assertEqual(steps, [
+                ["b", "b", "saved"], ["c", "c", "saved"], ["d", "other", "changed on disk"], ["d", "other", "old step"],
+                ["d2", "other", "old step"], ["e", "e", "saved"], ["f", "f", "saved"], ["g", "f", "old step"]])
+
+    def test_every_page_tells_the_files_states(self):
+        for page in sorted(page_server.COMMON.glob("*.html")) + [page_server.COMMON / name for name in ("entries.js", "assets_controls.js")]:
+            code = page.read_text(encoding="utf-8")
+            snap = re.search(r"\bsnap: .*", code)
+            if snap:
+                self.assertTrue(re.search(r"stamps?\b", snap.group(0)) or re.search(r"\bstamps: ", code), page.name)
+
+    def test_windows_tells_a_changed_extra_row(self):
+        import windows_page
+        folder = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, folder)
+        shutil.copytree(REPO / "data", folder / "data")
+        with unittest.mock.patch.object(windows_page, "DATA", folder / "data"):
+            before = windows_page.state()["stamps"]
+            row = next(row for rows in windows_page.EXTRAS.values() for row in rows)
+            path = folder / "data" / row["file"]
+            data = page_server.read(path)
+            windows_page._value(data, row["path"])[0] += 1
+            page_server.write(path, data)
+            after = windows_page.TOOL.stamps()["stamps"]
+        self.assertEqual([key for key in before if before[key] != after[key]], ["extras"])
+
+
 class Server(unittest.TestCase):
     """The editors' server (tools/page_server.py)."""
 
@@ -530,7 +627,7 @@ class Server(unittest.TestCase):
 
         page_server.EditorServer = made
         tool = page_server.Tool("odd", "Odd", lambda: "", broken, lambda body: [], lambda path: (b"picture", "image/png"),
-                                posts={"flags": lambda body: ["no"]})
+                                posts={"flags": lambda body: ["no"]}, stamps=lambda: {"stamps": {"a": 1, "b": 2}})
         try:
             with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
                 thread = threading.Thread(target=page_server.serve, args=([tool], 0, False), daemon=True)
@@ -552,6 +649,11 @@ class Server(unittest.TestCase):
                 self.assertIn(b"the file is gone", body)
                 self.assertEqual(ask("POST", "/odd/save", {})[0], 403)
                 self.assertEqual(ask("POST", "/odd/save", {"X-Tool": "odd"})[:2], (200, b'{"errors": []}'))
+                # A Save based on another state of any of its files says so.
+                for based, reply in (({"stamps": {"a": 1, "b": 2}}, b'{"errors": []}'),
+                                     ({"stamps": {"a": 1, "b": 1}}, b'{"errors": [], "moved": true}')):
+                    line.request("POST", "/odd/save", json.dumps({"based": based}), {"X-Tool": "odd"})
+                    self.assertEqual(line.getresponse().read(), reply)
                 self.assertEqual(ask("POST", "/odd/flags", {"X-Tool": "odd"})[:2], (200, b'{"errors": ["no"]}'))
                 self.assertEqual(ask("POST", "/odd/flags", {})[0], 403)
                 # Another site's name that leads to this computer.
@@ -1096,20 +1198,22 @@ class SettingsTabs(unittest.TestCase):
 
     def test_a_number_changes_in_place(self):
         import settings_pages
-        path = REPO / "data" / "progression.json"
-        before = path.read_bytes()
-        try:
-            state = settings_pages.PROGRESSION.state()
+        # On a copy: the game's own tests read the real file at the same time.
+        with tempfile.TemporaryDirectory() as folder:
+            shutil.copytree(REPO / "data", Path(folder) / "data")
+            path = Path(folder) / "data" / "progression.json"
+            with unittest.mock.patch.object(settings_pages, "DATA", path.parent):
+                tool = settings_pages.sections_tool("copy", "Copy", "progression.json", "")
+            before = path.read_bytes()
+            state = tool.state()
             state["data"]["skill_choices"] = state["data"]["skill_choices"] + 1
-            self.assertEqual(settings_pages.PROGRESSION.save({"stamp": state["stamp"], "data": state["data"]}), [])
+            self.assertEqual(tool.save({"stamp": state["stamp"], "data": state["data"]}), [])
             changed = [line for line in path.read_bytes().decode("utf-8").splitlines() if line not in before.decode("utf-8").splitlines()]
             self.assertEqual(len(changed), 1, changed)
-            state = settings_pages.PROGRESSION.state()
+            state = tool.state()
             state["data"]["skill_choices"] = -1
-            self.assertTrue(settings_pages.PROGRESSION.save({"stamp": state["stamp"], "data": state["data"]}), "the schema refuses it")
-            self.assertTrue(settings_pages.PROGRESSION.save({"stamp": "old", "data": state["data"]}), "a stale page is refused")
-        finally:
-            path.write_bytes(before)
+            self.assertTrue(tool.save({"stamp": state["stamp"], "data": state["data"]}), "the schema refuses it")
+            self.assertTrue(tool.save({"stamp": "old", "data": state["data"]}), "a stale page is refused")
 
     def test_map_places_are_every_place(self):
         import settings_pages

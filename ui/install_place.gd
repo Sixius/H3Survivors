@@ -175,13 +175,15 @@ func install() -> void:
 ## The save the install in the box will use: its own (where an install keeps it,
 ## or where the new install's saves go), else the earlier install's, else the
 ## user folder's (GameFolder.begin_install), in each its GameFolder.SAVE_FOLDER
-## first, then loose as up to game 0.5.7. Where none has one, the first save of
+## first, then loose as up to game 0.5.7; for a playtest without one of its own, an
+## uninstalled playtest's when that has more progress. Where none has one, the first save of
 ## game 0.3 or before (SaveData.OLD_SAVE_FILE), which isn't used. "" for none at all.
 func save_for(folder: String) -> String:
 	var places: Array[String] = []
 	folder = GameFolder.clean(folder)
-	if not folder.is_empty():
-		places.append(folder + "/" if saves_inside(folder) else GameFolder.outside)
+	var own := "" if folder.is_empty() else folder + "/" if saves_inside(folder) else GameFolder.outside
+	if not own.is_empty():
+		places.append(own)
 	for earlier in [existing, stable]:
 		if GameFolder.is_install(earlier):
 			places.append(GameFolder.save_root_of(earlier))
@@ -190,7 +192,11 @@ func save_for(folder: String) -> String:
 	for place in places:
 		for file: String in [GameFolder.SAVE_FOLDER + SaveData.SAVE_FILE, SaveData.SAVE_FILE]:
 			if FileAccess.file_exists(place + file):
-				return place + file
+				var kept := PlaytestHandover.kept_save_over(place + file) if place != own else ""
+				return kept if not kept.is_empty() else place + file
+	var left := PlaytestHandover.kept_save_over("")
+	if not left.is_empty():
+		return left
 	for place in places:
 		if FileAccess.file_exists(place + SaveData.OLD_SAVE_FILE):
 			return place + SaveData.OLD_SAVE_FILE

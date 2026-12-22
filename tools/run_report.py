@@ -12,7 +12,8 @@ they did to the Hero per 100 come (log format 7 on): dealers first, fodder last;
 kinds fewer than --min-came come (default 20) are listed apart, by total harm. Runs are told apart by when they started,
 so the same run in two files counts once. Runs on different game versions or
 difficulties are listed together but named, never averaged. A folder stands for
-its *.json files.
+its *.json files. Runs in which the player typed debug commands (the log's "console",
+log format 14 on) are left out everywhere, and their number is printed.
 
 Each run's block (and its brief lines) also gives the mines captured (with the
 resources the mines held added at the end, which a mine specialty raises, when
@@ -214,6 +215,22 @@ def load(paths, quiet=False):
                     run["_town"] = data["bot"].get("town") or "save"
                 runs.append(run)
     return runs
+
+
+def without_console(runs):
+    """The runs in which no debug command was typed (the log's "console"); prints how many
+    were left out, and for which commands."""
+    kept, used = [], collections.Counter()
+    for run in runs:
+        commands = (run.get("log") or {}).get("console")
+        if commands:
+            used.update(commands)
+        else:
+            kept.append(run)
+    if used:
+        print("%d run(s) left out, played with the debug console: %s" % (
+            len(runs) - len(kept), ", ".join(sorted(used))))
+    return kept
 
 
 def one_run(index, run):
@@ -819,9 +836,9 @@ def main():
     if not paths:
         sys.exit(__doc__)
     if flags - {"--brief"}:
-        targets_report(load(paths, quiet=True), "--calibrate" in flags)
+        targets_report(without_console(load(paths, quiet=True)), "--calibrate" in flags)
         return
-    runs = load(paths)
+    runs = without_console(load(paths))
     logged = [run for run in runs if run.get("log")]
     print("%d runs, %d with a log" % (len(runs), len(logged)))
     brief = "--brief" in flags

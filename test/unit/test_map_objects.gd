@@ -1048,6 +1048,24 @@ func test_artifacts_found_in_a_run_dont_repeat_while_the_class_has_others() -> v
 	assert_ne(artifacts.pick("treasure"), "", "then repeats are allowed")
 
 
+func test_parts_inside_a_combination_artifact_count_as_carried() -> void:
+	var artifacts := ArtifactManager.new()
+	artifacts.setup(StatBlock.new())
+	assert_true(artifacts.equip("ironfist_of_the_ogre"))
+	artifacts.take("diplomats_suit")
+	artifacts.take("diplomats_suit")
+	var parts: Array = ArtifactManager.find("ironfist_of_the_ogre")["parts"] + ArtifactManager.find("diplomats_suit")["parts"]
+	for part: String in parts:
+		assert_has(artifacts.held(), part)
+	for artifact_class: String in ["treasure", "minor", "major", "relic"]:
+		var fresh := ArtifactManager.all().filter(func(a: Dictionary) -> bool:
+			return a["class"] == artifact_class and a.get("status", "") == ArtifactManager.WORKING \
+					and ArtifactManager.is_offered(a) and a.get("parts", []).is_empty() \
+					and not a.has("found_in") and not a["id"] in parts)
+		for i in fresh.size():
+			assert_does_not_have(parts, artifacts.pick(artifact_class), "%s %d" % [artifact_class, i])
+
+
 func test_artifacts_found_in_one_place_come_only_from_it() -> void:
 	var only := ["armageddons_blade", "vial_of_dragon_blood"]
 	for id: String in only:

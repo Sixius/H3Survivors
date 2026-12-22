@@ -122,6 +122,11 @@ def _abilities(group: str, data: dict, names: dict) -> list:
     return out
 
 
+def stamps() -> dict:
+    """The stamps of the files the switches are in."""
+    return {"stamp": {path.name: file_stamp(path) for path in (SPELLS, ARTIFACTS, ABILITIES)}}
+
+
 def state() -> dict:
     """Every group with its entries, which are on, and the files' stamps."""
     data = {path: read(path) for path in (SPELLS, ARTIFACTS, ABILITIES)}
@@ -139,7 +144,7 @@ def state() -> dict:
          _abilities("enemy_abilities", data[ABILITIES], names)),
     ]
     return {"groups": [{"id": gid, "name": name, "note": note, "items": items} for gid, name, note, items in groups],
-            "on": on, "stamp": {path.name: file_stamp(path) for path in data}}
+            "on": on, **stamps()}
 
 
 def save(body: dict) -> list:

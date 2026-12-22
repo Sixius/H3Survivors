@@ -190,7 +190,7 @@ const Entries = (() => {
     Page.init({tool: opts.tool, load,
       body: () => ({stamp: D.stamp, entries: D.entries, ...(opts.notes ? {notes: Notes.changes(D.notes, notesLoaded)} : {})}),
       // Undo keeps the entries and notes; the rest of D is the file's schema.
-      snap: () => (D ? {stamp: D.stamp, entries: D.entries, notes: D.notes} : null),
+      snap: () => (D ? {stamp: D.stamp, notes_stamp: D.notes_stamp, entries: D.entries, notes: D.notes} : null),
       put: value => {
         D.entries = value.entries;
         D.notes = value.notes || {};

@@ -64,6 +64,7 @@ $('rescan').onclick = async e => {
   sheets.clear();
   await fetch(e.shiftKey ? 'rescan/full' : 'rescan');
   await readAssets();
+  if (!switchesChanged()) Undo.loaded();  // the switches were read again too
   $('rescan').disabled = false; $('rescan').textContent = 'Rescan'; $('stale').hidden = true;
 };
 // Coming back to the tab: says so when something changed since the list was read.
@@ -133,7 +134,7 @@ addEventListener('keydown', e => {
   if (act) { e.preventDefault(); act(); }
 });
 Page.init({tool: 'assets', load, body: () => ({on: ON, stamp: STAMP}),
-  snap: () => ({on: {...ON}}), put: putSwitches,
+  snap: () => ({on: {...ON}}), stamps: () => ({stamp: STAMP}), put: putSwitches,
   describe: (a, b) => {
     const keys = Object.keys(b.on).filter(k => a.on[k] !== b.on[k]);
     return keys.length ? `${NAMES[keys[0]]}: ${b.on[keys[0]] ? 'enabled' : 'disabled'}` + (keys.length > 1 ? ` (+${keys.length - 1} more)` : '') : null;

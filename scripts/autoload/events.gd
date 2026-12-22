@@ -20,3 +20,6 @@ signal month_started(month: int)
 ## The Hero took a skill or spell, from a level-up or a place that teaches it:
 ## kind says which sort of choice it was, id which one.
 signal upgrade_chosen(kind: String, id: String)
+## The player typed this command into the debug console (not one that code ran,
+## nor one of DebugConsole.HARMLESS).
+signal console_used(command: String)

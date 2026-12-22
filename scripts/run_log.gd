@@ -28,7 +28,8 @@ extends Node
 ## 12: mini_bosses, each Week's mini bosses as bosses are (with their speed).
 ## 13: each boss and mini boss has "rule": what set its Hit Points
 ## (EnemyFactory.boss_life(): "life", "ai_value" or "elite").
-const FORMAT := 13
+## 14: console, the debug commands the player typed during the run.
+const FORMAT := 14
 ## Days at the start and before the end of a run that keep a sample each.
 const DAYS_ALL_FIRST := Calendar.DAYS_PER_WEEK
 const DAYS_ALL_LAST := Calendar.DAYS_PER_WEEK * Calendar.WEEKS_PER_MONTH
@@ -143,6 +144,9 @@ var _siege: Dictionary = {}
 ## hero_hurt, beaten, took}; MapSite -> its entry while being fought.
 var _banks: Array[Dictionary] = []
 var _bank_of: Dictionary = {}
+## The debug commands the player typed, each once: tools/run_report.py leaves
+## such a run out.
+var _console: Array[String] = []
 
 
 ## Call once the run is set up, before its first Day goes by.
@@ -167,6 +171,7 @@ func setup(run: Run) -> void:
 	Events.level_up.connect(_on_level_up)
 	Events.day_started.connect(_on_day_started)
 	Events.week_started.connect(_on_week_started)
+	Events.console_used.connect(_on_console_used)
 	run.hero.hurt.connect(_on_hero_hurt)
 	run.hero.healed.connect(_on_hero_healed)
 	run.experience.gained.connect(_on_experience_gained)
@@ -368,6 +373,11 @@ func artifact_found(id: String) -> void:
 	_artifacts.append({"day": Calendar.day, "seconds": snappedf(GameClock.now(), 0.1), "id": id})
 
 
+func _on_console_used(command: String) -> void:
+	if command not in _console:
+		_console.append(command)
+
+
 ## A chest's choice: "gold" or "experience".
 func chest_chosen(kind: String) -> void:
 	_chests[kind] = int(_chests.get(kind, 0)) + 1
@@ -433,7 +443,7 @@ func finish(extra: Dictionary = {}) -> Dictionary:
 			"places": _places, "chests": _chests, "piles": _piles,
 			"peak_enemies": _peak_enemies, "days": _kept_days(), "spawned": _spawned, "slain": _slain,
 			"siege_fight": _closed(_siege), "bank_fights": _banks.map(_closed), "slowed": _slowed_summary(),
-			"mana": _mana()}
+			"mana": _mana(), "console": _console}
 	result.merge(extra, true)
 	return result
 

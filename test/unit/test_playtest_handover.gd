@@ -8,6 +8,7 @@ const PreRun := preload("res://test/support/pre_run.gd")
 const MAIN_MENU := preload("res://ui/main_menu.tscn")
 const MAIN_MENU_SCRIPT := preload("res://ui/main_menu.gd")
 const OPTIONS := preload("res://ui/options.tscn")
+const INSTALL_PLACE := preload("res://ui/install_place.gd")
 
 var _base := GameFolder.clean(ProjectSettings.globalize_path(PreRun.folder + "playtest_handover/"))
 
@@ -173,6 +174,71 @@ func test_only_a_finished_playtests_own_folder_may_be_removed() -> void:
 	assert_false(PlaytestHandover.can_remove(playtest), "nor one that holds it")
 
 
+func test_the_removal_question_names_what_isnt_the_games() -> void:
+	var playtest := _fake_install("Playtest", "0.6.0.19", true)
+	var menu: Control = MAIN_MENU.instantiate()
+	menu.needs_import = false
+	add_child_autofree(menu)
+	assert_true(menu._offer_playtest_removal(playtest))
+	var question := menu.get_node("playtest_removal") as HommDialog
+	assert_false(_says(question, "aren't the game's"), "nothing foreign, nothing said")
+	question.free()
+	_write(playtest.path_join("My notes.txt"), "x")
+	assert_true(menu._offer_playtest_removal(playtest))
+	question = menu.get_node("playtest_removal") as HommDialog
+	assert_true(_says(question, "aren't the game's, but go too: My notes.txt"))
+	question.free()
+
+
+func test_a_playtest_installed_again_takes_up_the_kept_save() -> void:
+	var stable := _fake_install("Stable", "0.5.20")
+	_write(PlaytestHandover.save_of(stable), _save_with(["castle"]))
+	var playtest := _fake_install("Playtest", "0.6.0.19", true)
+	_write(PlaytestHandover.save_of(playtest), _save_with(["castle", "rampart"]))
+	_write(PlaytestHandover.save_of(playtest).get_base_dir() + "/settings.json", "playtest settings")
+	GameFolder.playtest = true
+	assert_true(Uninstall.keep_saves(playtest))
+	_clear(playtest)
+	var screen: Control = autofree(INSTALL_PLACE.new())
+	screen.look_for_install = false
+	screen.stable = stable
+	add_child(screen)
+	assert_eq(screen.save_for(playtest), Uninstall.kept_saves(true) + SaveData.SAVE_FILE, "the screen looks at the same save")
+	assert_eq(GameFolder.begin_install(playtest, stable), "")
+	assert_eq(_read(PlaytestHandover.save_of(playtest)), _save_with(["castle", "rampart"]), "more progress than the stable save")
+	assert_eq(_read(PlaytestHandover.save_of(playtest).get_base_dir() + "/settings.json"), "playtest settings")
+	assert_eq(_read(PlaytestHandover.save_of(stable)), _save_with(["castle"]), "the stable save stays as it was")
+	assert_eq(screen.save_for(playtest), PlaytestHandover.save_of(playtest), "from then on its own")
+
+
+func test_a_kept_save_with_less_progress_is_backed_up() -> void:
+	var stable := _fake_install("Stable", "0.5.20")
+	_write(PlaytestHandover.save_of(stable), _save_with(["castle", "rampart"]))
+	GameFolder.playtest = true
+	var kept := Uninstall.kept_saves(true)
+	_write(kept + SaveData.SAVE_FILE, _save_with(["castle"]))
+	var playtest := _base.path_join("Playtest")
+	assert_eq(GameFolder.begin_install(playtest, stable), "")
+	assert_eq(_read(PlaytestHandover.save_of(playtest)), _save_with(["castle", "rampart"]), "the stable save has more")
+	assert_eq(_read(kept + SaveData.SAVE_FILE), _save_with(["castle"]), "the kept one stays")
+	# Two uninstalls would push it out of its place, then out of BEFORE_FOLDER.
+	assert_true(Uninstall.keep_saves(playtest) and Uninstall.keep_saves(playtest))
+	var backups := DirAccess.get_directories_at(kept + GameFolder.HANDOVER_FOLDER)
+	assert_eq(backups.size(), 1)
+	assert_eq(_read(kept + GameFolder.HANDOVER_FOLDER + backups[0] + "/" + SaveData.SAVE_FILE), _save_with(["castle"]),
+			"and its copy outlasts later uninstalls")
+
+
+func test_a_kept_save_of_a_newer_game_is_left_alone() -> void:
+	GameFolder.playtest = true
+	_write(Uninstall.kept_saves(true) + SaveData.SAVE_FILE, JSON.stringify({"version": SaveData.VERSION + 1, "towns_unlocked": ["castle"]}))
+	assert_eq(PlaytestHandover.kept_save_over(""), "")
+	_write(Uninstall.kept_saves(true) + SaveData.SAVE_FILE, _save_with([]))
+	assert_ne(PlaytestHandover.kept_save_over(""), "", "one it can read is taken when there is no other")
+	GameFolder.playtest = false
+	assert_eq(PlaytestHandover.kept_save_over(""), "", "never by the stable game")
+
+
 func test_a_later_playtest_in_the_same_folder_is_asked_again() -> void:
 	var playtest := _fake_install("Playtest", "0.6.0.19", true)
 	var first := PlaytestHandover.asked_playtest(playtest)
@@ -287,6 +353,16 @@ func test_the_stable_game_never_says_the_playtest_is_over() -> void:
 func _asset(name: String) -> Dictionary:
 	return {"name": name, "size": 100, "digest": "sha256:" + "a".repeat(64),
 			"browser_download_url": "https://github.com/Sixius/H3Survivors/releases/download/x/" + name}
+
+
+# A save this game can read, with those Towns unlocked.
+func _save_with(towns: Array) -> String:
+	return JSON.stringify({"version": SaveData.VERSION, "towns_unlocked": towns})
+
+
+# Whether any label in the dialog holds the words, wherever its lines break.
+func _says(dialog: HommDialog, words: String) -> bool:
+	return dialog.find_children("*", "Label", true, false).any(func(label: Label) -> bool: return words in label.text.replace("\n", " "))
 
 
 # A folder that looks like an install of that version: its marker (a

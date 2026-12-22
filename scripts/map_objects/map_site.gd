@@ -218,5 +218,5 @@ func _color(key: String) -> Color:
 
 # The snowy look greyed, or not, as Settings.less_white_snow says.
 func _grey_snow() -> void:
-	_sprite.material = TerrainGround.snow_material(JsonFile.cached_field(TerrainGround.FEEL_PATH, "ground")) \
+	_sprite.material = TerrainGround.snow_material(JsonFile.cached_field(TerrainGround.FEEL_PATH, "ground"), true) \
 			if _snowy and Settings.less_white_snow else null
