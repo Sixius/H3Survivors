@@ -45,3 +45,24 @@ func test_the_cost_shown_at_a_level_is_the_one_paid() -> void:
 			assert_almost_eq(SpellBase.cost_at(spell.data, level, hero), spell.mana_cost(), 0.001, "%s level %d" % [id, level])
 			spell.level_up()
 	assert_lt(SpellBase.cost_at(teleport, 1, hero), 36.0, "Water Magic makes it cheaper")
+
+
+func test_spells_that_last_days_say_so_and_last_that_long() -> void:
+	var hero: Hero = add_child_autofree(preload("res://scenes/hero.tscn").instantiate())
+	hero.setup(HeroData.find("sandro"))
+	hero.set_process(false)
+	hero.spellbook.set_process(false)
+	var checked := 0
+	for spell: Dictionary in SpellData.all():
+		var days := int(spell.get("base", {}).get("duration_days", 0))
+		if days == 0:
+			continue
+		var said := "%d Day%s" % [days, "s" if days > 1 else ""]
+		for i in 3:
+			assert_string_contains(spell["level_descriptions"][i], said)
+		hero.spellbook.acquire(spell["id"])
+		var known: SpellBase = hero.spellbook.get_spell(spell["id"])
+		assert_almost_eq(known.stat("duration"),
+				days * Calendar.day_seconds() * hero.stats.get_stat("spell_duration_mult", known.filter()), 0.001, spell["id"])
+		checked += 1
+	assert_eq(checked, 14)

@@ -38,11 +38,14 @@ func setup(spell_data: Dictionary, spell_manager: SpellManager, owner_hero: Hero
 ## Damage is HoMM3's: per_power x Spell Power + the level's bonus, scaled down
 ## by balance.json spell_damage for spells that use Spell Power, and by potency
 ## for spells that hit seldom and therefore harder. A point of Spell Power comes
-## to a whole number (power_damage()), so the texts are exact.
+## to a whole number (power_damage()), so the texts are exact. A duration may be
+## given in Days (duration_days).
 func stat(name: String) -> float:
 	var base: Dictionary = rules()["base"]
 	var value := _raw(name, base.get(name, 0.0))
-	if name == "damage":
+	if name == "duration":
+		value += _raw("duration_days", base.get("duration_days", 0.0)) * Calendar.day_seconds()
+	elif name == "damage":
 		var potency := float(base.get("potency", 1.0))
 		var per_power := _raw("per_power", base.get("per_power", 0.0))
 		value *= potency

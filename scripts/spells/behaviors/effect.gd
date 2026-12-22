@@ -303,7 +303,7 @@ func _on_felled(_ally: Ally, _enemy: Creature) -> void:
 	var more := stat("kill_seconds")
 	if more <= 0.0 or now >= _lasts_until or rules().get("target") != "allies":
 		return
-	var until := minf(_lasts_until + more, maxf(now + stat("kill_seconds_most"), _lasts_until))
+	var until := minf(_lasts_until + more, maxf(now + stat("kill_days_most") * Calendar.day_seconds(), _lasts_until))
 	_lasts_until = until
 	for ally in _stacks:
 		if is_instance_valid(ally):
@@ -336,9 +336,9 @@ func _slow_flyers() -> void:
 			creature.apply_speed_effect(_source(), -slow, GUST_SECONDS)
 
 
-# Ultimate Animate Dead: notes each enemy's death for death_seconds.
+# Ultimate Animate Dead: notes each enemy's death for death_days.
 func _on_creature_died(_creature_id: String, at: Vector2, _xp: int) -> void:
-	var seconds := stat("death_seconds")
+	var seconds := stat("death_days") * Calendar.day_seconds()
 	if seconds <= 0.0:
 		return
 	var now := GameClock.now()
@@ -348,9 +348,9 @@ func _on_creature_died(_creature_id: String, at: Vector2, _xp: int) -> void:
 
 
 ## Ultimate Animate Dead: the enemies that died within death_range of the Hero
-## in the last death_seconds.
+## in the last death_days.
 func deaths_near() -> int:
-	var seconds := stat("death_seconds")
+	var seconds := stat("death_days") * Calendar.day_seconds()
 	var reach := stat("death_range")
 	var now := GameClock.now()
 	var found := 0

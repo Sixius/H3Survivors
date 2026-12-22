@@ -439,6 +439,8 @@ func _check_spells() -> void:
 							"needed for the Advanced line when every target comes at Expert")
 				if block.has("base") and behaviors.has(spell.get("behavior")):
 					for value: String in behaviors[spell["behavior"]].needs(block):
+						if value == "duration" and block["base"].has("duration_days"):
+							continue
 						if not block["base"].has(value):
 							_fail("spells", "%s.base.%s" % [at, value],
 									"the '%s' behavior needs it" % spell["behavior"])

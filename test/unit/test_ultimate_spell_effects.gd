@@ -400,8 +400,8 @@ func test_ultimate_mirth_lasts_longer_with_each_enemy_defeated() -> void:
 	assert_eq(stack.buff("morale"), 2.0, "the stack keeps it that second longer")
 	for i in 100:
 		allies.felled.emit(stack, enemy)
-	assert_almost_eq(spell._lasts_until, GameClock.now() + 30.0, 0.001, "never more than 30 seconds left")
-	GameClock._elapsed += 31.0
+	assert_almost_eq(spell._lasts_until, GameClock.now() + 3.0 * Calendar.day_seconds(), 0.001, "never more than 3 Days left")
+	GameClock._elapsed += 3.0 * Calendar.day_seconds() + 1.0
 	allies.felled.emit(stack, enemy)
 	assert_eq(stack.buff("morale"), 0.0, "once over, a defeat brings nothing back")
 
@@ -615,8 +615,8 @@ func test_ultimate_animate_dead_raises_more_for_the_newly_dead() -> void:
 		enemy.take_damage(enemy.hp, true)
 	assert_eq(spell.deaths_near(), 2, "those that died near the Hero")
 	assert_almost_eq(spell._raise_points(), plain + 2.0 * spell.stat("death_raise"), 0.01)
-	GameClock._elapsed += spell.stat("death_seconds") + 0.1
-	assert_eq(spell.deaths_near(), 0, "for 10 seconds")
+	GameClock._elapsed += Calendar.day_seconds() + 0.1
+	assert_eq(spell.deaths_near(), 0, "for 1 Day")
 
 
 func test_an_enemy_stuck_in_quicksand_stands_in_its_defend_pose() -> void:
