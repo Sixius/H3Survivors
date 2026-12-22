@@ -32,6 +32,7 @@ from archives import ArchiveError, open_archive  # noqa: E402
 from audio import AudioError, to_pcm_wav  # noqa: E402
 from converters import CONVERTERS  # noqa: E402
 from images import Def, ImageError, decode_pcx, sprite_colors  # noqa: E402
+from siege_faults import find_faults, marked  # noqa: E402
 from siege_preview import PreviewError, Pictures, compose, enlarged, find_repeats, run_on, side_by_side, town_rules  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
@@ -664,6 +665,24 @@ def run_preview(args, asset_map):
     print(f"{rules['town']} castle, {image.width}x{image.height}: {target}")
 
 
+def run_faults(args, asset_map):
+    """Lists what looks wrong in a town's castle, with a picture of the places."""
+    siege = json.loads((REPO / "data" / "siege.json").read_text(encoding="utf-8"))
+    rules = town_rules(siege, args.town)
+    pictures = Pictures(Game(find_game(args.game, asset_map), asset_map), asset_map)
+    found = [fault for fault in find_faults(rules, pictures, state=args.state)
+             if args.all or fault.box[1] + fault.box[3] > args.below]
+    for kind, box, _, note in found:
+        print(f"{kind:12} --box {','.join(str(v) for v in box)}: {note}")
+    frame = rules["frame"]
+    box = [frame[0] - 160, frame[1] - 40, frame[2] + 320, frame[3] + 180]
+    image = marked(compose(rules, pictures, state=args.state, box=box), found, box[0], box[1])
+    target = DEFAULT_OUT / "siege_preview" / f"{rules['town']}_faults.png"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(image.to_png())
+    print(f"{rules['town']}: {len(found)} places to look at (gap pink, cut yellow, copy blue, mirror green): {target}")
+
+
 def run_repeat(args, asset_map):
     """Where a picture's pattern repeats: the shift to paste its last rows at."""
     game = Game(find_game(args.game, asset_map), asset_map)
@@ -722,6 +741,13 @@ def main():
     preview.add_argument("--box", help="battlefield area x,y,w,h to draw (default: the whole castle)")
     preview.add_argument("--zoom", type=int, default=1, help="draw each pixel this many times wider and taller")
     preview.add_argument("--out", help="PNG file (default: assets/imported/siege_preview/<town>.png)")
+    faults = commands.add_parser("faults", help="list gaps, straight cuts, copies and mirrored parts in a town's siege castle")
+    faults.add_argument("town", nargs="?", default="", help="a town in data/siege.json (default: its own town)")
+    faults.add_argument("--state", default="intact", choices=["intact", "damaged", "destroyed"],
+                        help="how the breakable sections look")
+    faults.add_argument("--below", type=int, default=505,
+                        help="only faults reaching below this battlefield row, where the kitbashing begins (default 505)")
+    faults.add_argument("--all", action="store_true", help="those in HoMM3's own part of the castle too")
     repeat = commands.add_parser("repeat", help="find where a picture repeats itself, such as a slanted wall")
     repeat.add_argument("pcx", help="a sprite PCX, e.g. 'sgtwwa11.pcx'")
     repeat.add_argument("--box", help="area x,y,w,h of the picture to compare (default: all of it)")
@@ -730,7 +756,7 @@ def main():
     repeat.add_argument("--best", type=int, default=6, help="how many shifts to list")
     repeat.add_argument("--show", type=int, default=4, help="how many of them to draw run on")
     repeat.add_argument("--zoom", type=int, default=2, help="draw each pixel this many times wider and taller")
-    for command in (importer, lister, extract, preview, repeat):
+    for command in (importer, lister, extract, preview, faults, repeat):
         command.add_argument("--game", help="HoMM3 Complete folder")
     args = parser.parse_args()
 
@@ -748,6 +774,8 @@ def main():
             run_list(args, asset_map)
         elif args.command == "preview":
             run_preview(args, asset_map)
+        elif args.command == "faults":
+            run_faults(args, asset_map)
         elif args.command == "repeat":
             run_repeat(args, asset_map)
         else:

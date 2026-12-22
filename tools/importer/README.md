@@ -43,6 +43,35 @@ python tools/importer/import_assets.py repeat sgtwwa11.pcx                    # 
 
 `repeat` compares a sprite PCX with itself shifted (`--dx`, `--dy` ranges, `--box` to limit the area) and lists the best shifts by colour difference, then draws the first `--show` of them run on three times, side by side. The score alone can't tell a wall's repeat from half of it (merlons repeat twice as often as stones; Castle's 18, 27 and 9, 13 score the same), so choose by eye. It prints the `paste` step for the best one.
 
+```sh
+python tools/importer/import_assets.py faults rampart                         # gaps, straight cuts, copies and mirrored parts
+```
+
+`faults` lists what tends to look wrong in a kitbashed castle, each with its `--box` for `preview`, and draws frames round the places: ground shut in between wall and moat (`gap`), a flat piece's edge running dead level or upright (`straight cut`), and a part seen again within 130 px, as it is (`copy`) or turned left to right (`mirror`). It lists only what reaches below row 505, where the kitbashing begins; `--all` adds HoMM3's own part, which has some too. `--state destroyed` looks at the breached walls. It points at places; whether they show is for the eye, and a straight edge inside a breach shows only in `preview --state destroyed --sections bottom`.
+
+### Bending a moat
+
+The `bend` step ([moat_bend.py](moat_bend.py)) makes a castle's `moat`, `bank`, `bottom_moat` and `bottom_bank` from the side moat alone. The moat's outer edge, smoothed, is a path; the new stretch has a path down the slope, round an arc and level along the closing wall, and each of its pixels is the old one at the same distance in from the edge. Stretches of the old moat follow one another, each cut to the one before where the two differ least, and one used just before is avoided. The bottom is one picture (`whole` in `siege.json`), so nothing in it is mirrored.
+
+All settings are battlefield pixels, under the job's `shared` so the four pictures agree:
+
+| Setting | Meaning |
+| --- | --- |
+| `layers` | the moat's and the bank's PCX, each with its spot |
+| `rows` | the rows the outer edge is followed over; `edge` the layers it is read from (default all); `smooth` how many rows either side it is evened over (70) |
+| `join` | the row where the new stretch begins; its cut lies in the `overlap` (36) below it, which must be above HoMM3's last row, 555 |
+| `from` | the rows the stretches are taken from (leave the gate's kink out); `piece` their greatest length (190) |
+| `outside`, `width` | how far out and in from the edge the moat reaches |
+| `bottom`, `bend` | the outer edge's row along the bottom, and the corner's radius |
+| `seam_x`, `mirror_x` | where the side's picture ends and the bottom's begins, past the bend |
+| `fill`, `fill_from` | where ground shows that far in, the moat from so many pixels further out, tried in turn |
+| `inner` | for a bank with rocks at the wall's foot too, which run straight on instead of bending: `from` (how far in they begin), `step` (the shift their rows repeat at), `last_row` (the first row not used), `until` (the point they end at, behind the tower) |
+| `water` | patches of unturned water that refill the turned one: `boxes`, `blend`, `row_step` (how far on in the list each row begins), `from` (the point they are counted from) |
+
+The step itself has `layer`, `corner` (the canvas's top left) and `part`: `side`, `bottom`, or `all` for a `fade_away` mask.
+
+For a new castle: copy a Town's settings, raise or lower `bottom` until the wall's foot is covered, run `faults`, then look at the breached wall.
+
 ## Adding more assets
 
 First find the file in the game, then add it to `asset_map.json`.
@@ -74,7 +103,7 @@ Raise `version` in `asset_map.json` after a change, so the game imports again on
 | `video` | `items: {id: SMK name}` (Smacker 2, from the video archives; `smacker.py`) | `<id>/sheet.png`, `<id>/meta.json`: every frame as one `idle` group at the video's speed |
 | `keyed` | `key: [r, g, b]`, `items: {id: PCX name}` | `<id>.png` with that color see-through |
 | `sprites` | `items: {id: PCX name}` | `<id>.png` with the sprite marker colors see-through and shadow |
-| `kitbash` | `items: {id: {base: PCX name and/or size: [w, h] (the base sits top left on a larger canvas); steps}}`. Steps, in order: `paste` (`source`, `box`, `at`, optional `turn` quarter turns clockwise and `flip`), `stack` (`source`, `boxes` laid one under another to the bottom, `at`), `shade_round` (`columns`, `rows`, `light` -1 left to 1 right, `dark`), `round_foot` (`columns`, `sag`), `erase` (`boxes`), `retexture` (`source`, `boxes` taken in turn, `blend`, `area`: keeps the shape, refills the colors), `settle` (`area`, `line`, `ramp`, `smooth`: lowers each column onto one line), `fade_away` (`mask`: `base` and/or `steps` built on a canvas of the same size, `full`, `fade`: keeps the picture within `full` pixels of the mask and fades it out over the next `fade`) | `<id>.png` put together from pieces of sprite PCXs, for art the game never drew |
+| `kitbash` | `items: {id: {base: PCX name and/or size: [w, h] (the base sits top left on a larger canvas); steps}}`. Steps, in order: `paste` (`source`, `box`, `at`, optional `turn` quarter turns clockwise and `flip`), `stack` (`source`, `boxes` laid one under another to the bottom, `at`), `shade_round` (`columns`, `rows`, `light` -1 left to 1 right, `dark`), `round_foot` (`columns`, `sag`), `erase` (`boxes`), `retexture` (`source`, `boxes` taken in turn, `blend`, `area`: keeps the shape, refills the colors), `settle` (`area`, `line`, `ramp`, `smooth`: lowers each column onto one line), `fade_away` (`mask`: `base` and/or `steps` built on a canvas of the same size, `full`, `fade`: keeps the picture within `full` pixels of the mask and fades it out over the next `fade`), `bend` (a moat run on round the castle's corner: "Bending a moat" above). A step's `shared` names settings in the job's own `shared`, laid under it | `<id>.png` put together from pieces of sprite PCXs, for art the game never drew |
 | `texts` | `id`, `tables: {file: {key: row}}` | `<id>.json` with each row's description |
 | `level_texts` | `id`, `source` (a table with Basic, Advanced and Expert text columns), `items: {key: name}` | `<id>.json` with each name's three texts |
 | `program_icon` | `id`, `source` (a program in the install, such as `Heroes3.exe`) | Its largest icon as `<id>.png` (the window's icon) |
@@ -100,6 +129,8 @@ For a new kind of asset, add a function to `converters.py` with `@converter("nam
 | `images.py` | DEF and PCX decoders, PNG writer |
 | `relettering.py` | New words on main-menu buttons, for `menu_words` |
 | `siege_preview.py` | Siege castle previews and the repeat finder, for `preview` and `repeat` |
+| `moat_bend.py` | The `bend` step |
+| `siege_faults.py` | What `faults` looks for |
 | `audio.py` | ADPCM to PCM |
 
 ## Limits

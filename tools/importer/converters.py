@@ -12,6 +12,7 @@ import math
 import re
 import struct
 
+import moat_bend
 from audio import to_pcm_wav
 from images import Def, Image, ImageError, decode_pcx, pack_sheet, sprite_colors
 from relettering import Button, reletter
@@ -879,12 +880,36 @@ def kitbash(game, output, job):
       full, fade. Keeps the picture whole within full pixels of the mask's
       pixels, fades it out over the next fade pixels and empties the rest: a
       wide bank cut down to a rim round its moat that melts into the ground.
+    - bend: one layer of a moat run on round the castle's corner and along its
+      closing wall (moat_bend.py, and the README's "Bending a moat").
+
+    A step's "shared" names an entry of the job's own "shared", laid under it,
+    so a moat and its bank are bent alike.
     """
     def work(asset_id, recipe):
         output.write(f"{asset_id}.png", build_kitbash(game, recipe).to_png())
 
-    for asset_id, recipe in job["items"].items():
+    for asset_id, recipe in kitbash_recipes(job).items():
         yield asset_id, lambda i=asset_id, r=recipe: work(i, r)
+
+
+def kitbash_recipes(job):
+    """A kitbash job's items with each step's "shared" settings filled in, those
+    of a fade_away's mask too."""
+    shared = job.get("shared", {})
+
+    def filled(recipe):
+        out = dict(recipe)
+        out["steps"] = []
+        for step in recipe.get("steps", []):
+            step = {**shared[step["shared"]], **step} if "shared" in step else dict(step)
+            step.pop("shared", None)
+            if "mask" in step:
+                step["mask"] = filled(step["mask"])
+            out["steps"].append(step)
+        return out
+
+    return {asset_id: filled(recipe) for asset_id, recipe in job["items"].items()}
 
 
 def build_kitbash(game, recipe):
@@ -1110,10 +1135,15 @@ def _kitbash_fade_away(out, step, source):
             out.pixels[i * 4 + 3] = int(out.pixels[i * 4 + 3] * kept)
 
 
+def _kitbash_bend(out, step, source):
+    """Kitbash step: a layer of a moat bent round the castle's corner."""
+    moat_bend.bend(out, step, source, _kitbash_retexture)
+
+
 _KITBASH_STEPS = {"paste": _kitbash_paste, "stack": _kitbash_stack, "shade_round": _kitbash_shade_round,
                   "round_foot": _kitbash_round_foot, "erase": _kitbash_erase,
                   "retexture": _kitbash_retexture, "settle": _kitbash_settle,
-                  "fade_away": _kitbash_fade_away}
+                  "fade_away": _kitbash_fade_away, "bend": _kitbash_bend}
 
 
 @converter("texts")

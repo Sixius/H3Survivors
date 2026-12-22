@@ -4,7 +4,7 @@
     "version": "Raise it after editing, so the game offers to import again.",
     "player_color": "Art with \"player_color\": 0 is in the first player's colour (red). The importer also makes it for players 1 to 7 (blue, tan, green, orange, purple, teal, pink) as <id>_player<n>, which the game shows for Settings.player_color. Another number (the lobby's blue frame) is made in that colour only. The Hero's crest has a frame per player, listed by hand."
   },
-  "version": 146,
+  "version": 148,
 
   "install": {
     "candidates": [
@@ -1260,30 +1260,13 @@
     },
     {
       "type": "kitbash",
-      "about": "The bottom corners of the castle, which the battle cut off at its bottom edge (docs/SIEGE-PLAN.md, Kitbashing missing art). The bottom tower's cap (sgcstw11) gets a body of the straight wall's stone courses down to the ground; the bottom wall runs on past the edge by its own last 27 rows, twice, shifted along its slope (18, 27: where its stones repeat; not the destroyed one, a gap to the ground, whose last rows hold loose rubble), and what would lie behind the tower is erased; the static wall loses its loose bits below the edge. The moat and its bank run on down the same way, then turn east under the closing wall: their straightest stretch (battlefield y 270-400) turned a quarter left, so the bank is on the outside, laid again mirrored, with the water refilled from three unturned patches of the moat so its ripples stay level; settle then lays its outer bank straight and the water is laid at three depths so the channel is as even as the front. The closing wall (south_wall) is the top wall as it is, its foot at the moat. The boxes go with the tower's spot in data/siege.json.",
+      "about": "The bottom corners of the castle, which the battle cut off at its bottom edge (docs/SIEGE-PLAN.md, Kitbashing missing art). The bottom tower's cap (sgcstw11) gets a body of the straight wall's stone courses down to the ground; the bottom wall runs on past the edge by its own last 27 rows, twice, shifted along its slope (18, 27: where its stones repeat; not the destroyed one, a gap to the ground, whose last rows hold loose rubble), and what would lie behind the tower is erased; the static wall loses its loose bits below the edge. The closing wall (south_wall) is the top wall as it is, its foot at the moat. The boxes go with the tower's spot in data/siege.json. The moat and its bank are bent round the corner and along the closing wall (moat_bend.py), all four pictures by the settings under shared. Its water is refilled from unturned patches, so the ripples stay level.",
+      "shared": {"moat": {"layers": [["sgcsmoat.pcx", [410, 90]], ["sgcsmlip.pcx", [403, 80]]], "rows": [100, 555], "join": 470, "from": [[125, 330], [350, 550]], "outside": 20, "width": 95, "bottom": 645, "bend": 60, "seam_x": 660, "fill_from": 28, "fill": [6, 12, 18, 24], "water": {"boxes": [[124, 16, 26, 30], [108, 46, 26, 30], [74, 100, 26, 30], [61, 130, 26, 30], [49, 160, 26, 30], [40, 268, 26, 30], [61, 313, 26, 30]], "blend": 8, "row_step": 3, "from": [500, 460]}, "mirror_x": 800}},
       "items": {
-        "ui/siege/castle/moat": {"base": "sgcsmoat.pcx", "size": [390, 580], "steps": [
-          {"do": "paste", "source": "sgcsmoat.pcx", "box": [0, 406, 213, 60], "at": [36, 466]},
-          {"do": "paste", "source": "sgcsmoat.pcx", "box": [0, 406, 213, 60], "at": [72, 526]},
-          {"do": "erase", "boxes": [[0, 557, 390, 23]]},
-          {"do": "paste", "source": "sgcsmoat.pcx", "box": [16, 180, 62, 130], "turn": 3, "at": [175, 510]},
-          {"do": "paste", "source": "sgcsmoat.pcx", "box": [16, 180, 62, 130], "turn": 3, "flip": true, "at": [305, 510]},
-          {"do": "settle", "area": [175, 510, 215, 80], "line": 549, "ramp": 40, "smooth": 20},
-          {"do": "paste", "source": "sgcsmoat.pcx", "box": [16, 180, 62, 130], "turn": 3, "at": [175, 510]},
-          {"do": "paste", "source": "sgcsmoat.pcx", "box": [16, 180, 62, 130], "turn": 3, "flip": true, "at": [305, 510]},
-          {"do": "settle", "area": [175, 510, 215, 80], "line": 562, "ramp": 40, "smooth": 20},
-          {"do": "paste", "source": "sgcsmoat.pcx", "box": [16, 180, 62, 130], "turn": 3, "at": [175, 510]},
-          {"do": "paste", "source": "sgcsmoat.pcx", "box": [16, 180, 62, 130], "turn": 3, "flip": true, "at": [305, 510]},
-          {"do": "retexture", "source": "sgcsmoat.pcx", "boxes": [[49, 148, 26, 48], [115, 24, 26, 48], [45, 272, 26, 48]], "blend": 10, "area": [155, 508, 235, 75]}
-        ]},
-        "ui/siege/castle/bank": {"base": "sgcsmlip.pcx", "size": [397, 590], "steps": [
-          {"do": "paste", "source": "sgcsmlip.pcx", "box": [0, 416, 200, 60], "at": [36, 476]},
-          {"do": "paste", "source": "sgcsmlip.pcx", "box": [0, 416, 200, 60], "at": [72, 536]},
-          {"do": "erase", "boxes": [[0, 567, 397, 23]]},
-          {"do": "paste", "source": "sgcsmlip.pcx", "box": [23, 190, 62, 130], "turn": 3, "at": [182, 520]},
-          {"do": "paste", "source": "sgcsmlip.pcx", "box": [23, 190, 62, 130], "turn": 3, "flip": true, "at": [312, 520]},
-          {"do": "settle", "area": [182, 520, 215, 80], "line": 582, "ramp": 40, "smooth": 20}
-        ]},
+        "ui/siege/castle/moat": {"size": [250, 577], "steps": [{"do": "bend", "shared": "moat", "layer": 0, "corner": [410, 90], "part": "side"}]},
+        "ui/siege/castle/bottom_moat": {"size": [280, 117], "steps": [{"do": "bend", "shared": "moat", "layer": 0, "corner": [660, 550], "part": "bottom"}]},
+        "ui/siege/castle/bank": {"size": [257, 587], "steps": [{"do": "bend", "shared": "moat", "layer": 1, "corner": [403, 80], "part": "side"}]},
+        "ui/siege/castle/bottom_bank": {"size": [280, 117], "steps": [{"do": "bend", "shared": "moat", "layer": 1, "corner": [660, 550], "part": "bottom"}]},
         "ui/siege/castle/corner_tower": {"size": [48, 92], "steps": [
           {"do": "stack", "source": "sgcstpwl.pcx", "boxes": [[20, 31, 48, 36], [104, 38, 48, 29], [60, 38, 48, 29]], "at": [0, 30]},
           {"do": "paste", "source": "sgcstpwl.pcx", "box": [20, 19, 48, 10], "at": [0, 82]},
@@ -1308,7 +1291,9 @@
 
     {"type": "image", "id": "ui/siege/rampart/background", "source": "sgrmback.pcx"},
     {"type": "sprites", "items": {"ui/siege/rampart/bridge": "sgrmdrw2.pcx", "ui/siege/rampart/top_wall": "sgrmtpw1.pcx", "ui/siege/rampart/south_wall": "sgrmtpw1.pcx", "ui/siege/rampart/top_tower": "sgrmtw21.pcx", "ui/siege/rampart/top_tower_roof": "sgrmtw2c.pcx", "ui/siege/rampart/bottom_tower_roof": "sgrmtw1c.pcx", "ui/siege/rampart/upper_wall": "sgrmwa61.pcx", "ui/siege/rampart/upper_static_wall": "sgrmwa5.pcx", "ui/siege/rampart/upper_gate_wall": "sgrmwa41.pcx", "ui/siege/rampart/arch": "sgrmarch.pcx", "ui/siege/rampart/lower_gate_wall": "sgrmwa31.pcx", "ui/siege/rampart/keep": "sgrmman1.pcx", "ui/siege/rampart/keep_roof": "sgrmmanc.pcx", "ui/siege/rampart/lower_static_wall": "sgrmwa2.pcx", "ui/siege/rampart/upper_wall_damaged": "sgrmwa62.pcx", "ui/siege/rampart/upper_wall_destroyed": "sgrmwa63.pcx", "ui/siege/rampart/upper_gate_wall_damaged": "sgrmwa42.pcx", "ui/siege/rampart/upper_gate_wall_destroyed": "sgrmwa43.pcx", "ui/siege/rampart/lower_gate_wall_damaged": "sgrmwa32.pcx", "ui/siege/rampart/lower_gate_wall_destroyed": "sgrmwa33.pcx", "ui/siege/rampart/gate_destroyed": "sgrmdrw3.pcx", "ui/siege/rampart/bottom_wall_destroyed": "sgrmwa13.pcx"}},
-    {"type": "kitbash", "about": "Rampart's bottom corners, by the method in docs/SIEGE-PLAN.md (Kitbashing missing art). The corner tower's body is the clean round body under the top tower's battlement front (sgrmtw2c rows 36-63, already lit as a cylinder), stacked under the bottom tower's cap (sgrmtw11) at its battle spot down to the ground. The bottom wall runs on to the tower's foot by its last 20 rows, three times, 11 across and 20 down each (the slope of its rails); the rows above them hold the wooden side of the gate's building, which must not repeat, and what lies right of and below the tower is erased. The closing wall is the straight top wall (sgrmtpw1) as it is. The moat is brambles, not water, so the turned stretch (moat rows 250-329, battlefield y 327-406) needs no retexture; the bank is laid 20 rows down so it shares the moat's spot (410, 77) and turns with the same boxes. The boxes go with the tower's spot in data/siege.json.", "items": {"ui/siege/rampart/moat": {"base": "sgrmmoat.pcx", "size": [390, 616], "steps": [{"do": "paste", "source": "sgrmmoat.pcx", "box": [0, 419, 168, 60], "at": [33, 479]}, {"do": "paste", "source": "sgrmmoat.pcx", "box": [0, 250, 96, 80], "turn": 3, "at": [150, 508]}, {"do": "paste", "source": "sgrmmoat.pcx", "box": [0, 250, 96, 80], "turn": 3, "at": [230, 508], "flip": true}, {"do": "paste", "source": "sgrmmoat.pcx", "box": [0, 250, 96, 80], "turn": 3, "at": [310, 508]}, {"do": "settle", "area": [150, 508, 240, 96], "line": 600, "ramp": 30, "smooth": 20}, {"do": "paste", "source": "sgrmmoat.pcx", "box": [0, 250, 96, 80], "turn": 3, "at": [150, 508]}, {"do": "paste", "source": "sgrmmoat.pcx", "box": [0, 250, 96, 80], "turn": 3, "at": [230, 508], "flip": true}, {"do": "paste", "source": "sgrmmoat.pcx", "box": [0, 250, 96, 80], "turn": 3, "at": [310, 508]}]}, "ui/siege/rampart/bank": {"size": [390, 616], "steps": [{"do": "paste", "source": "sgrmmlip.pcx", "box": [0, 0, 176, 459], "at": [0, 20]}, {"do": "paste", "source": "sgrmmlip.pcx", "box": [0, 399, 176, 60], "at": [33, 479]}, {"do": "paste", "source": "sgrmmlip.pcx", "box": [0, 230, 96, 80], "turn": 3, "at": [150, 508]}, {"do": "paste", "source": "sgrmmlip.pcx", "box": [0, 230, 96, 80], "turn": 3, "at": [230, 508], "flip": true}, {"do": "paste", "source": "sgrmmlip.pcx", "box": [0, 230, 96, 80], "turn": 3, "at": [310, 508]}]}, "ui/siege/rampart/corner_tower": {"size": [56, 92], "steps": [{"do": "stack", "source": "sgrmtw2c.pcx", "boxes": [[7, 36, 42, 28], [7, 38, 42, 24]], "at": [7, 40]}, {"do": "round_foot", "columns": [7, 48], "sag": 5}, {"do": "paste", "source": "sgrmtw11.pcx", "box": [0, 0, 56, 42], "at": [0, 0]}]}, "ui/siege/rampart/bottom_wall": {"base": "sgrmwa11.pcx", "size": [108, 169], "steps": [{"do": "paste", "source": "sgrmwa11.pcx", "box": [0, 85, 73, 20], "at": [11, 105]}, {"do": "paste", "source": "sgrmwa11.pcx", "box": [0, 85, 73, 20], "at": [22, 125]}, {"do": "paste", "source": "sgrmwa11.pcx", "box": [0, 85, 73, 20], "at": [33, 145]}, {"do": "erase", "boxes": [[97, 0, 11, 169], [52, 152, 56, 17]]}]}, "ui/siege/rampart/bottom_wall_damaged": {"base": "sgrmwa12.pcx", "size": [108, 169], "steps": [{"do": "paste", "source": "sgrmwa12.pcx", "box": [0, 85, 73, 20], "at": [11, 105]}, {"do": "paste", "source": "sgrmwa12.pcx", "box": [0, 85, 73, 20], "at": [22, 125]}, {"do": "paste", "source": "sgrmwa12.pcx", "box": [0, 85, 73, 20], "at": [33, 145]}, {"do": "erase", "boxes": [[97, 0, 11, 169], [52, 152, 56, 17]]}]}}},
+    {"type": "kitbash", "about": "Rampart's bottom corners, by the method in docs/SIEGE-PLAN.md (Kitbashing missing art). The corner tower's body is the clean round body under the top tower's battlement front (sgrmtw2c rows 36-63, already lit as a cylinder), stacked under the bottom tower's cap (sgrmtw11) at its battle spot down to the ground. The bottom wall runs on to the tower's foot by its last 20 rows, three times, 11 across and 20 down each (the slope of its rails); the rows above them hold the wooden side of the gate's building, which must not repeat, and what lies right of and below the tower is erased. The closing wall is the straight top wall (sgrmtpw1) as it is. The boxes go with the tower's spot in data/siege.json. The moat and its bank are bent round the corner and along the closing wall (moat_bend.py), all four pictures by the settings under shared.", "shared": {"moat": {"layers": [["sgrmmoat.pcx", [410, 77]], ["sgrmmlip.pcx", [410, 97]]], "rows": [90, 555], "join": 508, "from": [[125, 330], [350, 550]], "outside": 16, "width": 70, "bottom": 646, "bend": 60, "seam_x": 660, "fill_from": 28, "fill": [10, 20, 30, 40, 50], "mirror_x": 800}}, "items": {"ui/siege/rampart/moat": {"size": [250, 587], "steps": [{"do": "bend", "shared": "moat", "layer": 0, "corner": [410, 77], "part": "side"}]},
+        "ui/siege/rampart/bottom_moat": {"size": [280, 88], "steps": [{"do": "bend", "shared": "moat", "layer": 0, "corner": [660, 576], "part": "bottom"}]}, "ui/siege/rampart/bank": {"size": [250, 567], "steps": [{"do": "bend", "shared": "moat", "layer": 1, "corner": [410, 97], "part": "side"}]},
+ "ui/siege/rampart/bottom_bank": {"size": [280, 88], "steps": [{"do": "bend", "shared": "moat", "layer": 1, "corner": [660, 576], "part": "bottom"}]}, "ui/siege/rampart/corner_tower": {"size": [56, 92], "steps": [{"do": "stack", "source": "sgrmtw2c.pcx", "boxes": [[7, 36, 42, 28], [7, 38, 42, 24]], "at": [7, 40]}, {"do": "round_foot", "columns": [7, 48], "sag": 5}, {"do": "paste", "source": "sgrmtw11.pcx", "box": [0, 0, 56, 42], "at": [0, 0]}]}, "ui/siege/rampart/bottom_wall": {"base": "sgrmwa11.pcx", "size": [108, 169], "steps": [{"do": "paste", "source": "sgrmwa11.pcx", "box": [0, 85, 73, 20], "at": [11, 105]}, {"do": "paste", "source": "sgrmwa11.pcx", "box": [0, 85, 73, 20], "at": [22, 125]}, {"do": "paste", "source": "sgrmwa11.pcx", "box": [0, 85, 73, 20], "at": [33, 145]}, {"do": "erase", "boxes": [[97, 0, 11, 169], [52, 152, 56, 17]]}]}, "ui/siege/rampart/bottom_wall_damaged": {"base": "sgrmwa12.pcx", "size": [108, 169], "steps": [{"do": "paste", "source": "sgrmwa12.pcx", "box": [0, 85, 73, 20], "at": [11, 105]}, {"do": "paste", "source": "sgrmwa12.pcx", "box": [0, 85, 73, 20], "at": [22, 125]}, {"do": "paste", "source": "sgrmwa12.pcx", "box": [0, 85, 73, 20], "at": [33, 145]}, {"do": "erase", "boxes": [[97, 0, 11, 169], [52, 152, 56, 17]]}]}}},
     {"type": "image", "id": "ui/siege/necropolis/background", "source": "sgncback.pcx"},
     {
       "type": "sprites",
@@ -1339,27 +1324,13 @@
     },
     {
       "type": "kitbash",
-      "about": "Necropolis's bottom corners, by the same method as Castle's (docs/SIEGE-PLAN.md, Kitbashing missing art), with two changes the town's art allowed. The corner tower's body is the top tower's own round body (sgnctw21, its clean rows 38-56 above a crack), already lit as a cylinder, so no shade_round. The moat is bones, not water, so the turned stretch (battlefield y 332-412, the moat and bank share one spot) needs no retexture; settle lays its outer edge straight and the bones are laid again over the settled ones, so the channel has no hole. The bottom wall repeats every 19 across and 34 down. The closing wall (south_wall) is the top wall as it is, its foot at the moat. The boxes go with the tower's spot in data/siege.json.",
+      "about": "Necropolis's bottom corners, by the same method as Castle's (docs/SIEGE-PLAN.md, Kitbashing missing art), with a change the town's art allowed. The corner tower's body is the top tower's own round body (sgnctw21, its clean rows 38-56 above a crack), already lit as a cylinder, so no shade_round. The bottom wall repeats every 19 across and 34 down. The closing wall (south_wall) is the top wall as it is, its foot at the moat. The boxes go with the tower's spot in data/siege.json. The moat and its bank are bent round the corner and along the closing wall (moat_bend.py), all four pictures by the settings under shared.",
+      "shared": {"moat": {"layers": [["sgncmoat.pcx", [406, 77]], ["sgncmlip.pcx", [406, 77]]], "rows": [90, 555], "join": 508, "from": [[125, 330], [350, 550]], "outside": 14, "width": 80, "bottom": 650, "bend": 60, "seam_x": 660, "fill_from": 28, "fill": [10, 20, 30, 40, 50], "mirror_x": 800}},
       "items": {
-        "ui/siege/necropolis/moat": {"base": "sgncmoat.pcx", "size": [394, 605], "steps": [
-          {"do": "paste", "source": "sgncmoat.pcx", "box": [0, 419, 214, 60], "at": [33, 479]},
-          {"do": "paste", "source": "sgncmoat.pcx", "box": [0, 419, 214, 60], "at": [66, 539]},
-          {"do": "paste", "source": "sgncmoat.pcx", "box": [0, 255, 84, 80], "turn": 3, "at": [154, 518]},
-          {"do": "paste", "source": "sgncmoat.pcx", "box": [0, 255, 84, 80], "turn": 3, "flip": true, "at": [234, 518]},
-          {"do": "paste", "source": "sgncmoat.pcx", "box": [0, 255, 84, 80], "turn": 3, "at": [314, 518]},
-          {"do": "settle", "area": [154, 518, 240, 87], "line": 601, "ramp": 30, "smooth": 20},
-          {"do": "paste", "source": "sgncmoat.pcx", "box": [0, 255, 84, 80], "turn": 3, "at": [154, 518]},
-          {"do": "paste", "source": "sgncmoat.pcx", "box": [0, 255, 84, 80], "turn": 3, "flip": true, "at": [234, 518]},
-          {"do": "paste", "source": "sgncmoat.pcx", "box": [0, 255, 84, 80], "turn": 3, "at": [314, 518]}
-        ]},
-        "ui/siege/necropolis/bank": {"base": "sgncmlip.pcx", "size": [394, 605], "steps": [
-          {"do": "paste", "source": "sgncmlip.pcx", "box": [0, 431, 137, 60], "at": [33, 491]},
-          {"do": "paste", "source": "sgncmlip.pcx", "box": [0, 431, 137, 60], "at": [66, 551]},
-          {"do": "paste", "source": "sgncmlip.pcx", "box": [0, 255, 84, 80], "turn": 3, "at": [154, 518]},
-          {"do": "paste", "source": "sgncmlip.pcx", "box": [0, 255, 84, 80], "turn": 3, "flip": true, "at": [234, 518]},
-          {"do": "paste", "source": "sgncmlip.pcx", "box": [0, 255, 84, 80], "turn": 3, "at": [314, 518]},
-          {"do": "settle", "area": [154, 518, 240, 87], "line": 601, "ramp": 30, "smooth": 20}
-        ]},
+        "ui/siege/necropolis/moat": {"size": [254, 589], "steps": [{"do": "bend", "shared": "moat", "layer": 0, "corner": [406, 77], "part": "side"}]},
+        "ui/siege/necropolis/bottom_moat": {"size": [280, 96], "steps": [{"do": "bend", "shared": "moat", "layer": 0, "corner": [660, 570], "part": "bottom"}]},
+        "ui/siege/necropolis/bank": {"size": [254, 589], "steps": [{"do": "bend", "shared": "moat", "layer": 1, "corner": [406, 77], "part": "side"}]},
+        "ui/siege/necropolis/bottom_bank": {"size": [280, 96], "steps": [{"do": "bend", "shared": "moat", "layer": 1, "corner": [660, 570], "part": "bottom"}]},
         "ui/siege/necropolis/corner_tower": {"size": [63, 92], "steps": [
           {"do": "stack", "source": "sgnctw21.pcx", "boxes": [[9, 38, 40, 18], [9, 40, 40, 12]], "at": [11, 34]},
           {"do": "round_foot", "columns": [11, 50], "sag": 5},
@@ -1460,27 +1431,13 @@
     },
     {
       "type": "kitbash",
-      "about": "Inferno's bottom corners, by the method in docs/SIEGE-PLAN.md (Kitbashing missing art). The corner tower is the bottom tower's cap (sgintw11) at its battle spot with the top tower's own collar, body and rock foot (sgintw21 rows 40-98) under it. The bottom wall repeats every 25 across and 49 down; one run reaches the tower's foot. The closing wall is the top wall as it is. The moat is lava, whose streaks run along the channel, so the turned stretch (moat rows 205-334) needs no retexture: it is laid twice the same way round (a flipped copy showed as a kaleidoscope), settle straightens the outer rocks, and the lava is laid again over the settled one, once more 8 rows higher so its ragged edge hides under the wall, with one patch of lava to fill the corner. The bank's turned stretch is only its outer rocks; the inner ones would lie behind the wall. The boxes go with the tower's spot in data/siege.json.",
+      "about": "Inferno's bottom corners, by the method in docs/SIEGE-PLAN.md (Kitbashing missing art). The corner tower is the bottom tower's cap (sgintw11) at its battle spot with the top tower's own collar, body and rock foot (sgintw21 rows 40-98) under it. The bottom wall repeats every 25 across and 49 down; one run reaches the tower's foot. The closing wall is the top wall as it is. The boxes go with the tower's spot in data/siege.json. The moat and its bank are bent round the corner and along the closing wall (moat_bend.py), all four pictures by the settings under shared.",
+      "shared": {"moat": {"layers": [["sginmoat.pcx", [403, 68]], ["sginmlip.pcx", [403, 68]]], "rows": [80, 555], "join": 508, "from": [[125, 330], [350, 550]], "outside": 14, "width": 80, "bottom": 668, "bend": 60, "seam_x": 660, "fill_from": 28, "fill": [10, 20, 30, 40, 50], "mirror_x": 800}},
       "items": {
-        "ui/siege/inferno/moat": {"base": "sginmoat.pcx", "size": [397, 620], "steps": [
-          {"do": "paste", "source": "sginmoat.pcx", "box": [0, 428, 203, 60], "at": [34, 488]},
-          {"do": "paste", "source": "sginmoat.pcx", "box": [0, 428, 203, 60], "at": [68, 548]},
-          {"do": "paste", "source": "sginmoat.pcx", "box": [0, 205, 100, 130], "turn": 3, "at": [165, 520]},
-          {"do": "paste", "source": "sginmoat.pcx", "box": [0, 205, 100, 130], "turn": 3, "at": [295, 520]},
-          {"do": "settle", "area": [165, 520, 232, 100], "line": 617, "ramp": 30, "smooth": 20},
-          {"do": "paste", "source": "sginmoat.pcx", "box": [30, 205, 70, 130], "turn": 3, "at": [165, 520]},
-          {"do": "paste", "source": "sginmoat.pcx", "box": [30, 205, 70, 130], "turn": 3, "at": [295, 520]},
-          {"do": "paste", "source": "sginmoat.pcx", "box": [30, 205, 70, 130], "turn": 3, "at": [165, 512]},
-          {"do": "paste", "source": "sginmoat.pcx", "box": [30, 205, 70, 130], "turn": 3, "at": [295, 512]},
-          {"do": "paste", "source": "sginmoat.pcx", "box": [105, 430, 35, 50], "at": [165, 508]}
-        ]},
-        "ui/siege/inferno/bank": {"base": "sginmlip.pcx", "size": [397, 620], "steps": [
-          {"do": "paste", "source": "sginmlip.pcx", "box": [0, 428, 204, 60], "at": [34, 488]},
-          {"do": "paste", "source": "sginmlip.pcx", "box": [0, 428, 130, 60], "at": [68, 548]},
-          {"do": "paste", "source": "sginmlip.pcx", "box": [0, 205, 60, 130], "turn": 3, "at": [165, 560]},
-          {"do": "paste", "source": "sginmlip.pcx", "box": [0, 205, 60, 130], "turn": 3, "at": [295, 560]},
-          {"do": "settle", "area": [165, 520, 232, 100], "line": 617, "ramp": 30, "smooth": 20}
-        ]},
+        "ui/siege/inferno/moat": {"size": [257, 616], "steps": [{"do": "bend", "shared": "moat", "layer": 0, "corner": [403, 68], "part": "side"}]},
+        "ui/siege/inferno/bottom_moat": {"size": [280, 96], "steps": [{"do": "bend", "shared": "moat", "layer": 0, "corner": [660, 588], "part": "bottom"}]},
+        "ui/siege/inferno/bank": {"size": [257, 616], "steps": [{"do": "bend", "shared": "moat", "layer": 1, "corner": [403, 68], "part": "side"}]},
+        "ui/siege/inferno/bottom_bank": {"size": [280, 96], "steps": [{"do": "bend", "shared": "moat", "layer": 1, "corner": [660, 588], "part": "bottom"}]},
         "ui/siege/inferno/corner_tower": {"size": [62, 98], "steps": [
           {"do": "paste", "source": "sgintw21.pcx", "box": [0, 40, 57, 59], "at": [3, 39]},
           {"do": "paste", "source": "sgintw11.pcx", "box": [0, 0, 62, 42], "at": [0, 0]}
@@ -1524,47 +1481,26 @@
     },
     {
       "type": "kitbash",
-      "about": "Dungeon's bottom corners, by the method in docs/SIEGE-PLAN.md (Kitbashing missing art). The corner tower is the bottom tower's cap (sgdntw11) with the top tower's body and rock foot (sgdntw21 rows 55-117, 10 to the left as the cap is narrower) under it. The bottom wall repeats every 11 across and 21 down; three runs reach the tower's foot. The closing wall is the top wall as it is. The moat is oil and the bank a wide earth mound on its outer side: both run on by their rows 412-461 (below a ledge in the mound's outer edge), then by rows 412-449 three times, and the stretch beside the gate (rows 208-247, the mound's only straight one) is turned and laid six times the same way round. The moat ends below the turned stretch (erase). The mound looked wrong on the map's ground, so fade_away keeps it whole only within 8 px of the oil and fades it out over the next 22: a rim of earth that melts into the ground.",
+      "about": "Dungeon's bottom corners, by the method in docs/SIEGE-PLAN.md (Kitbashing missing art). The corner tower is the bottom tower's cap (sgdntw11) with the top tower's body and rock foot (sgdntw21 rows 55-117, 10 to the left as the cap is narrower) under it. The bottom wall repeats every 11 across and 21 down; three runs reach the tower's foot, and what would show below the tower is erased. Three of the bank's rocks (sgdnmlip) lie along the tower's foot, as along the wall's. The closing wall is the top wall as it is. The moat and its bank are bent round the corner and along the closing wall (moat_bend.py), all four pictures by the settings under shared. The oil's bank, a wide earth mound, looked wrong on the map's ground, so fade_away keeps it whole only within 8 px of the oil and fades it out over the next 22.",
+      "shared": {"moat": {"layers": [["sgdnmoat.pcx", [284, 94]], ["sgdnmlip.pcx", [284, 94]]], "rows": [110, 555], "join": 508, "from": [[125, 330], [350, 550]], "outside": 60, "width": 90, "bottom": 640, "bend": 60, "seam_x": 660, "fill_from": 28, "edge": [0], "fill": [10, 20, 30, 40, 50], "mirror_x": 800}},
       "items": {
-        "ui/siege/dungeon/moat": {"base": "sgdnmoat.pcx", "size": [516, 598], "steps": [
-          {"do": "paste", "source": "sgdnmoat.pcx", "box": [0, 412, 325, 50], "at": [30, 462]},
-          {"do": "paste", "source": "sgdnmoat.pcx", "box": [0, 412, 250, 38], "at": [53, 512]},
-          {"do": "paste", "source": "sgdnmoat.pcx", "box": [0, 412, 250, 38], "at": [76, 550]},
-          {"do": "paste", "source": "sgdnmoat.pcx", "box": [0, 412, 250, 38], "at": [99, 588]},
-          {"do": "paste", "source": "sgdnmoat.pcx", "box": [98, 208, 97, 40], "turn": 3, "at": [300, 501]},
-          {"do": "paste", "source": "sgdnmoat.pcx", "box": [98, 208, 97, 40], "turn": 3, "at": [340, 501]},
-          {"do": "paste", "source": "sgdnmoat.pcx", "box": [98, 208, 97, 40], "turn": 3, "at": [380, 501]},
-          {"do": "paste", "source": "sgdnmoat.pcx", "box": [98, 208, 97, 40], "turn": 3, "at": [420, 501]},
-          {"do": "paste", "source": "sgdnmoat.pcx", "box": [98, 208, 97, 40], "turn": 3, "at": [460, 501]},
-          {"do": "paste", "source": "sgdnmoat.pcx", "box": [98, 208, 97, 40], "turn": 3, "at": [500, 501]},
-          {"do": "erase", "boxes": [[0, 560, 516, 38]]}
-        ]},
-        "ui/siege/dungeon/bank": {"base": "sgdnmlip.pcx", "size": [516, 598], "steps": [
-          {"do": "paste", "source": "sgdnmlip.pcx", "box": [0, 412, 325, 50], "at": [30, 462]},
-          {"do": "paste", "source": "sgdnmlip.pcx", "box": [0, 412, 250, 38], "at": [53, 512]},
-          {"do": "paste", "source": "sgdnmlip.pcx", "box": [0, 412, 250, 38], "at": [76, 550]},
-          {"do": "paste", "source": "sgdnmlip.pcx", "box": [0, 412, 250, 38], "at": [99, 588]},
-          {"do": "paste", "source": "sgdnmlip.pcx", "box": [98, 208, 97, 40], "turn": 3, "at": [300, 501]},
-          {"do": "paste", "source": "sgdnmlip.pcx", "box": [98, 208, 97, 40], "turn": 3, "at": [340, 501]},
-          {"do": "paste", "source": "sgdnmlip.pcx", "box": [98, 208, 97, 40], "turn": 3, "at": [380, 501]},
-          {"do": "paste", "source": "sgdnmlip.pcx", "box": [98, 208, 97, 40], "turn": 3, "at": [420, 501]},
-          {"do": "paste", "source": "sgdnmlip.pcx", "box": [98, 208, 97, 40], "turn": 3, "at": [460, 501]},
-          {"do": "paste", "source": "sgdnmlip.pcx", "box": [98, 208, 97, 40], "turn": 3, "at": [500, 501]},
-          {"do": "fade_away", "mask": {"base": "sgdnmoat.pcx", "steps": [{"do": "paste", "source": "sgdnmoat.pcx", "box": [0, 412, 325, 50], "at": [30, 462]}, {"do": "paste", "source": "sgdnmoat.pcx", "box": [0, 412, 250, 38], "at": [53, 512]}, {"do": "paste", "source": "sgdnmoat.pcx", "box": [0, 412, 250, 38], "at": [76, 550]}, {"do": "paste", "source": "sgdnmoat.pcx", "box": [0, 412, 250, 38], "at": [99, 588]}, {"do": "paste", "source": "sgdnmoat.pcx", "box": [98, 208, 97, 40], "turn": 3, "at": [300, 501]}, {"do": "paste", "source": "sgdnmoat.pcx", "box": [98, 208, 97, 40], "turn": 3, "at": [340, 501]}, {"do": "paste", "source": "sgdnmoat.pcx", "box": [98, 208, 97, 40], "turn": 3, "at": [380, 501]}, {"do": "paste", "source": "sgdnmoat.pcx", "box": [98, 208, 97, 40], "turn": 3, "at": [420, 501]}, {"do": "paste", "source": "sgdnmoat.pcx", "box": [98, 208, 97, 40], "turn": 3, "at": [460, 501]}, {"do": "paste", "source": "sgdnmoat.pcx", "box": [98, 208, 97, 40], "turn": 3, "at": [500, 501]}, {"do": "erase", "boxes": [[0, 560, 516, 38]]}]}, "full": 8, "fade": 22}
-        ]},
-        "ui/siege/dungeon/corner_tower": {"size": [51, 118], "steps": [
+        "ui/siege/dungeon/moat": {"size": [376, 608], "steps": [{"do": "bend", "shared": "moat", "layer": 0, "corner": [284, 94], "part": "side"}]},
+        "ui/siege/dungeon/bottom_moat": {"size": [280, 152], "steps": [{"do": "bend", "shared": "moat", "layer": 0, "corner": [660, 550], "part": "bottom"}]},
+        "ui/siege/dungeon/bank": {"size": [376, 608], "steps": [{"do": "bend", "shared": "moat", "layer": 1, "corner": [284, 94], "part": "side"}, {"do": "fade_away", "mask": {"steps": [{"do": "bend", "shared": "moat", "layer": 0, "corner": [284, 94], "part": "all"}]}, "full": 8, "fade": 22}]},
+        "ui/siege/dungeon/bottom_bank": {"size": [280, 152], "steps": [{"do": "bend", "shared": "moat", "layer": 1, "corner": [660, 550], "part": "bottom"}, {"do": "fade_away", "mask": {"steps": [{"do": "bend", "shared": "moat", "layer": 0, "corner": [660, 550], "part": "all"}]}, "full": 8, "fade": 22}]},
+        "ui/siege/dungeon/corner_tower": {"size": [54, 124], "steps": [
           {"do": "paste", "source": "sgdntw21.pcx", "box": [10, 55, 49, 63], "at": [0, 55]},
-          {"do": "paste", "source": "sgdntw11.pcx", "box": [0, 0, 51, 61], "at": [0, 0]}
+          {"do": "paste", "source": "sgdntw11.pcx", "box": [0, 0, 51, 61], "at": [0, 0]}, {"do": "paste", "source": "sgdnmlip.pcx", "box": [280, 434, 22, 21], "at": [30, 92], "flip": true}, {"do": "paste", "source": "sgdnmlip.pcx", "box": [259, 416, 20, 24], "at": [16, 92]}, {"do": "paste", "source": "sgdnmlip.pcx", "box": [280, 434, 20, 22], "at": [0, 94]}
         ]},
         "ui/siege/dungeon/bottom_wall": {"base": "sgdnwa11.pcx", "size": [108, 171], "steps": [
           {"do": "paste", "source": "sgdnwa11.pcx", "box": [0, 87, 75, 21], "at": [11, 108]},
           {"do": "paste", "source": "sgdnwa11.pcx", "box": [0, 87, 75, 21], "at": [22, 129]},
-          {"do": "paste", "source": "sgdnwa11.pcx", "box": [0, 87, 75, 21], "at": [33, 150]}
+          {"do": "paste", "source": "sgdnwa11.pcx", "box": [0, 87, 75, 21], "at": [33, 150]}, {"do": "erase", "boxes": [[38, 146, 70, 25]]}
         ]},
         "ui/siege/dungeon/bottom_wall_damaged": {"base": "sgdnwa12.pcx", "size": [108, 171], "steps": [
           {"do": "paste", "source": "sgdnwa12.pcx", "box": [0, 87, 75, 21], "at": [11, 108]},
           {"do": "paste", "source": "sgdnwa12.pcx", "box": [0, 87, 75, 21], "at": [22, 129]},
-          {"do": "paste", "source": "sgdnwa12.pcx", "box": [0, 87, 75, 21], "at": [33, 150]}
+          {"do": "paste", "source": "sgdnwa12.pcx", "box": [0, 87, 75, 21], "at": [33, 150]}, {"do": "erase", "boxes": [[38, 146, 70, 25]]}
         ]}
       }
     },
@@ -1599,19 +1535,13 @@
     },
     {
       "type": "kitbash",
-      "about": "Stronghold's bottom corners, by the method in docs/SIEGE-PLAN.md (Kitbashing missing art). The corner tower is the bottom tower's cap (sgsttw11) with the top tower's body and boulders (sgsttw21 rows 44-107) under it. The bottom wall repeats every 11 across and 22 down; two runs reach the tower's foot. The closing wall is the top wall as it is. The moat is a field of stakes drawn as blocks of ground: it runs on once, and two of its blocks (rows 247-301 and 105-154), turned so the stakes still lean outwards, are laid in turn under the closing wall. The bank is boulders at the walls' foot and only runs on; the closing wall has its own.",
+      "about": "Stronghold's bottom corners, by the method in docs/SIEGE-PLAN.md (Kitbashing missing art). The corner tower is the bottom tower's cap (sgsttw11) with the top tower's body and boulders (sgsttw21 rows 44-107) under it. The bottom wall repeats every 11 across and 22 down; two runs reach the tower's foot. The closing wall is the top wall as it is. The moat and its bank are bent round the corner and along the closing wall (moat_bend.py), all four pictures by the settings under shared.",
+      "shared": {"moat": {"layers": [["sgstmoat.pcx", [410, 90]], ["sgstmlip.pcx", [410, 91]]], "rows": [100, 555], "join": 508, "from": [[125, 330], [350, 550]], "outside": 14, "width": 70, "bottom": 650, "bend": 60, "seam_x": 660, "fill_from": 16, "fill": [10, 20, 30, 40, 50], "mirror_x": 800}},
       "items": {
-        "ui/siege/stronghold/moat": {"base": "sgstmoat.pcx", "size": [390, 570], "steps": [
-          {"do": "paste", "source": "sgstmoat.pcx", "box": [0, 406, 213, 60], "at": [40, 466]},
-          {"do": "paste", "source": "sgstmoat.pcx", "box": [38, 247, 50, 55], "turn": 3, "at": [175, 512]},
-          {"do": "paste", "source": "sgstmoat.pcx", "box": [45, 105, 60, 50], "turn": 3, "at": [230, 510]},
-          {"do": "paste", "source": "sgstmoat.pcx", "box": [38, 247, 50, 55], "turn": 3, "at": [280, 512]},
-          {"do": "paste", "source": "sgstmoat.pcx", "box": [45, 105, 60, 50], "turn": 3, "at": [335, 510]},
-          {"do": "paste", "source": "sgstmoat.pcx", "box": [38, 247, 50, 55], "turn": 3, "at": [385, 512]}
-        ]},
-        "ui/siege/stronghold/bank": {"base": "sgstmlip.pcx", "size": [234, 525], "steps": [
-          {"do": "paste", "source": "sgstmlip.pcx", "box": [0, 405, 194, 60], "at": [40, 465]}
-        ]},
+        "ui/siege/stronghold/moat": {"size": [250, 576], "steps": [{"do": "bend", "shared": "moat", "layer": 0, "corner": [410, 90], "part": "side"}]},
+        "ui/siege/stronghold/bottom_moat": {"size": [280, 86], "steps": [{"do": "bend", "shared": "moat", "layer": 0, "corner": [660, 580], "part": "bottom"}]},
+        "ui/siege/stronghold/bank": {"size": [250, 575], "steps": [{"do": "bend", "shared": "moat", "layer": 1, "corner": [410, 91], "part": "side"}]},
+        "ui/siege/stronghold/bottom_bank": {"size": [280, 86], "steps": [{"do": "bend", "shared": "moat", "layer": 1, "corner": [660, 580], "part": "bottom"}]},
         "ui/siege/stronghold/corner_tower": {"size": [61, 108], "steps": [
           {"do": "paste", "source": "sgsttw21.pcx", "box": [0, 44, 61, 64], "at": [0, 44]},
           {"do": "paste", "source": "sgsttw11.pcx", "box": [0, 0, 60, 48], "at": [0, 0]}
@@ -1657,34 +1587,22 @@
     },
     {
       "type": "kitbash",
-      "about": "Fortress's bottom corners, by the method in docs/SIEGE-PLAN.md (Kitbashing missing art). The corner tower is the bottom tower's cap (sgfrtw11) with the top tower's body and foot (sgfrtw21 rows 49-117, 4 to the left) under it. The bottom wall repeats every 28 across and 56 down; one run reaches the tower's foot. The closing wall is the top wall as it is. The moat is tar, plain black, so the turned stretch (battlefield y 270-370) needs no retexture; it is laid three times the same way round, and again 14 rows higher so its ragged edge hides under the wall. The bank and moat have different spots, so their boxes differ by (7, 25). The bank's turned stretch is only its outer grass.",
+      "about": "Fortress's bottom corners, by the method in docs/SIEGE-PLAN.md (Kitbashing missing art). The corner tower is the bottom tower's cap (sgfrtw11) with the top tower's body and foot (sgfrtw21 rows 49-117, 4 to the left) under it. The bottom wall repeats every 28 across and 56 down; one run reaches the tower's foot, and what would show right of the tower is erased. The closing wall is the top wall as it is. The moat and its bank are bent round the corner and along the closing wall (moat_bend.py), all four pictures by the settings under shared.",
+      "shared": {"moat": {"layers": [["sgfrmoat.pcx", [383, 95]], ["sgfrmlip.pcx", [376, 70]]], "rows": [100, 555], "join": 508, "from": [[125, 330], [350, 550]], "outside": 16, "width": 135, "bottom": 676, "bend": 60, "seam_x": 660, "fill_from": 28, "fill": [10, 20, 30, 40, 50], "inner": {"from": 75, "step": [28, 56], "last_row": 547, "until": [612, 614]}, "mirror_x": 800}},
       "items": {
-        "ui/siege/fortress/moat": {"base": "sgfrmoat.pcx", "size": [417, 595], "steps": [
-          {"do": "paste", "source": "sgfrmoat.pcx", "box": [0, 401, 201, 60], "at": [36, 461]},
-          {"do": "paste", "source": "sgfrmoat.pcx", "box": [0, 401, 201, 60], "at": [72, 521]},
-          {"do": "paste", "source": "sgfrmoat.pcx", "box": [8, 175, 110, 100], "turn": 3, "at": [192, 485]},
-          {"do": "paste", "source": "sgfrmoat.pcx", "box": [8, 175, 110, 100], "turn": 3, "at": [292, 485]},
-          {"do": "paste", "source": "sgfrmoat.pcx", "box": [8, 175, 110, 100], "turn": 3, "at": [392, 485]},
-          {"do": "paste", "source": "sgfrmoat.pcx", "box": [8, 175, 110, 100], "turn": 3, "at": [192, 471]},
-          {"do": "paste", "source": "sgfrmoat.pcx", "box": [8, 175, 110, 100], "turn": 3, "at": [292, 471]},
-          {"do": "paste", "source": "sgfrmoat.pcx", "box": [8, 175, 110, 100], "turn": 3, "at": [392, 471]}
-        ]},
-        "ui/siege/fortress/bank": {"base": "sgfrmlip.pcx", "size": [424, 620], "steps": [
-          {"do": "paste", "source": "sgfrmlip.pcx", "box": [0, 426, 231, 60], "at": [36, 486]},
-          {"do": "paste", "source": "sgfrmlip.pcx", "box": [0, 426, 150, 60], "at": [72, 546]},
-          {"do": "paste", "source": "sgfrmlip.pcx", "box": [15, 200, 50, 100], "turn": 3, "at": [199, 570]},
-          {"do": "paste", "source": "sgfrmlip.pcx", "box": [15, 200, 50, 100], "turn": 3, "at": [299, 570]},
-          {"do": "paste", "source": "sgfrmlip.pcx", "box": [15, 200, 50, 100], "turn": 3, "at": [399, 570]}
-        ]},
+        "ui/siege/fortress/moat": {"size": [277, 599], "steps": [{"do": "bend", "shared": "moat", "layer": 0, "corner": [383, 95], "part": "side"}]},
+        "ui/siege/fortress/bottom_moat": {"size": [280, 153], "steps": [{"do": "bend", "shared": "moat", "layer": 0, "corner": [660, 541], "part": "bottom"}]},
+        "ui/siege/fortress/bank": {"size": [284, 624], "steps": [{"do": "bend", "shared": "moat", "layer": 1, "corner": [376, 70], "part": "side"}]},
+        "ui/siege/fortress/bottom_bank": {"size": [280, 153], "steps": [{"do": "bend", "shared": "moat", "layer": 1, "corner": [660, 541], "part": "bottom"}]},
         "ui/siege/fortress/corner_tower": {"size": [57, 118], "steps": [
           {"do": "paste", "source": "sgfrtw21.pcx", "box": [4, 49, 57, 69], "at": [0, 49]},
           {"do": "paste", "source": "sgfrtw11.pcx", "box": [0, 0, 57, 51], "at": [0, 0]}
         ]},
         "ui/siege/fortress/bottom_wall": {"base": "sgfrwa11.pcx", "size": [112, 171], "steps": [
-          {"do": "paste", "source": "sgfrwa11.pcx", "box": [0, 59, 84, 56], "at": [28, 115]}
+          {"do": "paste", "source": "sgfrwa11.pcx", "box": [0, 59, 84, 56], "at": [28, 115]}, {"do": "erase", "boxes": [[76, 146, 36, 25]]}
         ]},
         "ui/siege/fortress/bottom_wall_damaged": {"base": "sgfrwa12.pcx", "size": [112, 171], "steps": [
-          {"do": "paste", "source": "sgfrwa12.pcx", "box": [0, 59, 84, 56], "at": [28, 115]}
+          {"do": "paste", "source": "sgfrwa12.pcx", "box": [0, 59, 84, 56], "at": [28, 115]}, {"do": "erase", "boxes": [[76, 146, 36, 25]]}
         ]}
       }
     },
@@ -1719,29 +1637,13 @@
     },
     {
       "type": "kitbash",
-      "about": "Conflux's bottom corners, by the method in docs/SIEGE-PLAN.md (Kitbashing missing art). The corner tower is the bottom tower's crown (sgeltw11) with the top tower's ring and round body (sgeltw21 rows 38-93, already lit as a cylinder) under it and a curved foot. The bottom wall repeats every 21 across and 34 down; two runs reach the tower's foot, and what lies right of and below the tower is erased. The closing wall is the top wall as it is. The moat is water: it runs on twice, the stretch at battlefield y 305-375 is turned and laid four times, every other one mirrored, again 8 rows higher so its edge hides under the wall, and its water is refilled from three unturned patches so the ripples stay level (retexture). The bank's turned stretch is only its outer edge.",
+      "about": "Conflux's bottom corners, by the method in docs/SIEGE-PLAN.md (Kitbashing missing art). The corner tower is the bottom tower's crown (sgeltw11) with the top tower's ring and round body (sgeltw21 rows 38-93, already lit as a cylinder) under it and a curved foot. The bottom wall repeats every 21 across and 34 down; two runs reach the tower's foot, and what lies right of and below the tower is erased. The closing wall is the top wall as it is. The moat and its bank are bent round the corner and along the closing wall (moat_bend.py), all four pictures by the settings under shared. Its water is refilled from unturned patches, so the ripples stay level.",
+      "shared": {"moat": {"layers": [["sgelmoat.pcx", [407, 80]], ["sgelmlip.pcx", [407, 80]]], "rows": [90, 555], "join": 508, "from": [[125, 330], [350, 550]], "outside": 12, "width": 95, "bottom": 645, "bend": 60, "seam_x": 660, "fill_from": 28, "fill": [6, 12, 18], "water": {"boxes": [[111, 44, 40, 34], [85, 98, 40, 34], [61, 140, 40, 34], [45, 174, 40, 34], [49, 236, 40, 34], [40, 270, 40, 34]], "blend": 10, "row_step": 2, "from": [540, 500]}, "mirror_x": 800}},
       "items": {
-        "ui/siege/conflux/moat": {"base": "sgelmoat.pcx", "size": [393, 595], "steps": [
-          {"do": "paste", "source": "sgelmoat.pcx", "box": [0, 416, 187, 60], "at": [34, 476]},
-          {"do": "paste", "source": "sgelmoat.pcx", "box": [0, 416, 187, 60], "at": [68, 536]},
-          {"do": "paste", "source": "sgelmoat.pcx", "box": [20, 225, 80, 70], "turn": 3, "at": [165, 512]},
-          {"do": "paste", "source": "sgelmoat.pcx", "box": [20, 225, 80, 70], "turn": 3, "flip": true, "at": [235, 512]},
-          {"do": "paste", "source": "sgelmoat.pcx", "box": [20, 225, 80, 70], "turn": 3, "at": [305, 512]},
-          {"do": "paste", "source": "sgelmoat.pcx", "box": [20, 225, 80, 70], "turn": 3, "flip": true, "at": [375, 512]},
-          {"do": "paste", "source": "sgelmoat.pcx", "box": [20, 225, 80, 70], "turn": 3, "at": [165, 504]},
-          {"do": "paste", "source": "sgelmoat.pcx", "box": [20, 225, 80, 70], "turn": 3, "flip": true, "at": [235, 504]},
-          {"do": "paste", "source": "sgelmoat.pcx", "box": [20, 225, 80, 70], "turn": 3, "at": [305, 504]},
-          {"do": "paste", "source": "sgelmoat.pcx", "box": [20, 225, 80, 70], "turn": 3, "flip": true, "at": [375, 504]},
-          {"do": "retexture", "source": "sgelmoat.pcx", "boxes": [[84, 108, 22, 34], [58, 252, 22, 34], [108, 402, 22, 34]], "blend": 10, "area": [150, 500, 243, 95]}
-        ]},
-        "ui/siege/conflux/bank": {"base": "sgelmlip.pcx", "size": [393, 595], "steps": [
-          {"do": "paste", "source": "sgelmlip.pcx", "box": [0, 416, 187, 60], "at": [34, 476]},
-          {"do": "paste", "source": "sgelmlip.pcx", "box": [0, 416, 187, 60], "at": [68, 536]},
-          {"do": "paste", "source": "sgelmlip.pcx", "box": [20, 225, 30, 70], "turn": 3, "at": [165, 562]},
-          {"do": "paste", "source": "sgelmlip.pcx", "box": [20, 225, 30, 70], "turn": 3, "flip": true, "at": [235, 562]},
-          {"do": "paste", "source": "sgelmlip.pcx", "box": [20, 225, 30, 70], "turn": 3, "at": [305, 562]},
-          {"do": "paste", "source": "sgelmlip.pcx", "box": [20, 225, 30, 70], "turn": 3, "flip": true, "at": [375, 562]}
-        ]},
+        "ui/siege/conflux/moat": {"size": [253, 579], "steps": [{"do": "bend", "shared": "moat", "layer": 0, "corner": [407, 80], "part": "side"}]},
+        "ui/siege/conflux/bottom_moat": {"size": [280, 109], "steps": [{"do": "bend", "shared": "moat", "layer": 0, "corner": [660, 550], "part": "bottom"}]},
+        "ui/siege/conflux/bank": {"size": [253, 579], "steps": [{"do": "bend", "shared": "moat", "layer": 1, "corner": [407, 80], "part": "side"}]},
+        "ui/siege/conflux/bottom_bank": {"size": [280, 109], "steps": [{"do": "bend", "shared": "moat", "layer": 1, "corner": [660, 550], "part": "bottom"}]},
         "ui/siege/conflux/corner_tower": {"size": [51, 107], "steps": [
           {"do": "paste", "source": "sgeltw21.pcx", "box": [0, 38, 40, 56], "at": [4, 51]},
           {"do": "round_foot", "columns": [9, 42], "sag": 4},

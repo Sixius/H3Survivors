@@ -23,6 +23,7 @@ from converters import _shift_hues, find_puzzle_table  # noqa: E402
 from converters import climax_frame, launch_points  # noqa: E402
 from images import Def, Image, decode_pcx, pack_sheet, sprite_colors  # noqa: E402
 from relettering import Button, reletter  # noqa: E402
+import siege_faults  # noqa: E402
 import siege_preview  # noqa: E402
 
 
@@ -277,6 +278,112 @@ class Kitbash(unittest.TestCase):
 
 
 
+class MoatBend(unittest.TestCase):
+    """A made-up moat 12 wide with a red outer rim, sloping 1 across for 2 down, run on round a corner."""
+
+    WATER, RIM = (0, 0, 200, 255), (200, 0, 0, 255)
+
+    def step(self, **more):
+        return {"do": "bend", "layers": [["moat", [0, 0]]], "rows": [0, 200], "join": 150, "from": [[10, 190]],
+                "outside": 4, "width": 16, "bottom": 240, "bend": 20, "overlap": 12, "piece": 90, "smooth": 5,
+                "seam_x": 170, "mirror_x": 200, "layer": 0, "corner": [0, 0], "part": "side", **more}
+
+    def source(self, name):
+        moat = Image(130, 200)
+        for y in range(200):
+            for x in range(12):
+                moat.pixels[(y * 130 + y // 2 + x) * 4:(y * 130 + y // 2 + x + 1) * 4] = bytes(
+                    self.RIM if x < 3 else self.WATER)
+        return moat
+
+    def bent(self, size, **more):
+        from converters import _KITBASH_STEPS
+        self.kept = getattr(self, "kept", None) or self.source("moat")
+        out = Image(*size)
+        _KITBASH_STEPS["bend"](out, self.step(**more), lambda name: self.kept)
+        return lambda x, y: tuple(out.pixels[(y * out.width + x) * 4:(y * out.width + x + 1) * 4])
+
+    def test_it_runs_down_the_slope_and_level_along_the_bottom(self):
+        side = self.bent((170, 246))
+        self.assertEqual([side(x, 100) for x in (49, 50, 58, 62)], [(0, 0, 0, 0), self.RIM, self.WATER, (0, 0, 0, 0)],
+                         "the old moat above the join")
+        self.assertEqual(side(168, 239)[:3], self.RIM[:3], "its rim is the bottom's lower edge")
+        self.assertEqual(side(168, 233)[:3], self.WATER[:3])
+        self.assertEqual(side(168, 220)[3], 0, "no wider than before")
+
+    def test_the_bottom_meets_both_sides(self):
+        side, bottom = self.bent((170, 246)), self.bent((60, 246), part="bottom", corner=[170, 0])
+        rows = lambda picture, x: [y for y in range(200, 246) if picture(x, y)[3]]
+        here = rows(side, 169)
+        for name, there in (("west", rows(bottom, 0)), ("east", rows(bottom, 59))):
+            self.assertAlmostEqual(here[0], there[0], delta=1, msg=f"{name} seam, inner edge")
+            self.assertAlmostEqual(here[-1], there[-1], delta=1, msg=f"{name} seam, outer edge")
+
+    def test_every_pixel_is_one_of_the_old_ones(self):
+        side = self.bent((170, 246))
+        seen = {side(x, y) for y in range(246) for x in range(170)}
+        self.assertEqual(seen, {(0, 0, 0, 0), self.WATER, self.RIM})
+
+    def test_the_inner_rocks_run_straight_on(self):
+        rocks = Image(140, 200)
+        for y in range(200):
+            for x in range(12, 16):
+                rocks.pixels[(y * 140 + y // 2 + x) * 4:(y * 140 + y // 2 + x + 1) * 4] = bytes((90, 90, 90, 255))
+        moat = self.source("moat")
+        from converters import _KITBASH_STEPS
+        out = Image(170, 246)
+        _KITBASH_STEPS["bend"](out, self.step(layers=[["moat", [0, 0]], ["rocks", [0, 0]]], layer=1, width=20, inner={
+            "from": 10, "step": [10, 20], "last_row": 190, "until": [125, 215]}),
+            lambda name: moat if name == "moat" else rocks)
+        for y in range(180, 214):
+            drawn = [x for x in range(170) if out.pixels[(y * 170 + x) * 4]]
+            self.assertEqual((drawn[0], drawn[-1]), (y // 2 + 12, y // 2 + 15), f"row {y}: on down the slope")
+        self.assertFalse(any(out.pixels[y * 170 * 4 + 160 * 4 + 3] and out.pixels[(y * 170 + 160) * 4] == 90
+                             for y in range(246)), "and not along the bottom")
+
+    def test_shared_settings_lie_under_a_step_and_its_mask(self):
+        from converters import kitbash_recipes
+        job = {"shared": {"moat": {"width": 9, "layer": 0}},
+               "items": {"a": {"size": [1, 1], "steps": [
+                   {"do": "bend", "shared": "moat", "layer": 1},
+                   {"do": "fade_away", "mask": {"steps": [{"do": "bend", "shared": "moat"}]}}]}}}
+        steps = kitbash_recipes(job)["a"]["steps"]
+        self.assertEqual(steps[0], {"do": "bend", "width": 9, "layer": 1})
+        self.assertEqual(steps[1]["mask"]["steps"], [{"do": "bend", "width": 9, "layer": 0}])
+
+
+class SiegeFaults(unittest.TestCase):
+    """The faults command's finders, on made-up pictures."""
+
+    def test_shut_in_ground_but_not_the_courtyard(self):
+        rows = ["##########", "#    ## ##", "#    ## ##", "##########", "          "]
+        drawn = bytearray(c == "#" for row in rows for c in row)
+        found = siege_faults.gaps(drawn, 10, 5, 100, 200, least=2)
+        self.assertEqual([(f.kind, f.box, f.size) for f in found], [("gap", (107, 201, 1, 2), 2)])
+
+    def test_a_pasted_edge_is_straight(self):
+        drawn = bytearray(20 * 10)
+        for y in range(2, 6):
+            for x in range(3, 17):
+                drawn[y * 20 + x] = 1
+        found = siege_faults.straight_cuts(drawn, drawn, 20, 10, 0, 0, least=10)
+        self.assertEqual(sorted(f.box for f in found), [(3, 2, 14, 1), (3, 5, 14, 1)], "its sides are too short to count")
+
+    def test_a_copy_and_a_mirrored_part(self):
+        import random
+        roll = random.Random(3)
+        patch = [[bytes((roll.randrange(256), roll.randrange(256), 9, 255)) for _ in range(16)] for _ in range(16)]
+        image, shown = Image(80, 16), bytearray(80 * 16)
+        for y in range(16):
+            for x in range(16):
+                for at, color in ((x, patch[y][x]), (24 + x, patch[y][x]), (48 + x, patch[y][15 - x])):
+                    image.pixels[(y * 80 + at) * 4:(y * 80 + at + 1) * 4] = color
+                    shown[y * 80 + at] = 1
+        found = siege_faults.copies(image, shown, 0, 0, mirror_x=32, near=34, least=100)
+        self.assertEqual([(f.kind, f.box) for f in found], [("copy", (0, 0, 16, 16)), ("mirror", (24, 0, 16, 16))],
+                         "the first and last are the castle's own mirror image, and too far apart")
+
+
 class SiegePreview(unittest.TestCase):
     """Castle previews for kitbashing, with made-up pictures instead of the install."""
 
@@ -310,6 +417,10 @@ class SiegePreview(unittest.TestCase):
         self.assertEqual(arts, ["bridge", "bridge", "moat", "moat", "rubble", "rubble"])
         arts = [art for art, *_ in siege_preview.placed(self.RULES, "destroyed", sections=["upper"])]
         self.assertEqual(arts, ["moat", "moat", "wall", "wall"], "only the named sections change")
+
+    def test_a_whole_piece_is_drawn_once(self):
+        rules = {**self.RULES, "pieces": [{"art": "moat", "at": [8, 0], "flat": True, "whole": True}]}
+        self.assertEqual(siege_preview.placed(rules), [("moat", 8, 0, False)])
 
     def test_the_mirror_image_lies_across_mirror_x(self):
         pictures = self.Pictures({"moat": (0, 0, 255, 255), "wall": (255, 0, 0, 255)})

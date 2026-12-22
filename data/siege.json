@@ -212,7 +212,9 @@
       },
       "pieces": [
         {"art": "ui/siege/necropolis/moat", "at": [406, 77], "flat": true, "moat": true},
+        {"art": "ui/siege/necropolis/bottom_moat", "at": [660, 570], "flat": true, "whole": true, "moat": true},
         {"art": "ui/siege/necropolis/bank", "at": [406, 77], "flat": true},
+        {"art": "ui/siege/necropolis/bottom_bank", "at": [660, 570], "flat": true, "whole": true},
         {"art": "ui/siege/necropolis/bridge", "at": [401, 262], "flat": true, "bridge": "gate", "destroyed": "ui/siege/necropolis/gate_destroyed"},
         {"art": "ui/siege/necropolis/top_wall", "at": [604, 58]},
         {"art": "ui/siege/necropolis/top_tower", "at": [561, 26], "group": "top_tower"},
@@ -302,7 +304,9 @@
       },
       "pieces": [
         {"art": "ui/siege/rampart/moat", "at": [410, 77], "flat": true, "moat": true},
-        {"art": "ui/siege/rampart/bank", "at": [410, 77], "flat": true},
+        {"art": "ui/siege/rampart/bottom_moat", "at": [660, 576], "flat": true, "whole": true, "moat": true},
+        {"art": "ui/siege/rampart/bank", "at": [410, 97], "flat": true},
+        {"art": "ui/siege/rampart/bottom_bank", "at": [660, 576], "flat": true, "whole": true},
         {"art": "ui/siege/rampart/bridge", "at": [403, 271], "flat": true, "bridge": "gate", "destroyed": "ui/siege/rampart/gate_destroyed"},
         {"art": "ui/siege/rampart/top_wall", "at": [608, 46]},
         {"art": "ui/siege/rampart/top_tower", "at": [565, 31], "group": "top_tower"},
@@ -342,7 +346,9 @@
       },
       "pieces": [
         {"art": "ui/siege/inferno/moat", "at": [403, 68], "flat": true, "moat": true},
+        {"art": "ui/siege/inferno/bottom_moat", "at": [660, 588], "flat": true, "whole": true, "moat": true},
         {"art": "ui/siege/inferno/bank", "at": [403, 68], "flat": true},
+        {"art": "ui/siege/inferno/bottom_bank", "at": [660, 588], "flat": true, "whole": true},
         {"art": "ui/siege/inferno/bridge", "at": [408, 254], "flat": true, "bridge": "gate", "destroyed": "ui/siege/inferno/gate_destroyed"},
         {"art": "ui/siege/inferno/top_wall", "at": [606, 52]},
         {"art": "ui/siege/inferno/top_tower", "at": [569, 27], "group": "top_tower"},
@@ -383,7 +389,9 @@
       },
       "pieces": [
         {"art": "ui/siege/dungeon/moat", "at": [284, 94], "flat": true, "moat": true},
+        {"art": "ui/siege/dungeon/bottom_moat", "at": [660, 550], "flat": true, "whole": true, "moat": true},
         {"art": "ui/siege/dungeon/bank", "at": [284, 94], "flat": true},
+        {"art": "ui/siege/dungeon/bottom_bank", "at": [660, 550], "flat": true, "whole": true},
         {"art": "ui/siege/dungeon/bridge", "at": [395, 260], "flat": true, "bridge": "gate", "destroyed": "ui/siege/dungeon/gate_destroyed"},
         {"art": "ui/siege/dungeon/top_wall", "at": [608, 50]},
         {"art": "ui/siege/dungeon/top_tower", "at": [562, 15], "group": "top_tower"},
@@ -423,7 +431,9 @@
       },
       "pieces": [
         {"art": "ui/siege/stronghold/moat", "at": [410, 90], "flat": true, "moat": true},
+        {"art": "ui/siege/stronghold/bottom_moat", "at": [660, 580], "flat": true, "whole": true, "moat": true},
         {"art": "ui/siege/stronghold/bank", "at": [410, 91], "flat": true},
+        {"art": "ui/siege/stronghold/bottom_bank", "at": [660, 580], "flat": true, "whole": true},
         {"art": "ui/siege/stronghold/bridge", "at": [407, 266], "flat": true, "bridge": "gate", "destroyed": "ui/siege/stronghold/gate_destroyed"},
         {"art": "ui/siege/stronghold/top_wall", "at": [617, 62]},
         {"art": "ui/siege/stronghold/top_tower", "at": [568, 30], "group": "top_tower"},
@@ -463,7 +473,9 @@
       },
       "pieces": [
         {"art": "ui/siege/fortress/moat", "at": [383, 95], "flat": true, "moat": true},
+        {"art": "ui/siege/fortress/bottom_moat", "at": [660, 541], "flat": true, "whole": true, "moat": true},
         {"art": "ui/siege/fortress/bank", "at": [376, 70], "flat": true},
+        {"art": "ui/siege/fortress/bottom_bank", "at": [660, 541], "flat": true, "whole": true},
         {"art": "ui/siege/fortress/bridge", "at": [392, 253], "flat": true, "bridge": "gate", "destroyed": "ui/siege/fortress/gate_destroyed"},
         {"art": "ui/siege/fortress/top_wall", "at": [599, 62]},
         {"art": "ui/siege/fortress/top_tower", "at": [548, 27], "group": "top_tower"},
@@ -502,7 +514,9 @@
       },
       "pieces": [
         {"art": "ui/siege/conflux/moat", "at": [407, 80], "flat": true, "moat": true},
+        {"art": "ui/siege/conflux/bottom_moat", "at": [660, 550], "flat": true, "whole": true, "moat": true},
         {"art": "ui/siege/conflux/bank", "at": [407, 80], "flat": true},
+        {"art": "ui/siege/conflux/bottom_bank", "at": [660, 550], "flat": true, "whole": true},
         {"art": "ui/siege/conflux/bridge", "at": [408, 254], "flat": true, "bridge": "gate", "destroyed": "ui/siege/conflux/gate_destroyed"},
         {"art": "ui/siege/conflux/top_wall", "at": [600, 50]},
         {"art": "ui/siege/conflux/top_tower", "at": [576, 28], "group": "top_tower"},
@@ -523,7 +537,9 @@
   },
   "pieces": [
     {"art": "ui/siege/castle/moat", "at": [410, 90], "flat": true, "moat": true},
+    {"art": "ui/siege/castle/bottom_moat", "at": [660, 550], "flat": true, "whole": true, "moat": true},
     {"art": "ui/siege/castle/bank", "at": [403, 80], "flat": true},
+    {"art": "ui/siege/castle/bottom_bank", "at": [660, 550], "flat": true, "whole": true},
     {"art": "ui/siege/castle/bridge", "at": [399, 274], "flat": true, "bridge": "gate", "destroyed": "ui/siege/castle/gate_destroyed"},
     {"art": "ui/siege/castle/top_wall", "at": [600, 49]},
     {"art": "ui/siege/castle/top_tower", "at": [569, 35], "group": "top_tower"},

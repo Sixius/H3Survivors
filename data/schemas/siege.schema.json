@@ -413,6 +413,7 @@
           "art": {"type": "string", "pattern": "^ui/siege/"},
           "at": {"$ref": "#/$defs/point", "description": "The picture's top left corner."},
           "flat": {"type": "boolean", "description": "Lies on the ground under every unit, as the moat."},
+          "whole": {"type": "boolean", "description": "Drawn once, with no mirror image across mirror_x, as the moat along the bottom."},
           "group": {"type": "string", "description": "Pieces of one group are joined first and sort as one, such as a tower and its roof."},
           "section": {"type": "string", "description": "A wall section that breaks, named with _west, and _east for its mirror image."},
           "static": {"type": "boolean", "description": "An unbreakable wall that gives way where a broken section overlaps it. Other unbreakable pieces never give way."},

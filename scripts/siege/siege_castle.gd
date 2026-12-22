@@ -451,14 +451,15 @@ func _draw_cells() -> void:
 
 # The pieces that have art, each as {"art", "intact", "at": Vector2, "flat",
 # "group", "mirrored"} plus any "section", "static", "moat", "bridge", "damaged"
-# and "destroyed", each followed by its mirror image across the line at mirror_x.
+# and "destroyed", each followed by its mirror image across the line at mirror_x
+# unless it is "whole".
 func _with_mirrored(listed: Array, mirror_x: float) -> Array[Dictionary]:
 	var pieces: Array[Dictionary] = []
 	for piece: Dictionary in listed:
 		if AssetDB.has_texture(piece["art"]):
 			var copy := {"art": piece["art"], "intact": piece["art"], "at": Vector2(piece["at"][0], piece["at"][1]),
 					"flat": piece.get("flat", false), "group": piece.get("group", ""), "mirrored": false}
-			for key: String in ["section", "static", "moat", "bridge"]:
+			for key: String in ["section", "static", "moat", "bridge", "whole"]:
 				if piece.has(key):
 					copy[key] = piece[key]
 			for key: String in ["damaged", "destroyed"]:
@@ -469,6 +470,9 @@ func _with_mirrored(listed: Array, mirror_x: float) -> Array[Dictionary]:
 	# battle's order: a piece listed later is drawn in front on both sides.
 	var both: Array[Dictionary] = []
 	for piece in pieces:
+		if piece.get("whole", false):
+			both.append(piece)
+			continue
 		var copy := piece.duplicate()
 		var width := AssetDB.get_texture(copy["art"]).get_width()
 		copy["at"] = Vector2(mirror_x * 2.0 - copy["at"].x - width, copy["at"].y)

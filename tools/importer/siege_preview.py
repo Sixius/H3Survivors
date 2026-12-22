@@ -12,7 +12,7 @@ wall's stones repeat (the shift to paste its last rows at).
 
 Standard library only. Pure functions; the command line is in import_assets.py.
 """
-from converters import build_kitbash
+from converters import build_kitbash, kitbash_recipes
 from images import Def, Image, ImageError, decode_pcx, sprite_colors
 
 STATES = ("intact", "damaged", "destroyed")
@@ -60,7 +60,7 @@ def art_recipes(asset_map):
             for art, name in job["items"].items():
                 found[art] = ("sprite", name)
         elif kind == "kitbash":
-            for art, recipe in job["items"].items():
+            for art, recipe in kitbash_recipes(job).items():
                 found[art] = ("kitbash", recipe)
         elif kind == "image" and "crop" not in job and "player_color" not in job:
             found[job["id"]] = ("image", job["source"])
@@ -136,7 +136,8 @@ def enlarged(image, factor):
 def placed(rules, state="intact", sections=None, gate_open=False):
     """The pieces to draw, in order, as (art id, x, y, mirrored): flat pieces
     first (moat, bank, and the bridge while a gate is open or broken), then the
-    rest as listed, each followed by its mirror image across mirror_x. state is
+    rest as listed, each followed by its mirror image across mirror_x unless it is
+    whole. state is
     the look of the breakable sections named in sections (all if None)."""
     if state not in STATES:
         raise PreviewError(f"state must be one of {', '.join(STATES)}")
@@ -151,8 +152,9 @@ def placed(rules, state="intact", sections=None, gate_open=False):
                 continue
         elif section and state != "intact" and (sections is None or section in sections):
             art = piece.get(state, art)
-        (flat if piece.get("flat") else upright).append((art, piece["at"]))
-    return [(art, at[0], at[1], mirrored) for art, at in flat + upright for mirrored in (False, True)]
+        (flat if piece.get("flat") else upright).append((art, piece["at"], piece.get("whole", False)))
+    return [(art, at[0], at[1], mirrored) for art, at, whole in flat + upright
+            for mirrored in ((False,) if whole else (False, True))]
 
 
 def compose(rules, pictures, state="intact", sections=None, gate_open=False, shooters=False,
