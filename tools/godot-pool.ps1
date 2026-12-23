@@ -8,6 +8,9 @@
 # per job, in that order: Name, Code (the exit code), Out and Err (its lines).
 # -Minutes stops a job that runs longer than that (counted from its own start).
 # -Unshared starts every job at once and takes no slots.
+# -Environment gives the Godots environment variables of their own (a hashtable).
+# The Godots run below normal priority, so whatever else wants the PC (the desktop,
+# a windowed game, frame timing) goes first.
 # Slots: half the logical processors, at least 4; the environment variable
 # H3_GODOT_SLOTS sets another number. Used by tools\unit.ps1 and tools\smoke.ps1;
 # tools\autoplay-seeds.ps1 and tools\autoplay-repeat.ps1 take slots only when
@@ -32,7 +35,25 @@ function Request-GodotSlot {
     }
 }
 
-function Invoke-GodotPool([string]$Godot, [string]$Root, [string]$Logs, [object[]]$Jobs, [double]$Minutes = 0, [switch]$Unshared) {
+# Runs $Start with this process below normal priority and with $Environment set, then
+# puts both back. What it starts takes them over, the Godot behind the console .exe
+# too, which would miss a priority set once it runs.
+function Start-LowGodot([hashtable]$Environment, [scriptblock]$Start) {
+    $Me = [Diagnostics.Process]::GetCurrentProcess()
+    $Priority = $Me.PriorityClass
+    $Before = @{}
+    foreach ($Name in $Environment.Keys) { $Before[$Name] = [Environment]::GetEnvironmentVariable($Name) }
+    try {
+        if ($Priority -ne 'Idle') { $Me.PriorityClass = 'BelowNormal' }
+        foreach ($Name in $Environment.Keys) { [Environment]::SetEnvironmentVariable($Name, $Environment[$Name]) }
+        & $Start
+    } finally {
+        foreach ($Name in $Before.Keys) { [Environment]::SetEnvironmentVariable($Name, $Before[$Name]) }
+        $Me.PriorityClass = $Priority
+    }
+}
+
+function Invoke-GodotPool([string]$Godot, [string]$Root, [string]$Logs, [object[]]$Jobs, [double]$Minutes = 0, [switch]$Unshared, [hashtable]$Environment = @{}) {
     $Waiting = New-Object System.Collections.Queue
     foreach ($Job in $Jobs) { $Waiting.Enqueue($Job) }
     $Running = @()
@@ -45,8 +66,10 @@ function Invoke-GodotPool([string]$Godot, [string]$Root, [string]$Logs, [object[
                 $Run = [pscustomobject]@{ Name = $Waiting.Peek().Name; Slot = $Slot; Process = $null; Watch = [Diagnostics.Stopwatch]::StartNew() }
                 $Running += $Run
                 $Quoted = $Waiting.Dequeue().Arguments | ForEach-Object { if ($_ -match '\s') { "`"$_`"" } else { $_ } }
-                $Run.Process = Start-Process $Godot -ArgumentList $Quoted -WorkingDirectory $Root -NoNewWindow -PassThru `
-                    -RedirectStandardOutput "$Logs\$($Run.Name).out" -RedirectStandardError "$Logs\$($Run.Name).err"
+                $Run.Process = Start-LowGodot $Environment {
+                    Start-Process $Godot -ArgumentList $Quoted -WorkingDirectory $Root -NoNewWindow -PassThru `
+                        -RedirectStandardOutput "$Logs\$($Run.Name).out" -RedirectStandardError "$Logs\$($Run.Name).err"
+                }
                 # Without the handle held, a finished process has no exit code to read.
                 $null = $Run.Process.Handle
             }

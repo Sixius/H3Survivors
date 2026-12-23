@@ -375,6 +375,10 @@ func update_motion(velocity: Vector2) -> void:
 	if _turning_from >= 0.0:
 		_group = _base_group
 		return
+	# The same loop goes on, as in most frames: what play() below comes to.
+	if _group == _base_group and _spread == Settings.spread_animations and _sprite.is_playing():
+		_face_direction()
+		return
 	# HoMM3's step into a walk and out of it, where the art has them.
 	var step := "move_start" if _group == "idle" and _base_group == "move" \
 			else "move_stop" if _group == "move" and _base_group == "idle" else ""

@@ -1,8 +1,9 @@
 class_name AutoplayBot
 extends Node
 ## Plays a run by itself and prints a balance report, or fills the map with
-## creatures and times the frames. Debug builds only; main.gd starts it from the
-## launch arguments, which go after "--":
+## creatures and times the frames. Only in debug builds and the bot's own release
+## build (tools/bot-build.ps1); main.gd starts it from the launch arguments, which
+## go after "--":
 ##
 ##   --autoplay[=<Months>]  play until Defeat, or until that many Months are over
 ##   --stress=<creatures>   that many at once around a Hero who can't die
@@ -131,6 +132,10 @@ var _route_goal := Vector2.INF
 var _route_until := 0.0
 ## Where banks stood at the last think whose guards sleep.
 var _asleep: Array[Vector2] = []
+## How near such a bank its guard wakes, on this difficulty.
+var _wake := 0.0
+## Whether the Hero had no room for another secondary skill at the last think.
+var _skills_full := false
 ## The way it last rode round a crowd to its goal, ZERO before any.
 var _way := Vector2.ZERO
 ## Experience the defeated enemies dropped in the run.
@@ -475,7 +480,11 @@ func _best_direction() -> Vector2:
 	var threats := SpatialGrid.in_radius(hero.position, _rules["sight"])
 	var banks := _guarded_banks()
 	_asleep = banks
-	var keep_off := float(BANK.for_difficulty(_run.map_objects.rules()["bank"], Settings.difficulty)["wake"]) * BANK_BERTH
+	# Both once a think, as every place asks: the first copies the banks' rules, the
+	# second goes through the Town's buildings.
+	_wake = float(BANK.for_difficulty(_run.map_objects.rules()["bank"], Settings.difficulty)["wake"])
+	_skills_full = hero.skills.ids().size() >= LevelUpPool.skill_cap(hero)
+	var keep_off := _wake * BANK_BERTH
 	var goal := _goal(threats)
 	var count := int(_rules["directions"])
 	# Towards the goal, or round the creatures standing in the way of it.
@@ -696,7 +705,7 @@ func _mark_banks(banks: Array[Vector2], keep_off: float) -> void:
 # Whether a point lies too near a bank whose guard sleeps to ride there.
 func _by_guarded_bank(at: Vector2) -> bool:
 	for bank in _asleep:
-		if at.distance_to(bank) < float(BANK.for_difficulty(_run.map_objects.rules()["bank"], Settings.difficulty)["wake"]):
+		if at.distance_to(bank) < _wake:
 			return true
 	return false
 
@@ -831,8 +840,6 @@ func _goal(threats: Array[Creature]) -> Vector2:
 	_given_up = _given_up.filter(func(entry: Dictionary) -> bool: return GameClock.now() < entry["until"])
 	for i in places.size():
 		var place := places[i]
-		if _is_given_up(place) or _by_guarded_bank(place) or _behind_walls(place):
-			continue
 		var away := hero_at.distance_to(place)
 		var cost := away
 		if i < worths.size():
@@ -840,7 +847,8 @@ func _goal(threats: Array[Creature]) -> Vector2:
 		# Lying Experience is dragged along with the view, so the same piece has moved a little.
 		if _goal_site == null and place.distance_to(_goal_at) < float(_rules["goal_same"]):
 			cost *= keep
-		if cost >= best_cost:
+		# The tests that cost most last: few places are nearer than the best so far.
+		if cost >= best_cost or _is_given_up(place) or _by_guarded_bank(place) or _behind_walls(place):
 			continue
 		# Creatures standing on it make it a longer way; out of sight, who knows.
 		if away < sight:
@@ -951,11 +959,10 @@ func _site_goal(threats: Array[Creature]) -> MapSite:
 	for site in _run.map_objects.sites:
 		if site.used or site.waiting:
 			continue
-		if GameClock.now() - float(_tried.get(site, -INF)) < float(_rules["retry_seconds"]) or _is_given_up(_site_at(site)) \
-				or _by_guarded_bank(_site_at(site)):
+		if GameClock.now() - float(_tried.get(site, -INF)) < float(_rules["retry_seconds"]):
 			continue
 		var cost := _site_cost(site, threats)
-		if cost < best_cost:
+		if cost < best_cost and not _is_given_up(_site_at(site)) and not _by_guarded_bank(_site_at(site)):
 			best = site
 			best_cost = cost
 	return best
@@ -1005,7 +1012,7 @@ func _site_worth(site: MapSite) -> float:
 				points += int(gain[skill])
 			return worth * points
 		"learn_skill":
-			if hero.skills.ids().size() >= LevelUpPool.skill_cap(hero):
+			if _skills_full:
 				return 0.0
 			var cost: Dictionary = effect.get("cost", {})
 			return worth if cost.is_empty() or MapObjectManager.BEHAVIORS["raise_primary"].can_pay(cost) else 0.0
@@ -1029,7 +1036,7 @@ func _can_learn(spell_level: int) -> bool:
 			return int(SpellData.find(id).get("spell_level", 0)) == spell_level and _can_rise(id)):
 		return true
 	return spell_level <= int(hero.stats.get_stat("max_spell_level")) \
-			and hero.spellbook.learned_count() < int(JsonFile.load_dict(LevelUpPool.PATH)["spell_cap"])
+			and hero.spellbook.learned_count() < int(JsonFile.cached(LevelUpPool.PATH)["spell_cap"])
 
 
 # Whether a spell the Hero knows can still rise a level.

@@ -548,6 +548,7 @@ func test_a_difficulty_may_have_its_own_worth_for_blue_stacks() -> void:
 	assert_eq(spawner._stack_worth("red"), 800.0)
 	Settings.difficulty = "hard"
 	assert_eq(spawner._stack_worth("blue"), 250.0, "the common one where none is named")
+	Settings.difficulty = "normal"
 	spawner.week_creature = creature
 
 

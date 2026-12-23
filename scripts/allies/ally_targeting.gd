@@ -72,6 +72,9 @@ static func taken(ally: Ally) -> Array[Creature]:
 ## where it stands, then for one a slide away, others on it or not, and only then
 ## flies to one further off (at_hand_pull).
 static func pick(ally: Ally, candidates: Array[Creature], from: Vector2, penalty: float) -> Creature:
+	# None or one: nothing to weigh up.
+	if candidates.size() <= 1:
+		return candidates[0] if not candidates.is_empty() else null
 	var hero := ally.hero()
 	var manager := ally.manager()
 	var others := taken(ally)

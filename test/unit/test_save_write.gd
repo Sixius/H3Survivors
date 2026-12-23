@@ -2,9 +2,20 @@ extends GutTest
 ## Writing the save: each process writes its own temp file, and the temp files
 ## a gone process left are cleared, so the save is only ever replaced whole.
 
+## The settings as each test found them: reading a file back here brings the
+## values it was written with, as a difficulty an earlier test file was on.
+var _before: Dictionary = {}
+
+
+func before_each() -> void:
+	for id: String in SaveData.SAVED_SETTINGS:
+		_before[id] = Settings.get(id)
+
 
 func after_each() -> void:
 	SaveData.reset_progress()
+	for id: String in _before:
+		Settings.set(id, _before[id])
 
 
 func test_a_write_leaves_no_temp_file() -> void:

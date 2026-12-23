@@ -181,7 +181,7 @@ func _process(delta: float) -> void:
 	_fly(delta)
 	_burst(delta)
 	# The sparkle moves each frame; one more redraw clears it once it stops.
-	var sparkling := _sparkling()
+	var sparkling := _sparkling() and _empty_in_view()
 	if sparkling or _sparkled:
 		queue_redraw()
 	_sparkled = sparkling
@@ -253,6 +253,13 @@ func _sparkling() -> bool:
 	if not _rules.has("sparkle") or _castle == null or _castle.is_taken():
 		return false
 	return _sites.any(func(site: Dictionary) -> bool: return site["sprite"] == null)
+
+
+# Whether an empty site's mark is on screen: nobody sees the others glint.
+func _empty_in_view() -> bool:
+	var viewport := get_viewport()
+	var view := (get_global_transform_with_canvas().affine_inverse() * viewport.get_visible_rect()).grow(float(_rules["marker_radius"]) * 2.0)
+	return _sites.any(func(site: Dictionary) -> bool: return site["sprite"] == null and view.has_point(site["at"]))
 
 
 # Ultimate Ballistics: setting up a catapult sets up one on every other empty

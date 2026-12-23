@@ -3,6 +3,15 @@ extends RefCounted
 ## spells.json, read once per run, so edits apply to the next one.
 
 const PATH := "res://data/spells.json"
+# What level_order() gives, made once: every spell's cost asks for one each frame.
+const _AS_WRITTEN: Array[String] = ["basic", "advanced", "expert"]
+const _AS_WRITTEN_ULTIMATE: Array[String] = ["basic", "advanced", "expert", "ultimate"]
+const _ALL_AT_EXPERT: Array[String] = ["basic", "expert", "advanced"]
+const _ALL_AT_EXPERT_ULTIMATE: Array[String] = ["basic", "expert", "advanced", "ultimate"]
+
+# The spells by id, for find(), and the list they were taken from.
+static var _by_id: Dictionary[String, Dictionary] = {}
+static var _indexed: Array = []
 
 
 ## Every spell in spells.json, enabled or not.
@@ -23,13 +32,12 @@ static func side(spell: Dictionary) -> Dictionary:
 ## block) are added in. Blocks are written with every target at Advanced and
 ## the stronger number at Expert; by default (Settings.mass_spells_at
 ## "expert", HoMM3's way) the two swap for spells whose Advanced block holds all.
+## Shared: read it, never change it.
 static func level_order(block: Dictionary) -> Array[String]:
-	var order: Array[String] = ["basic", "advanced", "expert"]
-	if Settings.mass_spells_at == "expert" and (block["levels"]["advanced"] as Dictionary).has("all"):
-		order = ["basic", "expert", "advanced"]
-	if (block["levels"] as Dictionary).has("ultimate"):
-		order.append("ultimate")
-	return order
+	var levels: Dictionary = block["levels"]
+	if Settings.mass_spells_at == "expert" and (levels["advanced"] as Dictionary).has("all"):
+		return _ALL_AT_EXPERT_ULTIMATE if levels.has("ultimate") else _ALL_AT_EXPERT
+	return _AS_WRITTEN_ULTIMATE if levels.has("ultimate") else _AS_WRITTEN
 
 
 ## What each level does, as the spell browser shows it: with HoMM3's order the
@@ -97,7 +105,13 @@ static func shown_name(spell: Dictionary) -> String:
 
 ## The spell's entry, or {} when there is no such id.
 static func find(spell_id: String) -> Dictionary:
-	for spell: Dictionary in all():
-		if spell.get("id") == spell_id:
-			return spell
-	return {}
+	var spells := all()
+	# Made again when the file has been read again.
+	if not is_same(spells, _indexed):
+		_indexed = spells
+		_by_id.clear()
+		for spell: Dictionary in spells:
+			# The first of an id counts.
+			if spell.get("id") is String and not _by_id.has(spell["id"]):
+				_by_id[spell["id"]] = spell
+	return _by_id.get(spell_id, {})

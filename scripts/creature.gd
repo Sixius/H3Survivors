@@ -948,9 +948,12 @@ func tick(delta: float) -> void:
 		# tints as one starts); tinting every frame parsed a colour each time.
 		if ended:
 			_tint()
-	var frozen: bool = behavior != null and (Tactics.frozen() or is_blind() or is_stunned())
-	if is_berserk() != _berserk_shown:
-		_berserk_shown = is_berserk()
+	# Most have nothing on them, and are not asked about each effect.
+	var affected := not _effects.is_empty()
+	var frozen: bool = behavior != null and (Tactics.frozen() or (affected and (is_blind() or is_stunned())))
+	var berserk := affected and is_berserk()
+	if berserk != _berserk_shown:
+		_berserk_shown = berserk
 		_tint()
 	if frozen != _held:
 		_held = frozen
@@ -959,14 +962,14 @@ func tick(delta: float) -> void:
 		_frost(frozen)
 	# Stopped by a stack's Defend, it shows HoMM3's defending pose.
 	# So does one sliding back from a throw, and one stuck in Quicksand.
-	sprite.brace(behavior != null and not frozen and (held_by_allies() or is_thrown() or is_stuck()))
+	sprite.brace(behavior != null and not frozen and (held_by_allies() or is_thrown() or (affected and is_stuck())))
 	if behavior != null and not frozen and is_thrown():
 		_slide(delta)
 	elif behavior != null and not frozen:
-		if (is_berserk() or is_fleeing()) and behavior.is_hopping():
+		if (berserk or is_fleeing()) and behavior.is_hopping():
 			# It comes down first.
 			behavior.update(self, delta)
-		elif is_berserk():
+		elif berserk:
 			behavior.rampage(self, delta)
 		elif is_fleeing():
 			behavior.flee(self, delta)
@@ -976,7 +979,9 @@ func tick(delta: float) -> void:
 				EnemyAbilities.update(self)
 	if hp_bar != null and hp_bar.visible:
 		_place_hp_bar()
-	_update_processing()
+	# One with a behavior stays with its driver, which is what called this.
+	if behavior == null or driver == null:
+		_update_processing()
 
 
 # Ends every slowing and speeding effect.

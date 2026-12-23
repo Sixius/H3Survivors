@@ -272,13 +272,14 @@ func cover_of(cell: Vector2i) -> String:
 ## Pathfinding) takes that share off scenery's slowing; road_mult (Ultimate
 ## Pathfinding's road_bonus_mult) multiplies what a road adds.
 func speed_factor(pos: Vector2, scenery_cut := 0.0, road_mult := 1.0) -> float:
-	var cell := cell_at(pos)
-	if not has_cell(cell):
+	# cell_at(), has_cell(), road_of() and cover_of() in place: every creature asks each frame.
+	var cell := Vector2i(((pos - bounds.position) / tile).floor())
+	if cell.x < 0 or cell.y < 0 or cell.x >= size or cell.y >= size:
 		return _rules["edge"]["speed"]
-	var road := road_of(cell)
-	if not road.is_empty():
-		return 1.0 + (float(_rules["roads"]["speed"][road]) - 1.0) * road_mult
-	var cover := cover_of(cell)
+	var at := cell.y * size + cell.x
+	if _road[at] != NO_ROAD:
+		return 1.0 + (float(_rules["roads"]["speed"][ROADS[_road[at]]]) - 1.0) * road_mult
+	var cover := _cover[at]
 	if cover.is_empty():
 		return 1.0
 	return 1.0 - (1.0 - float(_rules["scenery"]["speed"][cover])) * (1.0 - clampf(scenery_cut, 0.0, 1.0))
@@ -302,8 +303,8 @@ func is_rough(pos: Vector2) -> bool:
 		var steer: Array = _rules["scenery"]["steer_around"]
 		for i in _cover.size():
 			_rough[i] = 1 if _cover[i] in steer else 0
-	var cell := cell_at(pos)
-	return has_cell(cell) and _rough[cell.y * size + cell.x] == 1
+	var cell := Vector2i(((pos - bounds.position) / tile).floor())
+	return cell.x >= 0 and cell.y >= 0 and cell.x < size and cell.y < size and _rough[cell.y * size + cell.x] == 1
 
 
 ## Whether this map has an enemy castle.

@@ -76,8 +76,18 @@ static func building(town_id: String, building_id: String) -> Dictionary:
 
 ## A Marketplace built in one Town stands in every Town, those added later too.
 static func is_built(town_id: String, building_id: String) -> bool:
-	var entry := building(town_id, building_id)
-	if entry.get("from_start", false) or building_id in SaveData.built(town_id):
+	return _stands(building(town_id, building_id), building_id, SaveData.built(town_id))
+
+
+## The entries of every building that is_built(), in buildings()'s order.
+static func all_built(town_id: String) -> Array:
+	var bought := SaveData.built(town_id)
+	return buildings(town_id).filter(func(entry: Dictionary) -> bool: return _stands(entry, entry["id"], bought))
+
+
+# is_built() for an entry ({} for none of the Town's), with what the Town has bought.
+static func _stands(entry: Dictionary, building_id: String, bought: Array) -> bool:
+	if entry.get("from_start", false) or building_id in bought:
 		return true
 	return entry.get("market", false) and market_built()
 

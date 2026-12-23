@@ -199,9 +199,10 @@ func _heading(creature: Creature, straight: Vector2) -> Vector2:
 	_detour = toward != straight
 	var ahead: float = map.tile * rules()["mountain_look_ahead"]
 	var rough_ahead := map.is_rough(creature.position + toward * ahead)
-	if not _detour and (rough_ahead or map.is_rough(creature.position)) and _hop_mountain(creature, map, toward):
+	var rough_here := map.is_rough(creature.position)
+	if not _detour and (rough_ahead or rough_here) and _hop_mountain(creature, map, toward):
 		return toward
-	if map.is_rough(creature.position) or not rough_ahead:
+	if rough_here or not rough_ahead:
 		return toward
 	var sides: Array[float] = [_side]
 	if GameClock.now() >= _side_until:
@@ -587,16 +588,10 @@ func _update_crowding(creature: Creature) -> void:
 	var goal := creature.target.position
 	_push = Vector2.ZERO
 	_blocked = 0.0
-	for other in SpatialGrid.in_radius(here, (creature.radius + SpatialGrid.max_radius()) * spacing):
-		# The air and the ground are separate: each only crowds its own.
-		if other == creature or other.airborne != airborne:
-			continue
+	# The air and the ground are separate: each only crowds its own.
+	for other in SpatialGrid.crowding(creature, spacing):
 		var away := here - other.position
 		var room := (creature.radius + other.radius) * spacing
-		# Most neighbors stand well clear: no square root for them. The rest are
-		# measured as before, so the same seed still plays the same game.
-		if away.length_squared() > room * room * 1.001:
-			continue
 		var distance := away.length()
 		var overlap := room - distance
 		if overlap <= 0.0:

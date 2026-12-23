@@ -541,8 +541,8 @@ func _unhandled_input(event: InputEvent) -> void:
 # income is shared among the spells still filling (filling_share()); with every
 # meter full it is lost, in equal parts.
 func _cast_from_own_meters(income: float) -> void:
-	var share := income * filling_share()
 	var filling := filling_count()
+	var share := income * _share_of(filling)
 	for spell: SpellBase in _spells.values():
 		var cost := spell.mana_cost()
 		var seen: float = _costs_seen.get(spell.id, cost)
@@ -573,7 +573,11 @@ func filling_count() -> int:
 ## Separate mode: the share of the regeneration each filling spell gets now
 ## (1 / filling ^ mana.split; 1 with one or none filling).
 func filling_share() -> float:
-	var filling := filling_count()
+	return _share_of(filling_count())
+
+
+# filling_share() with that many filling.
+func _share_of(filling: int) -> float:
 	return 1.0 / pow(float(filling), _split) if filling > 1 else 1.0
 
 

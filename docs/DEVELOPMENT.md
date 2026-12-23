@@ -42,7 +42,7 @@ python -B -m unittest discover test                       # importer tests
 
 Unit tests are in `test/unit/` and run with [GUT](https://github.com/bitwes/Gut) 9.7.1 (MIT, in `addons/gut/`). None of the checks touch your save or settings files.
 
-The Godots of `tools\smoke.ps1` and `tools\unit.ps1` share a set number of slots with every other session's (half the logical processors; `H3_GODOT_SLOTS` sets another number), so checks started side by side wait for each other rather than overload the PC (`tools/godot-pool.ps1`). The bot's runs (`tools\autoplay-seeds.ps1`, `tools\autoplay-repeat.ps1`) all start at once and take no slots, unless `H3_GODOT_SLOTS` is set: then they wait for slots too.
+The Godots of `tools\smoke.ps1` and `tools\unit.ps1` share a set number of slots with every other session's (half the logical processors; `H3_GODOT_SLOTS` sets another number), so checks started side by side wait for each other rather than overload the PC (`tools/godot-pool.ps1`). The bot's runs (`tools\autoplay-seeds.ps1`, `tools\autoplay-repeat.ps1`) all start at once and take no slots, unless `H3_GODOT_SLOTS` is set: then they wait for slots too. All of them run below normal priority, so the desktop and anything in a window go first.
 
 `tools\check.ps1 -Changed` runs only the tests that cover what changed since main, for while working: those that name a changed file, and smoke groups by the folder it lies in; a game file no smoke group covers brings them all (`tools/changed-tests.ps1`). Run the full check before merging.
 
@@ -55,9 +55,12 @@ A bot plays a run by itself and prints a report: how it ended, the level reached
 ```sh
 godot --headless --fixed-fps 60 --path . -- --autoplay     # a whole run in a few minutes, no frame times
 tools\autoplay-seeds.ps1                                   # the same on seeds 1 to 4 at once, one line each (before and after a balance change)
+tools\autoplay-seeds.ps1 -Release                          # the same games in about two thirds of the time
 godot --path . -- --autoplay=1                             # one Month in a window, in real time, with frame times
 godot --path . -- --stress=500                             # 500 creatures at once for 30 seconds
 ```
+
+`-Release` plays in a release build of the checkout as it stands, uncommitted changes too (`tools/bot-build.ps1`, export preset "Bot"; Godot's export templates are needed). The first run after a change to the game exports it, about 10 seconds; the builds are kept in `.runs/bot-build/`. The same seed plays the same game in both, so a before in one and an after in the other compare. A release build says nothing about a script error and plays on past it, though, so after a change to scripts play at least one seed without `-Release` too.
 
 Options after `--`: `--difficulty=<id>`, `--seed=<n>`, `--hero=<id>` (the first Hero in `heroes.json` unless given), `--god` (the Hero can't die), `--seconds=<n>` (stress test length) and `--slot=<name>` (a save folder of its own, for several bots at once; `autoplay-seeds.ps1` uses it). Stretches below 60 FPS are flagged. The bot's settings are under `autoplay` in `data/balance.json`. `--tune=<key:n,...>` changes those numbers for one run (e.g. `--tune=goal_weight:1.2,sight:400`), to try a setting on several seeds before writing it down. `--hitches=<ms>` prints, in a window, each frame slower than that, with the Day, the script time and the render pipelines prepared (to tell a slow frame of the game's from one Windows or another program caused). `--art-loads` lists every art load on the main thread and the frames they held up; run it in a window with `--fixed-fps 60` before the `--`, so the seed plays the same game each time with its real art.
 

@@ -141,6 +141,37 @@ func in_radius(pos: Vector2, r: float) -> Array[Creature]:
 	return result
 
 
+## The others that crowd a creature: in the air or on the ground as it is, and
+## nearer than both radii together times spacing, or a hair past that. In
+## in_radius()'s order.
+func crowding(creature: Creature, spacing: float) -> Array[Creature]:
+	var result: Array[Creature] = []
+	var pos := creature.position
+	var own := creature.radius
+	var airborne := creature.airborne
+	var r := (own + _max_radius) * spacing
+	var low := Vector2i(((pos - Vector2(r, r)) / _cell_size).floor())
+	var high := Vector2i(((pos + Vector2(r, r)) / _cell_size).floor())
+	# Few cells in use: in_radius() goes over those instead, in another order.
+	if (high.x - low.x + 1.0) * (high.y - low.y + 1.0) > _cells.size():
+		for other in in_radius(pos, r):
+			var near := (own + other.radius) * spacing
+			if pos.distance_squared_to(other.position) <= near * near * 1.001 and other.airborne == airborne and other != creature:
+				result.append(other)
+		return result
+	for x in range(low.x, high.x + 1):
+		for y in range(low.y, high.y + 1):
+			var creatures: Variant = _cells.get(Vector2i(x, y))
+			if creatures == null:
+				continue
+			for other: Creature in creatures:
+				# No square root, as most stand well clear.
+				var room := (own + other.radius) * spacing
+				if pos.distance_squared_to(other.position) <= room * room * 1.001 and other.airborne == airborne and other != creature:
+					result.append(other)
+	return result
+
+
 ## Creatures whose body touches the circle. at_body: the circle is something
 ## flying at body height (a spell's orb), met at Creature.body_center().
 func overlap_circle(pos: Vector2, r: float, at_body := false) -> Array[Creature]:

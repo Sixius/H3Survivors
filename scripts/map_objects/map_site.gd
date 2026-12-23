@@ -38,7 +38,7 @@ var _visited_tint := Color.WHITE
 ## The middle of the picture, from the foot: the capture ring is drawn round it.
 var _middle := Vector2.ZERO
 ## Its ground in pixels, wide and high, above its foot (the entry's size).
-var _ground := Vector2(32.0, 32.0)
+var ground_size := Vector2(32.0, 32.0)
 ## The box round its picture's solid pixels, shadows left out, from the foot:
 ## where the Hero touches it. Its ground when the art can't be read.
 var _body := Rect2()
@@ -79,9 +79,9 @@ func setup(data: Dictionary, art: String, rules: Dictionary, place_number: int, 
 	# foot, so a unit anywhere on that ground is drawn over it and only one
 	# behind it is hidden. The picture itself stays where it was.
 	var size_tiles: Array = data.get("size", [1, 1])
-	_ground = Vector2(float(size_tiles[0]), float(size_tiles[1])) * tile
-	var depth := _ground.y
-	var ground := Rect2(-_ground.x / 2.0, -_ground.y, _ground.x, _ground.y)
+	ground_size = Vector2(float(size_tiles[0]), float(size_tiles[1])) * tile
+	var depth := ground_size.y
+	var ground := Rect2(-ground_size.x / 2.0, -ground_size.y, ground_size.x, ground_size.y)
 	_body = Rect2(offset + body.position, body.size) if body.has_area() else ground
 	y_sort_enabled = true
 	_sprite.position = Vector2(0.0, -depth).round()
@@ -181,7 +181,8 @@ func is_animating() -> bool:
 ## Whether a box (the Hero's body, Hero.body_box) touches it: overlaps its body
 ## grown by reach.
 func touches(box: Rect2) -> bool:
-	return touch_area().intersects(box, true)
+	# touch_area() written out: every place asks each frame.
+	return Rect2(position + _body.position, _body.size).grow(reach).intersects(box, true)
 
 
 ## Where on the map a box must reach to touch it: its body grown by reach.

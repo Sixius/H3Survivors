@@ -29,7 +29,7 @@ func _ready() -> void:
 		var validator := DataValidator.new()
 		validator.validate_all()
 		validator.report()
-	if OS.is_debug_build() and AutoplayBot.requested():
+	if (OS.is_debug_build() or OS.has_feature(AssetDB.BOT_BUILD)) and AutoplayBot.requested():
 		add_child(AutoplayBot.new())
 		return
 	# A downloaded update installing itself: it neither claims nor reads the save.

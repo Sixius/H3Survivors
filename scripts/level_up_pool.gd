@@ -107,7 +107,7 @@ static func all_basic(offers: Array) -> bool:
 
 
 static func skill_cap(hero: Hero) -> int:
-	return int(JsonFile.load_dict(PATH).get("skill_cap", 0)) + int(MageGuild.total(hero.town, "skill_slots"))
+	return int(JsonFile.cached(PATH).get("skill_cap", 0)) + int(MageGuild.total(hero.town, "skill_slots"))
 
 
 ## The picture of the magic skill the Hero has that a spell belongs to ("Earth

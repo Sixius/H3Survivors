@@ -257,7 +257,13 @@ static func holders(hero: Hero, ability: String) -> Array[Ally]:
 
 ## Whether a creature with the ability fights beside the Hero now.
 static func army_has(hero: Hero, ability: String) -> bool:
-	return not holders(hero, ability).is_empty()
+	# holders() without its list, stopping at the first: every spell's cost asks each frame.
+	if hero == null or hero.spellbook == null or hero.spellbook.allies == null:
+		return false
+	for ally in hero.spellbook.allies.fighters():
+		if is_instance_valid(ally) and ability in of(ally.creature_id):
+			return true
+	return false
 
 
 ## A stack's luck after its own rule (Halflings: at least +1).

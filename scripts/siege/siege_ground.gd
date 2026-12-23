@@ -43,6 +43,8 @@ var _columns := 0
 var _rows := 0
 ## The grid's box on the map, made with the grid.
 var _box := Rect2()
+## _box grown by more than _crosses_box() asks for on a map of any size in use.
+var _wide_box := Rect2(-1e9, -1e9, 2e9, 2e9)
 ## Points left of, above, right of or below these lie two cells or more off the
 ## grid (far_from); infinite until the grid is made.
 var _far_left := -INF
@@ -52,6 +54,11 @@ var _far_bottom := INF
 ## Per cell: WALL, STATIC, and a bit for each section covering it.
 var _bits := PackedInt32Array()
 var _moat := PackedByteArray()
+## The open steps out of each cell and their costs (_link()), and the moat's cost
+## they were made for: NAN when they must be made again.
+var _links := PackedInt32Array()
+var _link_costs := PackedInt32Array()
+var _linked_for := NAN
 ## Per cell: the bit of the gate whose drawbridge lies over it, 0 for none.
 var _bridge := PackedInt32Array()
 ## Per STATIC cell: the bits of the sections within static_give cells of it.
@@ -99,6 +106,7 @@ func build(map: WorldMap, siege_rules: Dictionary, pieces: Array[Dictionary]) ->
 	_columns = ceili((frame[2] * scale + margin * 2.0) / cell)
 	_rows = ceili((frame[3] * scale + margin * 2.0) / cell)
 	_box = Rect2(_origin, Vector2(_columns, _rows) * cell)
+	_wide_box = _box.grow(maxf(_box.size.x, _box.size.y) + 100.0)
 	_far_left = _origin.x - 2.0 * cell
 	_far_top = _origin.y - 2.0 * cell
 	_far_right = _origin.x + (_columns + 2) * cell
@@ -320,6 +328,10 @@ func steps_to(from: Vector2, goal: Vector2) -> int:
 ## garrison's own field, for a goal that stays put (the keep), instead of the one
 ## laid towards the Hero.
 func steer(from: Vector2, goal: Vector2, toward: Vector2, home := false) -> Vector2:
+	# Both well off to the same side of the castle: _way_in() finds nothing in the way.
+	if (from.x < _wide_box.position.x and goal.x < _wide_box.position.x) or (from.x > _wide_box.end.x and goal.x > _wide_box.end.x) \
+			or (from.y < _wide_box.position.y and goal.y < _wide_box.position.y) or (from.y > _wide_box.end.y and goal.y > _wide_box.end.y):
+		return toward
 	var at := _cell_at(from)
 	if not _has(at):
 		# Outside the grid, with the castle's ground in the way: make for the
@@ -603,6 +615,7 @@ func _bake() -> void:
 		_blocked[i] = 1 if standing or whole != 0 else 0
 	_field.dirty = true
 	_home_field.dirty = true
+	_linked_for = NAN
 
 
 # Flood from the grid's border over open cells, as laid when built.
@@ -682,29 +695,27 @@ func _begin(field: RouteField, target: Vector2i) -> void:
 	field.reached = 0
 
 
-# Lays on from where it stopped, about budget cells more (0: all the rest), and
-# puts the new field in use once it is whole.
-func _advance(field: RouteField, budget: int) -> void:
-	# Filled in a local copy and handed back, as packed arrays are copied on write.
-	var distance := field.next_distance
-	field.next_distance = PackedInt32Array()
-	var buckets := field.buckets
-	var reached := field.reached
-	var columns := _columns
-	var rows := _rows
+# The steps out of every cell that nothing blocks, up to 8 a cell (the rest -1), and
+# what each costs. Made once until an opening or the moat's cost changes, as every
+# field laid goes over all of them.
+func _link() -> void:
 	# Steps into the moat cost more, so the way goes round it when that is not much longer.
 	var wet := float(rules.get("moat_cost", 1.0))
+	if _linked_for == wet:
+		return
+	_linked_for = wet
 	var wet_straight := roundi(STRAIGHT * wet)
 	var wet_diagonal := roundi(DIAGONAL * wet)
-	var done := 0
-	while reached < buckets.size() and (budget <= 0 or done < budget):
-		var bucket := buckets[reached]
-		for i in bucket:
-			if distance[i] != reached:
-				continue
-			done += 1
-			var x := i % columns
-			var y := i / columns
+	var links := PackedInt32Array()
+	links.resize(_bits.size() * 8)
+	links.fill(-1)
+	var costs := PackedInt32Array()
+	costs.resize(_bits.size() * 8)
+	var columns := _columns
+	var rows := _rows
+	for y in rows:
+		for x in columns:
+			var k := (y * columns + x) * 8
 			for n in 8:
 				var other_x := x + STEP_X[n]
 				var other_y := y + STEP_Y[n]
@@ -713,15 +724,43 @@ func _advance(field: RouteField, budget: int) -> void:
 				var j := other_y * columns + other_x
 				if _blocked[j] == 1:
 					continue
-				var cost := STRAIGHT
+				# No cutting a wall's corner.
+				if n >= 4 and (_blocked[y * columns + other_x] == 1 or _blocked[other_y * columns + x] == 1):
+					continue
+				var in_water := _moat[j] == 1 and _open & _bridge[j] == 0
+				links[k] = j
 				if n >= 4:
-					# No cutting a wall's corner.
-					if _blocked[y * columns + other_x] == 1 or _blocked[other_y * columns + x] == 1:
-						continue
-					cost = wet_diagonal if _moat[j] == 1 and _open & _bridge[j] == 0 else DIAGONAL
-				elif _moat[j] == 1 and _open & _bridge[j] == 0:
-					cost = wet_straight
-				var step := reached + cost
+					costs[k] = wet_diagonal if in_water else DIAGONAL
+				else:
+					costs[k] = wet_straight if in_water else STRAIGHT
+				k += 1
+	_links = links
+	_link_costs = costs
+
+
+# Lays on from where it stopped, about budget cells more (0: all the rest), and
+# puts the new field in use once it is whole.
+func _advance(field: RouteField, budget: int) -> void:
+	# Filled in a local copy and handed back, as packed arrays are copied on write.
+	var distance := field.next_distance
+	field.next_distance = PackedInt32Array()
+	var buckets := field.buckets
+	var reached := field.reached
+	_link()
+	var links := _links
+	var costs := _link_costs
+	var done := 0
+	while reached < buckets.size() and (budget <= 0 or done < budget):
+		var bucket := buckets[reached]
+		for i in bucket:
+			if distance[i] != reached:
+				continue
+			done += 1
+			for k in range(i * 8, i * 8 + 8):
+				var j := links[k]
+				if j < 0:
+					break
+				var step := reached + costs[k]
 				if step < distance[j]:
 					distance[j] = step
 					while buckets.size() <= step:

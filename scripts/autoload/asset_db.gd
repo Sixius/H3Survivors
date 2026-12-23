@@ -21,6 +21,11 @@ extends Node
 const PROJECT_IMPORTED := "res://assets/imported/"
 ## Where the player's own import goes in GameFolder, in an exported build that ships without art.
 const USER_IMPORTED := "imported/"
+## The export feature of the bot's own release build (export_presets.cfg's "Bot").
+const BOT_BUILD := "bot"
+## The environment variable naming the imported art (with a trailing "/") for the
+## bot's release build, which has none inside (tools/autoplay-seeds.ps1).
+const BOT_ART := "H3_BOT_ART"
 const FALLBACK_SIZE := 32
 ## The game's own icon, from the importer.
 const WINDOW_ICON := "ui/app_icon"
@@ -72,6 +77,8 @@ var _body_middles: Dictionary[String, float] = {}
 var _solid_rects: Dictionary[String, Rect2] = {}
 ## has_texture() answers, as asking the disk each time is slow (shots ask every frame).
 var _has_art: Dictionary[String, bool] = {}
+## Id -> what sheet_folder() found.
+var _sheet_folders: Dictionary[String, String] = {}
 var _roots: Array[String] = [imported_root(), "res://assets/placeholder/"]
 ## The player's colour the art now loaded was looked up for.
 var _player_color := 0
@@ -114,6 +121,8 @@ func _colored(id: String) -> Array[String]:
 static func imported_root() -> String:
 	if not ArtPack.is_used():
 		return PROJECT_IMPORTED
+	if OS.has_feature(BOT_BUILD) and OS.has_environment(BOT_ART):
+		return OS.get_environment(BOT_ART)
 	if ArtPack.has_whole_import():
 		return ArtPack.loose_folder()
 	var packed := ArtPack.root()
@@ -396,6 +405,13 @@ func has_frames(id: String) -> bool:
 ## The folder with an id's animation sheet that get_frames() would read, or ""
 ## when it would draw something else (a single picture, a packed resource).
 func sheet_folder(id: String) -> String:
+	if not _sheet_folders.has(id):
+		_sheet_folders[id] = _find_sheet_folder(id)
+	return _sheet_folders[id]
+
+
+# sheet_folder() from the disk: up to a dozen looks for files.
+func _find_sheet_folder(id: String) -> String:
 	for root in _roots:
 		for name: String in _colored(id):
 			var folder := root + name
@@ -455,6 +471,7 @@ func refresh_roots(keep_loaded := false) -> void:
 	if _roots[0] != imported_root():
 		_roots[0] = imported_root()
 		_has_art.clear()
+		_sheet_folders.clear()
 		AssetUse.follow(_roots[0])
 		if not keep_loaded:
 			clear_cache()
@@ -504,6 +521,7 @@ func clear_cache() -> void:
 	_body_middles.clear()
 	_solid_rects.clear()
 	_has_art.clear()
+	_sheet_folders.clear()
 
 
 func _is_forged(id: String) -> bool:

@@ -15,8 +15,7 @@ const SIEGE_SOURCE := "town_building/siege"
 
 ## Every building built in the Town, those built over among them.
 static func built(town_id: String) -> Array:
-	return TownRules.buildings(town_id).filter(func(entry: Dictionary) -> bool:
-		return TownRules.is_built(town_id, entry["id"]))
+	return TownRules.all_built(town_id)
 
 
 ## A number summed over the Town's built buildings.

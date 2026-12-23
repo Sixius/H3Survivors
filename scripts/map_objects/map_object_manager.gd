@@ -600,7 +600,11 @@ func ambient_levels() -> Dictionary:
 	var tile := float(hero.map.tile) if hero.map != null else 32.0
 	var at := hero.position
 	var step_count := steps.size()
+	var heard := step_count * tile
 	for site in sites:
+		# Most are too far off to hear by either axis alone, whatever they are.
+		if absf(at.x - site.position.x) > heard + site.ground_size.x or absf(at.y - site.position.y) > heard + site.ground_size.y:
+			continue
 		var id: String = site.entry.get("ambient", "")
 		if id == "":
 			continue
