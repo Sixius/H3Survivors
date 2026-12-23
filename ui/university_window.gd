@@ -8,16 +8,28 @@ extends Control
 ## little Gold (or no room for a skill), and its gold bar reading "Learned"
 ## once the Hero knows the skill. A click on a skill that can be paid for buys it at once; the window
 ## stays, so more can be bought (no tuition window).
+## The School of War and School of Magic sell their points in it too: two choices stand in the middle, with the outer boxes covered.
 ##
 ## request: {title, speech, picture (asset id), cost: {resource: amount},
 ## choices: [{id, icon, name, description}], status: func(id) -> String
-## ("learned", "available", "poor" or "blocked"), buy: func(id) -> bool}.
+## ("learned", "available", "poor" or "blocked"), buy: func(id) -> bool}, and maybe
+## clerk: the imported texts (asset id) whose words stand in for speech; and
+## words: some of WORDS in other words.
 
 ## "" as OK closes it.
 signal chosen(choice: String)
 
 const SIZE := Vector2(465, 388)
+const ART := "ui/university/window"
 const TEXTS := "text/university"
+## Four boxes are painted on the picture.
+const BOXES := 4
+## A painted box with its two bars, from the left one's corner, to cover it with
+## the leather the picture is painted from; LEATHER_AT is that leather's pixel
+## in the picture's top left corner.
+const COVER := Rect2i(23, 208, 106, 95)
+const LEATHER := "ui/leather"
+const LEATHER_AT := Vector2i(27, 60)
 ## Its places are in data/window_layouts.json (WindowLayout), window "university".
 const LAYOUT := "university"
 
@@ -40,8 +52,13 @@ static var OK: Rect2:
 	get: return WindowLayout.rect(LAYOUT, "ok")
 static var STATUS: Rect2:
 	get: return WindowLayout.rect(LAYOUT, "status")
-const LEARNED := "Learned"
 const PRICE := "%d Gold"
+## The small gold on a price bar, at its left end.
+const GOLD_ART := "ui/resource_small/gold"
+## What the window says of a skill; the hints take its name, and buy_hint the
+## price too. A request's words replace them.
+const WORDS := {"learned": "Learned", "learned_hint": "%s: learned", "buy_hint": "Learn Basic %s for %d Gold",
+		"blocked_hint": "No room is left for another skill.", "leave_hint": "Leave the University"}
 
 ## By skill id, for tests and the bot.
 var cards: Dictionary[String, ChoiceIcon] = {}
@@ -49,6 +66,8 @@ var ok_button: HommButton
 ## Each skill's price bar and its words, by skill id.
 var price_bars: Dictionary[String, TextureRect] = {}
 var price_labels: Dictionary[String, Label] = {}
+## The small gold beside each price, by skill id; hidden once it is learned.
+var price_icons: Dictionary[String, TextureRect] = {}
 
 var _request: Dictionary = {}
 var _armed := false
@@ -63,9 +82,10 @@ func setup(request: Dictionary) -> void:
 # from play can't buy at once.
 func _ready() -> void:
 	var center := UIKit.center_window(self)
-	var window := ArtWindow.new("ui/university/window", SIZE)
+	var window := ArtWindow.new(ART, SIZE)
 	center.add_child(window)
-	var texts: Dictionary = AssetDB.get_texts(TEXTS)
+	var clerk: String = _request.get("clerk", "")
+	var texts: Dictionary = AssetDB.get_texts(clerk) if not clerk.is_empty() else {}
 	window.label(Rect2(0, 11, SIZE.x, 24), String(_request.get("title", texts.get("title", "University"))),
 			&"HommHeading")
 	var art: String = _request.get("picture", "")
@@ -77,9 +97,14 @@ func _ready() -> void:
 	speech.clip_text = false
 	speech.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var choices: Array = _request.get("choices", [])
-	for i in mini(choices.size(), 4):
-		_add_skill(window, choices[i], FIRST_ICON + Vector2(ICON_STEP * i, 0))
-	ok_button = window.image_button("ui/ok", "OK", OK, UIText.t("Leave the University"))
+	# Two stand in the two middle boxes.
+	var first := 1 if choices.size() == 2 else 0
+	for box in BOXES:
+		if box < first or box >= first + choices.size():
+			_cover_box(window, box)
+		else:
+			_add_skill(window, choices[box - first], FIRST_ICON + Vector2(ICON_STEP * box, 0))
+	ok_button = window.image_button("ui/ok", "OK", OK, _words("leave_hint"))
 	ok_button.pressed.connect(func() -> void:
 		if _armed:
 			_armed = false
@@ -132,17 +157,34 @@ func refresh() -> void:
 		var red := state == "poor" or state == "blocked"
 		var look := "gold" if state == "learned" else "red" if red else "green"
 		price_bars[id].texture = AssetDB.get_texture("ui/university/bar_" + look)
-		price_labels[id].text = UIText.t(LEARNED) if state == "learned" else UIText.t(PRICE) % gold
+		price_labels[id].text = _words("learned") if state == "learned" else UIText.t(PRICE) % gold
+		price_icons[id].visible = state != "learned"
 		match state:
 			"learned":
-				cards[id].hint = UIText.t("%s: learned") % choice["name"]
+				cards[id].hint = _words("learned_hint") % choice["name"]
 			"poor":
 				cards[id].hint = UIText.t("Not enough Gold: %d needed.") % gold
 			"blocked":
-				cards[id].hint = GameText.line(TEXTS, "blocked", "No room is left for another skill.")
+				cards[id].hint = _words("blocked_hint")
 			_:
-				cards[id].hint = UIText.t("Learn Basic %s for %d Gold") % [choice["name"], gold]
+				cards[id].hint = _words("buy_hint") % [choice["name"], gold]
 		cards[id].refresh_hint()
+
+
+# One of WORDS, or the request's in its place; the University's for no room is
+# the game's own line.
+func _words(id: String) -> String:
+	var own: Dictionary = _request.get("words", {})
+	if own.has(id):
+		return UIText.t(own[id])
+	return GameText.line(TEXTS, "blocked", WORDS[id]) if id == "blocked_hint" else UIText.t(WORDS[id])
+
+
+# Lays bare leather over a painted box with nothing for sale.
+func _cover_box(window: ArtWindow, box: int) -> void:
+	var cover := Rect2i(COVER.position + Vector2i(int(ICON_STEP) * box, 0), COVER.size)
+	if AssetDB.has_texture(ART) and AssetDB.has_texture(LEATHER):
+		window.add_child(UIKit.tiled(LEATHER, cover, cover.position + LEATHER_AT))
 
 
 # A skill's icon, its name on the green bar over it and its price under it.
@@ -156,6 +198,12 @@ func _add_skill(window: ArtWindow, choice: Dictionary, at: Vector2) -> void:
 	window.add_child(bar)
 	price_bars[id] = bar
 	price_labels[id] = window.label(Rect2(at + BAR_BELOW, BAR), "")
+	var gold := TextureRect.new()
+	gold.texture = AssetDB.get_texture(GOLD_ART) if AssetDB.has_texture(GOLD_ART) else null
+	gold.position = at + BAR_BELOW
+	gold.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	window.add_child(gold)
+	price_icons[id] = gold
 	var card := window.hotspot(Rect2(at, ICON), "", func() -> void:
 		if _armed:
 			buy(id), choice["icon"])

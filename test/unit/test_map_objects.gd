@@ -854,9 +854,41 @@ func test_a_school_too_dear_names_its_price_once() -> void:
 	var school := _site("school_of_war")
 	var poor: Dictionary = school[0].visit(school[1])
 	SaveData.add_resource("gold", gold)
-	assert_string_contains(poor["text"], "1000")
+	assert_eq(poor["speech"].count("1000"), 1)
 	assert_eq(poor["caption"], "")
-	assert_eq(poor["decline"], "Leave")
+	assert_eq(poor["status"].call("0"), "poor", "on red bars")
+	assert_false(poor["buy"].call("0"))
+	assert_false(school[1].used, "left for later")
+
+
+func test_a_school_trains_one_choice_at_a_click_in_the_universitys_window() -> void:
+	var hero := _hero("sandro")
+	var school := _site("school_of_war")
+	school[0].manager.hero = hero
+	var cost: int = school[1].entry["effect"]["cost"]["gold"]
+	SaveData.add_resource("gold", -SaveData.resource_cap())
+	SaveData.add_resource("gold", cost * 2)
+	var before := hero.stats.base_primary_skills()
+	var request: Dictionary = school[0].visit(school[1])
+	assert_eq(request["show"], "university")
+	var window: Control = load("res://ui/university_window.gd").new()
+	window.setup(request)
+	add_child_autofree(window)
+	assert_eq(window.price_labels["0"].text, "%d Gold" % cost)
+	assert_eq(window.cards["1"].hint, "+1 Defense for %d Gold" % cost)
+	assert_almost_eq(window.cards["0"].position.x + window.cards["1"].position.x + window.ICON.x, window.SIZE.x, 2.0,
+			"the two stand in the middle")
+	assert_true(window.buy("1"))
+	assert_eq(int(hero.stats.base_primary_skills()["defense"]), int(before["defense"]) + 1)
+	assert_eq(int(SaveData.resources()["gold"]), cost, "paid once")
+	assert_eq(window.price_labels["1"].text, "Trained")
+	assert_false(window.price_icons["1"].visible, "no gold beside it")
+	assert_false(window.buy("0"), "one choice a School")
+	assert_eq(window.cards["0"].hint, "You can train here only once.")
+	assert_eq(window.first_affordable(), "")
+	assert_true(school[1].used)
+	assert_eq(int(hero.stats.base_primary_skills()["attack"]), int(before["attack"]))
+	SaveData.add_resource("gold", -SaveData.resource_cap())
 
 
 func test_a_school_that_cant_be_paid_is_left_for_later() -> void:

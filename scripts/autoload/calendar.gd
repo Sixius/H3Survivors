@@ -20,12 +20,15 @@ var _started_at := 0.0
 var _running := false
 
 
+# The Day's length is known before a run too: the Tavern tells how long one takes.
+func _ready() -> void:
+	_read_day_seconds()
+
+
 ## Back to Day 1 and begin counting. No signals are sent for the first Day,
 ## Week or Month; they mark changes.
 func start() -> void:
-	var rules: Variant = JsonFile.load_field(BALANCE_PATH, "calendar")
-	if rules is Dictionary and rules.has("month_seconds"):
-		_day_seconds = rules["month_seconds"] / (DAYS_PER_WEEK * WEEKS_PER_MONTH)
+	_read_day_seconds()
 	day = 1
 	week = 1
 	month = 1
@@ -64,6 +67,13 @@ func curve_month() -> int:
 ## How many seconds of game time one Day lasts.
 func day_seconds() -> float:
 	return _day_seconds
+
+
+# Takes the Day's length from balance.json's month_seconds.
+func _read_day_seconds() -> void:
+	var rules: Variant = JsonFile.load_field(BALANCE_PATH, "calendar")
+	if rules is Dictionary and rules.has("month_seconds"):
+		_day_seconds = rules["month_seconds"] / (DAYS_PER_WEEK * WEEKS_PER_MONTH)
 
 
 ## Jumps forward to a Day, sending every signal on the way. For debugging.

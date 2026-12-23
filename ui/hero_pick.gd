@@ -123,20 +123,24 @@ static func pair_card(hero_id: String, secondary_id: String) -> HommWindow:
 		return ["hero/%s/portrait" % entry["id"], "%s\n%s" % [entry["name"], String(entry["class"]).capitalize()]]),
 			PAIR_PORTRAIT))
 	var both := SecondaryHero.combined(hero, secondary)
-	# The Town's Ultimate Upgrades too, as the run adds them (Hero.setup).
+	# The Town's Ultimate Upgrades and special buildings too, as the run adds them.
 	var upgrades := UltimateUpgrades.bonus(hero["town"])
+	var buildings := InfoCards.primary_points(TownSpecials.primary(hero["town"]))
+	var starts_with := Hero.own_primary(both["primary_skills"], hero["town"])
 	var primary: Array = []
 	for key: String in InfoCards.PRIMARY:
 		var sum := "%d + %d" % [int(hero["primary_skills"][key]), int(secondary["primary_skills"][key])]
-		if upgrades.has(key):
-			sum += " + %d" % int(upgrades[key])
-		primary.append(["ui/primary/" + key, "%s\n%s = %d" % [InfoCards.PRIMARY[key][0], sum,
-				int(both["primary_skills"][key]) + int(upgrades.get(key, 0))]])
+		var more := int(starts_with[key]) - int(both["primary_skills"][key])
+		if more != 0:
+			sum += " + %d" % more
+		primary.append(["ui/primary/" + key, "%s\n%s = %d" % [InfoCards.PRIMARY[key][0], sum, int(starts_with[key])]])
 	window.add_content(_centred_line(UIText.t("Together:")))
 	window.add_content(InfoCards.icon_row(primary))
 	if not upgrades.is_empty():
 		window.add_content(_centred_line(UIText.t("With %s's Ultimate Upgrades: %s") % [
 				ArtifactManager.town_name(hero["town"]), UltimateUpgrades.bonus_text(hero["town"])]))
+	if not buildings.is_empty():
+		window.add_content(_centred_line(UIText.t("Town buildings: %s") % buildings))
 	var specialties: Array = []
 	for entry: Dictionary in [hero, secondary]:
 		var special := specialty_icon(entry["specialty"])

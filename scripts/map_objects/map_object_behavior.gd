@@ -85,6 +85,22 @@ static func refresh_weeks_problem(effect: Dictionary) -> String:
 	return ""
 
 
+## The window of a place that sells choices, each for the effect's cost
+## (ui/university_window.gd): the University and the Schools. text: what the
+## place offers; the effect's poor_text follows it, with "{gold}" filled in, when
+## poor. choices: [{id, icon, name, description}]; status and buy: that window's.
+static func price_window(site: MapSite, text: String, poor: bool, choices: Array, status: Callable,
+		buy: Callable) -> Dictionary:
+	var effect: Dictionary = site.entry["effect"]
+	var cost: Dictionary = effect["cost"]
+	if poor:
+		text += "\n" + String(effect["poor_text"]).replace("{gold}", str(int(cost.get("gold", 0))))
+	var request := message(site, text)
+	request.merge({"show": "university", "speech": text, "picture": site.entry["art"], "cost": cost,
+			"choices": choices, "status": status, "buy": buy}, true)
+	return request
+
+
 ## Window helpers.
 static func message(site: MapSite, text: String, icon := "", caption := "") -> Dictionary:
 	return {"title": site.entry["name"], "text": text, "icon": icon, "caption": caption, "choices": [], "decline": ""}

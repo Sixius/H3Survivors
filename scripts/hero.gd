@@ -121,6 +121,29 @@ func _ready() -> void:
 	add_child(WindTrail.new(self))
 
 
+## The primary skills a run starts with, before artifacts: those the Hero (and a
+## Secondary Hero) brings, the Town's Ultimate Upgrades, and the points of its
+## special buildings (the Hall of Valhalla).
+static func own_primary(brought: Dictionary, town_id: String) -> Dictionary:
+	var primary := brought.duplicate()
+	for more: Dictionary in [UltimateUpgrades.bonus(town_id), TownSpecials.primary(town_id)]:
+		for skill: String in more:
+			primary[skill] = int(primary.get(skill, 0)) + int(more[skill])
+	return primary
+
+
+## The primary skills the Hero screen shows on Day 1, for New Game: own_primary
+## with the artifacts of the Town's chosen preset worn, as Run puts them on.
+static func primary_at_start(data: Dictionary, secondary: Dictionary = {}) -> Dictionary:
+	var town_id: String = data["town"]
+	var start := StatBlock.new()
+	start.set_primary_skills(own_primary(SecondaryHero.combined(data, secondary)["primary_skills"], town_id))
+	var worn := ArtifactManager.new()
+	worn.setup(start)
+	worn.wear(SaveData.artifact_preset(town_id, SaveData.chosen_artifact_preset(town_id)))
+	return start.primary_skills()
+
+
 ## Call after the Hero is in the tree. data is an entry from heroes.json;
 ## secondary the Secondary Hero's (Ultimate Heroes, SecondaryHero), or {}.
 func setup(data: Dictionary, secondary: Dictionary = {}) -> void:
@@ -129,16 +152,7 @@ func setup(data: Dictionary, secondary: Dictionary = {}) -> void:
 	town = data["town"]
 	hero_class = data["class"]
 	var both := SecondaryHero.combined(data, secondary)
-	# The Town's Ultimate Upgrades are the Hero's own from the start.
-	var primary: Dictionary = both["primary_skills"]
-	var upgrades := UltimateUpgrades.bonus(town)
-	for skill: String in upgrades:
-		primary[skill] = int(primary.get(skill, 0)) + int(upgrades[skill])
-	# And the points of the Town's special buildings (the Hall of Valhalla).
-	var buildings := TownSpecials.primary(town)
-	for skill: String in buildings:
-		primary[skill] = int(primary.get(skill, 0)) + int(buildings[skill])
-	stats.set_primary_skills(primary)
+	stats.set_primary_skills(own_primary(both["primary_skills"], town))
 	artifacts.setup(stats)
 	skills.setup(stats)
 	if data.get("specialty") != null:
@@ -550,10 +564,32 @@ func _process(delta: float) -> void:
 		var before := hp
 		hp = minf(hp + regen + mended, max_hp())
 		if hp > before:
-			HurtTally.add_healed("regeneration", (hp - before) * regen / (regen + mended))
+			_tally_regeneration((hp - before) * regen / (regen + mended))
 			HurtTally.add_healed("first_aid", (hp - before) * mended / (regen + mended))
 	_show_hp_bar()
 	_steady_view()
+
+
+# Counts Hit Points that came back by themselves under what brings them: the First
+# Aid Tent, the First Aid skill, or "regeneration" for artifacts and the rest.
+func _tally_regeneration(amount: float) -> void:
+	if not HurtTally.enabled or amount <= 0.0:
+		return
+	var parts := stats.flat_sources("hp_regen")
+	var whole := 0.0
+	for part: Dictionary in parts:
+		whole += float(part["value"])
+	if whole <= 0.0:
+		HurtTally.add_healed("regeneration", amount)
+		return
+	for part: Dictionary in parts:
+		var source := "regeneration"
+		match part["source"]:
+			"war_machine":
+				source = "first_aid_tent"
+			"skill_first_aid":
+				source = "first_aid"
+		HurtTally.add_healed(source, amount * float(part["value"]) / whole)
 
 
 # Keeps the view's corner a quarter of a pixel past a whole pixel, wherever

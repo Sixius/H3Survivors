@@ -31,7 +31,7 @@ const VALUE_WIDTH := 190.0
 ## text, and above and below it.
 const PANEL_ROOM := Vector2(6, 2)
 ## The least a tab is wide, so four stand over the tables without widening them.
-const TAB_WIDTH := 120.0
+const TAB_WIDTH := 90.0
 ## What the window leaves free of the height it has, above and below it together.
 const SCREEN_MARGIN := 48.0
 ## A table this much of a row too tall for its page makes the page taller
@@ -43,9 +43,11 @@ const SPELL_BAR := Color(0.38, 0.55, 0.95)
 const OTHER_BAR := Color(0.6, 0.6, 0.6)
 ## The excess damage beside a row's damage, dimmer than it.
 const EXCESS_TINT := Color(0.75, 0.75, 0.75)
-## Bar colours in the Damage taken table: damage taken, Hit Points healed.
+## Bar colours in the Damage taken table: damage taken, Hit Points
+## healed, damage prevented.
 const TAKEN_BAR := Color(0.8, 0.3, 0.25)
 const HEALED_BAR := Color(0.35, 0.75, 0.35)
+const PREVENTED_BAR := Color(0.45, 0.6, 0.8)
 ## The Damage taken table's names for how a creature's hits came (HurtTally.HOWS).
 const HOW_NAMES := {"contact": "Blows", "shot": "Shots", "collision": "Pressing", "ability": "Abilities"}
 
@@ -500,7 +502,7 @@ func _picture(art: String, row_height: float) -> TextureRect:
 func damage_tabs() -> Control:
 	var pages: Array[Control] = []
 	var titles: Array[String] = []
-	for page: Array in [[damage_table(), UIText.t("Damage dealt")], [taken_table(), UIText.t("Damage taken")],
+	for page: Array in [[damage_table(), UIText.t("Damage dealt")], [taken_table(), UIText.t("Damage taken/prevented")],
 			[hero_page(), UIText.t("Hero")], [mine_bonus_table(), UIText.t("Mines")]]:
 		if page[0] != null:
 			pages.append(page[0])
@@ -632,8 +634,8 @@ func _hero_section(column: VBoxContainer, entries: Array) -> void:
 ## Damage the Hero took, one row per enemy creature (or the moat, mines and the
 ## like), most first: picture, name (its blows, shots and the rest as a
 ## tooltip), a bar for its share, the damage, its share, its hits and what was blocked
-## (HurtTally's blocked and prevented together); a Total row; then the Hit Points healed, one row per
-## source. Scrolls past DAMAGE_ROWS rows. Null when nothing was taken, stopped
+## (HurtTally's blocked and prevented together); a Total row; then what blocked it, one row per
+## cause, and the Hit Points healed, one row per source. Scrolls past DAMAGE_ROWS rows. Null when nothing was taken, stopped
 ## or healed.
 func taken_table() -> PanelContainer:
 	var rows: Dictionary = stats.get("damage_taken", {})
@@ -659,18 +661,16 @@ func taken_table() -> PanelContainer:
 	var row_height := UIKit.size("separation") * 3
 	var count := 0
 	if not sources.is_empty():
-		_taken_heading(table, row_height, ["", UIText.t("Taken"), "", UIText.t("Hits"), UIText.t("Blocked")], ["", "", "",
+		_taken_heading(table, row_height, ["", UIText.t("Taken"), "", UIText.t("Hits"), UIText.t("Prevented")], ["", "", "",
 				UIText.t("Blows, shots and the like that took Hit Points; enemies pressing on the Hero are not counted"),
 				UIText.t("Damage the Hero did not take: cut by Defense, Armorer, artifacts and spells, or whole hits stopped by Resistance, Shield, Air Shield or the Sanctuary. Right-click a number to see by what")])
-		var all_by := {"blocked_by": {}, "prevented_by": {}}
+		var all_by := {}
 		for source: String in sources:
 			var row: Dictionary = rows[source]
 			var name_label := _taken_row(table, row_height, source, float(row["taken"]), float(sums["taken"]),
 					TAKEN_BAR, [int(row.get("hits", 0)), roundi(float(row["blocked"]) + float(row["prevented"]))])
 			_attach_causes(table, name_label.text, row)
-			for key: String in all_by:
-				for cause: String in row.get(key, {}):
-					all_by[key][cause] = float(all_by[key].get(cause, 0.0)) + float(row[key][cause])
+			_add_causes(all_by, row)
 			var hows: Array[String] = []
 			for how: String in HOW_NAMES:
 				if roundi(float(row.get(how, 0.0))) > 0:
@@ -680,8 +680,9 @@ func taken_table() -> PanelContainer:
 				name_label.mouse_filter = Control.MOUSE_FILTER_PASS
 		_taken_row(table, row_height, "", sums["taken"], 0.0, TAKEN_BAR,
 				[roundi(float(sums["hits"])), roundi(float(sums["blocked"]) + float(sums["prevented"]))], UIText.t("Total"))
-		_attach_causes(table, UIText.t("Total"), all_by)
+		_attach_causes(table, UIText.t("Total"), {"prevented_by": all_by})
 		count += sources.size() + 2
+		count += _prevented_rows(table, row_height, all_by)
 	if healed_total > 0.0:
 		_taken_heading(table, row_height, [UIText.t("Healed"), "", "", "", ""], [])
 		var heals := healed.keys()
@@ -691,7 +692,7 @@ func taken_table() -> PanelContainer:
 		count += heals.size() + 1
 	var title := Label.new()
 	title.name = "Title"
-	title.text = UIText.t("Damage taken")
+	title.text = UIText.t("Damage taken/prevented")
 	title.theme_type_variation = &"HommHeading"
 	var scroll := _scrolled(table)
 	if count > DAMAGE_ROWS:
@@ -703,18 +704,39 @@ func taken_table() -> PanelContainer:
 	return _panel(column)
 
 
-# Right-clicking the last row's Blocked number shows by what (causes_card),
+# Adds what blocked and what prevented a row's damage to by, cause -> damage.
+static func _add_causes(by: Dictionary, row: Dictionary) -> void:
+	for key: String in ["blocked_by", "prevented_by"]:
+		for cause: String in row.get(key, {}):
+			by[cause] = float(by.get(cause, 0.0)) + float(row[key][cause])
+
+
+# "Prevented by" and a row for each cause that stopped a point or more, most
+# first. Returns the rows added.
+func _prevented_rows(table: GridContainer, row_height: float, by: Dictionary) -> int:
+	var causes := by.keys().filter(func(cause: String) -> bool: return roundi(float(by[cause])) > 0)
+	if causes.is_empty():
+		return 0
+	causes.sort_custom(func(a: String, b: String) -> bool: return float(by[a]) > float(by[b]))
+	var whole := 0.0
+	for cause: String in causes:
+		whole += float(by[cause])
+	_taken_heading(table, row_height, [UIText.t("Prevented by"), "", "", "", ""], [])
+	for cause: String in causes:
+		_taken_row(table, row_height, "", float(by[cause]), whole, PREVENTED_BAR, [], cause_name(cause), cause_art(cause))
+	return causes.size() + 1
+
+
+# Right-clicking the last row's Prevented number shows by what (causes_card),
 # what was blocked and what was prevented together. row: a HurtTally.taken row,
 # or {blocked_by, prevented_by}.
 func _attach_causes(table: GridContainer, shown: String, row: Dictionary) -> void:
 	var by := {}
-	for key: String in ["blocked_by", "prevented_by"]:
-		for cause: String in row.get(key, {}):
-			by[cause] = float(by.get(cause, 0.0)) + float(row[key][cause])
+	_add_causes(by, row)
 	if by.is_empty():
 		return
 	var label: Label = table.get_child(table.get_child_count() - 1)
-	InfoPopup.attach(label, func() -> Control: return causes_card(UIText.t("Blocked: %s") % shown, by))
+	InfoPopup.attach(label, func() -> Control: return causes_card(UIText.t("Prevented: %s") % shown, by))
 
 
 ## A card of what blocked damage: one row per cause, most first, with its
@@ -757,6 +779,22 @@ static func cause_name(cause: String) -> String:
 	return String(names.get(cause, cause.capitalize()))
 
 
+## The picture beside what blocked damage, or "" for none.
+static func cause_art(cause: String) -> String:
+	var art := ""
+	if cause == "defense":
+		art = "ui/primary/defense"
+	elif cause.begins_with("skill_"):
+		art = "skill/" + cause.trim_prefix("skill_")
+	elif cause.begins_with("spell_"):
+		art = "spell/" + cause.trim_prefix("spell_")
+	elif cause.begins_with("map_object/"):
+		art = String(MapObjectManager.find(cause.get_slice("/", 1)).get("art", ""))
+	elif cause == "rebirth":
+		art = "ui/creature_small/phoenix"
+	return art if not art.is_empty() and AssetDB.has_texture(art) else ""
+
+
 # A row of headings in the Damage taken table, as tall as its other rows: the
 # name's column, then the numbers' (hints: their tooltips, "" for none).
 func _taken_heading(table: GridContainer, row_height: float, headings: Array, hints: Array) -> void:
@@ -780,11 +818,11 @@ func _taken_heading(table: GridContainer, row_height: float, headings: Array, hi
 
 # One row of the Damage taken table: picture, name, a bar for amount's share of
 # whole (none when whole is 0), the amount, its share, then the numbers in more
-# (blanks for none). shown: the name in place of the source's. Returns the
-# name's label.
+# (blanks for none). shown and art: the name and picture in place of the
+# source's. Returns the name's label.
 func _taken_row(table: GridContainer, row_height: float, source: String, amount: float, whole: float,
-		color: Color, more: Array, shown := "") -> Label:
-	var picture := _picture(source_art(source), row_height)
+		color: Color, more: Array, shown := "", art := "") -> Label:
+	var picture := _picture(art if not art.is_empty() else source_art(source), row_height)
 	table.add_child(picture)
 	var name_label := Label.new()
 	name_label.text = shown if not shown.is_empty() else source_name(source)
@@ -976,13 +1014,13 @@ static func source_name(source: String) -> String:
 	return source.capitalize()
 
 
-## What right-clicking a damage source shows: a spell's card, or the Ballista's
-## or Catapult's. Not valid for the rest.
+## What right-clicking a damage source shows: a spell's card, or the Ballista's,
+## Catapult's or First Aid Tent's. Not valid for the rest.
 static func source_card(source: String) -> Callable:
 	var id := source.get_slice("/", 1)
 	if source.begins_with("spell/"):
 		return func() -> Control: return InfoCards.spell_reference(id)
-	if source in ["ballista", "catapult"]:
+	if source in ["ballista", "catapult", "first_aid_tent"]:
 		return func() -> Control: return InfoCards.war_machine(source)
 	return Callable()
 
@@ -994,7 +1032,7 @@ static func source_art(source: String) -> String:
 		return "spell/" + id
 	if source.begins_with("creature/"):
 		return "ui/creature_small/" + id
-	# Ultimate First Aid's mended wounds and Necromancy's healing, in the Damage taken table.
+	# First Aid's and Necromancy's healing, in the Damage taken table.
 	if source in ["first_aid", "necromancy"]:
 		return "skill/" + source
 	# A war machine has its artifact picture.

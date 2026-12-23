@@ -9,6 +9,10 @@ extends MapObjectBehavior
 ## taken. "min_level" keeps the place shut below that Hero level, lowered by
 ## "level_skill" (Diplomacy for the Library): its levels' Hero levels in turn.
 ## Too low a level, too little to pay, or declining leaves the place for later.
+## A "choose" with a "cost" (the Schools) shows the University's window, each
+## choice with its price under it: a click trains it at
+## once, and the other can't be trained any more. The request carries status and
+## buy as learn_skill's does.
 ## "{gold}" in "poor_text" is the Gold the place costs.
 ## A window that only tells of points given ("primary") needs no "text": it
 ## shows the skill's picture over "+1 Attack", or all of them named. It can be
@@ -16,6 +20,11 @@ extends MapObjectBehavior
 
 const ICON := "ui/primary/"
 const SKIP_SETTING := "skill_place_windows"
+## What the University's window says in place of its own words.
+const WORDS := {"learned": "Trained", "learned_hint": "%s: trained", "buy_hint": "%s for %d Gold",
+		"blocked_hint": "You can train here only once.", "leave_hint": "Return to the map"}
+## Said of a School that can be paid: a click buys at once, and only once.
+const ONE_PICK := "Only one can be trained, and it is paid for as you pick it."
 const NAMES := {"attack": "Attack", "defense": "Defense", "spell_power": "Spell Power", "knowledge": "Knowledge"}
 
 
@@ -43,8 +52,8 @@ static func problems(effect: Dictionary) -> PackedStringArray:
 	return result
 
 
-# Shut below its level, too dear to pay, gives its points at once, or offers
-# its choices.
+# Shut below its level, offers its choices for a price, too dear to pay, gives
+# its points at once, or offers its choices for free.
 func visit(site: MapSite) -> Dictionary:
 	var effect: Dictionary = site.entry["effect"]
 	var needed := required_level(effect)
@@ -53,6 +62,14 @@ func visit(site: MapSite) -> Dictionary:
 		shut["decline"] = "Leave"
 		return shut
 	var cost: Dictionary = effect.get("cost", {})
+	if effect.has("choose") and not cost.is_empty():
+		var poor := not can_pay(cost)
+		var text := String(effect["text"])
+		if not poor:
+			text += "\n" + UIText.t(ONE_PICK)
+		var school := price_window(site, text, poor, _choices(effect), status.bind(site), buy.bind(site))
+		school["words"] = WORDS
+		return school
 	if not can_pay(cost):
 		# A text that names the Gold says the cost already.
 		var why := String(effect["poor_text"])
@@ -71,28 +88,49 @@ func visit(site: MapSite) -> Dictionary:
 				return {"icon": ICON + skill, "caption": NAMES[skill]})
 		given["skip_setting"] = SKIP_SETTING
 		return given
-	var request := message(site, effect["text"], "", cost_line(cost))
-	request["cost_caption"] = not cost.is_empty()
+	var request := message(site, effect["text"])
+	request["choices"] = _choices(effect)
+	request["decline"] = "Decline"
+	return request
+
+
+# What "choose" offers, as a window's cards: a choice's id is its place in the list.
+static func _choices(effect: Dictionary) -> Array:
 	var choices: Array = []
 	for i: int in effect["choose"].size():
 		var gain: Dictionary = effect["choose"][i]
 		var skill: String = gain.keys()[0]
 		choices.append({"id": str(i), "icon": ICON + skill, "name": gain_line(gain),
 				"description": InfoCards.PRIMARY[skill][1]})
-	request["choices"] = choices
-	request["decline"] = "Decline"
-	return request
+	return choices
 
 
 # A choice taken: pays and gives its points.
 func answered(site: MapSite, choice: String) -> void:
+	if choice != "":
+		buy(choice, site)
+
+
+## Trains a choice, paying the place's cost, and uses the place up. False when
+## there is no such choice, one was trained here already or it can't be paid.
+func buy(choice: String, site: MapSite) -> bool:
 	var effect: Dictionary = site.entry["effect"]
-	if choice == "" or not effect.has("choose") or not choice.is_valid_int():
-		return
+	if not effect.has("choose") or not choice.is_valid_int() or status(choice, site) != "available":
+		return false
 	var index := int(choice)
-	if index < 0 or index >= effect["choose"].size() or not can_pay(effect.get("cost", {})):
-		return
+	if index < 0 or index >= effect["choose"].size():
+		return false
+	site.state["trained"] = choice
 	_take(site, effect["choose"][index])
+	return true
+
+
+## A choice's state for the University's window: "learned" (trained here),
+## "blocked" (the other one was), "available" or "poor" (too little to pay).
+func status(choice: String, site: MapSite) -> String:
+	if site.state.has("trained"):
+		return "learned" if site.state["trained"] == choice else "blocked"
+	return "available" if can_pay(site.entry["effect"].get("cost", {})) else "poor"
 
 
 ## The Hero level the place asks for, lowered by the Hero's level of its skill.

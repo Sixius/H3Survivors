@@ -89,7 +89,7 @@ func _mode_row() -> HBoxContainer:
 	return modes
 
 
-# How many Months every run lasts.
+# How many Months every run lasts, with about how many minutes under each.
 func _month_row() -> HBoxContainer:
 	var lengths := HBoxContainer.new()
 	lengths.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -100,7 +100,10 @@ func _month_row() -> HBoxContainer:
 		button.toggle_mode = true
 		button.custom_minimum_size.x = MONTH_WIDTH
 		button.pressed.connect(pick_months.bind(count))
-		lengths.add_child(button)
+		var column := VBoxContainer.new()
+		column.add_child(button)
+		column.add_child(_centered(UIText.t("About %d minutes") % TavernGoals.minutes(count * TavernGoals.days_per_month())))
+		lengths.add_child(column)
 		month_buttons[count] = button
 	return lengths
 
@@ -247,6 +250,7 @@ func _update() -> void:
 		_chosen_text.text = UIText.t("Next run: survive, as always.")
 	else:
 		_chosen_text.text = UIText.t("Next run: %s, %s.") % [chosen["name"], TavernGoals.mode_name(chosen["mode"]).to_lower()]
+	_chosen_text.text += "\n" + UIText.t("%s.") % TavernGoals.length_text(chosen)
 	choose_button.set_enabled(not goal.is_empty()
 			and not (chosen.get("id", "") == selected and chosen.get("mode", "") == mode))
 	reroll_button.text = _reroll_label()

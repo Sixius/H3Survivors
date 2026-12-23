@@ -703,6 +703,15 @@ static func _effect_line(effect: Dictionary) -> String:
 	return "%s: %+.1f" % [label, value]
 
 
+## Primary skill points in the skills' order: "+2 Attack, +1 Knowledge"; "" for none.
+static func primary_points(points: Dictionary) -> String:
+	var parts: Array[String] = []
+	for skill: String in PRIMARY:
+		if int(points.get(skill, 0)) != 0:
+			parts.append("%+d %s" % [int(points[skill]), PRIMARY[skill][0]])
+	return ", ".join(parts)
+
+
 ## A primary skill's card. With the Hero, Attack and Defense also list all they
 ## give, and Knowledge how the mana each second is worked out.
 ## The Hero's Hit Points now and how much blows are cut.

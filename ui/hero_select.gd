@@ -1216,7 +1216,8 @@ func open_artifacts() -> Control:
 		screen.queue_free()
 		# Those forged there have been seen too.
 		SaveData.see_artifacts(screen.town_id)
-		_show_town_buttons()
+		# What the preset wears counts in the primary skills.
+		select(selected_id)
 		artifacts_button.grab_focus())
 	_open_over(screen)
 	return screen
@@ -1490,13 +1491,15 @@ func _show_detail(hero: Dictionary) -> void:
 
 	var secondary := SecondaryHero.chosen(id)
 	var both := SecondaryHero.combined(hero, secondary)
+	var skills := Hero.primary_at_start(hero, secondary)
 	var primary: PackedStringArray = []
 	for key: String in InfoCards.PRIMARY:
 		var label: String = "Power" if key == "spell_power" else InfoCards.PRIMARY[key][0]
-		primary.append("%s %d" % [label, int(both["primary_skills"][key])])
+		primary.append("%s %d" % [label, int(skills.get(key, 0))])
 	var primary_line := _detail.label(PRIMARY, "   ".join(primary))
-	if not secondary.is_empty():
-		primary_line.tooltip_text = UIText.t("%s and %s together") % [hero["name"], secondary["name"]]
+	primary_line.name = "primary_skills"
+	primary_line.tooltip_text = _primary_sources(hero, secondary, skills)
+	if not primary_line.tooltip_text.is_empty():
 		primary_line.mouse_filter = Control.MOUSE_FILTER_STOP
 
 	var hero_pick: Script = load(HERO_PICK_PATH)
@@ -1551,6 +1554,25 @@ func _show_detail(hero: Dictionary) -> void:
 		if _too_wide(starts_line):
 			starts_line.text = plain
 		starts_line.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+
+
+# What the primary skills shown are made of besides the Hero's own, a line each;
+# "" when they are only the Hero's.
+func _primary_sources(hero: Dictionary, secondary: Dictionary, skills: Dictionary) -> String:
+	var town_id: String = hero["town"]
+	var lines: PackedStringArray = []
+	if not secondary.is_empty():
+		lines.append(UIText.t("%s and %s together") % [hero["name"], secondary["name"]])
+	var own := Hero.own_primary(SecondaryHero.combined(hero, secondary)["primary_skills"], town_id)
+	var worn := {}
+	for skill: String in skills:
+		worn[skill] = int(skills[skill]) - int(own.get(skill, 0))
+	for source: Array in [[UIText.t("Town upgrades: %s"), UltimateUpgrades.bonus(town_id)],
+			[UIText.t("Town buildings: %s"), TownSpecials.primary(town_id)], [UIText.t("Artifacts worn: %s"), worn]]:
+		var points := InfoCards.primary_points(source[1])
+		if not points.is_empty():
+			lines.append(source[0] % points)
+	return "\n".join(lines)
 
 
 # With random_hero the right page names no Hero, as none is drawn yet: the dice

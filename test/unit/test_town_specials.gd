@@ -41,6 +41,31 @@ func _build(town_id: String, ids: Array) -> void:
 		SaveData.add_building(town_id, id, {})
 
 
+func test_new_game_shows_the_primary_skills_a_run_starts_with() -> void:
+	SaveData.unlock_town("stronghold")
+	var data := HeroData.find("crag_hack")
+	_build("stronghold", ["hall_of_valhalla"])
+	DebugConsole.execute("grail_buildings 9")
+	SaveData.add_ultimate_upgrade("stronghold", "knowledge", {})
+	SaveData.add_artifact("stronghold", "centaurs_axe")
+	SaveData.set_artifact_preset("stronghold", SaveData.chosen_artifact_preset("stronghold"), ["centaurs_axe"])
+	var hero := _hero("crag_hack")
+	hero.artifacts.wear(SaveData.artifact_preset("stronghold", SaveData.chosen_artifact_preset("stronghold")))
+	var shown := Hero.primary_at_start(data)
+	assert_eq(shown, hero.stats.primary_skills(), "as the run's Hero has them")
+	for skill: String in {"attack": 0, "knowledge": 0}:
+		assert_gt(int(shown[skill]), int(data["primary_skills"][skill]), skill)
+	SaveData.free_hero("crag_hack")
+	var lobby: Control = add_child_autofree(load("res://ui/hero_select.tscn").instantiate())
+	lobby.select("crag_hack")
+	var line: Label = lobby.find_child("primary_skills", true, false)
+	assert_string_contains(line.text, "Attack %d " % int(shown["attack"]))
+	for part: String in ["Town upgrades: +1 Knowledge", "Town buildings: ", "Artifacts worn: +2 Attack"]:
+		assert_string_contains(line.tooltip_text, part)
+	DebugConsole.execute("grail_buildings 0")
+	SaveData.reset_progress()
+
+
 func test_the_held_back_buildings_are_these_and_each_gives_something() -> void:
 	for town_id: String in TownRules.town_ids():
 		var ids: Array = TownRules.held_back(town_id).map(func(entry: Dictionary) -> String: return entry["id"])

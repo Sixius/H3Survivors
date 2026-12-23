@@ -78,9 +78,4 @@ static func growth_share(town_id: String) -> float:
 
 ## "+3 Attack, +1 Knowledge" for a Town's upgrades; "" with none.
 static func bonus_text(town_id: String) -> String:
-	var parts: Array[String] = []
-	var points := bonus(town_id)
-	for skill in SKILLS:
-		if points.has(skill):
-			parts.append("%+d %s" % [int(points[skill]), InfoCards.PRIMARY[skill][0]])
-	return ", ".join(parts)
+	return InfoCards.primary_points(bonus(town_id))

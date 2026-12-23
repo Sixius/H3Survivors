@@ -19,7 +19,10 @@ extends MapObjectBehavior
 ## room); a click buys at once and the window stays, so several can be bought
 ## in one visit. The request carries status (func(id) -> String, see status())
 ## and buy (func(id) -> bool), and as speech, shown without the imported clerk's
-## words, "text" with "poor_text" ("{gold}": the Gold a skill costs) after it.
+## words (clerk), "text" with "poor_text" ("{gold}": the Gold a skill costs) after it.
+
+## The University's own words among the imported texts.
+const CLERK := "text/university"
 
 
 static func problems(effect: Dictionary) -> PackedStringArray:
@@ -59,19 +62,11 @@ func visit(site: MapSite) -> Dictionary:
 	var text := String(effect["text"])
 	if offers.size() == 1:
 		text = text.replace("{skill}", offers[0]["name"])
-	if poor:
-		text += "\n" + String(effect["poor_text"]).replace("{gold}", str(int(cost.get("gold", 0))))
-	var request := message(site, text, "", raise_primary.cost_line(cost))
-	request["cost_caption"] = not cost.is_empty()
 	if not cost.is_empty():
-		request["show"] = "university"
-		request["speech"] = text
-		request["picture"] = site.entry["art"]
-		request["cost"] = cost
-		request["choices"] = _held(site)
-		request["status"] = status.bind(site)
-		request["buy"] = buy.bind(site)
-		return request
+		var shop := price_window(site, text, poor, _held(site), status.bind(site), buy.bind(site))
+		shop["clerk"] = CLERK
+		return shop
+	var request := message(site, text)
 	request["choices"] = offers.map(func(offer: Dictionary) -> Dictionary:
 		return {"id": offer["id"], "icon": offer["icon"], "name": offer["name"], "detail": offer["change"],
 				"description": offer["description"]})

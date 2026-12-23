@@ -70,7 +70,6 @@ static var PRESET_AT: Vector2:
 	get: return WindowLayout.point(LAYOUT, "preset_at")
 static var PRESET_SIZE: Vector2:
 	get: return WindowLayout.size(LAYOUT, "preset_size")
-const PRESET_STEP := 124.0
 static var EXIT: Rect2:
 	get: return WindowLayout.rect(LAYOUT, "exit")
 static var STATUS: Rect2:
@@ -89,6 +88,8 @@ const FILTER_ALL := ""
 ## For tests: the boxes now shown.
 var collection_spots: Array[ChoiceIcon] = []
 var worn_spots: Array[ChoiceIcon] = []
+## The figure's boxes with nothing worn, by slot: a click shows that slot's artifacts.
+var empty_spots: Dictionary[String, Array] = {}
 var preset_buttons: Array[HommButton] = []
 var forge_spots: Array[ChoiceIcon] = []
 ## The frames round the figure's boxes of the slot the filter shows.
@@ -98,7 +99,8 @@ var exit_button: HommButton
 var forge_button: HommButton
 ## The Artifact Forge, while it is open.
 var forge_window: ForgeWindow
-## Steps through the slots: the collection shows only that slot's artifacts.
+## Steps through the slots: the collection shows only that slot's artifacts. A
+## click on one of the figure's empty boxes shows that box's slot.
 var filter_button: HommButton
 ## The slot shown, or FILTER_ALL for every artifact.
 var slot_filter := FILTER_ALL
@@ -137,7 +139,7 @@ func _ready() -> void:
 				UIText.t("%s runs start wearing preset %d") % [town, i + 1])
 		button.toggle_mode = true
 		button.custom_minimum_size = PRESET_SIZE
-		button.position = PRESET_AT + Vector2(i * PRESET_STEP, 0)
+		button.position = PRESET_AT + Vector2(i * preset_step(), 0)
 		button.size = PRESET_SIZE
 		button.pressed.connect(choose_preset.bind(i))
 		button.set_enabled(not in_run)
@@ -172,6 +174,12 @@ func _input(event: InputEvent) -> void:
 	if forge_window == null and grid.has_point(wheel.global_position):
 		get_viewport().set_input_as_handled()
 		turn_page(step)
+
+
+## From one Preset button to the next: together they are as wide as the figure's
+## frame over them.
+static func preset_step() -> float:
+	return (FIGURE_INSIDE.size.x + BORDER * 2.0 - PRESET_SIZE.x) / (SaveData.ARTIFACT_PRESETS - 1)
 
 
 ## To the next page of the collection (1) or the one before (-1), if there is one.
@@ -230,6 +238,14 @@ func filters() -> Array[String]:
 func next_filter() -> void:
 	var all := filters()
 	slot_filter = all[(all.find(slot_filter) + 1) % all.size()]
+	_page = 0
+	_refresh()
+
+
+## Shows only a slot's artifacts, or all again when it was shown already: a click
+## on one of the figure's empty boxes.
+func toggle_filter(slot: String) -> void:
+	slot_filter = FILTER_ALL if slot_filter == slot else slot
 	_page = 0
 	_refresh()
 
@@ -343,24 +359,31 @@ func _refresh() -> void:
 	var focused := get_viewport().gui_get_focus_owner() if is_inside_tree() else null
 	if focused is ChoiceIcon and focused in collection_spots:
 		focused_index = collection_spots.find(focused)
+	# The empty box pressed, as [slot, which of the slot's boxes].
+	var focused_empty := []
+	for slot: String in empty_spots:
+		if focused != null and focused in empty_spots[slot]:
+			focused_empty = [slot, empty_spots[slot].find(focused)]
 	for child in _dynamic.get_children():
 		child.queue_free()
 	collection_spots.clear()
 	worn_spots.clear()
+	empty_spots.clear()
 	forge_spots.clear()
 	slot_marks.clear()
 	for i in preset_buttons.size():
 		preset_buttons[i].set_pressed_no_signal(i == SaveData.chosen_artifact_preset(town_id))
-	if not slot_filter in filters():
-		slot_filter = FILTER_ALL
 	filter_button.text = "Filter: %s" % ("All" if slot_filter == FILTER_ALL else slot_filter.capitalize())
 	_build_collection()
 	_build_slot_marks()
 	_build_worn()
+	_build_empty()
 	_build_totals()
 	_build_forge()
 	if focused_index >= 0 and not collection_spots.is_empty():
 		collection_spots[mini(focused_index, collection_spots.size() - 1)].grab_focus()
+	elif not focused_empty.is_empty() and focused_empty[1] < empty_spots.get(focused_empty[0], []).size():
+		empty_spots[focused_empty[0]][focused_empty[1]].grab_focus()
 
 
 # The figure, framed, from the hero screen's art.
@@ -433,7 +456,8 @@ func _build_collection() -> void:
 			_label(Rect2(at + COUNT.position, COUNT.size), str(number), HORIZONTAL_ALIGNMENT_RIGHT)
 		collection_spots.append(spot)
 	if all.is_empty():
-		_label(PAGE_LINE, UIText.t("Artifacts found in runs are kept here"))
+		_label(PAGE_LINE, UIText.t("Artifacts found in runs are kept here") if slot_filter == FILTER_ALL
+				else UIText.t("None found for this slot yet"))
 		return
 	# With a slot shown, both counts are that slot's.
 	var worn_shown: int = ids.size() if slot_filter == FILTER_ALL else ids.filter(func(id: String) -> bool:
@@ -482,6 +506,29 @@ func _build_worn() -> void:
 		worn_spots.append(_spot(Rect2(at, HERO_SCREEN.SLOT), art, hint, id, action))
 
 
+# The figure's boxes with nothing worn: to press for that slot's artifacts.
+func _build_empty() -> void:
+	var taken := {}
+	for box: Dictionary in ArtifactManager.layout(worn()):
+		taken["%s/%d" % [box["slot"], int(box["index"])]] = true
+	for slot: String in HERO_SCREEN.WORN:
+		var places: Array = HERO_SCREEN.WORN[slot]
+		var hint := UIText.t("Show every artifact again") if slot_filter == slot \
+				else UIText.t("Show only %s artifacts") % slot.capitalize()
+		for i in places.size():
+			if taken.has("%s/%d" % [slot, i]):
+				continue
+			var spot := ChoiceIcon.new(null, HERO_SCREEN.SLOT, hint)
+			spot.position = places[i] - _figure_origin() + FIGURE_AT
+			spot.focus_entered.connect(spot.set_chosen.bind(true))
+			spot.focus_exited.connect(spot.set_chosen.bind(false))
+			spot.pressed.connect(toggle_filter.bind(slot))
+			_dynamic.add_child(spot)
+			if not empty_spots.has(slot):
+				empty_spots[slot] = []
+			empty_spots[slot].append(spot)
+
+
 # What the preset adds to the primary skills.
 func _build_totals() -> void:
 	var total := {}
@@ -491,11 +538,7 @@ func _build_totals() -> void:
 			var bonuses: Dictionary = data.get("bonuses", {})
 			for skill: String in bonuses:
 				total[skill] = int(total.get(skill, 0)) + int(bonuses[skill])
-	var parts: Array = []
-	for skill: String in InfoCards.PRIMARY:
-		if int(total.get(skill, 0)) != 0:
-			parts.append("%+d %s" % [total[skill], InfoCards.PRIMARY[skill][0]])
-	_label(TOTALS, ", ".join(parts), HORIZONTAL_ALIGNMENT_LEFT)
+	_label(TOTALS, InfoCards.primary_points(total), HORIZONTAL_ALIGNMENT_LEFT)
 
 
 # What can be forged now, each a box to press; or a line saying how.

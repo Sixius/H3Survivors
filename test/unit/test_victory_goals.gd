@@ -29,6 +29,15 @@ func test_a_goal_asks_for_what_the_difficulty_does() -> void:
 	assert_string_contains(TavernGoals.text(impossible), str(int(impossible["count"])))
 
 
+func test_the_minutes_follow_the_days_length() -> void:
+	var month: float = JsonFile.load_field("res://data/balance.json", "calendar")["month_seconds"]
+	assert_eq(TavernGoals.minutes(3 * TavernGoals.days_per_month()), roundi(3.0 * month / 60.0))
+	var usual := "About %d minutes" % TavernGoals.minutes(TavernGoals.victory_days())
+	assert_eq(TavernGoals.length_text({}), usual)
+	assert_eq(TavernGoals.length_text({"mode": TavernGoals.ALSO}), usual)
+	assert_eq(TavernGoals.length_text({"mode": TavernGoals.INSTEAD}), "Up to a" + usual.substr(1), "it may be met sooner")
+
+
 func test_no_difficulty_asks_for_less_than_an_easier_one() -> void:
 	for goal: Dictionary in TavernGoals.all():
 		var last := 0

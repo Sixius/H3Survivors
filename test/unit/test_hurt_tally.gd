@@ -122,6 +122,27 @@ func test_healing_and_regeneration_count_by_source() -> void:
 	assert_almost_eq(float(HurtTally.healed["regeneration"]), (hero.stats.get_stat("hp_regen")) * 0.5, 0.001)
 
 
+func test_the_first_aid_tent_heals_under_its_own_name() -> void:
+	WarMachines.equip(hero, ["first_aid_tent"])
+	hero.skills.acquire("first_aid")
+	hero.stats.add_modifier("artifacts", "hp_regen", "flat", 1.0)
+	hero.hp = hero.max_hp() - 50.0
+	var before := hero.hp
+	hero.set_process(true)
+	hero._process(0.5)
+	hero.set_process(false)
+	var tent: float = WarMachines.find("first_aid_tent")["effects"][0]["value"]
+	assert_almost_eq(float(HurtTally.healed["first_aid_tent"]), tent * 0.5, 0.001)
+	assert_almost_eq(float(HurtTally.healed["regeneration"]), 0.5, 0.001, "what artifacts heal")
+	var sum := 0.0
+	for source: String in HurtTally.healed:
+		sum += float(HurtTally.healed[source])
+	assert_almost_eq(sum, hero.hp - before, 0.001, "with the First Aid skill's, all of it")
+	var end_screen: GDScript = load("res://ui/end_screen.gd")
+	assert_eq(end_screen.source_name("first_aid_tent"), "First Aid Tent")
+	assert_true(end_screen.source_card("first_aid_tent").is_valid(), "its card on a right-click")
+
+
 func test_the_end_screen_has_a_tab_for_each_and_keeps_its_size() -> void:
 	var screen: Control = VICTORY.instantiate()
 	screen.stats = {"days": 3, "level": 5, "damage": {"spell/magic_arrow": 300.0},
@@ -140,7 +161,8 @@ func test_the_end_screen_has_a_tab_for_each_and_keeps_its_size() -> void:
 	await wait_process_frames(1)
 	var texts := screen.find_children("*", "Label", true, false) \
 			.filter(func(label: Label) -> bool: return label.is_visible_in_tree()).map(func(label: Label) -> String: return label.text)
-	for text: String in ["Pikeman", "Moat", "Total", "44", "17", "Hits", "7", "Healed", "Cure", "Regeneration"]:
+	for text: String in ["Pikeman", "Moat", "Total", "44", "17", "Hits", "7",
+			"Prevented by", "Defense", "9", "Resistance", "5", "Armorer", "3", "Healed", "Cure", "Regeneration"]:
 		assert_has(texts, text)
 	assert_does_not_have(texts, "Magic Arrow", "the dealt page hidden")
 	assert_eq(window.size, size, "switching keeps the window's size")
@@ -148,7 +170,7 @@ func test_the_end_screen_has_a_tab_for_each_and_keeps_its_size() -> void:
 
 
 func test_a_causes_card_names_each_cause_most_first() -> void:
-	var card: HommWindow = autofree(load("res://ui/end_screen.gd").causes_card("Blocked: Pikeman",
+	var card: HommWindow = autofree(load("res://ui/end_screen.gd").causes_card("Prevented: Pikeman",
 			{"defense": 9.0, "skill_armorer": 3.0, "spell_shield": 6.0, "map_object/sanctuary": 2.0, "artifacts": 0.1}))
 	var texts := card.find_children("*", "Label", true, false).map(func(label: Label) -> String: return label.text)
 	var names := texts.filter(func(text: String) -> bool: return text in ["Defense", "Armorer", "Shield", "Sanctuary"])

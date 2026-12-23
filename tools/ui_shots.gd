@@ -666,12 +666,12 @@ func _end_stats(stats: Dictionary, short: bool) -> Dictionary:
 	stats["excess_damage"] = {"creature/lich": 5900.0, "spell/fireball": 12600.0, "creature/vampire": 800.0,
 			"ballista": 1700.0, "creature/skeleton": 180.0}
 	stats["damage_taken"] = {
-		"creature/black_dragon": {"taken": 212.0, "hits": 6, "blocked": 3.0, "prevented": 40.0, "blocked_by": {},
-				"prevented_by": {}},
-		"creature/archer": {"taken": 96.0, "hits": 31, "blocked": 12.0, "prevented": 22.0, "blocked_by": {},
-				"prevented_by": {}},
+		"creature/black_dragon": {"taken": 212.0, "hits": 6, "blocked": 3.0, "prevented": 40.0,
+				"blocked_by": {"defense": 3.0}, "prevented_by": {"skill_resistance": 40.0}},
+		"creature/archer": {"taken": 96.0, "hits": 31, "blocked": 12.0, "prevented": 22.0,
+				"blocked_by": {"defense": 8.0, "skill_armorer": 4.0}, "prevented_by": {"map_object/sanctuary": 22.0}},
 		"creature/imp": {"taken": 0.3, "hits": 1, "blocked": 0.0, "prevented": 0.0, "blocked_by": {}, "prevented_by": {}}}
-	stats["healed"] = {"creature/vampire": 140.0, "first_aid": 61.0, "necromancy": 0.4}
+	stats["healed"] = {"creature/vampire": 140.0, "first_aid_tent": 74.0, "first_aid": 61.0, "necromancy": 0.4}
 	var history: Array[Dictionary] = []
 	for day in range(1, 25):
 		history.append({"day": day, "creatures": int(pow(day, 2.3)), "level": 1 + day / 2,
@@ -721,9 +721,10 @@ func _end_more(ended: Dictionary) -> void:
 			["creature/greater_basilisk", 640.0, 21, 512.0], ["creature/psychic_elemental", 588.0, 18, 402.0],
 			["creature/archer", 210.0, 88, 300.0], ["moat", 120.0, 4, 0.0], ["mine", 60.0, 2, 0.0], ["collision", 44.0, 0, 12.0]]:
 		taken[row[0]] = {"taken": row[1], "hits": row[2], "blocked": row[3], "prevented": 40.0, "contact": row[1],
-				"blocked_by": {"defense": row[3]}, "prevented_by": {"skill_resistance": 40.0}}
+				"blocked_by": {"defense": row[3] * 0.6, "skill_armorer": row[3] * 0.25, "spell_shield": row[3] * 0.1,
+						"spell_stone_skin": row[3] * 0.05}, "prevented_by": {"skill_resistance": 40.0}}
 	full["damage_taken"] = taken
-	full["healed"] = {"regeneration": 2210.0, "spell/cure": 1480.0, "level_up": 610.0, "first_aid": 304.0}
+	full["healed"] = {"regeneration": 1190.0, "first_aid_tent": 1020.0, "spell/cure": 1480.0, "level_up": 610.0, "first_aid": 304.0}
 	var history: Array[Dictionary] = []
 	for day in range(1, 85):
 		history.append({"day": day, "creatures": int(pow(day, 2.239)), "level": 1 + int(pow(day, 0.768)),
@@ -914,6 +915,16 @@ func _new_game_chosen() -> void:
 		await _free(screen)
 	settings.impossible_plus = 0
 	settings.difficulty = "normal"
+	# The Town's upgrades and a preset's artifacts, which the run starts with.
+	_do("grail_buildings 9")
+	for skill: String in ["attack", "attack", "knowledge"]:
+		save.add_ultimate_upgrade("necropolis", skill, {})
+	save.add_artifact("necropolis", "centaurs_axe")
+	save.set_artifact_preset("necropolis", save.chosen_artifact_preset("necropolis"), ["centaurs_axe"])
+	screen = load("res://ui/hero_select.tscn").instantiate()
+	root.add_child(screen)
+	await _shot("upgraded")
+	await _free(screen)
 	_do("grail_buildings 0")
 	var loading: Control = load("res://ui/loading_screen.gd").new()
 	loading.hero_id = "sandro"
@@ -1165,6 +1176,9 @@ func _place_states() -> void:
 	for id: String in ["school_of_war", "university"]:
 		await _place_in(id, "poor_" + id, func(_run_now: Node, _site: Variant) -> void: pass)
 	save.add_resource("gold", gold)
+	await _place_in("school_of_war", "trained_school_of_war", func(run_now: Node, _site: Variant) -> void:
+		await _frames(6)
+		run_now.places.place_shop().buy("1"))
 	var month: int = root.get_node("Calendar").month
 	await _place_in("black_market", "sold_out_black_market", func(_run_now: Node, site: Variant) -> void:
 		site.state.merge({"month": month, "stock": []}, true))
@@ -1191,7 +1205,7 @@ func _place_states() -> void:
 func _place_in(id: String, name: String, change: Callable) -> void:
 	var run := await _run()
 	var site: Variant = run.map_objects.place(run.map_objects.find(id), run.hero.position)
-	change.call(run, site)
+	await change.call(run, site)
 	await _frames(6)
 	await _shot(name)
 	await _free(run)
@@ -1279,6 +1293,10 @@ func _set_artifacts() -> void:
 	for entry: Dictionary in working.slice(0, 3):
 		screen.put_on(entry["id"])
 	await _shot("few")
+	# A click on an empty box shows that slot's artifacts.
+	if "empty_spots" in screen:
+		screen.empty_spots["head"][0].pressed.emit()
+		await _shot("empty_slot")
 	await _free(screen)
 
 	for i in working.size():

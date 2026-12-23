@@ -55,6 +55,19 @@ static func victory_days() -> int:
 	return chosen * days_per_month() if chosen in month_choices() else usual_days()
 
 
+## About how many minutes of play that many Days take, to the whole minute;
+## windows that stop the game aren't counted.
+static func minutes(days: int) -> int:
+	return maxi(roundi(days * Calendar.day_seconds() / 60.0), 1)
+
+
+## How long the next run takes: "About 15 minutes", or "Up to about 15 minutes"
+## for a goal that wins in place of surviving, as it may be met sooner.
+static func length_text(goal: Dictionary) -> String:
+	var sooner: bool = goal.get("mode", "") == INSTEAD
+	return (UIText.t("Up to about %d minutes") if sooner else UIText.t("About %d minutes")) % minutes(victory_days())
+
+
 ## 28: HoMM3's 7 Days a Week, 4 Weeks a Month.
 static func days_per_month() -> int:
 	return Calendar.DAYS_PER_WEEK * Calendar.WEEKS_PER_MONTH

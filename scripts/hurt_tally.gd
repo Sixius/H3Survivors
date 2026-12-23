@@ -26,7 +26,8 @@ static var enabled := false
 ## pressing on the Hero aren't hits).
 static var taken: Dictionary = {}
 ## Source -> Hit Points given back: "spell/<id>", "creature/<id>" (one of the
-## Hero's creatures), "level_up", "regeneration", "first_aid" (mended wounds),
+## Hero's creatures), "level_up", "first_aid_tent", "first_aid" (the skill, with
+## the wounds Ultimate mends), "regeneration" (artifacts and the rest),
 ## "necromancy" (living creatures slain) or
 ## "rebirth".
 static var healed: Dictionary = {}
