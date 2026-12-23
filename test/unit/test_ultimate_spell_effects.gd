@@ -494,53 +494,32 @@ func test_ultimate_air_shield_slows_the_flyers_near_the_hero() -> void:
 	Settings.protection_on_creatures = was
 
 
-func test_ultimate_counterstrike_answers_everyone_touching_the_hero() -> void:
-	assert_eq(allies.add("skeleton"), "")
-	var stack := allies.army_ally("skeleton")
-	stack.set_process(false)
-	var spell := _learn("counterstrike")
-	assert_true(spell.fire())
-	assert_eq(stack.buff("counter"), 2.0, "Expert's twice a second")
+func test_counterstrike_s_stacks_grow_with_its_level_and_ultimate_has_no_limit() -> void:
+	hero.town = "castle"
+	for id: String in ["pikeman", "archer", "griffin", "swordsman", "monk"]:
+		assert_eq(allies.add(id), "")
+		allies.army_ally(id).set_process(false)
 	var attacker := _enemy(Vector2.ZERO)
 	var touching := _enemy(Vector2.ZERO)
 	for enemy: Creature in [attacker, touching]:
 		enemy.move_to(enemy.contact_spot(hero) + Vector2(1.0 if enemy == attacker else -1.0, 0.0) * enemy.radius)
-	var apart := _enemy(Vector2(300, 0))
-	assert_has(hero.pressing(stack.buff("counter_splash"), 32), touching)
-	stack.add_buff("test_hold", {"held": 1.0}, 10.0)
-	stack.answer(attacker)
-	assert_false(_hurt(attacker), "a held stack can't strike")
-	stack.remove_buff("test_hold")
-	stack.answer(attacker)
+	var spell := _learn("counterstrike", 1)
+	for stacks: int in [1, 3, 5, 5]:
+		assert_true(spell.fire())
+		for hit in 4:
+			hero.struck.emit(attacker)
+		var strikes := 0
+		for ally in allies.all():
+			strikes += ally._answers.size()
+		assert_eq(strikes, stacks * (4 if spell.level == 4 else 1), "level %d, four hits in a second" % spell.level)
+		GameClock._elapsed += spell.stat("duration") + 1.0
+		for ally in allies.all():
+			ally._answers.clear()
+			ally.remove_buff("spell_counterstrike")
+		if spell.level < 4:
+			hero.spellbook.level_up("counterstrike")
 	assert_true(_hurt(attacker))
-	assert_true(_hurt(touching))
-	assert_false(_hurt(apart))
-
-
-func test_ultimate_counterstrike_has_one_stack_strike_back_for_every_hit() -> void:
-	hero.town = "castle"
-	var stacks: Array[Ally] = []
-	for id: String in ["pikeman", "archer", "griffin"]:
-		assert_eq(allies.add(id), "")
-		stacks.append(allies.army_ally(id))
-		stacks.back().set_process(false)
-		stacks.back().add_buff("test", {"counter": 2.0, "counter_splash": 6.0}, 1000.0)
-	var attacker := _enemy(Vector2(300, 0))
-	attacker.max_hp = 1e6
-	attacker.hp = 1e6
-	DamageTally.reset()
-	DamageTally.enabled = true
-	var chosen := {}
-	for hit in 40:
-		var before := DamageTally.totals.duplicate()
-		hero.struck.emit(attacker)
-		var struck: Array = DamageTally.totals.keys().filter(func(source: String) -> bool:
-			return DamageTally.totals[source] > float(before.get(source, 0.0)))
-		assert_eq(struck.size(), 1, "one stack, and no limit a second")
-		chosen[struck[0]] = true
-	DamageTally.reset()
-	DamageTally.enabled = false
-	assert_eq(chosen.size(), 3, "a random one each time")
+	assert_false(_hurt(touching), "only whoever hit the Hero")
 
 
 func test_a_dragon_immune_to_its_level_is_not_resurrected() -> void:

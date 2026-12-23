@@ -4,7 +4,8 @@ extends SpellBase
 ##   by effect. With heal in base it heals instead: per_power x Spell Power +
 ##   heal Hit Points, cast only while the Hero is hurt.
 ## - "allies": the Hero's stacks get the ally values (Ally.buff). With all at 0
-##   one stack, chosen by Settings.one_stack_target; with all at 1 every one.
+##   one stack, chosen by Settings.one_stack_target, or with random_stacks that
+##   many random ones; with all at 1 every one.
 ##   roles, if given, limits which stacks can take it. slayer_attack is Attack
 ##   against the creatures in the first slayer_kinds lists of the spell's
 ##   slayer_kinds and every one of slayer_level, and slayer_damage is damage for
@@ -32,7 +33,7 @@ extends SpellBase
 ## What a stack can be given; a value left out is 0.
 const ALLY_VALUES: Array[String] = ["attack", "defense", "speed", "max_damage", "damage_bonus",
 		"slow_bonus", "flyer_slow", "luck", "morale", "counter", "attack_speed", "pierce_shots",
-		"luck_splash", "counter_splash"]
+		"luck_splash", "counter_unlimited"]
 ## Ultimate Air Shield: how often the wind slows the flying enemies near the Hero,
 ## and how long each slowing lasts.
 const GUST_EVERY := 0.25
@@ -248,7 +249,10 @@ func _on_stacks() -> bool:
 		return _sacrifice(stacks)
 	_end_on_hero()
 	if stat("all") <= 0.0:
-		stacks = [_one_stack(stacks)]
+		if stat("random_stacks") > 0.0:
+			stacks = _random_stacks(stacks)
+		else:
+			stacks = [_one_stack(stacks)]
 	var values := _stack_values()
 	# Some, as Prayer's, would hide the stack at full strength.
 	var alpha := float(JsonFile.feel("spells").get("stack_hit_alphas", {}).get(id, 1.0))
@@ -656,6 +660,14 @@ func _eligible() -> Array[Ally]:
 		if (roles.is_empty() or ally.role in roles) and not (walkers_only and ally.is_flying()):
 			result.append(ally)
 	return result
+
+
+# random_stacks of them, or all when there are fewer.
+func _random_stacks(stacks: Array[Ally]) -> Array[Ally]:
+	var picked: Array[Ally] = []
+	for i in mini(roundi(stat("random_stacks")), stacks.size()):
+		picked.append(stacks.pop_at(Rng.randi_range(0, stacks.size() - 1)))
+	return picked
 
 
 # The highest tier, or with the "fighting" option the stack closest to the enemy
