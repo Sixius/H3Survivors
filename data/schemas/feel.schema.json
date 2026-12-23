@@ -111,7 +111,7 @@
         },
         "sand_edge_frames": {
           "type": "object",
-          "description": "Edge shape -> [first frame, how many] in ui/ground/edges/<terrain>, for a terrain whose only foreign neighbours are sand. edge_frames when left out.",
+          "description": "Edge shape -> [first frame, how many] in ui/ground/edges/<terrain>, for a terrain whose border is all sand. edge_frames when left out.",
           "required": ["outer", "left", "top", "inner", "opposite"],
           "additionalProperties": false,
           "properties": {
@@ -120,6 +120,20 @@
             "top": { "$ref": "#/$defs/frame_run" },
             "inner": { "$ref": "#/$defs/frame_run" },
             "opposite": { "$ref": "#/$defs/frame_run" }
+          }
+        },
+        "mixed_edge_frames": {
+          "type": "object",
+          "description": "Layout (TerrainEdges.MIXED) -> [first frame, how many] in ui/ground/edges/<terrain>, for a tile meeting dirt and sand at once. A layout left out blends the tiles of edge_frames and sand_edge_frames.",
+          "additionalProperties": false,
+          "properties": {
+            "side_sand_end": { "$ref": "#/$defs/frame_run" },
+            "floor_sand_end": { "$ref": "#/$defs/frame_run" },
+            "opposite": { "$ref": "#/$defs/frame_run" },
+            "outer_sand_foot": { "$ref": "#/$defs/frame_run" },
+            "outer_sand_head": { "$ref": "#/$defs/frame_run" },
+            "outer_sand_side": { "$ref": "#/$defs/frame_run" },
+            "outer_sand_floor": { "$ref": "#/$defs/frame_run" }
           }
         },
         "dirt_edge_frames": {

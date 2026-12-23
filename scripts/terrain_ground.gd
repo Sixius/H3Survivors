@@ -326,22 +326,60 @@ func _area(cell: Vector2i) -> Rect2:
 
 # HoMM3's edge tile for the shape, a variant picked by the seed, mirrored as
 # the shape says: dirt's own (dirt_edge_frames), a terrain's fraying into sand
-# (sand_edge_frames) where sand is all it meets, else into dirt (edge_frames).
+# (sand_edge_frames), into dirt (edge_frames), or into both where it meets both
+# (mixed_edge_frames, by their own names). A layout without a tile there takes
+# the one fraying into dirt, with the one into sand laid over it where the
+# border is sand.
 func _draw_edge_tile(on: CanvasItem, cell: Vector2i, terrain: String, shape: Array, area: Rect2) -> void:
-	var table := "edge_frames"
+	var points := _map.border_points(cell)
 	if terrain == TerrainEdges.DIRT:
-		table = "dirt_edge_frames"
-	elif _map.edges_on_sand(cell):
-		table = "sand_edge_frames"
-	var listed: Array = _rules.get(table, _rules["edge_frames"])[shape[0]]
-	var frame := int(listed[0]) + (hash([_seed, cell, terrain, shape[0]]) >> 4) % maxi(int(listed[1]), 1)
+		_draw_edge_frame(on, cell, terrain, "dirt_edge_frames", shape, area)
+	elif points.y == 0:
+		_draw_edge_frame(on, cell, terrain, "edge_frames", shape, area)
+	elif points.x == 0:
+		_draw_edge_frame(on, cell, terrain, "sand_edge_frames", shape, area)
+	else:
+		var mixed := TerrainEdges.mixed(points.x, points.y)
+		if _rules.get("mixed_edge_frames", {}).has(mixed[0]):
+			_draw_edge_frame(on, cell, terrain, "mixed_edge_frames", mixed, area)
+			return
+		_draw_edge_frame(on, cell, terrain, "edge_frames", shape, area)
+		_draw_edge_frame(on, cell, terrain, "sand_edge_frames", shape, area,
+				TerrainEdges.sand_shares(points.x, points.y))
+
+
+# One edge tile from a table in feel.json: piece is [its name there, mirrored
+# left to right, mirrored top to bottom]. With shares, it is only as opaque at
+# each point of TerrainEdges.AROUND as they say.
+func _draw_edge_frame(on: CanvasItem, cell: Vector2i, terrain: String, table: String, piece: Array,
+		area: Rect2, shares := PackedFloat32Array()) -> void:
+	var listed: Array = _rules.get(table, _rules["edge_frames"])[piece[0]]
+	var frame := int(listed[0]) + (hash([_seed, cell, terrain, piece[0]]) >> 4) % maxi(int(listed[1]), 1)
 	var art := _art("edges/" + terrain)
 	var columns := floori(art.get_size().x / _map.tile)
 	var size := Vector2.ONE * _map.tile
 	var from := Rect2(Vector2(frame % columns, floori(float(frame) / columns)) * _map.tile, size)
-	on.draw_set_transform(area.get_center(), 0.0, Vector2(-1.0 if shape[1] else 1.0, -1.0 if shape[2] else 1.0))
-	on.draw_texture_rect_region(art, Rect2(-size / 2.0, size), from)
-	on.draw_set_transform(Vector2.ZERO)
+	var flip := Vector2(-1.0 if piece[1] else 1.0, -1.0 if piece[2] else 1.0)
+	if shares.is_empty():
+		on.draw_set_transform(area.get_center(), 0.0, flip)
+		on.draw_texture_rect_region(art, Rect2(-size / 2.0, size), from)
+		on.draw_set_transform(Vector2.ZERO)
+		return
+	var middle := 0.0
+	for share in shares:
+		middle += share / shares.size()
+	# Eight triangles round the middle, over AROUND's points clockwise from the top.
+	var ring: Array[int] = [0, 5, 1, 6, 2, 7, 3, 4]
+	for i in ring.size():
+		var corners := PackedVector2Array()
+		var uvs := PackedVector2Array()
+		var colors := PackedColorArray()
+		for point: int in [-1, ring[i], ring[(i + 1) % ring.size()]]:
+			var out := Vector2.ZERO if point < 0 else Vector2(TerrainEdges.AROUND[point]) * size / 2.0
+			corners.append(area.get_center() + out)
+			uvs.append((from.get_center() + out * flip) / art.get_size())
+			colors.append(Color(1, 1, 1, middle if point < 0 else shares[point]))
+		on.draw_polygon(corners, colors, uvs, art)
 
 
 # Whether the terrain has HoMM3's edge tiles imported (ui/ground/edges/<terrain>).

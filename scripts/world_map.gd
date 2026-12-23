@@ -197,17 +197,35 @@ func foreign_around(cell: Vector2i) -> int:
 	return bits
 
 
-## Whether the cell's edge tile frays into sand rather than dirt: dirt's always
-## does; another terrain's where every foreign neighbour is sand.
-func edges_on_sand(cell: Vector2i) -> bool:
+## Where a tile's border is dirt (x) and where it is sand (y), as TerrainEdges'
+## bits. Sand has no edges, so it is sand wherever a tile of sand touches: along
+## that side, and at a corner any of the tiles meeting there. Else it is dirt,
+## but for a side between two sandy corners, where a speck of dirt would be left.
+## Dirt itself borders only on sand. Tiles side by side agree on what they share.
+func border_points(cell: Vector2i) -> Vector2i:
 	var own := _kind_of(cell)
-	if own == _dirt_kind:
-		return true
+	if own == _sand_kind:
+		return Vector2i.ZERO
+	var around: Array[int] = []
 	for side in TerrainEdges.AROUND:
-		var kind := _kind_of(cell + side)
-		if kind != own and kind != _sand_kind:
-			return false
-	return true
+		around.append(_kind_of(cell + side))
+	var dirt := 0
+	var sand := 0
+	# Corners first: a side may go by them. Corner 4 + i lies between side i - 1 and side i.
+	for i in 4:
+		var meeting: Array[int] = [around[4 + i], around[(i + 3) % 4], around[i]]
+		if _sand_kind in meeting:
+			sand |= 1 << 4 + i
+		elif own != _dirt_kind and meeting != [own, own, own]:
+			dirt |= 1 << 4 + i
+	for i in 4:
+		var ends := 1 << 4 + i | 1 << 4 + (i + 1) % 4
+		if around[i] == _sand_kind or around[i] != own and own != _dirt_kind \
+				and around[i] != _dirt_kind and sand & ends == ends:
+			sand |= 1 << i
+		elif around[i] != own and own != _dirt_kind:
+			dirt |= 1 << i
+	return Vector2i(dirt, sand)
 
 
 # The index of a terrain in _terrains, added if the map has none yet.

@@ -190,24 +190,54 @@ func test_sand_has_no_edges_and_dirt_frays_only_into_sand() -> void:
 				if map.terrain_of(cell + TerrainEdges.AROUND[i]) == TerrainEdges.SAND:
 					sandy |= 1 << i
 			assert_eq(map.foreign_around(cell), sandy, "dirt at %s" % cell)
-			assert_true(map.edges_on_sand(cell))
+			assert_eq(map.border_points(cell).x, 0, "dirt at %s borders on dirt" % cell)
 	assert_true(seen.has(TerrainEdges.DIRT), "dirt on the map")
 
 
-func test_edges_fray_into_sand_only_where_sand_is_all_they_meet() -> void:
-	var checked := 0
-	for cell in _cells():
-		var terrain := map.terrain_of(cell)
-		if terrain in [TerrainEdges.SAND, TerrainEdges.DIRT] or map.foreign_around(cell) == 0:
-			continue
-		var only_sand := true
-		for side in TerrainEdges.AROUND:
-			var other := map.terrain_of(cell + side)
-			if other != terrain and other != TerrainEdges.SAND:
-				only_sand = false
-		assert_eq(map.edges_on_sand(cell), only_sand, "%s at %s" % [terrain, cell])
-		checked += 1
-	assert_gt(checked, 0)
+# Seeds whose castle leaves sand meeting two other terrains beside it.
+func test_edges_fray_into_sand_wherever_they_meet_it() -> void:
+	var wrong := PackedStringArray()
+	var both := 0
+	for run_seed: int in [9, 11, 62]:
+		var laid := WorldMap.new()
+		laid.lay_ground(run_seed, "dirt")
+		for y in laid.size:
+			for x in laid.size:
+				var cell := Vector2i(x, y)
+				var foreign := laid.foreign_around(cell)
+				if foreign == 0:
+					continue
+				var points := laid.border_points(cell)
+				both += int(points.x != 0 and points.y != 0)
+				for i in TerrainEdges.AROUND.size():
+					var sandy := laid.terrain_of(cell + TerrainEdges.AROUND[i]) == TerrainEdges.SAND
+					if sandy and points.y & (1 << i) == 0 or points.x & points.y != 0:
+						wrong.append("%d: %s" % [run_seed, cell])
+				# The tile to the right, of either terrain, has the same at the side they share.
+				var right := cell + Vector2i.RIGHT
+				if laid.terrain_of(cell) == TerrainEdges.DIRT or laid.foreign_around(right) == 0 \
+						or laid.terrain_of(right) == TerrainEdges.DIRT:
+					continue
+				var beside := laid.border_points(right)
+				for pair: Array in [[TerrainEdges.TR, TerrainEdges.TL], [TerrainEdges.R, TerrainEdges.L],
+						[TerrainEdges.BR, TerrainEdges.BL]]:
+					if (points.y & pair[0] != 0) != (beside.y & pair[1] != 0):
+						wrong.append("%d: %s and %s" % [run_seed, cell, right])
+	assert_eq(wrong.size(), 0, ", ".join(wrong.slice(0, 5)))
+	assert_gt(both, 0, "tiles meeting dirt and sand")
+
+
+func test_tiles_meeting_dirt_and_sand() -> void:
+	var edges := TerrainEdges
+	assert_eq(edges.mixed(edges.TL, edges.BR), ["opposite", false, false])
+	assert_eq(edges.mixed(edges.L | edges.TL, edges.BL), ["side_sand_end", true, false])
+	assert_eq(edges.mixed(edges.L | edges.BL, edges.T | edges.TL | edges.TR), ["outer_sand_floor", true, true])
+	# Sand at both ends of a corner: not imported, so it is blended.
+	assert_eq(edges.mixed(edges.R | edges.B | edges.BR, edges.TR | edges.BL)[0], edges.PLAIN)
+	assert_eq(edges.sand_shares(edges.R | edges.B | edges.BR, edges.TR | edges.BL),
+			PackedFloat32Array([1.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0]))
+	var frames: Dictionary = JsonFile.load_field(TerrainGround.FEEL_PATH, "ground")["mixed_edge_frames"]
+	assert_eq(frames.keys(), edges.MIXED.keys(), "feel.json has a frame for each")
 
 
 func test_things_are_laid_beside_a_road_never_on_it() -> void:

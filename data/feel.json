@@ -14,6 +14,7 @@
     "decorated_chance": 0.24,
     "edge_frames": {"outer": [0, 4], "left": [4, 4], "top": [8, 4], "inner": [12, 4], "opposite": [40, 1]},
     "sand_edge_frames": {"outer": [20, 4], "left": [24, 4], "top": [28, 4], "inner": [32, 4], "opposite": [42, 1]},
+    "mixed_edge_frames": {"side_sand_end": [45, 1], "floor_sand_end": [46, 1], "opposite": [41, 1], "outer_sand_foot": [43, 1], "outer_sand_head": [44, 1], "outer_sand_side": [47, 1], "outer_sand_floor": [48, 1]},
     "dirt_edge_frames": {"outer": [0, 4], "left": [4, 4], "top": [8, 4], "inner": [12, 4], "opposite": [20, 1]},
     "road_color": "8a765a",
     "river_color": "3a6ab0",
