@@ -185,7 +185,7 @@ func sweep(view: Rect2, seconds: float) -> int:
 			collect.call(drop["id"])
 		VictorySweep.fly(self, sprite, _hero, seconds, _pool.release.bind(sprite))
 		swept += 1
-	queue_redraw()
+	_redraw()
 	return swept
 
 
@@ -243,6 +243,11 @@ func _process(_delta: float) -> void:
 		if lift <= 0.0 and age >= _pickable_after(drop) and radius >= 0.0 \
 				and sprite.position.distance_to(_hero.position) <= radius:
 			_take(i)
+	_redraw()
+
+
+# The shadows and the glints, also once the last drop is gone.
+func _redraw() -> void:
 	queue_redraw()
 	_glints.queue_redraw()
 
@@ -254,7 +259,7 @@ func take_at(at: Vector2, slack: float) -> bool:
 		if _age(_drops[i]) >= _pickable_after(_drops[i]) \
 				and ResourceManager.reach_of(_drops[i]["sprite"], at) <= slack:
 			_take(i)
-			queue_redraw()
+			_redraw()
 			return true
 	return false
 

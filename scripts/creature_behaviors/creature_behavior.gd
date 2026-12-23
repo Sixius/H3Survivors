@@ -143,6 +143,8 @@ func update(creature: Creature, delta: float) -> void:
 
 ## One step straight away from the Hero (Creature.flee()).
 func flee(creature: Creature, delta: float) -> void:
+	_pending = {}
+	_second_at = -1.0
 	var away := creature.target.position.direction_to(creature.position)
 	if away.is_zero_approx():
 		away = Vector2.RIGHT
@@ -376,9 +378,27 @@ static func extra_blow_gap() -> float:
 	return float(MoraleLuck.rules()["extra_strike_gap"])
 
 
+## Gives up what it had begun when something else takes it over: a shot or second
+## blow, which would leave long after, and a fade-out (Devils), coming back into
+## view where it stands.
+func drop_begun(creature: Creature) -> void:
+	_pending = {}
+	_second_at = -1.0
+	_show_again(creature)
+
+
+func _show_again(creature: Creature) -> void:
+	if _blink == null or not _blink.busy():
+		return
+	if creature.sprite.current_group() == "vanish":
+		creature.sprite.play("appear")
+	_blink.reset()
+
+
 ## Berserk: goes for the nearest other creature within its seek and strikes it
 ## by contact, leaving the Hero alone. With none near it stands.
 func rampage(creature: Creature, delta: float) -> void:
+	drop_begun(creature)
 	var victim: Creature = null
 	var closest := INF
 	for other in SpatialGrid.in_radius(creature.position, creature.berserk_seek()):

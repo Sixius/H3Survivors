@@ -56,6 +56,11 @@ static func entry(action: String) -> Dictionary:
 	return {}
 
 
+## Whether the Keys tab shows an action (its entry): not while the setting it needs is hidden.
+static func is_shown(each: Dictionary) -> bool:
+	return not each.has("needs") or OptionsData.in_window(each["needs"])
+
+
 ## The names of the keys, or gamepad buttons, that can be changed on an action
 ## and are on it now; those that always work are left out.
 static func names(action: String, kind: String) -> Array:
@@ -74,9 +79,11 @@ static func default_names(action: String, kind: String) -> Array:
 
 ## Gives an action one key or button in place of those it has. Another action
 ## used in the same place that had it takes the old one, or is left without
-## where the old one can't go.
+## where the old one can't go or the Keys tab doesn't show that action.
 static func bind(action: String, kind: String, name: String) -> void:
 	var old := names(action, kind)
+	if kind == PAD and entry(action).has("pad_fixed"):
+		return
 	if old == [name] or not refusal(action, kind, name).is_empty():
 		return
 	var changed: Dictionary = Settings.key_bindings.duplicate(true)
@@ -86,7 +93,7 @@ static func bind(action: String, kind: String, name: String) -> void:
 		if id == action or not name in theirs or not _meet(action, id):
 			continue
 		theirs.erase(name)
-		if theirs.is_empty() and not old.is_empty() and refusal(id, kind, old[0]).is_empty() \
+		if theirs.is_empty() and not old.is_empty() and is_shown(other) and refusal(id, kind, old[0]).is_empty() \
 				and not _is_taken(old[0], kind, id, action):
 			theirs.append(old[0])
 		_put(changed, id, kind, theirs)

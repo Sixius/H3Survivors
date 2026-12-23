@@ -15,10 +15,11 @@ $ErrorActionPreference = 'Stop'
 $Godot = & "$PSScriptRoot\find-godot.ps1" $Godot
 $Root = Split-Path $PSScriptRoot -Parent
 # Three at once, each about as long.
-$Parts = if ($Sets.Count) { , $Sets } else {
+$Sets = @($Sets | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
+$Parts = @(if ($Sets.Count) { , $Sets } else {
     @('hud', 'level_up', 'hero', 'options', 'menu'), @('end', 'new_game', 'places'),
     @('town', 'artifacts', 'browsers', 'chances', 'scores', 'spell_book')
-}
+})
 $Runs = foreach ($Part in $Parts) {
     $Log = [IO.Path]::GetTempFileName()
     $Arguments = @('--headless', '--fixed-fps', '60', '--resolution', '1280x720', '--path', "`"$Root`"",
@@ -31,8 +32,11 @@ foreach ($Run in $Runs) {
     if (-not $Run.Process.WaitForExit(180000)) { Stop-Process -Id $Run.Process.Id -Force }
     $Lines = @(Get-Content $Run.Log)
     $Lines | Where-Object { $_ -like 'PAD *' -and ($All -or $_ -match '^PAD (LOST|FAR) ') } | Write-Output
-    if (-not ($Lines | Where-Object { $_ -match '^pad_check: \d+ findings' })) {
-        Get-Content "$($Run.Log).err" | Where-Object { $_ -match '^SCRIPT ERROR' } | Select-Object -First 5 | Write-Output
+    # A script error loses a window's findings, though the last line still comes.
+    $Errors = @(Get-Content "$($Run.Log).err" | Where-Object { $_ -match '^SCRIPT ERROR' })
+    if ($Errors.Count -or -not ($Lines | Where-Object { $_ -match '^pad_check: \d+ findings' })) {
+        $Lines | Where-Object { $_ -like 'pad_check: no set*' } | Write-Output
+        $Errors | Select-Object -First 5 | Write-Output
         $Failed = $true
     }
     Remove-Item $Run.Log, "$($Run.Log).err" -Confirm:$false

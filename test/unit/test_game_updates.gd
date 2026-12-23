@@ -197,6 +197,20 @@ func test_a_failed_install_puts_the_marker_back() -> void:
 	assert_eq(FileAccess.get_file_as_string(_install.path_join(GameFolder.MARKER)), marker)
 
 
+func test_quitting_as_a_copy_fails_puts_the_marker_back() -> void:
+	var marker := JSON.stringify({"version": "0.0.1", "installed": "then"})
+	for installs: Node in [BackgroundInstall.new(), load("res://ui/update_finish.gd").new()]:
+		_write(_install.path_join(GameFolder.MARKER), "the new version's")
+		add_child_autofree(installs)
+		installs.set_process(false)
+		installs.folder = _install
+		installs._marker = marker
+		installs._thread = Thread.new()
+		installs._thread.start(func() -> void: installs._result = "the disk is full")
+		remove_child(installs)
+		assert_eq(FileAccess.get_file_as_string(_install.path_join(GameFolder.MARKER)), marker)
+
+
 func test_a_copy_is_checked_whole() -> void:
 	var a := _base.path_join("a.bin")
 	var b := _base.path_join("b.bin")

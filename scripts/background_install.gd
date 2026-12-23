@@ -99,27 +99,35 @@ func _process(_delta: float) -> void:
 		_label.visible = show_progress
 		progressed.emit(_done)
 		return
-	_thread.wait_to_finish()
-	_thread = null
+	_wrap_up()
 	if not _result.is_empty():
-		if not _marker.is_empty():
-			var marker := FileAccess.open(folder.path_join(GameFolder.MARKER), FileAccess.WRITE)
-			if marker != null:
-				marker.store_string(_marker)
-				marker.close()
 		_label.text = UIText.t("Install failed: %s") % _result
 		_label.visible = show_progress
 		failed.emit(_result)
 		return
-	GameFolder.finish_install(folder, _desktop_shortcut)
-	# This same build is up and running, so there is no need to go back.
-	GameFolder.remove_replaced(folder)
 	_label.text = UIText.t("Installed in %s") % folder.replace("/", "\\")
 	_label.visible = show_progress
 	finished.emit()
 
 
-# Quitting waits for the copy, so the installed .exe is never left half written.
+# Waits for the copy, then finishes the install, or puts the marker back when the
+# copy failed.
+func _wrap_up() -> void:
+	_thread.wait_to_finish()
+	_thread = null
+	if _result.is_empty():
+		GameFolder.finish_install(folder, _desktop_shortcut)
+		# This same build is up and running, so there is no need to go back.
+		GameFolder.remove_replaced(folder)
+	elif not _marker.is_empty():
+		var marker := FileAccess.open(folder.path_join(GameFolder.MARKER), FileAccess.WRITE)
+		if marker != null:
+			marker.store_string(_marker)
+			marker.close()
+
+
+# Quitting waits for the copy, so the installed .exe is never left half written,
+# nor the install without its shortcut and its place in the records.
 func _exit_tree() -> void:
 	if _thread != null:
-		_thread.wait_to_finish()
+		_wrap_up()

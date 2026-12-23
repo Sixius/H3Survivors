@@ -97,6 +97,30 @@ func test_the_tavern() -> void:
 	assert_eq(_focus(), window.cards.values()[0], "no Gold for another: the first new goal")
 
 
+# Whether the arrows lead from one control to the other.
+func _leads(from: Control, to: Control) -> bool:
+	var seen: Array[Control] = [from]
+	for control in seen:
+		for side: Side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+			var path := control.get_focus_neighbor(side)
+			var next: Control = control.get_node_or_null(path) if not path.is_empty() else null
+			if next != null and not next in seen:
+				seen.append(next)
+	return to in seen
+
+
+func test_the_arrows_reach_the_taverns_choose_with_a_goal_chosen() -> void:
+	var first: Control = add_child_autofree(TAVERN.new())
+	first.pick(first.cards.keys()[0])
+	assert_true(first.choose())
+	var window: Control = add_child_autofree(TAVERN.new())
+	await wait_process_frames(2)
+	assert_true(window.choose_button.disabled, "it opens on the goal chosen before")
+	window.pick(window.cards.keys()[1])
+	assert_false(window.choose_button.disabled)
+	assert_true(_leads(window.cards.values()[1], window.choose_button))
+
+
 func test_the_black_market_and_its_empty_square() -> void:
 	var window: Control = add_child_autofree(ARTIFACT_MARKET.new({"title": "Black Market",
 			"stock": ["centaurs_axe", "helm_of_the_alabaster_unicorn"],

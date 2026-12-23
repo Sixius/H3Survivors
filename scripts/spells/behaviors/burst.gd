@@ -168,7 +168,8 @@ func _burn() -> void:
 	for i in range(_burning.size() - 1, -1, -1):
 		var fire := _burning[i]
 		if now >= fire["next"]:
-			fire["next"] = now + stat("burn_interval")
+			# From when it was due, or late frames would push the last one past the end.
+			fire["next"] += stat("burn_interval")
 			for creature in SpatialGrid.overlap_circle(fire["spot"], stat("area")):
 				hit(creature, stat("burn_mult"), 0.0)
 			# Without the Fire Field the area's art flashes once a burn.

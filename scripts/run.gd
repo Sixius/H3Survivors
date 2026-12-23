@@ -695,7 +695,7 @@ func _chest_experience(outcome: Dictionary) -> int:
 
 # Shows the next opened chest's choice, unless a window is open or none waits.
 func _show_chest() -> void:
-	if _is_window_open() or _pending_chests.is_empty() or hero == null or not hero.is_alive():
+	if _is_window_open() or _winning or _pending_chests.is_empty() or hero == null or not hero.is_alive():
 		return
 	GameClock.pause(CHEST_SOURCE)
 	_chest_window = CHEST_WINDOW.new()

@@ -151,6 +151,49 @@ func test_one_made_berserk_mid_hop_comes_down_first() -> void:
 		assert_false(enemy.behavior.is_hopping())
 
 
+func test_a_shot_begun_is_lost_to_berserk_and_flight() -> void:
+	var hero: Hero = add_child_autofree(HERO.instantiate())
+	hero.setup(HeroData.find("sandro"))
+	hero.set_process(false)
+	var garrison: SiegeGarrison = autofree(SiegeGarrison.new())
+	var enemy := _enemy()
+	enemy.target = hero
+	for behavior: CreatureBehavior in [CreatureBehavior.for_flags(["ranged"]),
+			GarrisonBehavior.new(garrison, [], Vector2.ZERO)]:
+		var shooting: CreatureBehavior = behavior._out if behavior is GarrisonBehavior else behavior
+		shooting._pending = {"target": hero, "damage": 5.0}
+		shooting._second_at = GameClock.now() + 1.0
+		behavior.rampage(enemy, 0.01)
+		assert_true(shooting._pending.is_empty() and shooting._second_at < 0.0)
+	var fleeing := CreatureBehavior.for_flags(["ranged"])
+	fleeing._pending = {"target": hero, "damage": 5.0}
+	fleeing._second_at = GameClock.now() + 1.0
+	fleeing.flee(enemy, 0.01)
+	assert_true(fleeing._pending.is_empty() and fleeing._second_at < 0.0)
+
+
+func test_a_devil_gone_berserk_while_vanishing_comes_back() -> void:
+	var hero: Hero = add_child_autofree(HERO.instantiate())
+	hero.setup(HeroData.find("sandro"))
+	hero.set_process(false)
+	hero.position = Vector2(3000, 0)
+	var devil: Creature = add_child_autofree(CREATURE.instantiate())
+	devil.launch(EnemyFactory.create(EnemyAbilities.raw_of("devil")), hero, null)
+	devil.set_process(false)
+	if not Blink.can(devil.sprite):
+		pending("needs the imported Devil art")
+		return
+	for i in 500:
+		GameClock._elapsed += 0.02
+		devil.tick(0.02)
+		if devil.sprite.current_group() == "vanish":
+			break
+	assert_eq(devil.sprite.current_group(), "vanish")
+	devil.go_berserk(10.0, 100.0)
+	devil.tick(0.02)
+	assert_eq(devil.sprite.current_group(), "appear")
+
+
 func test_a_pooled_creature_starts_clean() -> void:
 	var enemy := _enemy()
 	for effect: Callable in [enemy.sicken.bind(0.5, 2.0, 99.0), enemy.curse.bind(99.0), enemy.weaken.bind(0.5, 99.0),

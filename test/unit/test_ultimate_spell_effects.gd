@@ -666,3 +666,48 @@ func test_a_pooled_creature_back_as_another_is_caught_by_the_same_quicksand() ->
 	enemy.serial = 2
 	spell._catch(spell._groups[0])
 	assert_true(enemy.is_stuck(), "a new life, caught anew")
+
+
+func test_ultimate_fireball_burns_three_times_at_any_frame_rate() -> void:
+	var spell := _learn("fireball")
+	for step: float in [0.05, 0.3, 0.7]:
+		var enemy := _enemy(Vector2(100, 0))
+		spell._start_burning(enemy.position)
+		var hits := 0
+		for i in ceili(4.0 / step):
+			var before := enemy.hp
+			GameClock._elapsed += step
+			spell._burn()
+			hits += 1 if enemy.hp < before else 0
+		assert_eq(hits, 3, "in steps of %s s" % step)
+		enemy.move_to(hero.position + Vector2(5000, 0))
+
+
+func test_sacrifice_gives_up_no_stack_for_nothing() -> void:
+	hero.town = "castle"
+	assert_eq(allies.add("pikeman"), "")
+	assert_eq(allies.add("angel"), "")
+	var spell := _learn("sacrifice", 1)
+	var low := allies.army_ally("pikeman")
+	var worth: float = (spell.stat("per_power") * hero.stats.get_stat("spell_power", spell.filter())
+			+ float(low.raw["hp"]) + spell.stat("sacrifice")) * low.own_count() * hero.skills.spell_mult("sacrifice", 1)
+	assert_lt(worth, float(allies.army_ally("angel").raw["hp"]), "less than one Angel")
+	assert_false(spell.has_target(), "so it isn't cast")
+	assert_false(spell.fire())
+	assert_eq(low.count(), low.own_count(), "and the Pikemen stay")
+	hero.stats.add_modifier("test", "spell_power", "flat", 500.0)
+	assert_true(spell.has_target())
+	assert_true(spell.fire())
+	assert_eq(low.count(), 0)
+
+
+func test_an_upgraded_stacks_count_stands_under_its_new_ring() -> void:
+	hero.town = "castle"
+	assert_eq(allies.add("griffin"), "")
+	var stack := allies.army_ally("griffin")
+	stack._count_box.place(500.0)
+	assert_has(allies.upgrade_until_week(), "royal_griffin")
+	stack = allies.army_ally("royal_griffin")
+	var fresh := StackCountBox.new(stack.radius * float(JsonFile.feel("ally_marker")["height"]) / 2.0)
+	assert_eq(stack._count_box.position, fresh.position)
+	fresh.free()

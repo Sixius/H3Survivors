@@ -587,8 +587,12 @@ func hero_page() -> PanelContainer:
 		var level := clampi(int(spells[id]), 1, LevelUpPool.LEVEL_NAMES.size())
 		# The panel's small spell picture, where the import has it.
 		var art := "spell/%s/small" % id
-		entries.append([art if AssetDB.has_texture(art) else "spell/" + id, level,
-				"%s %s" % [LevelUpPool.LEVEL_NAMES[level - 1], SpellData.find(id).get("name", id.capitalize())],
+		var data := SpellData.find(id)
+		# A spell known by its name only (Town Portal) has no level.
+		var leveled := not SpellData.is_name_only(data)
+		entries.append([art if AssetDB.has_texture(art) else "spell/" + id, level if leveled else 0,
+				"%s %s" % [LevelUpPool.LEVEL_NAMES[level - 1], data.get("name", id.capitalize())] if leveled
+						else SpellData.shown_name(data),
 				func() -> Control: return InfoCards.spell(id, level)])
 	_hero_section(column, entries)
 	entries = []

@@ -222,6 +222,8 @@ func _add_count_box(below: float) -> void:
 	if _count_box == null:
 		_count_box = StackCountBox.new(below)
 		add_child(_count_box)
+	else:
+		_count_box.place(below)
 
 
 ## Whether the creature can fly.

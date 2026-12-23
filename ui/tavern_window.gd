@@ -202,8 +202,12 @@ func _fill_cards(keep: String) -> void:
 		cards[id] = card
 	pick(keep if keep in offers else (offers[0] if not offers.is_empty() else ""))
 	# Once the cards have their places.
-	get_tree().process_frame.connect(func() -> void: UIKit.link_focus(find_children("*", "BaseButton", true, false)),
-			CONNECT_ONE_SHOT)
+	if not get_tree().process_frame.is_connected(_link_focus):
+		get_tree().process_frame.connect(_link_focus, CONNECT_ONE_SHOT)
+
+
+func _link_focus() -> void:
+	UIKit.link_focus(find_children("*", "BaseButton", true, false))
 
 
 # A goal in this Town's words: Find the Grail as the Artifact hunt where the
@@ -247,6 +251,9 @@ func _update() -> void:
 			and not (chosen.get("id", "") == selected and chosen.get("mode", "") == mode))
 	reroll_button.text = _reroll_label()
 	reroll_button.set_enabled(TavernGoals.can_afford_reroll())
+	# Choose comes and goes with what is picked.
+	if is_node_ready():
+		_link_focus()
 
 
 # "Reroll deeds (500 Gold)", with whatever it costs.

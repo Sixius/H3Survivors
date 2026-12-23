@@ -66,6 +66,18 @@ func test_an_offer_the_difficulty_lacks_makes_way_for_another() -> void:
 	SaveData.set_tavern_offers(kept)
 
 
+func test_a_chosen_goal_waits_for_a_difficulty_that_has_it() -> void:
+	var kept := SaveData.tavern_goal()
+	Settings.difficulty = "impossible"
+	SaveData.set_tavern_goal("clear_utopia", TavernGoals.INSTEAD)
+	assert_eq(TavernGoals.chosen().get("id", ""), "clear_utopia")
+	Settings.difficulty = "normal"
+	assert_eq(TavernGoals.chosen(), {}, "no Dragon Utopia is laid on Normal")
+	Settings.difficulty = "impossible"
+	assert_eq(TavernGoals.chosen().get("id", ""), "clear_utopia", "still chosen")
+	SaveData.set_tavern_goal(kept.get("goal", ""), kept.get("mode", TavernGoals.ALSO))
+
+
 func test_the_utopias_difficulties_are_those_it_is_laid_on() -> void:
 	for place: Dictionary in JsonFile.load_field("res://data/map_objects.json", "objects"):
 		if place["id"] == "dragon_utopia":

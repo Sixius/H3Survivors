@@ -229,7 +229,7 @@
       "info": [
         "On: the Hero is drawn facing the way they ride, in all directions.",
         "Off: the Hero is drawn from the side only, facing left or right.",
-        "F2 switches it at any time."
+        "{toggle_hero_directions} switches it at any time."
       ]
     },
     "hero_hp_bar": {
@@ -407,9 +407,9 @@
       "title": "Screen",
       "state": "shown",
       "choices": [
-        {"value": "window", "word": "Window", "hint": "A window you can move and resize. F11: the whole screen"},
-        {"value": "borderless", "word": "Borderless", "hint": "A window with no border over the whole screen: quick to switch away from. F11: back to a window"},
-        {"value": "full_screen", "word": "Full screen", "hint": "The screen for the game alone: may run smoother, slower to switch away from. F11: back to a window"}
+        {"value": "window", "word": "Window", "hint": "A window you can move and resize. {toggle_fullscreen}: the whole screen"},
+        {"value": "borderless", "word": "Borderless", "hint": "A window with no border over the whole screen: quick to switch away from. {toggle_fullscreen}: back to a window"},
+        {"value": "full_screen", "word": "Full screen", "hint": "The screen for the game alone: may run smoother, slower to switch away from. {toggle_fullscreen}: back to a window"}
       ]
     },
     "max_fps": {

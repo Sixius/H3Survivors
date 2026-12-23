@@ -82,14 +82,20 @@ func _copy_progress() -> void:
 	_thread.wait_to_finish()
 	_thread = null
 	if not _result.is_empty():
-		if not _marker.is_empty():
-			var marker := FileAccess.open(GameFolder.clean(folder).path_join(GameFolder.MARKER), FileAccess.WRITE)
-			if marker != null:
-				marker.store_string(_marker)
+		_put_marker_back()
 		_fail(_result)
 		return
 	GameFolder.finish_install(folder, false)
 	_start_updated()
+
+
+# After a failed copy.
+func _put_marker_back() -> void:
+	if _marker.is_empty():
+		return
+	var marker := FileAccess.open(GameFolder.clean(folder).path_join(GameFolder.MARKER), FileAccess.WRITE)
+	if marker != null:
+		marker.store_string(_marker)
 
 
 # Starts the updated game and waits for it to come up; with no replaced version
@@ -171,3 +177,5 @@ func _start_return_to() -> void:
 func _exit_tree() -> void:
 	if _thread != null:
 		_thread.wait_to_finish()
+		if not _result.is_empty():
+			_put_marker_back()

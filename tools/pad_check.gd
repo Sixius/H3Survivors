@@ -17,6 +17,11 @@ var _windows_seen := 0
 
 func _initialize() -> void:
 	var wanted := Array(OS.get_cmdline_user_args()).filter(func(arg: String) -> bool: return not arg.begins_with("--"))
+	var unknown := wanted.filter(func(name: String) -> bool: return not name in SETS)
+	if not unknown.is_empty():
+		print("pad_check: no set %s" % ", ".join(PackedStringArray(unknown)))
+		quit(1)
+		return
 	for name: String in SETS:
 		if name in NO_WINDOWS or (not wanted.is_empty() and not name in wanted):
 			continue

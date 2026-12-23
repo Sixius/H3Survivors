@@ -47,11 +47,11 @@ func window() -> Control:
 	return _level_screen
 
 
-## Shows the next waiting level-up, unless a window is open or nothing waits.
-## The primary skill rises at once; the window offers the rest.
+## Shows the next waiting level-up, unless a window is open, nothing waits or the
+## winning moment plays. The primary skill rises at once; the window offers the rest.
 func show_next() -> void:
 	var hero := run.hero
-	if run._is_window_open() or _pending_levels.is_empty() or hero == null or not hero.is_alive():
+	if run._is_window_open() or run.is_winning() or _pending_levels.is_empty() or hero == null or not hero.is_alive():
 		return
 	GameClock.pause(LEVEL_SOURCE)
 	var level: int = _pending_levels.pop_front()

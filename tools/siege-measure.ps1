@@ -41,7 +41,7 @@ $Jobs = foreach ($Difficulty in $Difficulties) { foreach ($Castle in $Castles) {
             "--town=$Town", "--hero=$Hero", "--slot=siege-$Name-$PID") }
 } } }
 $Broken = $false
-$Sieges = foreach ($Run in Invoke-GodotPool $Godot $Root $Logs @($Jobs)) {
+$Sieges = foreach ($Run in Invoke-GodotPool $Godot $Root $Logs @($Jobs) -Minutes 10) {
     $Line = $Run.Out | Where-Object { $_ -match '^SIEGE ' } | Select-Object -Last 1
     $Errors = @(($Run.Out + $Run.Err) | Where-Object { $_ -match '^SCRIPT ERROR' } | Select-Object -Unique)
     if ($Line) { $Line.Substring(6) | ConvertFrom-Json }

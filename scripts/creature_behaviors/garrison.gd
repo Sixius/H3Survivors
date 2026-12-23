@@ -57,9 +57,17 @@ func update(creature: Creature, delta: float) -> void:
 	if role == SHOOTER:
 		_hold_and_shoot(creature, delta)
 	elif garrison.engaged(creature, role):
+		_show_again(creature)
 		_out.update(creature, delta)
 	else:
+		_out.drop_begun(creature)
 		_go_home(creature, delta)
+
+
+## Out there or at home.
+func drop_begun(creature: Creature) -> void:
+	super(creature)
+	_out.drop_begun(creature)
 
 
 ## Whether it stands at its post.

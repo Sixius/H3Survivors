@@ -243,3 +243,23 @@ func test_a_castles_treasure_waits_for_the_fireworks_and_then_shines() -> void:
 			"it lies there a while before it is picked up")
 	assert_false(drops._sparkles(drops._drops[2]), "not on other finds")
 	GameClock._elapsed = elapsed
+
+
+func test_the_glints_go_with_the_last_of_a_castles_treasure() -> void:
+	var elapsed := GameClock._elapsed
+	GameClock._elapsed = 100.0
+	for way: String in ["clicked", "swept"]:
+		var drops: ArtifactDrops = add_child_autofree(ArtifactDrops.new())
+		drops.setup(null, add_child_autofree(Node2D.new()), 32.0)
+		drops.spawn_piles(Vector2.ZERO, [{"resource": "gold", "amount": 5}], 1, "siege", Vector2.DOWN, true)
+		GameClock._elapsed += 20.0
+		await wait_process_frames(2)
+		var drawn := [0]
+		drops._glints.draw.connect(func() -> void: drawn[0] += 1)
+		if way == "clicked":
+			assert_true(drops.take_at(drops._drops[0]["sprite"].position, 8.0), "the pile is taken by a click")
+		else:
+			assert_eq(drops.sweep(Rect2(-500, -500, 1000, 1000), 0.0), 1)
+		await wait_process_frames(2)
+		assert_gt(drawn[0], 0, "the glints are drawn again, now without it: " + way)
+	GameClock._elapsed = elapsed

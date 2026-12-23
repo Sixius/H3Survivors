@@ -202,11 +202,12 @@ static func choose(goal_id: String, mode: String) -> bool:
 	return true
 
 
-## The goal the next run plays, with "mode"; {} when none is chosen.
+## The goal the next run plays, with "mode"; {} when none is chosen, or the chosen
+## difficulty can't have it.
 static func chosen() -> Dictionary:
 	var saved := SaveData.tavern_goal()
 	var goal := find(saved.get("goal", ""))
-	if goal.is_empty():
+	if goal.is_empty() or not is_offered(goal):
 		return {}
 	goal = goal.duplicate()
 	goal["mode"] = saved.get("mode", INSTEAD) if saved.get("mode", "") in MODES else INSTEAD

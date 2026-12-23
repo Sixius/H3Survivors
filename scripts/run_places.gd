@@ -78,9 +78,10 @@ func is_window(node: Node) -> bool:
 
 ## Shows the next waiting map place's window, of whatever kind it asks for: the
 ## Prison's show, a shop, the University, the puzzle map, a Seer's map, or the
-## plain place window. Not while the Run has a window open.
+## plain place window. Not while the Run has a window open, nor over the winning
+## moment, which its pause would stop.
 func show_next() -> void:
-	if run._is_window_open() or _pending_places.is_empty() or run.hero == null or not run.hero.is_alive():
+	if run._is_window_open() or run.is_winning() or _pending_places.is_empty() or run.hero == null or not run.hero.is_alive():
 		return
 	GameClock.pause(PLACE_SOURCE)
 	var request: Dictionary = _pending_places[0][1]

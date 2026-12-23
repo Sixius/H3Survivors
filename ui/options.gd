@@ -862,9 +862,10 @@ func _refresh() -> void:
 			if _value(setting, option["value"]) == Settings.get(setting):
 				shown = option
 		_cycle_labels[setting].text = "%s: %s" % [_title(setting), shown["word"]]
-		cycle_spots[setting].hint = UIText.t("%s. Click to change") % shown["hint"]
+		var hint := InputBindings.fill(String(shown["hint"]))
+		cycle_spots[setting].hint = UIText.t("%s. Click to change") % hint
 		if OptionsData.locked(setting):
-			cycle_spots[setting].hint = UIText.t("%s (can't be changed)") % shown["hint"]
+			cycle_spots[setting].hint = UIText.t("%s (can't be changed)") % hint
 	for setting: String in choice_spots:
 		var options: Array = _choices(setting)
 		for j in choice_spots[setting].size():

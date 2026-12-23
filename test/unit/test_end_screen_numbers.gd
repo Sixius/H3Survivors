@@ -65,3 +65,11 @@ func test_an_exports_path_breaks_between_folders() -> void:
 	assert_gt(lines.size(), 2)
 	for i in lines.size() - 1:
 		assert_true(lines[i].ends_with("/"), lines[i])
+
+func test_the_hero_page_gives_town_portal_no_level() -> void:
+	var screen: Control = autofree(END_SCREEN.new())
+	screen.stats = {"end": {"spells": {"town_portal": 1, "slow": 2}}}
+	var page: Control = autofree(screen.hero_page())
+	var names := page.find_children("*", "", true, false).filter(func(node: Node) -> bool: return node is SpellSlot) \
+			.map(func(slot: SpellSlot) -> String: return slot.tooltip_text)
+	assert_eq(names, [SpellData.shown_name(SpellData.find("town_portal")), "Advanced Slow"])

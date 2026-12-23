@@ -76,11 +76,19 @@ func update(creature: Creature, delta: float) -> void:
 		_healed = false
 	if awake:
 		SpatialGrid.register(creature)
+		_show_again(creature)
 		_out.update(creature, delta)
 	else:
+		_out.drop_begun(creature)
 		_go_home(creature, delta)
 		if at_post(creature):
 			SpatialGrid.unregister(creature)
+
+
+## Out there or at home.
+func drop_begun(creature: Creature) -> void:
+	super(creature)
+	_out.drop_begun(creature)
 
 
 ## How far from the bank the Hero may be before it turns home, now.

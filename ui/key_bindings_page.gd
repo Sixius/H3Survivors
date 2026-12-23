@@ -29,7 +29,7 @@ func _ready() -> void:
 	_label(Rect2(COLUMNS[InputBindings.PAD], 0, BOX.x, HEAD), UIText.t("Gamepad"), &"HommHeading", true)
 	var y := HEAD
 	for entry: Dictionary in InputBindings.actions():
-		if entry.has("needs") and not OptionsData.in_window(entry["needs"]):
+		if not InputBindings.is_shown(entry):
 			continue
 		_label(Rect2(0, y, TITLE_WIDTH, ROW), String(entry["title"]))
 		for kind: String in COLUMNS:
@@ -84,6 +84,9 @@ func _input(event: InputEvent) -> void:
 	if _action.is_empty() or event.is_echo() or not event.is_pressed():
 		return
 	if InputBindings.kind_of(event) != _kind:
+		# The other device's System Options button would close the window behind the box.
+		if event.is_action_pressed("pause") and not event.is_action_pressed("ui_cancel"):
+			get_viewport().set_input_as_handled()
 		return
 	get_viewport().set_input_as_handled()
 	var name := InputBindings.name_of(event)

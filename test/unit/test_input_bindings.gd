@@ -202,3 +202,51 @@ func test_the_gamepads_pointer_moves_and_clicks() -> void:
 	Input.action_release("pointer_click")
 	await wait_process_frames(2)
 	assert_eq(presses[0], 1, "the trigger clicks what is under it")
+
+
+func test_a_hidden_actions_key_is_not_swapped() -> void:
+	Settings.debug_options = false
+	var hidden := InputBindings.entry("toggle_hero_directions")
+	if OptionsData.in_window(hidden["needs"]):
+		pending("the Keys tab shows it")
+		return
+	InputBindings.bind("dig", InputBindings.KEYS, "K")
+	InputBindings.bind("dig", InputBindings.KEYS, "F2")
+	assert_eq(InputBindings.names("dig", InputBindings.KEYS), ["F2"])
+	assert_eq(InputBindings.names("toggle_hero_directions", InputBindings.KEYS), [], "K would switch it unseen")
+
+
+func test_a_fixed_pad_spot_takes_no_button() -> void:
+	InputBindings.bind("move_up", InputBindings.PAD, str(JOY_BUTTON_RIGHT_SHOULDER))
+	assert_eq(Settings.key_bindings, {})
+	assert_true(_button(JOY_BUTTON_RIGHT_SHOULDER).is_action_pressed("dig"), "Dig keeps its own")
+
+
+func test_start_does_not_close_options_behind_the_question() -> void:
+	var options: Control = OPTIONS.instantiate()
+	add_child_autofree(options)
+	options.show_tab("keys")
+	await wait_process_frames(2)
+	options.keys_page.ask("dig", InputBindings.KEYS)
+	get_viewport().push_input(_button(JOY_BUTTON_START))
+	assert_true(get_viewport().is_input_handled(), "Start goes no further")
+	assert_true(is_instance_valid(options.keys_page.dialog), "and it still asks")
+	options.keys_page.ask("dig", InputBindings.PAD)
+	get_viewport().push_input(_key(KEY_P))
+	assert_true(get_viewport().is_input_handled(), "nor P, when it asks for a button")
+
+
+func test_options_hints_name_the_players_own_keys() -> void:
+	InputBindings.bind("toggle_fullscreen", InputBindings.KEYS, "F10")
+	var options: Control = OPTIONS.instantiate()
+	add_child_autofree(options)
+	await wait_process_frames(2)
+	assert_string_contains(options.cycle_spots["screen_mode"].hint, "F10: ")
+
+
+func test_the_games_own_letters_go_by_their_place() -> void:
+	for entry: Dictionary in InputBindings.actions():
+		for event: InputEvent in ProjectSettings.get_setting("input/%s" % entry["action"])["events"]:
+			var key := event as InputEventKey
+			if key != null:
+				assert_false(key.keycode >= KEY_A and key.keycode <= KEY_Z, "%s goes by the letter" % entry["action"])

@@ -111,7 +111,8 @@ func has_target() -> bool:
 			return not _heals() or hero.hp < hero.max_hp() \
 					or (stat("dispel") > 0.0 and EnemyAbilities.afflicted(hero))
 		"allies":
-			return _eligible().size() >= (2 if _sacrifices() else 1)
+			var stacks := _eligible()
+			return _sacrifice_gain(stacks) > 0 if _sacrifices() else not stacks.is_empty()
 	return not _enemies().is_empty()
 
 
@@ -434,19 +435,29 @@ func _sacrifices() -> bool:
 	return rules()["base"].has("sacrifice")
 
 
+# How many creatures Sacrifice brings the highest stack for the lowest: 0 when
+# that is not worth one of them, or there is one stack only.
+func _sacrifice_gain(stacks: Array[Ally]) -> int:
+	if stacks.size() < 2:
+		return 0
+	var given: Ally = stacks.front()
+	var points := (stat("per_power") * hero.stats.get_stat("spell_power", filter()) + float(given.raw["hp"])
+			+ stat("sacrifice")) * given.own_count() * hero.skills.spell_mult(id, 1)
+	return _raised(stacks.back(), points)
+
+
 # Sacrifice: the lowest stack gives up its creatures and the highest gains.
 func _sacrifice(stacks: Array[Ally]) -> bool:
-	if stacks.size() < 2:
+	var gain := _sacrifice_gain(stacks)
+	if gain <= 0:
 		return false
 	var given: Ally = stacks.front()
 	var gains: Ally = stacks.back()
 	for ally: Ally in [given, gains]:
 		ally.remove_buff(_source())
 	var lost := given.own_count() - floori(given.own_count() * clampf(stat("keep"), 0.0, 1.0))
-	var points := (stat("per_power") * hero.stats.get_stat("spell_power", filter()) + float(given.raw["hp"])
-			+ stat("sacrifice")) * given.own_count() * hero.skills.spell_mult(id, 1)
 	given.add_buff(_source(), {"raised": -float(lost)}, stat("duration"))
-	gains.add_buff(_source(), {"raised": float(_raised(gains, points))}, stat("duration"))
+	gains.add_buff(_source(), {"raised": float(gain)}, stat("duration"))
 	manager.impact(art("effect"), given.position, given)
 	manager.impact(art("hit"), gains.position, gains)
 	for ally: Ally in [given, gains]:
