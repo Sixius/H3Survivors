@@ -47,6 +47,7 @@ func show_art(art_id: String, size: Vector2, flat := false, height := 0.0) -> vo
 	lift(height)
 	z_index = -1 if flat else 0
 	modulate = Color.WHITE
+	_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_PARENT_NODE
 	_sprite.play("idle")
 	_sprite.set_frame_and_progress(0, 0.0)
 
@@ -72,6 +73,12 @@ func lift(height: float) -> void:
 ## Draws the picture width pixels wide, keeping its proportions.
 func fit_width(width: float) -> void:
 	_sprite.scale = Vector2.ONE * width / _sprite.sprite_frames.get_frame_texture("idle", 0).get_size().x
+
+
+## Drawn far larger than the art: its pixels blend into each other instead of
+## showing as squares, until the next show_art().
+func smooth() -> void:
+	_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 
 
 ## Makes the picture factor times bigger.

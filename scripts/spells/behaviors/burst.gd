@@ -97,6 +97,7 @@ func _start_spreading() -> void:
 				JsonFile.feel("spells")["blast_seconds"])
 	else:
 		shown.modulate.a = float(JsonFile.feel("spells")["ring_spread_alpha"])
+		shown.smooth()
 	_spreading.append({"spot": hero.position, "began": GameClock.now(), "struck": {}, "node": shown,
 			"width": spread_reach() * float(JsonFile.feel("spells")[width])})
 	play_cast_sound()

@@ -514,8 +514,46 @@ func test_ultimate_counterstrike_answers_everyone_touching_the_hero() -> void:
 	stack.answer(attacker)
 	assert_true(_hurt(attacker))
 	assert_true(_hurt(touching))
-	assert_eq(stack.buff("counter_splash_share"), 0.5, "the others for half")
 	assert_false(_hurt(apart))
+
+
+func test_ultimate_counterstrike_has_one_stack_strike_back_for_every_hit() -> void:
+	hero.town = "castle"
+	var stacks: Array[Ally] = []
+	for id: String in ["pikeman", "archer", "griffin"]:
+		assert_eq(allies.add(id), "")
+		stacks.append(allies.army_ally(id))
+		stacks.back().set_process(false)
+		stacks.back().add_buff("test", {"counter": 2.0, "counter_splash": 6.0}, 1000.0)
+	var attacker := _enemy(Vector2(300, 0))
+	attacker.max_hp = 1e6
+	attacker.hp = 1e6
+	DamageTally.reset()
+	DamageTally.enabled = true
+	var chosen := {}
+	for hit in 40:
+		var before := DamageTally.totals.duplicate()
+		hero.struck.emit(attacker)
+		var struck: Array = DamageTally.totals.keys().filter(func(source: String) -> bool:
+			return DamageTally.totals[source] > float(before.get(source, 0.0)))
+		assert_eq(struck.size(), 1, "one stack, and no limit a second")
+		chosen[struck[0]] = true
+	DamageTally.reset()
+	DamageTally.enabled = false
+	assert_eq(chosen.size(), 3, "a random one each time")
+
+
+func test_a_dragon_immune_to_its_level_is_not_resurrected() -> void:
+	hero.stats.add_modifier("test", "spell_power", "flat", 100.0)
+	var spell := _learn("resurrection")
+	for row: Array in [["rampart", "green_dragon", true], ["rampart", "gold_dragon", false],
+			["dungeon", "red_dragon", true], ["dungeon", "black_dragon", false]]:
+		hero.town = row[0]
+		assert_eq(allies.add(row[1]), "")
+		var stack := allies.army_ally(row[1])
+		stack.set_process(false)
+		assert_eq(stack in spell._eligible(), row[2], row[1])
+		assert_true(allies.remove(row[1]))
 
 
 func test_ultimate_frost_ring_spreads_out_from_the_hero() -> void:

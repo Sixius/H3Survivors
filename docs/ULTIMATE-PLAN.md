@@ -54,7 +54,7 @@ Each spell's Ultimate level, as built (numbers are made up; damage is never rais
 | Weakness | Weakened enemies can't slow the Hero |
 | Misfortune | The Hero's creatures get luck +2 against unlucky enemies |
 | Sorrow | An enemy that skips an attack stands frozen for 1 second |
-| Counterstrike | A strike back also hits every enemy touching the Hero, for half its damage (2026-12-23) |
+| Counterstrike | At each hit on the Hero one random stack strikes back, at every enemy touching the Hero, with no limit a second (every stack before) |
 | Resurrection | When the time is up, 1 creature stays for good, once a Week |
 | Animate Dead | +20 Hit Points for each enemy that died near the Hero in the last 10 seconds |
 | Forgetfulness | The two biggest groups, for good |

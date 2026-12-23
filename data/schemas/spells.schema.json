@@ -80,7 +80,6 @@
         "slow_flyers": {"type": "number", "minimum": 0, "description": "Ultimate Air Shield: how much slower flying enemies near the Hero move while it lasts (0.5 is half speed)."},
         "slow_flyers_range": {"type": "number", "minimum": 0, "description": "Ultimate Air Shield: how near the Hero a flying enemy is slowed, in pixels."},
         "counter_splash": {"type": "number", "minimum": 0, "description": "Ultimate Counterstrike: a strike back also hits every enemy within this many pixels of the edge of the space round the Hero."},
-        "counter_splash_share": {"type": "number", "minimum": 0, "description": "Ultimate Counterstrike: the share of a strike back's damage that the other enemies touching the Hero take."},
         "from_hero": {"type": "number", "minimum": 0, "description": "burst spells (Ultimate Frost Ring): 1 starts the blast at the Hero, spreading outward and striking each enemy as it reaches it."},
         "ring_spread": {"type": "number", "minimum": 0, "description": "burst spells with from_hero: how many more times its area the blast spreads to (1 is twice the area)."},
         "ring_size_share": {"type": "number", "minimum": 0, "description": "burst spells with from_hero: the share of what makes the Hero's spells larger (Water Magic) that counts for the spread; 1 is all of it."},

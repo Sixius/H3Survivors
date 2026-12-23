@@ -167,10 +167,17 @@ func setup(hero: Hero, world: Node) -> void:
 		hero.struck.connect(_on_hero_struck)
 
 
-# Stacks under Counterstrike strike back at whoever hit the Hero.
+# Stacks under Counterstrike strike back at whoever hit the Hero. At Ultimate
+# (counter_splash) one of them, a random one each time, strikes everyone touching
+# the Hero, however often the Hero is hit.
 func _on_hero_struck(attacker: Creature) -> void:
-	for ally in all():
-		ally.answer(attacker)
+	var sweeping := all().filter(func(ally: Ally) -> bool:
+		return ally.can_answer() and ally.buff("counter_splash") > 0.0)
+	if sweeping.is_empty():
+		for ally in all():
+			ally.answer(attacker)
+		return
+	(sweeping[Rng.randi_range(0, sweeping.size() - 1)] as Ally).answer(attacker)
 
 
 ## Every creature with an upgrade becomes it for a Week from now (the Hill Fort;

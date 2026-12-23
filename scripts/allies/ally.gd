@@ -157,12 +157,26 @@ func own_count() -> int:
 	return guest_count if guest else _manager.count(int(raw["level"]))
 
 
+## Whether it is under Counterstrike and free to strike back.
+func can_answer() -> bool:
+	return roundi(buff("counter")) > 0 and _gone_at < 0.0 and not is_held() and count() > 0
+
+
 ## Counterstrike: strikes back at once at a creature that hit the Hero,
 ## wherever it stands, at most as many times a second as the spell gives
-## (the stack's "counter"). Not while it is held.
+## (the stack's "counter"); without a limit at Ultimate. Not while it is held.
 func answer(attacker: Creature) -> void:
 	var most := roundi(buff("counter"))
-	if most <= 0 or _gone_at >= 0.0 or is_held() or count() <= 0 or not AllyTargeting.alive(attacker):
+	if not can_answer() or not AllyTargeting.alive(attacker):
+		return
+	# Ultimate Counterstrike: every enemy touching the Hero is struck too.
+	var margin := buff("counter_splash")
+	if margin > 0.0:
+		if _hero != null:
+			for other in _hero.pressing(margin, COUNTER_SPLASH_MOST):
+				if other != attacker and AllyTargeting.alive(other):
+					strike(other, _strike_damage(other, _roll(), 0.0, 1.0))
+		strike(attacker, _strike_damage(attacker, _roll(), 0.0, 1.0))
 		return
 	var now := GameClock.now()
 	while not _answers.is_empty() and now - _answers[0] >= 1.0:
@@ -170,12 +184,6 @@ func answer(attacker: Creature) -> void:
 	if _answers.size() >= most:
 		return
 	_answers.append(now)
-	# Ultimate Counterstrike: every enemy touching the Hero is struck too, less hard.
-	var margin := buff("counter_splash")
-	if margin > 0.0 and _hero != null:
-		for other in _hero.pressing(margin, COUNTER_SPLASH_MOST):
-			if other != attacker and AllyTargeting.alive(other):
-				strike(other, _strike_damage(other, _roll(), 0.0, 1.0) * buff("counter_splash_share"))
 	strike(attacker, _strike_damage(attacker, _roll(), 0.0, 1.0))
 
 

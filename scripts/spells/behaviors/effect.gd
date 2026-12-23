@@ -32,7 +32,7 @@ extends SpellBase
 ## What a stack can be given; a value left out is 0.
 const ALLY_VALUES: Array[String] = ["attack", "defense", "speed", "max_damage", "damage_bonus",
 		"slow_bonus", "flyer_slow", "luck", "morale", "counter", "attack_speed", "pierce_shots",
-		"luck_splash", "counter_splash", "counter_splash_share"]
+		"luck_splash", "counter_splash"]
 ## Ultimate Air Shield: how often the wind slows the flying enemies near the Hero,
 ## and how long each slowing lasts.
 const GUST_EVERY := 0.25
@@ -647,6 +647,9 @@ func _eligible() -> Array[Ally]:
 				or never.any(func(flag: String) -> bool: return flag in flags):
 			continue
 		if points > 0.0 and _raised(ally, points) <= 0:
+			continue
+		# As in HoMM3, a Dragon immune to spells of this level isn't raised either.
+		if points > 0.0 and int(data["spell_level"]) <= immune_up_to(ally.creature_id):
 			continue
 		if highest_only and ally.raw["dmg_min"] == ally.raw["dmg_max"]:
 			continue
