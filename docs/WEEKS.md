@@ -146,17 +146,21 @@ The Week's creature brings others of its alignment. Creatures of no Town (Town "
 
 On Hard, Expert and Impossible a wave may buy a stack in place of a single creature (`spawner.stacks` and `enemies.stacks` in `data/balance.json`): several of one creature in one body, as a HoMM3 stack, named by HoMM3's stack sizes. It has the Hit Points and gives the Experience of all its creatures, and costs the wave the AI value of them all. Its hit is set from the Week's creature, not its own, so a stack of weak creatures is dangerous without killing the Hero outright.
 
-| Line | Count | HoMM3 name | Hits for | From |
+| Border | Name | Count | HoMM3 name | Hits for | From |
+| --- | --- | --- | --- | --- | --- |
+| Steady blue | Warband | 5 | Several | 1.25 of the Week's creature | Week 2 |
+| Steady red | Warhost | 10 to 100 | Pack (10), Lots (20), Horde (50), Throng (100) | 2 to 3 of the Week's creature | Week 4 |
+
+A Warhost starts at 10 (Hard), 12 (Expert) or 15 (Impossible) creatures and grows 15% each Week after Week 4 and 10% for each level of Impossible+, up to 100 (250, 500 and 1000 from Impossible+4, +8 and +12). Only weak creatures form stacks: a whole Warband may be worth at most 4 of the Week's creature on Hard and 6 on Expert and Impossible, a whole Warhost at most 8; one too dear for its Week comes smaller, of the weakest creature.
+
+The chance of each creature bought to be a Warband grows by the Week, up to a limit (`blue_growth`); on Impossible a Warhost's does too (`red_growth`).
+
+| Difficulty | Warband | A Week more | At most | Warhost |
 | --- | --- | --- | --- | --- |
-| Steady blue | 5 | Several | 1.25 of the Week's creature | Week 2 |
-| Steady red | 10 to 100 | Pack (10), Lots (20), Horde (50), Throng (100) | 2 to 3 of the Week's creature | Week 4 |
+| Hard | 13% | 2.2% | 33% | 1.5% |
+| Expert | 20% | 3.3% | 50% | 2.5% |
+| Impossible | 28% | 5.5% | 72% | 4%, 1% more a Week, at most 12% |
 
-A red stack starts at 10 (Hard), 12 (Expert) or 15 (Impossible) creatures and grows 15% each Week after Week 4 and 10% for each level of Impossible+, up to 100. Only weak creatures form stacks: 5 of them may be worth at most 2.5 of the Week's creature (blue), the whole red stack at most 8; a red stack too dear for its Week comes smaller, of the weakest creature.
-
-| Difficulty | Blue, of each creature bought | Red |
-| --- | --- | --- |
-| Hard | 3% | 0.4% |
-| Expert | 4% | 0.7% |
-| Impossible | 5% | 1% |
+On Impossible, once 200 single creatures are out, stacks come in place of more of them (`spawner.crowded`).
 
 The Months' bosses wear a pulsing gold line; the Weeks' mighty creatures a steady blue one (`outlines` in `data/feel.json`).

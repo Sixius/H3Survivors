@@ -1,6 +1,6 @@
 # Project status
 
-*Last updated 22 December 2026. Made by `tools/project_status.py` from the data files; edit that script, not this page.*
+*Last updated 23 December 2026. Made by `tools/project_status.py` from the data files; edit that script, not this page.*
 
 **Latest build:** beta 0.6.6, made 22 December 2026
 
@@ -57,13 +57,13 @@ Adventure spells   ██░░░░░░░░░░░░░░░░░░ 
 - **Fortress:** Bron, Drakon, Wystan, Tazar, Alkin, Korbac, Gerwulf, Broghild, Mirlanda, Rosic, Merist, Styg and Tiva
 - **Conflux:** Pasis, Thunar, Ignissa, Lacus, Monere, Erdamon, Fiur, Kalt, Brissa, Ciele, Labetha, Inteus, Aenain and Grindan
 
-The other 25 Heroes are already imported. **13 of them are ready to go**, because their specialty and starting spell are built. 13 of those are from a playable Town, so they could be switched on now. The others wait for their Town.
+The other 25 Heroes are already imported. **13 of them are ready to go**, because their specialty and starting spell are built. 13 of those are from a playable Town, so they could be switched on now. The others start with a spell that isn't built or has no use here.
 
 **Specialties:** 144 of 144 work: skill, spell, stat, creature, resource and war machine ones.
 
 ### Your own creatures: 126 of 141
 
-You can recruit the creatures of the Towns with a Town screen, 14 per Town. Each new Town adds 14 more. Creatures also join from Prisons and the Griffin Conservatory.
+You can recruit the creatures of the Towns with a Town screen, 14 per Town. Others join for a while from places on the map, such as the Griffin Conservatory.
 
 ### Creature abilities: 76 of 103
 
@@ -102,30 +102,29 @@ Counted from the creatures with an ability in the game's creature table. 76 of t
 | Major | 33 | 6 |
 | Relic | 34 | 5 |
 
-Combination artifacts can be forged from their parts. Tomes are still to come.
+Combination artifacts can be forged from their parts. A worn Tome casts spells of its school.
 
 ### On the map
 
 - **65 places to visit:** Windmill, Water Wheel, Scholar, Witch Hut, University, Idol of Fortune, Temple, Fountain of Youth, Oasis, Faerie Ring, Swan Pond, Fountain of Fortune, Rally Flag, Mystical Garden, Campfire, Skeleton, Warrior's Tomb, Hill Fort, Griffin Conservatory, Cyclops Stockpile, Dwarven Treasury, Dragon Fly Hive, Imp Cache, Medusa Stores, Naga Bank, Crypt, Shipwreck, Derelict Ship, Dragon Utopia, Prison, Learning Stone, Sanctuary, Magic Well, Market of Wishes, Cartographer, Pandora's Box, Black Market, Forest of Knowledge, Weaponsmith, Trading Post, Freelancer's Guild, War Machine Factory, Stables, Wagon, Seer's Hut, Obelisk, Ore Pit, Sawmill, Alchemist's Lab, Sulfur Dune, Crystal Cavern, Gem Pond, Gold Mine, Shrine of Magic Incantation, Shrine of Magic Gesture, Shrine of Magic Thought, Shrine of Magic Mastery, Mercenary Camp, Marletto Tower, Star Axis, Garden of Revelation, School of War, School of Magic, Arena and Library of Enlightenment.
 - **Creature banks:** Griffin Conservatory, Cyclops Stockpile, Dwarven Treasury, Dragon Fly Hive, Imp Cache, Medusa Stores, Naga Bank, Crypt, Shipwreck, Derelict Ship and Dragon Utopia: all of HoMM3's.
-- **Terrain:** lava is animated. Water and rivers are imported but not used yet.
+- **Terrain:** lava is animated. Rivers run across the land. Water is imported but not used yet.
 
 ## What's next, biggest first
 
 1. **3 more spells, and 27 creature abilities**
-2. **The last 19 artifacts, and Tomes**
+2. **The last 19 artifacts**
 
 ## Still to be tried by playing
 
 These are built, but nobody has judged them in play yet:
 
-- The Ultimate's numbers
-- Whether the difficulty levels feel different enough
-- How fast you can afford Town buildings
-- Creature banks' guards
-- The siege castles
-- Creature ability numbers
-- Unit sizes
+- Changing the keys, and playing with a gamepad
+- The Tavern's victory goals
+- The enemy castles' stronger garrisons
+- The Heroes' specialties and the reworked spells
+- The bosses' Hit Points, and how the waves grow above Normal
+- The rules of Impossible+
 - Which mana mode to keep
 
 ---

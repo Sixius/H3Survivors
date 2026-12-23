@@ -43,13 +43,12 @@ ABILITY_CREATURES = [
 
 # Built but not judged in play yet.
 TO_TRY = [
-    "The Ultimate's numbers",
-    "Whether the difficulty levels feel different enough",
-    "How fast you can afford Town buildings",
-    "Creature banks' guards",
-    "The siege castles",
-    "Creature ability numbers",
-    "Unit sizes",
+    "Changing the keys, and playing with a gamepad",
+    "The Tavern's victory goals",
+    "The enemy castles' stronger garrisons",
+    "The Heroes' specialties and the reworked spells",
+    "The bosses' Hit Points, and how the waves grow above Normal",
+    "The rules of Impossible+",
     "Which mana mode to keep",
 ]
 
@@ -195,13 +194,13 @@ def main():
         w(f"- **{t['name']}:** {join(h['name'] for h in enabled if h['town'] == t['id'])}")
     w(f"\nThe other {len(unused)} Heroes are already imported. **{len(ready)} of them are ready to go**, because their "
       f"specialty and starting spell are built. {len(ready_now)} of those are from a playable Town, so they could be "
-      f"switched on now. The others wait for their Town.\n")
+      f"switched on now. The others start with a spell that isn't built or has no use here.\n")
     w(f"**Specialties:** {specialties} of {len(heroes)} work: skill, spell, stat, creature, resource and "
       f"war machine ones.\n")
 
     w(f"### Your own creatures: {len(allies)} of {len(creatures)}\n")
-    w(f"You can recruit the creatures of the Towns with a Town screen, 14 per Town. Each new Town adds 14 more. "
-      f"Creatures also join from Prisons and the Griffin Conservatory.\n")
+    w("You can recruit the creatures of the Towns with a Town screen, 14 per Town. Others join for a while from "
+      "places on the map, such as the Griffin Conservatory.\n")
 
     w(f"### Creature abilities: {len(abil_done)} of {len(ABILITY_CREATURES)}\n")
     w(f"Counted from the creatures with an ability in the game's creature table. {len(gifted)} of the Hero's "
@@ -234,19 +233,19 @@ def main():
     for cls in ARTIFACT_CLASSES:
         c = Counter(a["status"] for a in artifacts if a["class"] == cls)
         w(f"| {cls.title()} | {c['working'] or '—'} | {c['planned'] or '—'} |")
-    w("\nCombination artifacts can be forged from their parts. Tomes are still to come.\n")
+    w("\nCombination artifacts can be forged from their parts. A worn Tome casts spells of its school.\n")
 
     w("### On the map\n")
     w(f"- **{len(objects)} places to visit:** {join(o['name'] for o in objects)}.")
     w(f"- **Creature banks:** {join(banks) or 'none'}: all of HoMM3's.")
-    w("- **Terrain:** lava is animated. Water and rivers are imported but not used yet.\n")
+    w("- **Terrain:** lava is animated. Rivers run across the land. Water is imported but not used yet.\n")
 
     w("## What's next, biggest first\n")
     nxt = []
     if len(towns) > len(playable):
         nxt.append(f"**{len(towns) - len(playable)} more Towns.** Each needs its Heroes, a Town screen and a siege castle.")
     nxt.append(f"**{len(battle_todo) + len(adv_todo)} more spells, and {len(abil_todo)} creature abilities**")
-    nxt.append(f"**The last {arts_todo} artifacts, and Tomes**")
+    nxt.append(f"**The last {arts_todo} artifacts**")
     for i, line in enumerate(nxt, 1):
         w(f"{i}. {line}")
     w("")

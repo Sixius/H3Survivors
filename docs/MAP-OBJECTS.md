@@ -91,9 +91,9 @@ Worked example: a **Water Wheel** that gives Gold once.
    - `run_count()` to lay more or fewer than the entry's `count` in this run
 2. Register it with a line in `MapObjectManager.BEHAVIORS`.
 3. Add each **new effect field** under `objects.items.effect.properties` in `data/schemas/map_objects.schema.json`. Unknown fields fail validation.
-4. If the run's state needs a new hook (allies, spells, resources), add a small public function on that manager, as `AllyManager.upgrade_until_week()` does, and list it in `docs/CONTRACTS.md` for the maintainer to approve.
+4. If the run's state needs a new hook (allies, spells, resources), add a small public function on that manager, as `AllyManager.upgrade_until_week()` does, and list it in `docs/SHARED-NAMES.md`.
 5. Add unit tests in `test/unit/test_map_objects.gd`, and add the type to `test_every_behavior_names_what_it_misses`.
-6. Run the rule check, the validator, the unit tests and the smoke tests (README, "Checks").
+6. Run the rule check, the validator, the unit tests and the smoke tests ([DEVELOPMENT](DEVELOPMENT.md#getting-started)).
 
 ## Pitfalls
 
