@@ -1571,8 +1571,18 @@ func _set_browsers() -> void:
 
 
 # The Mage Guild's tables of odds: the skills, ordered by a class and with a
-# cell pointed at, and each spell level.
+# cell pointed at, and each spell level. The guild's tome that opens them comes
+# first: as it lies there, pointed at and with the keyboard's focus.
 func _set_chances() -> void:
+	var guild: Control = load("res://ui/mage_guild_window.gd").new("necropolis")
+	root.add_child(guild)
+	await _shot("guild")
+	guild.list_buttons["chances"].mouse_entered.emit()
+	await _shot("guild_pointed")
+	guild.list_buttons["chances"].mouse_exited.emit()
+	guild.list_buttons["chances"].grab_focus()
+	await _shot("guild_focused")
+	await _free(guild)
 	var window: Control = load("res://ui/chances_window.gd").new("necropolis")
 	root.add_child(window)
 	await _shot("skills")

@@ -30,16 +30,22 @@ static func all() -> Array:
 	var data: Variant = JsonFile.cached_field(path, "researches")
 	if not data is Array:
 		return []
-	return data.filter(func(entry: Dictionary) -> bool:
-		return not entry.has("unlock") or Ultimate.is_unlocked(String(entry["unlock"])))
+	return data.filter(_is_open)
 
 
-## {} when there is no such research.
+## {} when there is no such research now.
 static func find(research_id: String) -> Dictionary:
-	for entry: Dictionary in all():
-		if entry["id"] == research_id:
-			return entry
+	var data: Variant = JsonFile.cached_field(path, "researches")
+	if data is Array:
+		for entry: Dictionary in data:
+			# Asked of this one only: an unlock counts every Town's Grail building.
+			if entry["id"] == research_id and _is_open(entry):
+				return entry
 	return {}
+
+
+static func _is_open(entry: Dictionary) -> bool:
+	return not entry.has("unlock") or Ultimate.is_unlocked(String(entry["unlock"]))
 
 
 ## The tiers there are, lowest first.
@@ -146,7 +152,7 @@ static func research(town_id: String, research_id: String) -> bool:
 ## rerolls of each run.
 static func total(town_id: String, field: String) -> float:
 	var sum := 0.0
-	for id: String in researched(town_id):
+	for id: String in SaveData.researched(town_id):
 		sum += float(find(id).get(field, 0.0))
 	return sum
 

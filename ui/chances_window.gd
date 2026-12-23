@@ -8,8 +8,13 @@ extends Control
 
 signal closed
 
-## The Thieves' Guild's engraved slot, the table's cells.
+## The Thieves' Guild's engraved slot: its edge goes round each cell. Its leather is
+## the windows' (LEATHER) darkened by SHADE, so that is laid whole under the table
+## and the status bar, running on from the window's: the slot's own piece repeats badly.
 const SLOT_ART := "ui/chances/slot"
+const SLOT_EDGE := 2
+const LEATHER := "ui/leather"
+const SHADE := Color(0.683, 0.664, 0.623)
 const NEVER_ART := "ui/town/mark_locked"
 const ALWAYS_ART := "ui/town/mark_built"
 const TOWN_ART := "ui/lobby/town/"
@@ -18,10 +23,13 @@ const TOWN_ART := "ui/lobby/town/"
 const TABLE := Vector2(1041, 486)
 const HEADING := 176.0
 const TOWN_WIDTH := 54.0
-const TOP := {"skills": 36.0, "spells": 63.0}
+const TOP := {"skills": 36.0, "spells": 92.0}
+## A spell's picture is its card's, a skill's the small one: the columns are narrower.
+const PICTURE := {"skills": Vector2(32, 32), "spells": Vector2(78, 65)}
+const NAME_HEIGHT := 24.0
 ## The narrowest a column may be, room for its picture and a spell's name; what
 ## doesn't fit so goes on further pages.
-const NARROWEST := {"skills": 33.0, "spells": 66.0}
+const NARROWEST := {"skills": 33.0, "spells": 80.0}
 ## The Hero screen's arrows of the backpack, in the corner over the rows' names.
 const PAGE_ART := {-1: "ui/chances/left", 1: "ui/chances/right"}
 const ARROW := Vector2(22, 46)
@@ -265,10 +273,10 @@ func _place_spots() -> void:
 		var id: String = columns[i]
 		var box := _cell(-1, i)
 		var spell := table == "spells"
-		var art := "%s/%s/small" % ["spell" if spell else "skill", id]
+		var art := "spell/" + id if spell else "skill/%s/small" % id
 		if not AssetDB.has_texture(art):
 			art = art.trim_suffix("/small")
-		var picture := Vector2(48, 36) if spell else Vector2(32, 32)
+		var picture: Vector2 = PICTURE[table]
 		var spot := ChoiceIcon.new(AssetDB.get_texture(art), picture, _name(id))
 		spot.position = Vector2(box.position.x + floorf((box.size.x - picture.x) / 2.0), 1)
 		_let_choose(spot)
@@ -278,7 +286,7 @@ func _place_spots() -> void:
 		_board.add_child(spot)
 		column_spots[id] = spot
 		if spell:
-			_add_words(Rect2(box.position.x, 37, box.size.x, 24), _two_lines(_name(id)), &"HommSpellLine")
+			_add_words(Rect2(box.position.x, picture.y + 1, box.size.x, NAME_HEIGHT), _two_lines(_name(id)), &"HommSpellLine")
 	for i in rows.size():
 		var box := _cell(i, -1)
 		var spot := ChoiceIcon.new(null, box.size, UIText.t("Order the table by %s") % rows[i]["name"])
@@ -347,6 +355,7 @@ func _cell(row: int, column: int) -> Rect2:
 # The slots, each cell gilded by how likely it is, its number or mark; the
 # Towns' pictures.
 func _draw_table() -> void:
+	_draw_leather(_board, Rect2(0, TOP[table], _extent.x, _extent.y - TOP[table]))
 	var font := theme.get_font("font", "Label")
 	var font_size := theme.get_font_size("font_size", "Label")
 	var plain := theme.get_color("font_color", "Label")
@@ -445,9 +454,34 @@ func _draw_slot(box: Rect2, pointed: bool) -> void:
 		_board.draw_rect(box.grow(-1), Color(1, 1, 1, POINTED))
 
 
-# The slot's thin edge stays, its leather is cut to the cell.
+# The windows' leather, darkened, over a part of a control: each pixel where the
+# window's own has it, whose frame starts with the leather's first.
+func _draw_leather(on: Control, box: Rect2) -> void:
+	if not _has_leather():
+		return
+	var leather := AssetDB.get_texture(LEATHER)
+	var tile := leather.get_size()
+	var from := (on.global_position - _window.global_position).round()
+	var end := box.end
+	var y := box.position.y
+	while y < end.y:
+		var high := minf(tile.y - fposmod(from.y + y, tile.y), end.y - y)
+		var x := box.position.x
+		while x < end.x:
+			var at := Vector2(x, y)
+			var part := Vector2(minf(tile.x - fposmod(from.x + x, tile.x), end.x - x), high)
+			on.draw_texture_rect_region(leather, Rect2(at, part), Rect2((from + at).posmodv(tile), part), SHADE)
+			x += part.x
+		y += high
+
+
+func _has_leather() -> bool:
+	return AssetDB.has_texture(SLOT_ART) and AssetDB.has_texture(LEATHER)
+
+
+# The slot's thin edge alone; without the art a plain dark box.
 func _slot_box() -> StyleBox:
-	if not AssetDB.has_texture(SLOT_ART):
+	if not _has_leather():
 		var plain := StyleBoxFlat.new()
 		plain.bg_color = Color(0, 0, 0, 0.35)
 		plain.border_color = theme.get_color("graph_axis", "UIKit")
@@ -455,7 +489,8 @@ func _slot_box() -> StyleBox:
 		return plain
 	var box := StyleBoxTexture.new()
 	box.texture = AssetDB.get_texture(SLOT_ART)
-	box.set_texture_margin_all(2)
+	box.set_texture_margin_all(SLOT_EDGE)
+	box.draw_center = false
 	box.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
 	box.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
 	return box
@@ -528,6 +563,12 @@ func _footer() -> Control:
 		table_buttons[entry[0]] = button
 	_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_bar.add_theme_stylebox_override("panel", _slot)
+	# Under the edge and the words, which the bar draws itself.
+	var leather := Control.new()
+	leather.show_behind_parent = true
+	leather.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	leather.draw.connect(func() -> void: _draw_leather(leather, Rect2(Vector2.ZERO, leather.size)))
+	_bar.add_child(leather)
 	footer.add_child(_bar)
 	if AssetDB.has_texture("ui/ok_normal"):
 		close_button = HommImageButton.new("ui/ok", UIText.t("Close the odds"))

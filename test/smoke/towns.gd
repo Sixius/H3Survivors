@@ -198,6 +198,11 @@ func _test_mage_guild() -> void:
 			"and not bought")
 	_check(guild.total("necropolis", "rerolls") == 1.0 and guild.total("castle", "rerolls") == 0.0,
 			"it serves its own Town only")
+	var tome: Control = window.list_buttons["chances"]
+	tome.mouse_entered.emit()
+	var lit: bool = tome.is_chosen()
+	tome.mouse_exited.emit()
+	_check(lit and not tome.is_chosen(), "the tome's golden outline lights up while it is pointed at")
 	var chances: Control = window.show_list("chances")
 	await _frames(1)
 	_check(chances != null and chances.table == "skills" and chances.rows.size() == 18 and chances.column_spots.size() == chances.columns.size(),
@@ -221,6 +226,9 @@ func _test_mage_guild() -> void:
 	await _frames(1)
 	_check(chances.rows.size() == 9 and chances.columns.has("death_ripple") and not chances.columns.has("fireball"),
 			"and the spells by Town, a level at a time")
+	_check(chances.column_spots["death_ripple"].get_children().any(func(part: Node) -> bool:
+			return part is TextureRect and part.texture == root.get_node("AssetDB").get_texture("spell/death_ripple")),
+			"with the pictures of the spells' cards")
 	_check(chances.page_count() == 1 and not chances.page_buttons[1].visible, "a level's spells fit one page")
 	# As if the level had both levels' spells: more than one page holds.
 	for i in chances.rows.size():

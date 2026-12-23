@@ -65,6 +65,14 @@ func frame_picture(picture_size: Vector2, margin := 3.0) -> void:
 	_frame.offset_bottom = half.y
 
 
+## The golden frame follows a line, of points in the box, in place of the box's
+## sides: round something drawn in the art below.
+func frame_line(points: PackedVector2Array) -> void:
+	var gold := _frame.border_color
+	_frame.border_color = Color.TRANSPARENT
+	_frame.draw.connect(func() -> void: _frame.draw_polyline(points, gold, 1.0))
+
+
 ## Shows or hides the golden frame.
 func set_chosen(chosen: bool) -> void:
 	_frame.visible = chosen

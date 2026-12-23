@@ -91,6 +91,13 @@ const CHANCES := preload("res://ui/chances_window.gd")
 ## has on the desk: where it is, and its name on the desk's edge under it.
 const TOME := Rect2(379, 344, 72, 78)
 const TOME_NAME := Rect2(359, 405, 111, 15)
+## The line round the tome and its ribbon, down to the name; in the gold of the
+## Town picture's outlines, lit while pointed at or focused.
+const TOME_LINE: PackedVector2Array = [Vector2(393.5, 405), Vector2(393.5, 394.5), Vector2(395.5, 388.5),
+		Vector2(383.5, 387.5), Vector2(383.5, 353.5), Vector2(391.5, 347.5), Vector2(440.5, 347.5),
+		Vector2(444.5, 351.5), Vector2(444.5, 380.5), Vector2(435.5, 389.5), Vector2(407.5, 388.5),
+		Vector2(405.5, 394.5), Vector2(405.5, 405)]
+const TOME_GOLD := Color("d2b46e")
 ## What the skills' list shows if its own picture is missing.
 const LIST_ART_ELSE := "ui/primary/knowledge"
 
@@ -336,10 +343,17 @@ func _add_list(entry: Array) -> void:
 
 # The tome on the desk, which opens the tables of odds.
 func _add_tome() -> void:
+	var outline := Control.new()
+	outline.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	outline.draw.connect(func() -> void: outline.draw_polyline(TOME_LINE, TOME_GOLD, 1.0))
+	add_child(outline)
 	_add_plate_at(TOME_NAME)
 	var line := label(TOME_NAME, "Skill/Spell Odds")
 	line.add_theme_color_override("font_color", theme.get_color("font_color", "HommHeading"))
 	var spot := hotspot(TOME, "The odds of every skill and spell", show_list.bind("chances"))
+	spot.frame_line(Transform2D(0.0, -TOME.position) * TOME_LINE)
+	spot.mouse_entered.connect(spot.set_chosen.bind(true))
+	spot.mouse_exited.connect(func() -> void: spot.set_chosen(spot.has_focus()))
 	InfoPopup.attach(spot, func() -> Control:
 		return InfoCards.card("Skill/Spell Odds", null, [MageGuild.text("chances_list"), MageGuild.text("list_more")]))
 	list_buttons["chances"] = spot

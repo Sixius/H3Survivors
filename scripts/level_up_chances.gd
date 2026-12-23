@@ -29,7 +29,7 @@ static func skills() -> Array:
 ## skill (MageGuild) counts as the level-up counts it.
 static func skill_shares(class_id: String, town_id: String) -> Dictionary:
 	var weights := {}
-	var entries: Variant = JsonFile.load_field(LevelUpPool.CLASSES_PATH, "classes")
+	var entries: Variant = JsonFile.cached_field(LevelUpPool.CLASSES_PATH, "classes")
 	if entries is Array:
 		for entry: Dictionary in entries:
 			if entry["id"] == class_id:
@@ -62,7 +62,7 @@ static func spells(level: int) -> Array:
 ## id; 0 for one the Town bans. One always offered (Town Portal) has 1 and is
 ## no part of the others' shares, as it is not drawn.
 static func spell_shares(level: int, town_id: String) -> Dictionary:
-	var rules := JsonFile.load_dict(LevelUpPool.PATH)
+	var rules := JsonFile.cached(LevelUpPool.PATH)
 	var guild_top := ContentFilter.guild_top_level(town_id)
 	var drawn := {}
 	var sure := {}
