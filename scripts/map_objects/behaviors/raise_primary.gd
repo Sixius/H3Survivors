@@ -69,6 +69,7 @@ func visit(site: MapSite) -> Dictionary:
 			text += "\n" + UIText.t(ONE_PICK)
 		var school := price_window(site, text, poor, _choices(effect), status.bind(site), buy.bind(site))
 		school["words"] = WORDS
+		school["one_only"] = true
 		return school
 	if not can_pay(cost):
 		# A text that names the Gold says the cost already.

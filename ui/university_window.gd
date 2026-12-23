@@ -8,11 +8,14 @@ extends Control
 ## little Gold (or no room for a skill), and its gold bar reading "Learned"
 ## once the Hero knows the skill. A click on a skill that can be paid for buys it at once; the window
 ## stays, so more can be bought (no tuition window).
-## The School of War and School of Magic sell their points in it too: two choices stand in the middle, with the outer boxes covered.
+## The School of War and School of Magic sell their points in it too: two choices stand in the middle, with the other boxes covered,
+## and where only one can be picked they stand further apart with "or" between
+## them.
 ##
 ## request: {title, speech, picture (asset id), cost: {resource: amount},
 ## choices: [{id, icon, name, description}], status: func(id) -> String
 ## ("learned", "available", "poor" or "blocked"), buy: func(id) -> bool}, and maybe
+## one_only: true where picking one shuts the other out;
 ## clerk: the imported texts (asset id) whose words stand in for speech; and
 ## words: some of WORDS in other words.
 
@@ -28,6 +31,8 @@ const BOXES := 4
 ## the leather the picture is painted from; LEATHER_AT is that leather's pixel
 ## in the picture's top left corner.
 const COVER := Rect2i(23, 208, 106, 95)
+## The same box without the leather round it: its two bars and the icon's frame.
+const BOX_PARTS: Array[Rect2i] = [Rect2i(25, 210, 103, 21), Rect2i(52, 232, 48, 48), Rect2i(25, 280, 103, 21)]
 const LEATHER := "ui/leather"
 const LEATHER_AT := Vector2i(27, 60)
 ## Its places are in data/window_layouts.json (WindowLayout), window "university".
@@ -40,6 +45,8 @@ static var SPEECH: Rect2:
 static var FIRST_ICON: Vector2:
 	get: return WindowLayout.point(LAYOUT, "first_icon")
 const ICON_STEP := 104.0
+static var PAIR_STEP: float:
+	get: return WindowLayout.point(LAYOUT, "pair_step").x
 static var ICON: Vector2:
 	get: return WindowLayout.size(LAYOUT, "icon")
 static var BAR_ABOVE: Vector2:
@@ -97,13 +104,16 @@ func _ready() -> void:
 	speech.clip_text = false
 	speech.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var choices: Array = _request.get("choices", [])
-	# Two stand in the two middle boxes.
+	# Two stand in the two middle boxes, or in copies of them further apart.
 	var first := 1 if choices.size() == 2 else 0
+	var pair: bool = choices.size() == 2 and _request.get("one_only", false)
 	for box in BOXES:
-		if box < first or box >= first + choices.size():
+		if pair or box < first or box >= first + choices.size():
 			_cover_box(window, box)
 		else:
 			_add_skill(window, choices[box - first], FIRST_ICON + Vector2(ICON_STEP * box, 0))
+	if pair:
+		_add_pair(window, choices)
 	ok_button = window.image_button("ui/ok", "OK", OK, _words("leave_hint"))
 	ok_button.pressed.connect(func() -> void:
 		if _armed:
@@ -185,6 +195,18 @@ func _cover_box(window: ArtWindow, box: int) -> void:
 	var cover := Rect2i(COVER.position + Vector2i(int(ICON_STEP) * box, 0), COVER.size)
 	if AssetDB.has_texture(ART) and AssetDB.has_texture(LEATHER):
 		window.add_child(UIKit.tiled(LEATHER, cover, cover.position + LEATHER_AT))
+
+
+# Two choices of which one can be picked, evenly round the boxes' middle, with "or" between.
+func _add_pair(window: ArtWindow, choices: Array) -> void:
+	var middle := FIRST_ICON.x + ICON_STEP * (BOXES - 1) / 2.0
+	for i in 2:
+		var at := Vector2(roundf(middle + (i - 0.5) * PAIR_STEP), FIRST_ICON.y)
+		if AssetDB.has_texture(ART):
+			for part in BOX_PARTS:
+				window.add_child(UIKit.cut_from(ART, part, Vector2(part.position) + at - FIRST_ICON))
+		_add_skill(window, choices[i], at)
+	window.label(Rect2(middle + (ICON.x - PAIR_STEP) / 2.0, FIRST_ICON.y, PAIR_STEP, ICON.y), UIText.t("or"), &"")
 
 
 # A skill's icon, its name on the green bar over it and its price under it.

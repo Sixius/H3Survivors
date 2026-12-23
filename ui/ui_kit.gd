@@ -303,6 +303,18 @@ static func tiled(id: String, rect: Rect2, at: Vector2i) -> Control:
 	return cut
 
 
+## A piece of a painted window, shown at another place.
+static func cut_from(id: String, piece: Rect2i, at: Vector2) -> TextureRect:
+	var part := AtlasTexture.new()
+	part.atlas = AssetDB.get_texture(id)
+	part.region = piece
+	var picture := TextureRect.new()
+	picture.texture = part
+	picture.position = at
+	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return picture
+
+
 # Nine-slice: the margin is both the fixed border and the space kept for content.
 static func _box(id: String, margin: int) -> StyleBoxTexture:
 	var box := StyleBoxTexture.new()

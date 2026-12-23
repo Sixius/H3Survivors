@@ -33,8 +33,14 @@ static var PRIMARY_ICON: Rect2:
 	get: return WindowLayout.rect(LAYOUT, "primary_icon")
 static var PRIMARY_LINE: Rect2:
 	get: return WindowLayout.rect(LAYOUT, "primary_line")
-static var LOST_SHIFT: float:
-	get: return WindowLayout.point(LAYOUT, "lost_shift").x
+static var PRIMARY_APART: float:
+	get: return WindowLayout.point(LAYOUT, "primary_apart").x
+## The frame painted round the primary skill's picture, and the leather the
+## window is painted from with its pixel in the window's top left corner: with a
+## skill lost too, the frame is covered and each of the two gets a copy of it.
+const PRIMARY_FRAME := Rect2i(169, 186, 51, 51)
+const LEATHER := "ui/leather"
+const LEATHER_AT := Vector2i(206, 55)
 static var PROMPT: Rect2:
 	get: return WindowLayout.rect(LAYOUT, "prompt")
 const CHOICES_TOP := 311.0
@@ -199,13 +205,14 @@ func _ready() -> void:
 	_label(window, TITLE, GameText.line(GameText.GENERAL, "level_up_title", "%s rises a level.") % hero_name)
 	_picture(window, PORTRAIT, "hero/%s/portrait" % _hero.hero_id)
 	_label(window, LEVEL_LINE, GameText.line(GameText.GENERAL, "level_up_line", "%s: level %d %s.") % [hero_name, _level, class_title])
+	# Alone in the middle, or the one gained and the one lost evenly on its two sides.
+	var aside := 0.0 if _primary.is_empty() or _lost.is_empty() else roundf(PRIMARY_APART / 2.0)
+	if aside > 0.0:
+		_part_frames(window, aside)
 	if not _primary.is_empty():
-		var words := _show_primary(window, _primary, "+1", 0.0)
-		if not _lost.is_empty():
-			words.position.x += WindowLayout.point(LAYOUT, "gained_words").x
+		_show_primary(window, _primary, "+1", -aside)
 	if not _lost.is_empty():
-		# Beside the one gained, which keeps the frame in the art.
-		_show_primary(window, _lost, "-1", LOST_SHIFT) \
+		_show_primary(window, _lost, "-1", aside) \
 				.add_theme_color_override("font_color", theme.get_color("town_unaffordable", "UIKit"))
 
 	_label(window, PROMPT, UIText.t("Your hero may learn the following:"), &"HommOutlinedLabel", true)
@@ -459,6 +466,16 @@ func _label(parent: Control, rect: Rect2, text: String, variation := &"", wrap :
 	label.size = rect.size
 	parent.add_child(label)
 	return label
+
+
+# Covers the painted frame with the window's leather and paints it again that
+# far to its left and to its right.
+func _part_frames(window: Control, aside: float) -> void:
+	if not AssetDB.has_texture(BACKGROUND) or not AssetDB.has_texture(LEATHER):
+		return
+	window.add_child(UIKit.tiled(LEATHER, PRIMARY_FRAME, PRIMARY_FRAME.position + LEATHER_AT))
+	for shift: float in [-aside, aside]:
+		window.add_child(UIKit.cut_from(BACKGROUND, PRIMARY_FRAME, Vector2(PRIMARY_FRAME.position) + Vector2(shift, 0.0)))
 
 
 # A primary skill's picture, shift pixels right of the middle, with its name and

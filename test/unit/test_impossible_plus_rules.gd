@@ -212,6 +212,11 @@ func test_the_level_up_window_shows_the_skill_lost() -> void:
 		var words: Array = window.find_children("*", "Label", true, false).map(func(label: Label) -> String: return label.text)
 		assert_has(words, "Attack +1")
 		assert_eq("Spell Power -1" in words, lost != "")
+		var middles: Array = window.find_children("*", "Label", true, false).filter(func(label: Label) -> bool:
+			return label.text in ["Attack +1", "Spell Power -1"]).map(func(label: Label) -> float:
+				return label.position.x + label.size.x / 2.0)
+		assert_almost_eq(middles.reduce(func(sum: float, x: float) -> float: return sum + x, 0.0) / middles.size(),
+				window.WINDOW.x / 2.0, 1.0, "evenly round the middle")
 
 
 func _knight() -> Hero:

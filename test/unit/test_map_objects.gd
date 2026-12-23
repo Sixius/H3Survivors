@@ -878,6 +878,10 @@ func test_a_school_trains_one_choice_at_a_click_in_the_universitys_window() -> v
 	assert_eq(window.cards["1"].hint, "+1 Defense for %d Gold" % cost)
 	assert_almost_eq(window.cards["0"].position.x + window.cards["1"].position.x + window.ICON.x, window.SIZE.x, 2.0,
 			"the two stand in the middle")
+	assert_gt(window.price_bars["1"].position.x - window.price_bars["0"].position.x, window.BAR.x * 1.3,
+			"room between them")
+	assert_true(window.find_children("*", "Label", true, false).any(
+			func(label: Label) -> bool: return label.text == "or"), "a choice between the two")
 	assert_true(window.buy("1"))
 	assert_eq(int(hero.stats.base_primary_skills()["defense"]), int(before["defense"]) + 1)
 	assert_eq(int(SaveData.resources()["gold"]), cost, "paid once")
