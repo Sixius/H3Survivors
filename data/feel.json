@@ -255,7 +255,7 @@
     "blast_width": 2.2,
     "burn_width": 2.3,
     "burn_fade": 0.35,
-    "ring_width": 2.2,
+    "ring_width": 2.2, "ring_spread_alpha": 0.7,
     "patch_width": 2.2, "field_lean": 19, "field_lean_long": 1.1, "sand_width": 2.327,
     "chain_ray": { "outer": "#6fa8ff", "core": "#ffffff", "width": 3.0, "first_scale": 0.7, "jag": 9, "flicker": 0.05,
       "sparks": 3, "spark_length": 26, "leap_gap": 0.32 },

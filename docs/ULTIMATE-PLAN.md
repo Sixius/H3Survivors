@@ -27,9 +27,9 @@ Each spell's Ultimate level, as built (numbers are made up; damage is never rais
 | Ice Bolt | Shatters on its target into 5 shards flying on, for half each |
 | Chain Lightning | Two chains from the first enemy struck, 7 more enemies each |
 | Fireball | The ground burns for 3 seconds after, a quarter of the damage each second |
-| Frost Ring | The ring starts at the Hero and spreads out to twice its size, striking each enemy once |
+| Frost Ring | The ring starts at the Hero and spreads out to 1.5 times its size, striking each enemy once; Water Magic's size counts half for it (twice before) |
 | Death Ripple | One wave that runs out far over the ground from the Hero, striking each enemy as it gets there |
-| Fire Shield | When its time is up the flames fly outward through every enemy in their way |
+| Fire Shield | A fifth flame. When its time is up the flames fly outward through every enemy in their way |
 | Fire Wall | A ring of 10 flames round the Hero |
 | Land Mine | A blast sets off the mines within 80 px, each hurting all near it |
 | Destroy Undead | A constant aura: one cast lasts for good, a wave every 2 seconds at the undead near. It destroys every undead that is no boss, guard or stack; those take the damage |
@@ -54,7 +54,7 @@ Each spell's Ultimate level, as built (numbers are made up; damage is never rais
 | Weakness | Weakened enemies can't slow the Hero |
 | Misfortune | The Hero's creatures get luck +2 against unlucky enemies |
 | Sorrow | An enemy that skips an attack stands frozen for 1 second |
-| Counterstrike | A strike back hits every enemy touching the Hero |
+| Counterstrike | A strike back also hits every enemy touching the Hero, for half its damage (2026-12-23) |
 | Resurrection | When the time is up, 1 creature stays for good, once a Week |
 | Animate Dead | +20 Hit Points for each enemy that died near the Hero in the last 10 seconds |
 | Forgetfulness | The two biggest groups, for good |

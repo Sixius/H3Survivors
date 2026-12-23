@@ -1182,6 +1182,7 @@
         "burn_width",
         "burn_fade",
         "ring_width",
+        "ring_spread_alpha",
         "patch_width",
         "chain_ray",
         "berserk_tint"
@@ -1271,6 +1272,12 @@
         "ring_width": {
           "type": "number",
           "minimum": 0.01
+        },
+        "ring_spread_alpha": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "How opaque a blast spreading out from the Hero (Ultimate Frost Ring) is drawn; 1 is solid."
         },
         "patch_width": {
           "type": "number",

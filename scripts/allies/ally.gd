@@ -170,12 +170,12 @@ func answer(attacker: Creature) -> void:
 	if _answers.size() >= most:
 		return
 	_answers.append(now)
-	# Ultimate Counterstrike: every enemy touching the Hero is struck too.
+	# Ultimate Counterstrike: every enemy touching the Hero is struck too, less hard.
 	var margin := buff("counter_splash")
 	if margin > 0.0 and _hero != null:
 		for other in _hero.pressing(margin, COUNTER_SPLASH_MOST):
 			if other != attacker and AllyTargeting.alive(other):
-				strike(other, _strike_damage(other, _roll(), 0.0, 1.0))
+				strike(other, _strike_damage(other, _roll(), 0.0, 1.0) * buff("counter_splash_share"))
 	strike(attacker, _strike_damage(attacker, _roll(), 0.0, 1.0))
 
 

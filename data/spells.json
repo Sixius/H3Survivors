@@ -1,8 +1,8 @@
 {
   "_meta": {
     "sources": "Chain Lightning's first strike, HoMM3's reach: anywhere on the battlefield, at every level (15 hexes across, 528 px at our creature scale 0.8; VCMI's chain targeting). Names, schools, levels, mana costs, chances, per_power and each level's damage: SPTRAITS.TXT. Effect sizes from SPTRAITS.TXT: Shield 15/30%, Air Shield 25/50%, Bloodlust, Precision and Weakness 3/6, Disrupting Ray 3/4/5, Prayer 2/4, Slayer +8, Misfortune and Sorrow -1/-2, Fortune and Mirth +1/+2, Hypnotize 25 x Spell Power + 10/20/50, Clone's levels 5/6/7, Teleport's mana 12/6/3, Stone Skin +3/+6. VCMI's spell settings (a reference): Quicksand's 4/6/8 patches, Force Field's 2/3/3 hexes, Fire Wall's 2/3/3, Land Mine's 4/6/8, Chain Lightning's halving; Slayer's lists: VCMI's KING_1/2/3. Inferno's, Meteor Shower's, Armageddon's and Implosion's damage, Resurrection's and Animate Dead's Hit Points (50 x Spell Power + 40/80/160 and 30/60/160), Sacrifice's formula and its 3/6/10, Frenzy's 100/150/200% of Defense, Counterstrike's 1/2/2 and the Elementals' 2/3/4 for each point of Spell Power: SPTRAITS.TXT. Titan's Lightning Bolt's 600 damage and only one kind of elemental at a time: HoMM3's rules.",
-    "design": "Ultimate Teleport (Dimension Door only) costing 72 Spell Points as shown; Chain Lightning's targets 4/5/7, at Ultimate two chains of 7 from the first enemy struck; Quicksand's patches a tenth larger (area 18.48, drawn at the art's own width with feel.json's sand_width, since 2026-12-20; 11/8 of it before) and its longest leap about half the screen (640 px of 1280); Effect spells: Basic one stack, Advanced every stack, Expert HoMM3's stronger number; 'All targets at: Expert' (HoMM3's order) by default; circles laid where most enemies stand; Town Portal ends the run (at Ultimate a Tactical retreat); Magic Arrow's, Ice Bolt's and Chain Lightning's per_power a fifth higher (12, 24, 48) and potency x1.05 for every damage spell but Death Ripple; Cure heals Spell Power + 1/2/3/5 by level, its Spell Power with diminishing returns (half counted at power_half); Misfortune and Sorrow give enemies luck and morale; Berserk's circle growing each level; blast_mult 0.25. Resurrection and Animate Dead add creatures to a stack, since none are ever lost; Frenzy as a plain Attack spell, Counterstrike answering hits on the Hero, Sacrifice giving up the lowest stack for the highest; the Protection spells, Magic Mirror and Remove Obstacle have no use here (no_use); the Elementals fight as guests for a while; Armageddon held back from runs for now (not_offered). Town Portal not offered on Easy and Normal. at Ultimate: Slayer's Attack and +8 damage against level 7 creatures, Ice Bolt's 5 shards, Force Field's 2 walls (from Expert), Forgetfulness for good. at Ultimate, each with Expert's own numbers: Slow's blows half as often, Curse jumping to the 2 nearest, Weakness keeping enemies from slowing the Hero, Misfortune's luck +2 for the Hero's creatures, Sorrow's 1 second frozen, Fortune's lucky blow on those touching its target, Mirth's 1 second for each enemy defeated, Stone Skin's blows of 1 or less, Shield's first 3 blows, Air Shield's flyers 50% slower, Counterstrike on every enemy touching the Hero, Frost Ring from the Hero to twice its size, Resurrection's 1 creature staying, Animate Dead growing with the newly dead. the buffs and debuffs made stronger: Bless +10% at Expert, +20% at Ultimate; Precision 12 seconds and +4/+8 Attack; Prayer +4/+8 Attack and Defense; Slayer +12 Attack, 12 Spell Points; Disrupting Ray -6/-8/-10 Defense; Blind 5/8 seconds on a wider group; Forgetfulness 12 seconds; Destroy Undead strong at every level, 20 Spell Points, and at Ultimate destroying every undead that is no boss, guard or stack; Cure taking enemy spells and abilities off only at Ultimate; Resurrection's creature staying once a Week. every duration_days, Mirth's kill_days_most and Animate Dead's death_days.",
-    "made_up": "Every other number: Meteor Shower's area growing with each level and its aim_picks, Land Mine's arm_gap and chain_delay, Quicksand's most_patches 12, Fire Wall's and Force Field's most_walls 4, Chain Lightning's jump_falloff, sizes, ranges, durations, timings, Cure's power_half 15. Damage is scaled by balance.json's spell_damage (made up); one point of Spell Power comes to a whole number; level texts show it after that scaling. Titan's Lightning Bolt's mana cost 25 (HoMM3: none); raised creatures staying only for the spell's duration and never more than the stack's own number; Counterstrike counted by the second; every new spell's Ultimate level. At Ultimate: attack_speed 0.5, Disrupting Ray's cone and time, Destroy Undead's 2 seconds and its smaller circle, Death Ripple's reach and the waves' times, Inferno's repeat and its delay, Force Field's throw_seconds, Curse's jump_range, Fortune's luck_splash, Air Shield's slow_flyers_range, Counterstrike's counter_splash, Frost Ring's ring_spread_seconds, Animate Dead's death_raise and death_range; Destroy Undead's damage 40/80/160, per_power 20 and area 400, Blind's area 110.",
+    "design": "Ultimate Teleport (Dimension Door only) costing 72 Spell Points as shown; Chain Lightning's targets 4/5/7, at Ultimate two chains of 7 from the first enemy struck; Quicksand's patches a tenth larger (area 18.48, drawn at the art's own width with feel.json's sand_width, since 2026-12-20; 11/8 of it before) and its longest leap about half the screen (640 px of 1280); Effect spells: Basic one stack, Advanced every stack, Expert HoMM3's stronger number; 'All targets at: Expert' (HoMM3's order) by default; circles laid where most enemies stand; Town Portal ends the run (at Ultimate a Tactical retreat); Magic Arrow's, Ice Bolt's and Chain Lightning's per_power a fifth higher (12, 24, 48) and potency x1.05 for every damage spell but Death Ripple; Cure heals Spell Power + 1/2/3/5 by level, its Spell Power with diminishing returns (half counted at power_half); Misfortune and Sorrow give enemies luck and morale; Berserk's circle growing each level; blast_mult 0.25. Resurrection and Animate Dead add creatures to a stack, since none are ever lost; Frenzy as a plain Attack spell, Counterstrike answering hits on the Hero, Sacrifice giving up the lowest stack for the highest; the Protection spells, Magic Mirror and Remove Obstacle have no use here (no_use); the Elementals fight as guests for a while; Armageddon held back from runs for now (not_offered). Town Portal not offered on Easy and Normal. at Ultimate: Slayer's Attack and +8 damage against level 7 creatures, Ice Bolt's 5 shards, Force Field's 2 walls (from Expert), Forgetfulness for good. Ultimate Frost Ring spreading to 1.5 times its size and Ultimate Fire Shield's fifth flame. at Ultimate, each with Expert's own numbers: Slow's blows half as often, Curse jumping to the 2 nearest, Weakness keeping enemies from slowing the Hero, Misfortune's luck +2 for the Hero's creatures, Sorrow's 1 second frozen, Fortune's lucky blow on those touching its target, Mirth's 1 second for each enemy defeated, Stone Skin's blows of 1 or less, Shield's first 3 blows, Air Shield's flyers 50% slower, Counterstrike on every enemy touching the Hero, Frost Ring from the Hero to twice its size, Resurrection's 1 creature staying, Animate Dead growing with the newly dead. the buffs and debuffs made stronger: Bless +10% at Expert, +20% at Ultimate; Precision 12 seconds and +4/+8 Attack; Prayer +4/+8 Attack and Defense; Slayer +12 Attack, 12 Spell Points; Disrupting Ray -6/-8/-10 Defense; Blind 5/8 seconds on a wider group; Forgetfulness 12 seconds; Destroy Undead strong at every level, 20 Spell Points, and at Ultimate destroying every undead that is no boss, guard or stack; Cure taking enemy spells and abilities off only at Ultimate; Resurrection's creature staying once a Week. every duration_days, Mirth's kill_days_most and Animate Dead's death_days.",
+    "made_up": "Every other number: Meteor Shower's area growing with each level and its aim_picks, Land Mine's arm_gap and chain_delay, Quicksand's most_patches 12, Fire Wall's and Force Field's most_walls 4, Chain Lightning's jump_falloff, sizes, ranges, durations, timings, Cure's power_half 10. Damage is scaled by balance.json's spell_damage (made up); one point of Spell Power comes to a whole number; level texts show it after that scaling. Titan's Lightning Bolt's mana cost 25 (HoMM3: none); raised creatures staying only for the spell's duration and never more than the stack's own number; Counterstrike counted by the second; every new spell's Ultimate level. At Ultimate: attack_speed 0.5, Disrupting Ray's cone and time, Destroy Undead's 2 seconds and its smaller circle, Death Ripple's reach and the waves' times, Inferno's repeat and its delay, Force Field's throw_seconds, Curse's jump_range, Fortune's luck_splash, Air Shield's slow_flyers_range, Counterstrike's counter_splash and counter_splash_share, Frost Ring's ring_size_share, Frost Ring's ring_spread_seconds, Animate Dead's death_raise and death_range; Destroy Undead's damage 40/80/160, per_power 20 and area 400, Blind's area 110.",
     "history": "Why a number is what it is: git log of this file."
   },
   "spells": [
@@ -128,7 +128,7 @@
       "id": "fire_shield",
       "name": "Fire Shield",
       "description": "Flames circle you and burn what they touch.",
-      "level_descriptions": ["2 flames for 4 seconds:\n21 damage", "3 flames for 4 seconds:\n26 damage", "4 flames for 5 seconds:\n32 damage", "4 flames for 5 seconds,\nwhich then fly outward through every enemy in their way:\n32 damage"],
+      "level_descriptions": ["2 flames for 4 seconds:\n21 damage", "3 flames for 4 seconds:\n26 damage", "4 flames for 5 seconds:\n32 damage", "5 flames for 5 seconds,\nwhich then fly outward through every enemy in their way:\n32 damage"],
       "status": "enabled",
       "school": "fire",
       "spell_level": 4,
@@ -151,7 +151,7 @@
         "basic": {},
         "advanced": { "count": 1, "damage": 5 },
         "expert": { "count": 1, "duration": 1.0, "damage": 5 },
-        "ultimate": { "burst": 1, "burst_reach": 170, "burst_speed": 320 }
+        "ultimate": { "count": 1, "burst": 1, "burst_reach": 170, "burst_speed": 320 }
       }
     },
     {
@@ -215,7 +215,7 @@
       "id": "frost_ring",
       "name": "Frost Ring",
       "description": "A ring of frost that spares its middle.",
-      "level_descriptions": ["1 ring:\n7 x Spell Power + 11 damage", "Larger ring:\n7 x Spell Power + 22 damage", "Larger still:\n7 x Spell Power + 44 damage", "Spreads from you to twice its size:\n7 x Spell Power + 44 damage"],
+      "level_descriptions": ["1 ring:\n7 x Spell Power + 11 damage", "Larger ring:\n7 x Spell Power + 22 damage", "Larger still:\n7 x Spell Power + 44 damage", "Spreads from you to 1.5 times its size:\n7 x Spell Power + 44 damage"],
       "status": "enabled",
       "school": "water",
       "spell_level": 3,
@@ -238,7 +238,7 @@
         "basic": {},
         "advanced": { "area": 8, "damage": 15 },
         "expert": { "area": 8, "damage": 30 },
-        "ultimate": { "from_hero": 1, "ring_spread": 1, "ring_spread_seconds": 0.6 }
+        "ultimate": { "from_hero": 1, "ring_spread": 0.5, "ring_size_share": 0.5, "ring_spread_seconds": 0.6 }
       }
     },
     {
@@ -644,7 +644,7 @@
       "base": {
         "per_power": 1,
         "heal": 1,
-        "power_half": 15
+        "power_half": 10
       },
       "levels": {
         "basic": {},
@@ -857,7 +857,7 @@
         "basic": {},
         "advanced": { "all": 1 },
         "expert": { "luck": 1 },
-        "ultimate": { "luck_splash": 24 }
+        "ultimate": { "luck_splash": 18 }
       }
     },
     {
@@ -1404,7 +1404,7 @@
       "id": "counterstrike",
       "name": "Counterstrike",
       "description": "Your creatures strike back at whoever hits you.",
-      "level_descriptions": ["One stack strikes back at whoever hits you,\nonce a second, for 8 seconds", "All your stacks strike back at whoever hits you,\nonce a second, for 8 seconds", "All your stacks strike back at whoever hits you,\ntwice a second, for 8 seconds", "When you are hit, all your stacks strike\nevery enemy touching you,\ntwice a second, for 8 seconds"],
+      "level_descriptions": ["One stack strikes back at whoever hits you,\nonce a second, for 8 seconds", "All your stacks strike back at whoever hits you,\nonce a second, for 8 seconds", "All your stacks strike back at whoever hits you,\ntwice a second, for 8 seconds", "All your stacks strike back at whoever hits you,\ntwice a second, for 8 seconds\nOthers touching you take half the damage"],
       "advanced_one_target": "One stack strikes back at whoever hits you,\ntwice a second, for 8 seconds",
       "status": "enabled",
       "school": "air",
@@ -1424,7 +1424,7 @@
         "basic": {},
         "advanced": { "all": 1 },
         "expert": { "counter": 1 },
-        "ultimate": { "counter_splash": 6 }
+        "ultimate": { "counter_splash": 6, "counter_splash_share": 0.5 }
       }
     },
     { "id": "remove_obstacle",         "name": "Remove Obstacle",             "status": "no_use",   "school": "water", "spell_level": 2,  "mana_cost": 7,   "max_level": 3, "ignores_flags": [],

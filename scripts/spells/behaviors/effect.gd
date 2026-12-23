@@ -32,7 +32,7 @@ extends SpellBase
 ## What a stack can be given; a value left out is 0.
 const ALLY_VALUES: Array[String] = ["attack", "defense", "speed", "max_damage", "damage_bonus",
 		"slow_bonus", "flyer_slow", "luck", "morale", "counter", "attack_speed", "pierce_shots",
-		"luck_splash", "counter_splash"]
+		"luck_splash", "counter_splash", "counter_splash_share"]
 ## Ultimate Air Shield: how often the wind slows the flying enemies near the Hero,
 ## and how long each slowing lasts.
 const GUST_EVERY := 0.25

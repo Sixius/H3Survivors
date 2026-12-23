@@ -11,7 +11,8 @@ extends SpellBase
 ## more blasts land on the same spot, repeat_delay apart (Inferno). With
 ## from_hero (Ultimate Frost Ring) the blast starts at the Hero instead and
 ## spreads out over ring_spread_seconds to 1 + ring_spread times its area,
-## striking each enemy once as it reaches it.
+## striking each enemy once as it reaches it. Of what makes the Hero's spells
+## larger (Water Magic), only ring_size_share counts for that spread.
 
 var _pending: Array[Dictionary] = []
 ## Ground left burning: {"spot", "from", "until", "next", "field"} (field: its Fire Field, or null).
@@ -33,7 +34,8 @@ func has_target() -> bool:
 
 ## How far a blast from the Hero spreads.
 func spread_reach() -> float:
-	return stat("area") * (1.0 + stat("ring_spread"))
+	var larger := maxf(hero.stats.get_stat("area_mult", filter()), 0.001)
+	return stat("area") / larger * (1.0 + (larger - 1.0) * stat("ring_size_share")) * (1.0 + stat("ring_spread"))
 
 
 # Picks the spots, marks them when shown, and lets them land after delay.
@@ -93,6 +95,8 @@ func _start_spreading() -> void:
 	if shown == null:
 		manager.flash(art("effect"), hero.position, Vector2(spread_reach() * JsonFile.feel("spells")[width], 0.0),
 				JsonFile.feel("spells")["blast_seconds"])
+	else:
+		shown.modulate.a = float(JsonFile.feel("spells")["ring_spread_alpha"])
 	_spreading.append({"spot": hero.position, "began": GameClock.now(), "struck": {}, "node": shown,
 			"width": spread_reach() * float(JsonFile.feel("spells")[width])})
 	play_cast_sound()
