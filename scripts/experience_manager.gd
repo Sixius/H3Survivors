@@ -66,6 +66,11 @@ func growth() -> float:
 	return maxf(float(_rules["experience"]["growth_after"]) - cut, 1.0)
 
 
+## The Experience the Hero's next level takes from the start of the present one.
+func level_need() -> float:
+	return threshold(level + 1) - threshold(level)
+
+
 # When the growth has changed since last counted, moves experience so the share
 # of the present level already done stays the same: no sudden level-ups.
 func _keep_progress() -> void:

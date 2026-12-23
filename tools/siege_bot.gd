@@ -9,6 +9,8 @@ extends AutoplayBot
 ##   --outside=<n>      seconds under the walls before the west side falls
 ##   --limit=<n>        seconds after which it gives up
 ##
+## It also gives the Experience those slain were worth and the levels that brings.
+##
 ## The Hero comes with full Hit Points and mana and the army the Weeks brought,
 ## stands where the west catapults stand, then goes in by the west side and
 ## holds the keep. No waves come, so all that is lost is lost to the castle.
@@ -22,6 +24,8 @@ var _broken := false
 var _lost := 0.0
 var _shot_lost := 0.0
 var _defeated_before := 0
+## Experience the slain were worth so far, those of the castle's fall too.
+var _slain_worth := 0.0
 var _settling := START_HEALTH_WAIT
 
 
@@ -44,6 +48,9 @@ func _begin() -> void:
 			_lost += amount
 			if source.begins_with("shot/"):
 				_shot_lost += amount)
+	Events.creature_died.connect(func(_id: String, _at: Vector2, xp: int) -> void:
+		if _besieging:
+			_slain_worth += xp)
 	Calendar.skip_to((int(_given.get("week", "5")) - 1) * Calendar.DAYS_PER_WEEK + 1)
 	while _run.experience.level < int(_given.get("level", "20")):
 		_run.experience.gain(ceilf(_run.experience.threshold(_run.experience.level + 1) - _run.experience.experience))
@@ -114,5 +121,17 @@ func _end(how: String) -> void:
 			"seed": Rng.current_seed, "end": how, "seconds": GameClock.now() - _began, "lost": _lost / most,
 			"shots": _shot_lost / most, "left": maxf(_run.hero.hp, 0.0) / most, "hit_points": most,
 			"defeated": _run.creatures_defeated() - _defeated_before, "standing": _run.siege_castle().garrison.members().size(),
-			"flag": _run.siege_castle().keep.progress}))
+			"flag": _run.siege_castle().keep.progress, "worth": _slain_worth, "levels": _levels_gained()}))
 	_quit(0)
+
+
+# How many levels the Experience of all it slew, lying or picked up, brings the
+# Hero from the level it came with.
+func _levels_gained() -> float:
+	var came := int(_given.get("level", "20"))
+	var total := _run.experience.threshold(came) + _slain_worth * _run.hero.stats.get_stat("xp_mult")
+	var level := came
+	while total >= _run.experience.threshold(level + 1):
+		level += 1
+	var low := _run.experience.threshold(level)
+	return level - came + (total - low) / (_run.experience.threshold(level + 1) - low)

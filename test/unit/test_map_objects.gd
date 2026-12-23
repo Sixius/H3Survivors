@@ -853,12 +853,12 @@ func test_a_school_too_dear_names_its_price_once() -> void:
 	SaveData.add_resource("gold", -gold)
 	var school := _site("school_of_war")
 	var poor: Dictionary = school[0].visit(school[1])
-	SaveData.add_resource("gold", gold)
 	assert_eq(poor["speech"].count("1000"), 1)
 	assert_eq(poor["caption"], "")
 	assert_eq(poor["status"].call("0"), "poor", "on red bars")
 	assert_false(poor["buy"].call("0"))
 	assert_false(school[1].used, "left for later")
+	SaveData.add_resource("gold", gold)
 
 
 func test_a_school_trains_one_choice_at_a_click_in_the_universitys_window() -> void:

@@ -10,7 +10,8 @@
 # At 30 frames a second, no more than four at once (sharing the checks' slots,
 # tools\godot-pool.ps1): 60 sieges take about five minutes. Lost is Hit Points
 # lost, in % of the Hero's most (mending can bring it over 100), +- its standard
-# error. Exits with 1 when a siege gives no line or a script fails in it.
+# error; Levels is how many the slain's Experience brings the Hero. -Plus sets the
+# Impossible+ tier. Exits with 1 when a siege gives no line or a script fails in it.
 
 param(
     [string[]]$Castles = @('castle', 'rampart', 'inferno', 'necropolis'),
@@ -18,6 +19,7 @@ param(
     [string[]]$Seeds = @('1', '2', '3', '4', '5'),
     [int]$Week = 5,
     [int]$Level = 16,
+    [int]$Plus = 0,
     [string]$Town = 'built',
     [string]$Hero = 'adelaide',
     [string]$Out,
@@ -38,7 +40,7 @@ $Jobs = foreach ($Difficulty in $Difficulties) { foreach ($Castle in $Castles) {
     $Name = "$Castle-$Difficulty-$Seed"
     @{ Name = $Name; Arguments = @('--headless', '--fixed-fps', '30', '--path', '.', 'res://tools/siege_bot.tscn', '--',
             "--castle=$Castle", "--difficulty=$Difficulty", "--seed=$Seed", "--week=$Week", "--level=$Level",
-            "--town=$Town", "--hero=$Hero", "--slot=siege-$Name-$PID") }
+            "--town=$Town", "--hero=$Hero", "--slot=siege-$Name-$PID", "--plus=$Plus") }
 } } }
 $Broken = $false
 $Sieges = foreach ($Run in Invoke-GodotPool $Godot $Root $Logs @($Jobs) -Minutes 10) {
@@ -72,6 +74,7 @@ function Get-Row([string]$When, [object[]]$Of) {
         Taken = @($Of | Where-Object { $_.end -eq 'taken' }).Count
         Seconds = [Math]::Round((Get-Mean @($Of.seconds)), 1)
         Lost = '{0:0} +- {1:0}' -f $Mean, $Error1
+        Levels = '{0:0.0}' -f (Get-Mean @($Of.levels))
         ToShots = '{0:0}' -f (100 * (Get-Mean @($Of.shots)))
     }
 }

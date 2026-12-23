@@ -50,6 +50,9 @@ var rules: Dictionary = {}
 var door := Vector2.ZERO
 ## The keep's flag: no trickle while the Hero stands at the keep. Null for none.
 var keep: SiegeKeep
+## The Experience the Hero's next level takes now (ExperienceManager.level_need),
+## for xp_soft_cap; null gives every defender's Experience in full.
+var level_need: Callable
 ## How much of by_towns applies: SiegeRules.unlock_share of the Towns unlocked.
 var towns_share := 0.0
 
@@ -79,6 +82,10 @@ var _left := false
 ## defender: the Gold for taking it goes by it. Those sent out during the siege
 ## don't count, or they could be waited for.
 var guarded_value := 0.0
+## Hero levels' worth of Experience its slain gave so far (xp_soft_cap),
+## and the part of a point still owed.
+var _xp_levels := 0.0
+var _xp_owed := 0.0
 var _values: Dictionary[Creature, float] = {}
 ## Of {"at": Vector2, "next": float, "sprite": UnitSprite, "pending": bool,
 ## "aim": Node2D or null}: where each tower shoots from, when next, and its
@@ -310,6 +317,31 @@ func _fill(count: int) -> void:
 			creature = _add(null)
 		if creature != null:
 			guarded_value += creature_value(creature)
+
+
+## What a slain defender leaves of the Experience it is worth (xp_soft_cap): all
+## of it until the castle's slain have given the Hero levels' worth, the share
+## over until they have given as much again, then over of that, and so on. Parts
+## of a point are kept for the next one.
+func experience_left(worth: int) -> int:
+	var cap: Dictionary = rules.get("xp_soft_cap", {})
+	if cap.is_empty() or level_need.is_null() or worth <= 0:
+		return worth
+	var need := maxf(level_need.call(), 1.0)
+	var levels := float(cap["levels"])
+	var left := float(worth)
+	while left > 0.0:
+		var cuts := floori(_xp_levels / levels + 0.0001)
+		var share := pow(float(cap["over"]), cuts)
+		if share <= 0.0001:
+			break
+		var part := minf(left, ((cuts + 1) * levels - _xp_levels) * need / share)
+		left -= part
+		_xp_owed += part * share
+		_xp_levels += part * share / need
+	var given := floori(_xp_owed + 0.0001)
+	_xp_owed = maxf(_xp_owed - given, 0.0)
+	return given
 
 
 ## The AI value a defender counts for in guarded_value.

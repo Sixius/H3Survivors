@@ -75,6 +75,11 @@ func is_teleporting() -> bool:
 	return super() or _out.is_teleporting()
 
 
+## By how much Experience the castle's slain have given already.
+func experience_left(creature: Creature) -> int:
+	return garrison.experience_left(creature.xp)
+
+
 ## Whether it stands at its post.
 func at_post(creature: Creature) -> bool:
 	return creature.position.distance_to(post) <= creature.radius + float(garrison.rules["home_slack"])

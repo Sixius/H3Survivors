@@ -340,6 +340,16 @@
         },
         "trickle": {"type": "number", "minimum": 0.1, "description": "Seconds between defenders coming out of the keep while the garrison is short and the Hero is not at the keep."},
         "trickle_unbreached": {"type": "number", "minimum": 0.1, "description": "The trickle's seconds instead, until a gate or wall section is open."},
+        "xp_soft_cap": {
+          "type": "object",
+          "required": ["levels", "over"],
+          "additionalProperties": false,
+          "description": "The defenders give their Experience in full until it comes to levels Hero levels, each death measured by what the Hero's next level then takes; until as many again only the share over of it, then the share over of that, and so on.",
+          "properties": {
+            "levels": {"type": "number", "minimum": 0.1, "description": "Hero levels' worth of Experience the castle gives in full, and before each further cut."},
+            "over": {"type": "number", "minimum": 0, "maximum": 1, "description": "The share of its Experience a defender gives past them; multiplied by itself after each further levels."}
+          }
+        },
         "unbreached_xp": {"type": "number", "minimum": 0, "maximum": 1, "description": "The share of its Experience a defender sent out by the trickle before the walls are breached gives."},
         "shooter_reach": {"type": "number", "minimum": 0, "description": "Added to a garrison shooter's own shooting distance, to reach over the walls."},
         "shooter_wall_cells": {"type": "integer", "minimum": 0, "description": "Shooters' posts lie within this many ground cells of a wall."},

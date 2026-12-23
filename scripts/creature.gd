@@ -476,6 +476,8 @@ func take_damage(amount: float, whole := false) -> void:
 		hurt.emit(self, amount)
 		return
 	SpatialGrid.unregister(self)
+	if behavior != null:
+		xp = behavior.experience_left(self)
 	behavior = null
 	# Killed mid-leap (an ambush, a hop over a mountain or wall), it falls where it
 	# is rather than lying in the air; a flyer struck down in the air stays as drawn.

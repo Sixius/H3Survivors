@@ -384,6 +384,11 @@ static func extra_blow_gap() -> float:
 	return float(MoraleLuck.rules()["extra_strike_gap"])
 
 
+## What the creature leaves of the Experience it is worth as it dies: all of it.
+func experience_left(creature: Creature) -> int:
+	return creature.xp
+
+
 ## Gives up what it had begun when something else takes it over: a shot or second
 ## blow, which would leave long after, and a fade-out (Devils), coming back into
 ## view where it stands.

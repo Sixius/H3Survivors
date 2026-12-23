@@ -76,6 +76,51 @@ func test_impossible_starts_bigger_and_with_every_level() -> void:
 	assert_lt(garrison.full_size(), size)
 
 
+func test_past_its_levels_worth_the_castle_gives_a_share_of_its_experience() -> void:
+	var cap: Dictionary = garrison.rules["xp_soft_cap"]
+	var need := [1000.0]
+	assert_eq(garrison.experience_left(700), 700, "all of it with no Hero to measure by")
+	garrison.level_need = func() -> float: return need[0]
+	var full := roundi(float(cap["levels"]) * 1000.0)
+	assert_eq(garrison.experience_left(full - 100), full - 100, "in full up to the levels")
+	assert_eq(garrison.experience_left(300), roundi(100 + 200 * float(cap["over"])), "over them only the share")
+	var small := 0
+	for i in 100:
+		small += garrison.experience_left(3)
+	assert_almost_eq(float(small), 300.0 * float(cap["over"]), 1.0, "parts of a point add up")
+	# As much again at the share over, and then only the share of that share.
+	garrison.experience_left(roundi(full / float(cap["over"])))
+	var twice: float = garrison.experience_left(100000) / 100000.0
+	assert_almost_eq(twice, pow(float(cap["over"]), 2.0), 0.0005)
+
+
+func test_the_castles_experience_is_measured_by_the_heros_level() -> void:
+	garrison.level_need = func() -> float: return 100.0
+	garrison.experience_left(100)
+	garrison.level_need = func() -> float: return 1000.0
+	var left := float(garrison.rules["xp_soft_cap"]["levels"]) - 1.0
+	assert_eq(garrison.experience_left(roundi(left * 1000.0)), roundi(left * 1000.0), "the rest of the levels at the new need")
+
+
+func test_a_slain_defender_leaves_what_the_castle_still_gives() -> void:
+	garrison.wake()
+	var cap: Dictionary = garrison.rules["xp_soft_cap"]
+	var worth := 0
+	for creature in garrison.members():
+		worth += creature.xp
+	# Levels that take half of what they are worth.
+	var need := worth / float(cap["levels"]) / 2.0
+	garrison.level_need = func() -> float: return need
+	var given := [0]
+	var note := func(_id: String, _at: Vector2, xp: int) -> void: given[0] += xp
+	Events.creature_died.connect(note)
+	for creature in garrison.members().duplicate():
+		creature.take_damage(creature.hp, true)
+	Events.creature_died.disconnect(note)
+	assert_gt(worth, 0)
+	assert_almost_eq(float(given[0]), worth * (0.5 + 0.5 * float(cap["over"])), 1.5)
+
+
 func test_back_in_a_later_week_the_weakest_give_way_and_the_slain_stay_dead() -> void:
 	Settings.difficulty = "hard"
 	garrison.wake()
