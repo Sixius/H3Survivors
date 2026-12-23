@@ -22,7 +22,16 @@ function Invoke-Git {
 }
 
 # "a,b" arrives as one string when called through powershell -File.
-$Files = @($Files | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
+$Files = @($Files | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+# So does "a b" when quoted as one. A name with a space in it stays whole: it is only
+# taken apart when no such file is known and every part of it is one.
+function Test-Known([string]$Path) {
+    [bool]((Test-Path -LiteralPath $Path) -or (git ls-files -- $Path) -or (git ls-tree --name-only HEAD -- $Path))
+}
+$Files = @(foreach ($File in $Files) {
+        $Parts = @($File -split '\s+')
+        if ($Parts.Count -gt 1 -and -not (Test-Known $File) -and -not ($Parts | Where-Object { -not (Test-Known $_) })) { $Parts } else { $File }
+    })
 # A script's .uid file (Godot's id for it) goes with it, or Godot makes a new one in
 # the main folder after a merge, and that untracked file then stops the next merge.
 $Uids = @()

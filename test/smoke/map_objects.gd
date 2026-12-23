@@ -132,7 +132,8 @@ func _test_bot_besieges(run: Node2D, ground: SiegeGround) -> void:
 	bot._rules["siege_level"] = run.experience.level
 	run.hero.position = catapults.site_points()[0] + Vector2(0, 200)
 	calendar.week = 2
-	# The catapults' test broke walls: the bot rides in by them. Mended for the rest.
+	# A broken wall, whatever the catapults' test hit: the bot rides in by it. Mended for the rest.
+	run.debug._command_siege_breach("upper_west")
 	var states := {}
 	for side: String in ["west", "east"]:
 		for section: String in run._siege.sections_of(side):
