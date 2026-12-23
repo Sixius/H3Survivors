@@ -25,6 +25,8 @@ const STRAIGHT_SHOT := 0.2
 ## HoMM3's straight hex neighbour (level) and its diagonal ones (60 degrees).
 const STRAIGHT_BLOW := PI / 6.0
 const OUTLINE := preload("res://scripts/effects/outline.gdshader")
+## The groups in which a Devil goes up in flames and comes out of them.
+const FLAMES: Array[String] = ["vanish", "appear"]
 
 ## Steps through the loop so that units made one after another are far apart.
 static var _next_phase := 0.0
@@ -42,6 +44,8 @@ var _flash_until := 0.0
 var _flashing := false
 ## The line round the body (set_outline()), or null. It stays through a flash.
 var _outline: ShaderMaterial
+## Its width in the art's pixels, while it shows (_fit_outline()).
+var _outline_width := 0.0
 ## Seconds a turn holds before the next may happen. Set by setup().
 var turn_hold := 0.0
 ## How far sideways a walk must go, as a share of its speed, to turn the unit.
@@ -155,7 +159,7 @@ func set_outline(color: Color, width: float, pulse := 0.0, pulse_seconds := 1.0)
 	_outline = ShaderMaterial.new()
 	_outline.shader = OUTLINE
 	_outline.set_shader_parameter("outline_color", color)
-	_outline.set_shader_parameter("outline_width", width)
+	_outline_width = width
 	_outline.set_shader_parameter("pulse", pulse)
 	_outline.set_shader_parameter("pulse_seconds", pulse_seconds)
 	_sprite.material = _outline
@@ -175,7 +179,8 @@ func clear_outline() -> void:
 		_sprite.material = null
 
 
-# Tells the outline where the frame on screen lies in its texture.
+# Tells the outline where the frame on screen lies in its texture. The Devils'
+# flames get no line: they are drawn as loose dots, each of which would get its own.
 func _fit_outline() -> void:
 	if _outline == null or _sprite.sprite_frames == null:
 		return
@@ -185,6 +190,7 @@ func _fit_outline() -> void:
 	if sheet != null and sheet.atlas != null:
 		var size := sheet.atlas.get_size()
 		region = Rect2(sheet.region.position / size, sheet.region.size / size)
+	_outline.set_shader_parameter("outline_width", 0.0 if _group in FLAMES else _outline_width)
 	_outline.set_shader_parameter("region", Vector4(region.position.x, region.position.y, region.size.x, region.size.y))
 
 

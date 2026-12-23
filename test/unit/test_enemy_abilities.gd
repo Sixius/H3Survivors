@@ -589,7 +589,7 @@ func test_disease_weakens_the_stack_and_a_hold_stops_it() -> void:
 	assert_false(stack.is_held(), "for its round")
 
 
-func test_a_stack_held_while_it_fades_comes_back_into_view() -> void:
+func test_a_stack_held_while_it_teleports_stands_still_only_after() -> void:
 	var devils := _stack("devil")
 	if devils.movement.blink == null:
 		pending("needs the imported Devil art")
@@ -600,10 +600,19 @@ func test_a_stack_held_while_it_fades_comes_back_into_view() -> void:
 	assert_true(EnemyAbilities.afflict_creature(devils, "paralyze"))
 	assert_true(devils.is_held())
 	devils._process(0.01)
-	assert_eq(devils.sprite.current_group(), "appear")
-	assert_false(devils.movement.blink.busy())
+	assert_eq(devils.sprite.current_group(), "vanish", "it goes on through its flames")
+	devils.sprite._sprite.stop()
+	devils.sprite._on_animation_finished()
 	devils._process(0.01)
-	assert_eq(devils.sprite.current_group(), "appear", "it plays on, once")
+	assert_eq(devils.sprite.current_group(), "appear")
+	devils.sprite._on_animation_finished()
+	devils._process(0.01)
+	assert_false(devils.movement.blink.busy())
+	var stood := devils.position
+	for i in 200:
+		devils._process(0.02)
+	assert_eq(devils.position, stood, "then it is held")
+	assert_ne(devils.sprite.current_group(), "vanish")
 
 
 func test_a_bursting_shot_deals_its_whole_damage_only_on_a_direct_hit() -> void:

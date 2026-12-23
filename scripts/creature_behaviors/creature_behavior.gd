@@ -266,6 +266,12 @@ func is_hopping() -> bool:
 	return _hop_done >= 0.0
 
 
+## Whether it is between a fade-out and the end of its fade-in (Devils): nothing
+## freezes it until it has come out.
+func is_teleporting() -> bool:
+	return _blink != null and _blink.busy()
+
+
 ## Touching the Hero, any creature strikes by contact, shooters too. True when
 ## it is that close.
 func bump(creature: Creature) -> bool:

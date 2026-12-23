@@ -6,8 +6,8 @@ extends MapObjectBehavior
 ## market value (MarketRules.price_in, HoMM3's artifact merchants' way). It
 ## opens HoMM3's Artifact Merchants window (show "black_market",
 ## ui/artifact_market_window.gd); several may be bought in one visit, each
-## hopping out of the market to be picked up (the manager's drop_artifact) and
-## going where found artifacts go. "empty_text" once all is sold.
+## going at once where found artifacts go (the manager's take_artifact).
+## "empty_text" once all is sold.
 
 
 static func problems(effect: Dictionary) -> PackedStringArray:
@@ -40,8 +40,8 @@ func buy(artifact_id: String, resource: String, site: MapSite) -> bool:
 		return false
 	SaveData.add_resource(resource, -cost)
 	stock.erase(artifact_id)
-	if manager.drop_artifact.is_valid():
-		manager.drop_artifact.call(artifact_id, site.position)
+	if manager.take_artifact.is_valid():
+		manager.take_artifact.call(artifact_id)
 	elif manager.hero != null:
 		manager.hero.artifacts.take(artifact_id)
 	return true

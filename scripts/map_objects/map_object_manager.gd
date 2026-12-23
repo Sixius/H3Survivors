@@ -78,10 +78,10 @@ var stat_changed: Callable
 ## Shows the whole map on the minimap, the whole puzzle map and the arrows to
 ## buried treasure: func(). The Cartographer uses it; unset, nothing is shown.
 var reveal_map: Callable
-## Sets an artifact hopping out at a spot, to be picked up:
-## func(artifact_id: String, at: Vector2). The Black Market uses it; unset, a
-## bought artifact is taken at once.
-var drop_artifact: Callable
+## Hands the Hero an artifact as one picked up, kept for the Town and told:
+## func(artifact_id: String). The Black Market uses it; unset, a bought artifact
+## goes on the Hero alone.
+var take_artifact: Callable
 ## Pandora's Box is opened: the horde comes for the rest of the run and each
 ## Day from now counts score_mult times in the score: func(score_mult: float).
 ## Unset, nothing happens.

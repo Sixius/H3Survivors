@@ -403,13 +403,13 @@ func _process(delta: float) -> void:
 	# meanwhile is had as soon as it is free.
 	if is_held():
 		_drop_begun()
-		# Held while it fades out (Devils), it comes back into view where it stands.
-		if movement.blink != null and movement.blink.busy():
-			if sprite.current_group() == "vanish":
-				sprite.play("appear")
-			movement.blink.reset()
-		sprite.update_motion(Vector2.ZERO)
 		_ram = {}
+		# Held while it teleports (Devils), it comes out of its flames first.
+		if movement.blink != null and movement.blink.busy():
+			movement.move(delta)
+			_climb(delta)
+		else:
+			sprite.update_motion(Vector2.ZERO)
 		_defend()
 		return
 	AllyAbilities.update(self, _hero)

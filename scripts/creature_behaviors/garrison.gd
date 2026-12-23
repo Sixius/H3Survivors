@@ -70,6 +70,11 @@ func drop_begun(creature: Creature) -> void:
 	_out.drop_begun(creature)
 
 
+## Out there or at home.
+func is_teleporting() -> bool:
+	return super() or _out.is_teleporting()
+
+
 ## Whether it stands at its post.
 func at_post(creature: Creature) -> bool:
 	return creature.position.distance_to(post) <= creature.radius + float(garrison.rules["home_slack"])

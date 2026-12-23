@@ -194,6 +194,50 @@ func test_a_devil_gone_berserk_while_vanishing_comes_back() -> void:
 	assert_eq(devil.sprite.current_group(), "appear")
 
 
+func test_a_devil_is_frozen_only_once_its_teleport_is_over() -> void:
+	var hero: Hero = add_child_autofree(HERO.instantiate())
+	hero.setup(HeroData.find("sandro"))
+	hero.set_process(false)
+	hero.position = Vector2(3000, 0)
+	for how: String in ["blind", "tactics"]:
+		var devil: Creature = add_child_autofree(CREATURE.instantiate())
+		devil.launch(EnemyFactory.create(EnemyAbilities.raw_of("devil")), hero, null)
+		devil.set_process(false)
+		if not Blink.can(devil.sprite):
+			pending("needs the imported Devil art")
+			return
+		devil.sprite.set_outline(Color.RED, 1.0)
+		assert_eq(devil.sprite._outline.get_shader_parameter("outline_width"), 1.0)
+		for i in 500:
+			GameClock._elapsed += 0.02
+			devil.tick(0.02)
+			if devil.sprite.current_group() == "vanish":
+				break
+		assert_eq(devil.sprite.current_group(), "vanish")
+		assert_eq(devil.sprite._outline.get_shader_parameter("outline_width"), 0.0, "no line round loose flames")
+		if how == "blind":
+			devil.blind(1000.0)
+		else:
+			Tactics.frozen_until = GameClock.now() + 1000.0
+		var from := devil.position
+		devil.tick(0.02)
+		assert_eq(devil.sprite._sprite.speed_scale, 1.0, "%s: its flames play on" % how)
+		for group: String in ["vanish", "appear"]:
+			assert_eq(devil.sprite.current_group(), group)
+			devil.sprite._sprite.stop()
+			devil.sprite._on_animation_finished()
+			devil.tick(0.02)
+		assert_gt(devil.position.x, from.x, "%s: the jump is made" % how)
+		var landed := devil.position
+		for i in 100:
+			GameClock._elapsed += 0.02
+			devil.tick(0.02)
+		assert_eq(devil.position, landed, "%s: then it stands frozen" % how)
+		assert_eq(devil.sprite._sprite.speed_scale, 0.0)
+		assert_eq(devil.sprite._outline.get_shader_parameter("outline_width"), 1.0, "its line is back")
+		Tactics.frozen_until = 0.0
+
+
 func test_a_pooled_creature_starts_clean() -> void:
 	var enemy := _enemy()
 	for effect: Callable in [enemy.sicken.bind(0.5, 2.0, 99.0), enemy.curse.bind(99.0), enemy.weaken.bind(0.5, 99.0),

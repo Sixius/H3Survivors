@@ -950,7 +950,9 @@ func tick(delta: float) -> void:
 			_tint()
 	# Most have nothing on them, and are not asked about each effect.
 	var affected := not _effects.is_empty()
-	var frozen: bool = behavior != null and (Tactics.frozen() or (affected and (is_blind() or is_stunned())))
+	var holding: bool = behavior != null and (Tactics.frozen() or (affected and (is_blind() or is_stunned())))
+	# A Devil on its way through its flames comes out of them first.
+	var frozen := holding and not behavior.is_teleporting()
 	var berserk := affected and is_berserk()
 	if berserk != _berserk_shown:
 		_berserk_shown = berserk
@@ -975,7 +977,7 @@ func tick(delta: float) -> void:
 			behavior.flee(self, delta)
 		else:
 			behavior.update(self, delta)
-			if not abilities.is_empty():
+			if not abilities.is_empty() and not holding:
 				EnemyAbilities.update(self)
 	if hp_bar != null and hp_bar.visible:
 		_place_hp_bar()

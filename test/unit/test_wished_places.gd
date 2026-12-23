@@ -135,8 +135,8 @@ func test_a_black_market_sells_seven_artifacts_at_twice_their_cost_in_any_resour
 	var setup := _site("black_market")
 	var manager: MapObjectManager = setup[0].manager
 	manager.hero = _hero("sandro")
-	var dropped: Array[String] = []
-	manager.drop_artifact = func(id: String, _at: Vector2) -> void: dropped.append(id)
+	var taken: Array[String] = []
+	manager.take_artifact = func(id: String) -> void: taken.append(id)
 	var request: Dictionary = setup[0].visit(setup[1])
 	assert_eq(request["show"], "black_market")
 	var ids: Array = request["stock"]
@@ -150,7 +150,7 @@ func test_a_black_market_sells_seven_artifacts_at_twice_their_cost_in_any_resour
 	assert_false(request["buy"].call(first, "gold"), "too little Gold")
 	_set_owned("gold", gold)
 	assert_true(request["buy"].call(first, "gold"))
-	assert_eq(dropped, [first])
+	assert_eq(taken, [first], "at once, with nothing to pick up")
 	assert_eq(int(SaveData.resources()["gold"]), 0)
 	assert_eq(setup[0].visit(setup[1])["stock"].size(), 8, "sold once")
 	var window: Control = autofree(ARTIFACT_MARKET.new(setup[0].visit(setup[1])))

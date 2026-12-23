@@ -58,8 +58,6 @@ var victory_goal := VictoryGoal.new()
 var artifact_drops := ArtifactDrops.new()
 ## Rewards dropped so far, so each hops its own way.
 var _reward_drops := 0
-## Artifacts bought at a Black Market this run, each with a scatter of its own.
-var _bought_drops := 0
 ## The Day Pandora's Box was opened (0 while shut), and how many times each Day
 ## from it counts in the score.
 var pandora_day := 0
@@ -358,10 +356,7 @@ func _start_places() -> void:
 	map_objects.spell_upgraded = effects.spell_upgraded
 	map_objects.stat_changed = effects.stat_changed
 	map_objects.reveal_map = reveal_map
-	map_objects.drop_artifact = func(id: String, at: Vector2) -> void:
-		_bought_drops += 1
-		var ids: Array[String] = [id]
-		artifact_drops.spawn(at, ids, hash([Rng.current_seed, "bought", _bought_drops]))
+	map_objects.take_artifact = _take_dug_artifact
 	map_objects.open_pandora = open_pandora
 	map_objects.lay_pile = func(resource: String, amount: int, at: Vector2) -> void:
 		resources.drop(resource, amount, at, true)
@@ -1420,9 +1415,7 @@ func _notification(what: int) -> void:
 # the run held released, the calendar stopped and the pooled creatures freed.
 func _exit_tree() -> void:
 	Engine.time_scale = 1.0
-	# Leaving during the Victory tune: the next screen's music starts at once.
-	AudioDB.stop_jingle()
-	AudioDB.stop_music_layer()
+	music.stop()
 	GameClock.resume(PAUSE_SOURCE)
 	GameClock.resume(DEBUG_SOURCE)
 	GameClock.resume(END_SOURCE)

@@ -150,6 +150,14 @@ func follow_boss_music() -> void:
 		AudioDB.play_music_layer(music["boss"], float(music.get("boss_fade", 0.0)))
 
 
+## Everything of the run's falls silent, a jingle and a crossfade under way too:
+## none of it goes on into the next screen, whose own music starts at once.
+func stop() -> void:
+	AudioDB.stop_jingle()
+	AudioDB.stop_music_layer()
+	AudioDB.play_music("")
+
+
 ## The battle music stops and HoMM3's Win Scenario plays once.
 func play_victory() -> void:
 	AudioDB.stop_jingle()

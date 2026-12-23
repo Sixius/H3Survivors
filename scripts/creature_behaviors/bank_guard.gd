@@ -91,6 +91,11 @@ func drop_begun(creature: Creature) -> void:
 	_out.drop_begun(creature)
 
 
+## Out there or at home.
+func is_teleporting() -> bool:
+	return super() or _out.is_teleporting()
+
+
 ## How far from the bank the Hero may be before it turns home, now.
 func leash() -> float:
 	var hurt_lately := GameClock.now() - _hurt_at <= float(_bank.get("tight_leash_hold", 0.0))
