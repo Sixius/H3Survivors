@@ -65,7 +65,8 @@ if (-not (Test-Path -LiteralPath $Exe)) {
     try { Rename-Item -LiteralPath $Part $Key }
     catch { if (-not (Test-Path -LiteralPath $Exe)) { throw } }
 }
-(Get-Item -LiteralPath $Folder).LastWriteTime = Get-Date
+# Windows refuses this while another batch plays from the folder, which keeps it anyway.
+try { (Get-Item -LiteralPath $Folder).LastWriteTime = Get-Date } catch { }
 # The three used last stay, and any used today: a run may still have it open.
 Get-ChildItem $Builds -Directory | Sort-Object LastWriteTime -Descending | Select-Object -Skip 3 |
     Where-Object { $_.LastWriteTime -lt (Get-Date).AddDays(-1) } |

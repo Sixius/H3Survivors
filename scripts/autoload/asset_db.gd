@@ -410,6 +410,19 @@ func sheet_folder(id: String) -> String:
 	return _sheet_folders[id]
 
 
+## The ids of the animation folders in an id's folder: "spell/haste" gives
+## "spell/haste/hit". Asks the disk each time.
+func folders_in(id: String) -> Array[String]:
+	var ids: Array[String] = []
+	for root in _roots:
+		if not DirAccess.dir_exists_absolute(root + id):
+			continue
+		for name in DirAccess.get_directories_at(root + id):
+			if not id + "/" + name in ids:
+				ids.append(id + "/" + name)
+	return ids
+
+
 # sheet_folder() from the disk: up to a dozen looks for files.
 func _find_sheet_folder(id: String) -> String:
 	for root in _roots:

@@ -32,7 +32,7 @@ static func needs(data: Dictionary) -> Array[String]:
 # An enemy it could win over, a stack it could copy, or room to summon.
 func has_target() -> bool:
 	if _summons():
-		return manager.allies != null and not _summoned().is_empty() and not _others_summoned()
+		return manager.allies != null and not summoned().is_empty() and not _others_summoned()
 	return (_enemy() if _from_enemies() else _stack()) != null
 
 
@@ -66,7 +66,7 @@ func fire() -> bool:
 		if guest == null:
 			return false
 	elif _summons():
-		var creature := _summoned()
+		var creature := summoned()
 		if creature.is_empty() or _others_summoned():
 			return false
 		var at := hero.position + Vector2.from_angle(Rng.randf() * TAU) * stat("range")
@@ -98,8 +98,8 @@ func _summons() -> bool:
 	return data.get("guest_source") == "summon"
 
 
-# The creature a summon brings at its level; {} when there is no such creature.
-func _summoned() -> Dictionary:
+## The creature a summon brings at its level; {} when there is no such creature.
+func summoned() -> Dictionary:
 	var upgraded := stat("upgraded") > 0.0 and data.has("summons_upgraded")
 	return _entry(data["summons_upgraded"] if upgraded else data.get("summons", ""))
 

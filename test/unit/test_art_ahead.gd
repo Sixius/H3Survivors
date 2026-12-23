@@ -3,6 +3,7 @@ extends GutTest
 ## creatures' is (ArtAhead). The queue is tested on sheets drawn here, so no
 ## import is needed.
 
+const HERO := preload("res://scenes/hero.tscn")
 const IDS: Array[String] = ["creature/zz_one", "creature/zz_two", "creature/zz_three"]
 
 ## One for each Godot, as runs at the same time share user://.
@@ -22,12 +23,7 @@ func before_each() -> void:
 func after_each() -> void:
 	AssetDB._roots.erase(folder)
 	AssetDB.clear_cache()
-	for id in IDS:
-		for file: String in ["/sheet.png", "/meta.json"]:
-			DirAccess.remove_absolute(folder + id + file)
-		DirAccess.remove_absolute(folder + id)
-	DirAccess.remove_absolute(folder + "creature")
-	DirAccess.remove_absolute(folder)
+	_remove(folder.trim_suffix("/"))
 
 
 func test_art_read_ahead_is_the_same_as_art_read_at_first_use() -> void:
@@ -142,6 +138,76 @@ func test_the_next_week_is_drawn_from_those_read_ahead_and_never_rolls() -> void
 	Calendar.week = 1
 
 
+func test_the_escort_of_the_next_weeks_boss_is_known_and_never_rolls() -> void:
+	var spawner: Spawner = autofree(Spawner.new())
+	spawner.setup(null, func(_stats: Dictionary, _at: Vector2) -> void: pass)
+	var events: WeekMonthEvents = autofree(WeekMonthEvents.new())
+	events.setup(spawner, func(_stats: Dictionary, _at: Vector2) -> void: pass)
+	var difficulty: String = Settings.difficulty
+	Settings.difficulty = "impossible"
+	Calendar.month = 2
+	Calendar.week = 7
+	spawner.week_creature = _creature("swordsman")
+	var before := Rng.state()
+	var next := events.next_week()
+	var escort := _ids(events.next_escort(next))
+	assert_eq(Rng.state(), before)
+	var bosses := next.filter(func(creature: Dictionary) -> bool:
+		return int(creature["level"]) == WeekMonthEvents.BOSS_LEVEL)
+	assert_false(bosses.is_empty(), "Week 8 opens with a boss")
+	for boss: Dictionary in bosses:
+		for creature: Dictionary in WeekMonthEvents.escort_creatures(boss):
+			assert_has(escort, creature["id"])
+	Calendar.week = 6
+	assert_eq(events.next_escort(next), [], "no boss opens Week 7")
+	Calendar.month = 1
+	Calendar.week = 3
+	assert_eq(events.next_escort(next), [], "no escort in the first Month")
+	Settings.difficulty = difficulty
+	Calendar.week = 1
+
+
+func test_the_animations_in_a_folder_are_found() -> void:
+	_draw_sheet("spell/zz_spell/hit")
+	assert_eq(AssetDB.folders_in("spell/zz_spell"), ["spell/zz_spell/hit"] as Array[String])
+	assert_eq(AssetDB.folders_in(IDS[0]), [] as Array[String], "an animation's own folder holds none")
+	assert_eq(AssetDB.folders_in("spell/zz_none"), [] as Array[String])
+
+
+func test_effects_are_those_of_the_spells_known_and_of_morale_and_luck() -> void:
+	_draw_sheet("spell/magic_arrow/zz_hit")
+	_draw_sheet("spell/fireball/zz_hit")
+	var hero := _hero()
+	var ahead: ArtAhead = autofree(ArtAhead.new(null, null, null))
+	hero.spellbook.acquire("magic_arrow")
+	var ids := ahead.effects(hero.spellbook)
+	assert_has(ids, "spell/magic_arrow/zz_hit")
+	assert_does_not_have(ids, "spell/fireball/zz_hit")
+	assert_has(ids, "ui/effect/good_morale")
+	hero.spellbook.acquire("fireball")
+	assert_has(ahead.effects(hero.spellbook), "spell/fireball/zz_hit", "learned since")
+
+
+func test_what_the_heros_spells_and_necromancy_bring_is_named() -> void:
+	var hero := _hero()
+	var allies: AllyManager = add_child_autofree(AllyManager.new())
+	allies.setup(hero, add_child_autofree(Node2D.new()))
+	var necromancy: Necromancy = add_child_autofree(Necromancy.new())
+	necromancy.setup(hero, allies)
+	assert_eq(_ids(ArtAhead.brought(hero.spellbook, necromancy)), ["skeleton"], "Sandro's Necromancy")
+	hero.spellbook.acquire("fire_elemental")
+	hero.spellbook.acquire("magic_arrow")
+	assert_has(_ids(ArtAhead.brought(hero.spellbook, necromancy)), "fire_elemental")
+
+
+func test_pit_lords_on_either_side_bring_demons() -> void:
+	var pikeman := _creature("pikeman")
+	var pit_lord := _creature("pit_lord")
+	assert_eq(ArtAhead.demons([pikeman], [pikeman]), [])
+	assert_eq(_ids(ArtAhead.demons([pikeman, pit_lord], [])), ["demon"])
+	assert_eq(_ids(ArtAhead.demons([], [pit_lord])), ["demon"])
+
+
 func test_a_place_names_the_creatures_it_may_set_out() -> void:
 	var site: MapSite = autofree(MapSite.new())
 	site.entry = {"effect": {"guard": "imp", "upgraded_guard": "familiar", "levels": [{"guards": 1}]}}
@@ -150,6 +216,20 @@ func test_a_place_names_the_creatures_it_may_set_out() -> void:
 	assert_eq(ArtAhead.place_creatures(site), ["skeleton", "wight"] as Array[String])
 	site.state["beaten"] = true
 	assert_eq(ArtAhead.place_creatures(site), [] as Array[String])
+
+
+# Sandro, who starts with Basic Necromancy.
+func _hero() -> Hero:
+	var hero: Hero = add_child_autofree(HERO.instantiate())
+	hero.setup(HeroData.find("sandro"))
+	hero.set_process(false)
+	hero.spellbook.set_process(false)
+	return hero
+
+
+func _ids(creatures: Array) -> Array:
+	return creatures.filter(func(creature: Dictionary) -> bool: return not creature.is_empty()).map(
+			func(creature: Dictionary) -> String: return creature["id"])
 
 
 # Waits until that many are read.
@@ -184,3 +264,12 @@ func _draw_sheet(id: String) -> void:
 			"frames": [[1, 1, 10, 12, 2, 6], [12, 1, 10, 12, 2, 6]]}}
 	var file := FileAccess.open(folder + id + "/meta.json", FileAccess.WRITE)
 	file.store_string(JSON.stringify(meta))
+
+
+# A folder of this test's with all in it.
+func _remove(path: String) -> void:
+	for name in DirAccess.get_directories_at(path):
+		_remove(path + "/" + name)
+	for name in DirAccess.get_files_at(path):
+		DirAccess.remove_absolute(path + "/" + name)
+	DirAccess.remove_absolute(path)

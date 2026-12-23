@@ -248,7 +248,7 @@ func next_week() -> Array:
 	var result := pool.duplicate()
 	if _upgraded_chance > 0.0:
 		result.append_array(pool.map(upgrade_of))
-	if _bosses.get(str(Calendar.week_of_month() % Calendar.WEEKS_PER_MONTH + 1), "") == "boss":
+	if _next_has_boss():
 		var upgraded := _upgraded_bosses_from > 0 and Calendar.curve_month() >= _upgraded_bosses_from
 		var kinds: Array[String] = []
 		for creature: Dictionary in pool:
@@ -259,6 +259,24 @@ func next_week() -> Array:
 			for boss: Dictionary in allowed(_boss_kin(creature)):
 				result.append(upgrade_of(boss) if upgraded else boss)
 	return result
+
+
+## Those the escort of the next Week's boss may be drawn from, by what
+## next_week() gave: none when no boss opens it or bosses have no escort yet.
+func next_escort(next: Array) -> Array:
+	var result: Array = []
+	if not _next_has_boss() or escort_count(Calendar.curve_month()) <= 0:
+		return result
+	var towns: Array[String] = []
+	for creature: Dictionary in next:
+		if int(creature["level"]) == BOSS_LEVEL and not creature["town"] in towns:
+			towns.append(creature["town"])
+			result.append_array(escort_creatures(creature))
+	return result
+
+
+func _next_has_boss() -> bool:
+	return _bosses.get(str(Calendar.week_of_month() % Calendar.WEEKS_PER_MONTH + 1), "") == "boss"
 
 
 # Whether a creature is not one of spawner.rare_creatures.

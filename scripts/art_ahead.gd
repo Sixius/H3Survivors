@@ -1,14 +1,17 @@
 class_name ArtAhead
 extends Node
-## Has a run's coming creatures' art read before they come (AssetDB.load_ahead),
-## as each held up the game for 3 to 15 ms the first time it was seen: the
-## Week's creature and its mini boss, the guards of banks and of the castle the
-## Hero is near, whatever the next waves may bring, and late in the Week those
-## the next Week and its boss may be drawn from. It only asks what may come,
-## never rolls (Rng) and changes nothing in the game, so the same seed plays
-## the same game with or without it. Numbers: feel.json art_ahead.
+## Has art read before a run first shows it (AssetDB.load_ahead), as a creature
+## held up the game for 3 to 15 ms the first time it was seen and an effect for
+## 2 to 4: the Week's creature and its mini boss, the effects of the Hero's
+## spells and of morale and luck, creatures the Hero's spells and Necromancy
+## bring, the guards of banks and of the castle the Hero is near, whatever the
+## next waves may bring, and late in the Week those the next Week, its boss and
+## the boss's escort may be drawn from. It only asks what may come, never rolls
+## (Rng) and changes nothing in the game, so the same seed plays the same game
+## with or without it. Numbers: feel.json art_ahead.
 
 const ART := "creature/"
+const DEMONS := "summon_demons"
 ## In how many directions the ground round the Hero is looked at.
 const WAYS := 8
 
@@ -20,6 +23,9 @@ var _wait := 0.0
 ## What was worked out this Week, by what for: it stays the same until the next,
 ## and going through every creature takes a few milliseconds.
 var _known: Dictionary[String, Array] = {}
+## The sheets of the Hero's spells by spell, and of morale and luck (""), found
+## on disk once a run.
+var _sheets: Dictionary[String, Array] = {}
 
 
 func _init(run: Run, spawner: Spawner, events: WeekMonthEvents) -> void:
@@ -53,7 +59,8 @@ func _process(delta: float) -> void:
 	AssetDB.watch("ahead list", false)
 
 
-## The art ids of the creatures that may come, the surest and soonest first.
+## The art ids of the effects and creatures that may come, the surest and
+## soonest first.
 func wanted() -> Array[String]:
 	var ids: Dictionary[String, bool] = {}
 	var add := func(creatures: Array) -> void:
@@ -61,8 +68,12 @@ func wanted() -> Array[String]:
 			if not creature.is_empty():
 				ids[ART + creature["id"]] = true
 	var week := _spawner.week_creature
-	if not week.is_empty():
-		add.call(_once("week", func() -> Array: return [week, _events.upgrade_of(week)]))
+	var weeks: Array = [] if week.is_empty() else _once("week", func() -> Array: return [week, _events.upgrade_of(week)])
+	add.call(weeks)
+	for id: String in effects(_run.hero.spellbook):
+		ids[id] = true
+	add.call(brought(_run.hero.spellbook, _run.necromancy))
+	add.call(demons(_run.allies.army_creatures(), weeks))
 	var at := _run.hero.position
 	var near := float(_rules["near"])
 	for site: MapSite in _run.map_objects.sites:
@@ -72,7 +83,8 @@ func wanted() -> Array[String]:
 	var garrison := _run.siege_castle().garrison
 	if garrison.near(near):
 		add.call(_once("garrison", garrison.roster))
-	if Calendar.DAYS_PER_WEEK - Calendar.day_of_week() < int(_rules["days"]):
+	var week_ends := Calendar.DAYS_PER_WEEK - Calendar.day_of_week() < int(_rules["days"])
+	if week_ends:
 		add.call(_once("next week", _events.next_week))
 	var here := _terrain_at(at)
 	# A crowd may bring stacks the Week's waves otherwise don't.
@@ -83,9 +95,45 @@ func wanted() -> Array[String]:
 		var there := _terrain_at(at + Vector2.from_angle(TAU * way / WAYS) * near / 2.0)
 		if there != here:
 			add.call(_once(there, _spawner.locals.bind(there)))
+	if week_ends:
+		add.call(_once("next escort", _events.next_escort.bind(_known["next week"])))
 	var result: Array[String] = []
 	result.assign(ids.keys())
 	return result
+
+
+## The sheets of the effects the Hero's spells show, and of morale and luck.
+func effects(spells: SpellManager) -> Array[String]:
+	if not _sheets.has(""):
+		_sheets[""] = AllyManager.EFFECTS.map(func(kind: String) -> String: return AllyManager.EFFECT_ART + kind)
+	var ids: Array[String] = []
+	ids.append_array(_sheets[""])
+	for spell: String in spells.ids():
+		if not _sheets.has(spell):
+			_sheets[spell] = AssetDB.folders_in("spell/" + spell)
+		ids.append_array(_sheets[spell])
+	return ids
+
+
+## The entries of the creatures the Hero's spells (Elementals) and Necromancy
+## bring; {} for a spell that brings none.
+static func brought(spells: SpellManager, necromancy: Necromancy) -> Array:
+	var creatures: Array = spells.ids().map(func(id: String) -> Dictionary: return spells.get_spell(id).summoned())
+	if necromancy.power() > 0.0:
+		creatures.append(necromancy.raised_creature())
+	return creatures
+
+
+## The entry of the Demon that Pit Lords raise from the dead, for one in the
+## Hero's army or among the Week's creatures (entries). Pit Lords of a castle or
+## a ground come with their Town's Demons anyway.
+static func demons(army: Array, weeks: Array) -> Array:
+	var creatures: Array = []
+	if army.any(func(creature: Dictionary) -> bool: return DEMONS in AllyAbilities.of(creature["id"])):
+		creatures.append(EnemyAbilities.raw_of(AllyAbilities.entry(DEMONS)["creature"]))
+	if weeks.any(func(creature: Dictionary) -> bool: return DEMONS in EnemyAbilities.of(creature["id"])):
+		creatures.append(EnemyAbilities.raw_of(EnemyAbilities.entry(DEMONS)["creature"]))
+	return creatures
 
 
 # The answer to a question that holds for the Week, asked only once in it.

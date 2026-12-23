@@ -147,6 +147,15 @@ class Format9AndTargets(unittest.TestCase):
             self.write("bot.json", {"player": "bot", "bot": {"town": "new"}, "runs": [self.bot_run("Normal", lowest)]})
             self.assertIn("below %d%% in %d runs" % (100 * moved, runs), self.run_report(self.folder.name, "--targets"))
 
+    def test_bot_runs_started_in_the_same_second_all_count(self):
+        """The bot plays several at once: the same seed and Hero on two difficulties, or from two Towns."""
+        hard, expert, built = (self.bot_run(name, 0.5) for name in ("Hard", "Expert", "Hard"))
+        built["days"] = hard["days"] - 1
+        names = ("hard.json", "expert.json", "built.json", "hard-again.json")
+        for name, run in zip(names, (hard, expert, built, hard)):
+            self.write(name, {"player": "bot", "bot": {"town": "half"}, "runs": [run]})
+        self.assertEqual(3, len(run_report.load([self.folder.name], quiet=True)), "the same run in two files is one")
+
     def test_impossible_plus_runs_are_not_counted_as_impossible(self):
         plain, plus = self.bot_run("Impossible", 0.5), self.bot_run("Impossible+5", 0.5)
         plus["log"]["settings"]["impossible_plus"] = 5

@@ -269,6 +269,11 @@ func play_cast_sound() -> void:
 	AudioDB.play_sfx("sfx/spell/" + id)
 
 
+## The entry of the creature the spell brings at its level; {} for none.
+func summoned() -> Dictionary:
+	return {}
+
+
 ## Art for the spell: "effect" is the thing itself, "area" the circle it covers,
 ## "hit" what plays on a creature it reaches.
 func art(kind: String) -> String:

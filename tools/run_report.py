@@ -10,7 +10,7 @@ offered), each creature's share of the army's damage
 beside its share of the army's heads, and the enemy creatures by kind with what
 they did to the Hero per 100 come (log format 7 on): dealers first, fodder last;
 kinds fewer than --min-came come (default 20) are listed apart, by total harm. Runs are told apart by when they started,
-so the same run in two files counts once. Runs on different game versions or
+their seed, Hero and difficulty and how they ended, so the same run in two files counts once. Runs on different game versions or
 difficulties are listed together but named, never averaged. A folder stands for
 its *.json files. Runs in which the player typed debug commands (the log's "console",
 log format 14 on) are left out everywhere, and their number is printed.
@@ -207,7 +207,7 @@ def load(paths, quiet=False):
                 len(data["runs"]), len(data.get("high_scores", []))))
         for run in data["runs"]:
             key = (run.get("player", data.get("player")), run.get("log", {}).get("started"), run.get("seed"),
-                   run.get("hero"))
+                   run.get("hero"), run.get("difficulty"), run.get("days"), run.get("creatures_defeated"))
             if key not in seen:
                 seen.add(key)
                 run["_player"] = run.get("player", data.get("player", "unknown"))

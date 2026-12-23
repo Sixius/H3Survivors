@@ -493,11 +493,11 @@
     "good_players": ["e8953e6fd03bc8a7"],
     "seeds": 10,
     "by_difficulty": {
-      "easy": { "towns": ["new"], "alive_last_month": null, "low_hit_points": null, "low_days": null, "danger_months": [], "boss_seconds": null, "wins": 0.8, "bot": { "wins_gap": 0.0, "lowest_gap": 0.0, "days_today": 84 } },
-      "normal": { "towns": ["new"], "alive_last_month": 150, "low_hit_points": 0.5, "low_days": 1, "danger_months": [3], "boss_seconds": [60, 120], "wins": 0.5, "bot": { "wins_gap": 0.0, "lowest_gap": -0.18, "days_today": 81 } },
-      "hard": { "towns": ["half"], "alive_last_month": 300, "low_hit_points": 0.3, "low_days": 2, "danger_months": [2, 3], "boss_seconds": [45, 90], "wins": 0.5, "bot": { "wins_gap": -0.6, "lowest_gap": 0.35, "days_today": 55 } },
-      "expert": { "towns": ["built"], "alive_last_month": 450, "low_hit_points": 0.3, "low_days": 3, "danger_months": [1, 2, 3], "boss_seconds": [45, 90], "wins": 0.33, "bot": { "wins_gap": -0.4, "lowest_gap": 0.56, "days_today": 66.5 } },
-      "impossible": { "towns": ["built_finds"], "alive_last_month": 600, "low_hit_points": 0.3, "low_days": 2, "danger_months": [2, 3], "boss_seconds": [60, 90], "wins": 0.2, "bot": { "wins_gap": -1.0, "lowest_gap": 0.0, "days_today": 60.5 } }
+      "easy": { "towns": ["new"], "alive_last_month": null, "low_hit_points": null, "low_days": null, "danger_months": [], "boss_seconds": null, "wins": 0.8, "bot": { "wins_gap": 0.0, "lowest_gap": 0.0, "days_today": 83 } },
+      "normal": { "towns": ["new"], "alive_last_month": 150, "low_hit_points": 0.5, "low_days": 1, "danger_months": [3], "boss_seconds": [60, 120], "wins": 0.5, "bot": { "wins_gap": 0.0, "lowest_gap": -0.18, "days_today": 84 } },
+      "hard": { "towns": ["half"], "alive_last_month": 300, "low_hit_points": 0.3, "low_days": 2, "danger_months": [2, 3], "boss_seconds": [45, 90], "wins": 0.5, "bot": { "wins_gap": -0.6, "lowest_gap": 0.35, "days_today": 58 } },
+      "expert": { "towns": ["built"], "alive_last_month": 450, "low_hit_points": 0.3, "low_days": 3, "danger_months": [1, 2, 3], "boss_seconds": [45, 90], "wins": 0.33, "bot": { "wins_gap": -0.4, "lowest_gap": 0.56, "days_today": 65 } },
+      "impossible": { "towns": ["built_finds"], "alive_last_month": 600, "low_hit_points": 0.3, "low_days": 2, "danger_months": [2, 3], "boss_seconds": [60, 90], "wins": 0.2, "bot": { "wins_gap": -1.0, "lowest_gap": 0.0, "days_today": 68 } }
     }
   },
   "specialties": { "full_levels": 30, "past_share": 0.5, "mines": { "skill": "intelligence", "share": 1.0 } },

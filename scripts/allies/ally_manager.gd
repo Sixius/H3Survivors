@@ -10,6 +10,9 @@ signal felled(ally: Ally, enemy: Creature)
 const BALANCE_PATH := "res://data/balance.json"
 const ALLY := preload("res://scenes/ally.tscn")
 const SHOT := preload("res://scenes/spell_effect.tscn")
+## The animations of show_effect(), and where their art is.
+const EFFECT_ART := "ui/effect/"
+const EFFECTS: Array[String] = ["good_morale", "bad_morale", "good_luck"]
 const SHOT_ART := "ui/ally_shot"
 const SYMBOL_TINT := preload("res://scripts/effects/symbol_tint.gdshader")
 ## Ultimate Precision: how wide the line is that a shot flying on strikes along,
@@ -253,8 +256,8 @@ func morale_of(creature: Dictionary) -> int:
 
 
 ## The game's morale or luck animation over a creature, with its sound:
-## "good_morale", "bad_morale" or "good_luck". It rides on the creature and is
-## gone once it has played through. Only a few show at once. times: that many
+## one of EFFECTS. It rides on the creature and is gone once it has played
+## through. Only a few show at once. times: that many
 ## symbols in a column (a win that counts double or triple), each starting a
 ## moment after the one under it (morale_luck's rise and delay), in colours of
 ## their own. Both can be switched off, and neither is used before Ultimate Skills.
@@ -271,7 +274,7 @@ func show_effect(kind: String, on: Node2D, times := 1) -> void:
 	# The last one up is added first, so the lower symbols show in front of its sparks.
 	for i in range(symbols - 1, -1, -1):
 		var effect := AnimatedSprite2D.new()
-		effect.sprite_frames = AssetDB.get_frames("ui/effect/" + kind)
+		effect.sprite_frames = AssetDB.get_frames(EFFECT_ART + kind)
 		effect.position = Vector2(0.0, -float(rules["height"]) - float(rules["rise"]) * i)
 		effect.z_index = 3
 		if recoloured and (i > 0 or symbols == 1):
