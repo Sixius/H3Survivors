@@ -25,6 +25,8 @@ func _ready() -> void:
 	theme = UIKit.theme()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_build()
+	if GameFolder.is_installed():
+		GameUpdates.start_worked()
 	importer.progressed.connect(_show_progress)
 	importer.finished.connect(_show_result)
 	importer.failed.connect(_show_error)

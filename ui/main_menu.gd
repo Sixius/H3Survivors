@@ -27,6 +27,8 @@ static var _old_save_told := false
 static var _updates_told := false
 ## Whether this session has removed what was left of an update (once a start is enough).
 static var _download_removed := false
+## Whether this session has started to download an update, which then stays.
+static var _downloading := false
 ## Whether this session has told the playtest that no playtest is currently ongoing.
 static var _playtest_over_told := false
 
@@ -76,13 +78,27 @@ func _ready() -> void:
 	elif GameFolder.is_installed() and not _updates_told and not importing and not needs_import:
 		_updates_told = true
 		_offer_delete_download()
-	# After an update the art is often imported again first, so this goes whatever runs.
-	if GameFolder.is_installed() and not _download_removed:
-		_download_removed = true
-		GameUpdates.remove_download()
 	if not importing and not needs_import and not _offer_playtest_handover():
 		_ask_or_check_updates()
 	AudioDB.play_music("music/main_menu")
+	# Last, so the menu is known to work. After an update the art is often imported
+	# again first, so this goes whatever runs.
+	if GameFolder.is_installed() and not _download_removed:
+		_download_removed = true
+		GameUpdates.start_worked()
+		_remove_download_soon(GameFolder.root())
+
+
+# Removes an update's download once the build that installed it has closed too:
+# it waits for this menu (ui/update_finish.gd).
+func _remove_download_soon(folder: String) -> void:
+	get_tree().create_timer(float(JsonFile.cached_field(UpdateCheck.PATH, "remove_download_sec"))).timeout.connect(
+			_remove_download.bind(folder))
+
+
+static func _remove_download(folder: String) -> void:
+	if not _downloading:
+		GameUpdates.remove_download(folder)
 
 
 ## The import running in the background has finished: New Game works again.
@@ -165,21 +181,24 @@ func _ask_or_check_updates() -> void:
 	add_child(dialog)
 
 
-## Checks now; a newer version is told in a note that offers to update. In the
+## Checks now; a newer version is told in a note that offers to update, but not
+## one the player went back from (GameUpdates.gone_back_from). In the
 ## playtest, with none newer, a stable version that ends it is told
 ## (_tell_playtest_over), online or installed.
 func check_updates() -> UpdateCheck:
-	var check := _new_check()
+	var check := _new_check(GameUpdates.gone_back_from())
 	check.start()
 	return check
 
 
-# A check whose answer is told, not started yet.
-func _new_check() -> UpdateCheck:
+# A check whose answer is told, not started yet; version unsaid isn't told.
+func _new_check(unsaid := "") -> UpdateCheck:
 	var check := UpdateCheck.new()
 	check.name = "update_check"
 	add_child(check)
-	check.found.connect(_tell_update.bind(check))
+	check.found.connect(func(version: String, url: String) -> void:
+		if version != unsaid:
+			_tell_update(version, url, check))
 	check.nothing_found.connect(func(_why: String) -> void: _tell_playtest_over())
 	check.playtest_over.connect(_tell_playtest_over.bind(check))
 	return check
@@ -224,13 +243,15 @@ func _tell_checked(text: String) -> void:
 
 # A newer version is out. An installed game offers to update itself (OK
 # downloads it and restarts); any other, or a release without its build, offers
-# its download page.
-func _tell_update(version: String, url: String, check: UpdateCheck) -> void:
+# its download page. One gone back from (gone_back) says so.
+func _tell_update(version: String, url: String, check: UpdateCheck, gone_back := GameUpdates.gone_back_from()) -> void:
 	# Check Now while the start's own check is still out: told once.
 	if get_node_or_null("update_found") != null:
 		return
 	var told := UIText.t("Playtest %s is out; you have %s.") if GameFolder.playtest else UIText.t("Version %s is out; you have %s.")
 	var text := told % [version, GameUpdates.this_version()]
+	if version == gone_back:
+		text += "\n" + UIText.t("It closed before its main menu last time.")
 	var itself := GameUpdates.can_update_itself() and not check.download.is_empty()
 	var ask := ""
 	if itself:
@@ -255,6 +276,7 @@ func _download_update(check: UpdateCheck, version: String, url: String, finish: 
 	if not why.is_empty():
 		_tell_update_failed(why, url)
 		return
+	_downloading = true
 	var dialog := HommDialog.new("", UIText.t("Downloading version %s...") % version)
 	dialog.name = "update_download"
 	dialog.ok_button.disabled = true
@@ -379,7 +401,7 @@ func _offer_playtest_handover() -> bool:
 	if playtest.is_empty():
 		return false
 	# The stable build the playtest downloaded to install this game.
-	GameUpdates.remove_download(playtest)
+	_remove_download_soon(playtest)
 	if PlaytestHandover.should_offer_save(playtest):
 		_offer_playtest_save(playtest)
 		return true

@@ -1646,6 +1646,10 @@ func _set_menu() -> void:
 		await _frames(2)
 		note.call()
 		await _shot("update_" + str(note.get_method()).trim_prefix("_tell_update").trim_prefix("_").rstrip("_") + "note")
+	await _close_notes(menu)
+	check.download = {"name": "none.exe", "size": 1048576}
+	menu._tell_update("9.9.9", "https://example.invalid", check, "9.9.9")
+	await _shot("update_gone_back_from")
 	check.free()
 	await _free(menu)
 	await _menu_updates()
@@ -1738,6 +1742,11 @@ func _menu_install() -> void:
 	await _shot("finish_installing")
 	update._fail("The old version is still running. Close it, then start the game again.")
 	await _shot("finish_failed")
+	await _close_notes(update)
+	update._label.text = "Starting version 9.9.9..."
+	update._marker = "{\"version\": \"9.9.8\"}"
+	update._offer_way_back()
+	await _shot("finish_way_back")
 	await _free(update)
 
 

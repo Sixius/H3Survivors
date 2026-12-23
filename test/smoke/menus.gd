@@ -28,6 +28,15 @@ func _test_menu() -> void:
 			"an update found outside an install offers its download page")
 	if found != null:
 		found.free()
+	# A version gone back from isn't told unasked; the next one is.
+	for answer: Array in [["9.9.9", false], ["9.9.10", true]]:
+		var quiet: Node = menu.call("_new_check", "9.9.9")
+		quiet.found.emit(answer[0], "")
+		var told: Node = menu.get_node_or_null("update_found")
+		_check((told != null) == answer[1], "after going back from 9.9.9, %s is %s" % [answer[0], "told" if answer[1] else "not told"])
+		if told != null:
+			told.free()
+		quiet.free()
 	await _check_now_answers(menu)
 	menu.queue_free()
 	var save := _node("SaveData")

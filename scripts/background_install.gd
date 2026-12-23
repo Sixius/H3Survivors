@@ -112,6 +112,8 @@ func _process(_delta: float) -> void:
 		failed.emit(_result)
 		return
 	GameFolder.finish_install(folder, _desktop_shortcut)
+	# This same build is up and running, so there is no need to go back.
+	GameFolder.remove_replaced(folder)
 	_label.text = UIText.t("Installed in %s") % folder.replace("/", "\\")
 	_label.visible = show_progress
 	finished.emit()

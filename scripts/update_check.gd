@@ -42,6 +42,10 @@ var _fetch: HTTPRequest
 ## The download's file while it comes in and is checked; "" when none.
 var _file := ""
 var _hash_thread: Thread
+## How long the download may bring nothing before it is given up, in seconds.
+var stall_sec := float(JsonFile.cached_field(PATH, "download_stall_sec"))
+var _bytes_come := 0
+var _still_for := 0.0
 
 
 ## The address asked for the latest version (data/updates.json: version_url, or
@@ -222,9 +226,12 @@ func start_download(file: String) -> String:
 	_fetch = HTTPRequest.new()
 	_fetch.timeout = float(JsonFile.cached_field(PATH, "download_timeout_sec"))
 	_fetch.download_file = _part()
-	# Unthreaded, a chunk is read each frame: 64 KB at 60 FPS would take half a minute.
-	_fetch.use_threads = true
+	# Not on a thread: cancelling waits for the thread, which waits for the next
+	# bytes, so on a dead connection the game would hang. A chunk is read each
+	# frame, so it is a large one (64 KB at 60 FPS would take half a minute).
 	_fetch.download_chunk_size = 1 << 20
+	_bytes_come = 0
+	_still_for = 0.0
 	_fetch.request_completed.connect(_on_downloaded)
 	add_child(_fetch)
 	if _fetch.request(download["url"]) != OK:
@@ -286,7 +293,9 @@ func _on_downloaded(result: int, code: int, _headers: PackedStringArray, _body: 
 	_hash_thread.start(GameUpdates.file_sha256.bind(_part()))
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	if _fetch != null:
+		_watch_for_stall(delta)
 	if _hash_thread == null or _hash_thread.is_alive():
 		return
 	var sha256: String = _hash_thread.wait_to_finish()
@@ -302,6 +311,16 @@ func _process(_delta: float) -> void:
 	var file := _file
 	_file = ""
 	downloaded.emit(file)
+
+
+# A connection that went silent (the network gone) never ends by itself.
+func _watch_for_stall(delta: float) -> void:
+	var come := _fetch.get_downloaded_bytes()
+	_still_for = _still_for + delta if come == _bytes_come else 0.0
+	_bytes_come = come
+	if _still_for > stall_sec:
+		_stop_fetch()
+		_fail("the connection was lost")
 
 
 func _fail(why: String) -> void:

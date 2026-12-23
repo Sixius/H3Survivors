@@ -14,6 +14,9 @@ cd "$(dirname "$0")/../.."
 GODOT="${GODOT:-godot}"
 PYTHON="${PYTHON:-python}"
 PYTHON_VERSION="3.12.10"
+# python.org's own SHA-256 of that zip (its .spdx.json beside the download);
+# change both together.
+PYTHON_SHA256="4acbed6dd1c744b0376e3b1cf57ce906f9dc9e95e68824584c8099a63025a3c3"
 
 OUT="${1:?give the .exe to make}"
 WORK="$(mktemp -d)"
@@ -27,6 +30,12 @@ if [ ! -f "$PYTHON_ZIP" ]; then
 	curl -fsSL -o "$PYTHON_ZIP.part" \
 		"https://www.python.org/ftp/python/$PYTHON_VERSION/python-$PYTHON_VERSION-embed-amd64.zip"
 	mv "$PYTHON_ZIP.part" "$PYTHON_ZIP"
+fi
+# Every build, so a cached copy is checked too.
+if ! echo "$PYTHON_SHA256 *$PYTHON_ZIP" | sha256sum --check --status; then
+	echo "$PYTHON_ZIP is not python.org's (its SHA-256 differs from PYTHON_SHA256): nothing was built." >&2
+	echo "Delete it to download it again." >&2
+	exit 1
 fi
 # Without the parts the importer never uses (tools/build/trim_python.py).
 "$PYTHON" -I tools/build/trim_python.py "$PYTHON_ZIP" "$WORK/python-embed.zip"

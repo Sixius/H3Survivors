@@ -1,6 +1,6 @@
 # 0.6 rebalance: the stages
 
-One document per stage of [the plan](../0.6%20rebalance.md): what was built, how, which numbers and why, how it was tested, and what was left open. Start here when a stage is picked up again. The short reports in [reports/](../reports/) say the same in brief; these are the full account.
+One document per stage of the plan: what was built, how, which numbers and why, how it was tested, and what was left open. Start here when a stage is picked up again. The short reports in [reports/](../reports/) say the same in brief; these are the full account.
 
 | Stage | Document | Commits | Playtest build |
 | --- | --- | --- | --- |

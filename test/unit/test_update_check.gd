@@ -110,3 +110,51 @@ func test_the_newer_release_is_given_whole() -> void:
 	var body := JSON.stringify(_release([_asset()]))
 	assert_eq(UpdateCheck.newer_release(body, "0.5.20")["assets"].size(), 1)
 	assert_eq(UpdateCheck.newer_release(body, "0.5.21"), {})
+
+
+# A download from this computer that brings 5 of 10 bytes and then nothing.
+func _stalled_download(server: TCPServer) -> UpdateCheck:
+	server.listen(0, "127.0.0.1")
+	var check := UpdateCheck.new()
+	add_child_autofree(check)
+	check.stall_sec = 3600.0
+	check.download = {"name": "x.exe", "url": "http://127.0.0.1:%d/x.exe" % server.get_local_port(), "size": 10, "sha256": ""}
+	assert_eq(check.start_download(_stalled_file()), "")
+	var until := Time.get_ticks_msec() + 5000
+	var peer: StreamPeerTCP
+	while check.download_progress() < 0.5 and Time.get_ticks_msec() < until:
+		if peer == null and server.is_connection_available():
+			peer = server.take_connection()
+			peer.put_data("HTTP/1.1 200 OK\r\nContent-Length: 10\r\n\r\nhalf.".to_ascii_buffer())
+			check.set_meta("peer", peer)
+		OS.delay_msec(2)
+		await get_tree().process_frame
+	assert_eq(check.download_progress(), 0.5, "half has come")
+	return check
+
+
+func _stalled_file() -> String:
+	return ProjectSettings.globalize_path(load("res://test/support/pre_run.gd").folder + "stalled/x.exe")
+
+
+func test_cancelling_a_stalled_download_never_hangs() -> void:
+	var server := TCPServer.new()
+	var check: UpdateCheck = await _stalled_download(server)
+	var before := Time.get_ticks_msec()
+	check.cancel_download()
+	assert_lt(Time.get_ticks_msec() - before, 1000)
+	assert_false(check.is_downloading())
+	assert_false(FileAccess.file_exists(_stalled_file() + ".part"))
+
+
+func test_a_stalled_download_is_given_up() -> void:
+	var server := TCPServer.new()
+	var check: UpdateCheck = await _stalled_download(server)
+	watch_signals(check)
+	check.stall_sec = 0.5
+	check._process(0.4)
+	assert_signal_not_emitted(check, "download_failed")
+	check._process(0.6)
+	assert_signal_emitted(check, "download_failed")
+	assert_false(check.is_downloading())
+	assert_false(FileAccess.file_exists(_stalled_file() + ".part"))

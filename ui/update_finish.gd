@@ -2,9 +2,11 @@ extends Control
 ## Finishes an update (GameUpdates.FINISH_ARG): this newly downloaded build
 ## waits for the game that downloaded it to close, installs itself over that
 ## install as the install screen would (GameFolder.begin_install, copy_game on
-## a thread, finish_install), then starts the updated game and closes. When
-## something goes wrong it says what, and OK starts the install's game as it is,
-## or the game that asked for it (return_to: the playtest handing over).
+## a thread, finish_install), then starts the updated game and closes once that
+## has come up (GameUpdates.start_awaited). When it closes before, OK goes back to
+## the version replaced (GameFolder.go_back). When something else goes wrong it
+## says what, and OK starts the install's game as it is, or the game that asked
+## for it (return_to: the playtest handing over).
 
 ## The install to update and the process id of the game to wait for (0: none).
 var folder := ""
@@ -20,6 +22,9 @@ var _done := 0.0
 var _result := ""
 var _copying := false
 var _failed := false
+## The updated game's process id while its first start is awaited; -1 before,
+## 0 when Windows didn't start it.
+var _started := -1
 ## The install's marker as it was, put back when the copy fails, so it never
 ## names a version its .exe isn't.
 var _marker := ""
@@ -39,6 +44,9 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	if _failed:
+		return
+	if _started >= 0:
+		_await_start()
 		return
 	if _thread != null:
 		_copy_progress()
@@ -81,7 +89,56 @@ func _copy_progress() -> void:
 		_fail(_result)
 		return
 	GameFolder.finish_install(folder, false)
-	_start_installed()
+	_start_updated()
+
+
+# Starts the updated game and waits for it to come up; with no replaced version
+# to go back to, closes at once.
+func _start_updated() -> void:
+	var exe := GameFolder.clean(folder).path_join(GameFolder.EXE_NAME)
+	if not FileAccess.file_exists(exe + GameFolder.REPLACED_SUFFIX) or not GameUpdates.expect_start(folder):
+		_start_installed()
+		return
+	_label.text = UIText.t("Starting version %s...") % GameUpdates.this_version()
+	_started = maxi(OS.create_process(exe, PackedStringArray()), 0)
+
+
+# Closes once the updated game has come up; offers to go back when it has closed
+# before that. However long it takes, as it may be slow or show a message first.
+func _await_start() -> void:
+	# Asked first: a game that came up and was closed at once has worked.
+	var running := _started > 0 and OS.is_process_running(_started)
+	if not GameUpdates.start_awaited(folder):
+		get_tree().quit()
+	elif not running:
+		_offer_way_back()
+
+
+func _offer_way_back() -> void:
+	_failed = true
+	var data: Variant = JSON.parse_string(_marker)
+	var replaced := str(data.get("version", "")) if data is Dictionary else ""
+	var dialog := HommDialog.new("", UIText.t("Version %s closed before its main menu came up.") % GameUpdates.this_version() \
+			+ "\n\n" + (UIText.t("Go back to version %s?") % replaced if not replaced.is_empty() else UIText.t("Go back to the version you had?")) \
+			+ "\n" + UIText.t("Your save goes back to how it was before the update."))
+	dialog.name = "way_back"
+	dialog.confirmed.connect(_go_back)
+	dialog.cancelled.connect(get_tree().quit)
+	add_child(dialog)
+
+
+func _go_back() -> void:
+	var why := GameFolder.go_back(folder, _marker)
+	if why.is_empty():
+		GameFolder.set_last_value(GameUpdates.GONE_BACK_KEY, GameUpdates.this_version())
+		if not return_to.is_empty() and FileAccess.file_exists(return_to):
+			_start_return_to()
+		else:
+			_start_installed()
+		return
+	var dialog := HommDialog.new("", UIText.t("The old version could not be put back:\n%s") % why, false)
+	dialog.confirmed.connect(get_tree().quit)
+	add_child(dialog)
 
 
 func _fail(why: String) -> void:
@@ -96,7 +153,7 @@ func _fail(why: String) -> void:
 	add_child(dialog)
 
 
-# Starts the install's game (updated or not) and closes this one.
+# Starts the install's game as it is and closes this one.
 func _start_installed() -> void:
 	var exe := GameFolder.clean(folder).path_join(GameFolder.EXE_NAME)
 	if FileAccess.file_exists(exe):

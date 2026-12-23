@@ -105,10 +105,8 @@ const VERSIONS_KEPT := 3
 ## In SAVE_FOLDER: the saves kept when a finished playtest hands over to the
 ## stable game (PlaytestHandover), one folder per save and time, never removed.
 const HANDOVER_FOLDER := "handover/"
-## How much of a copied game's end is compared with the game copied, in bytes:
-## the pack's index and the "GDPC" mark sit there.
-const COPY_CHECK_TAIL := 1 << 16
-## Added to EXE_NAME for the game an update replaces, until the new one is in its place.
+## Added to EXE_NAME for the game an update replaces, kept until the new one has
+## come up (remove_replaced), so go_back can put it back.
 const REPLACED_SUFFIX := ".old"
 # How often a rename is tried in put_in_place, and how long between, as a virus
 # scanner may hold a new .exe for a moment.
@@ -454,7 +452,7 @@ static func begin_install(folder: String, carry_from := "", saves_outside := fal
 
 
 ## Copies the running .exe into the folder as EXE_NAME, under a .part name until
-## it is whole and its size and end match the game copied. Safe to run on a
+## it is whole and the same as the game copied. Safe to run on a
 ## thread; progress is called with 0.0 to 1.0. Returns "" or what went wrong.
 static func copy_game(folder: String, progress: Callable) -> String:
 	var exe := OS.get_executable_path()
@@ -465,23 +463,9 @@ static func copy_game(folder: String, progress: Callable) -> String:
 	if exe_in_use(folder):
 		return UIText.t("The installed game is running. Close it and install again.")
 	var part := target + ".part"
-	var from := FileAccess.open(exe, FileAccess.READ)
-	var to := FileAccess.open(part, FileAccess.WRITE)
-	if from == null or to == null:
-		return UIText.t("The game could not be copied there.")
-	var total := maxi(from.get_length(), 1)
-	while from.get_position() < from.get_length():
-		to.store_buffer(from.get_buffer(COPY_CHUNK))
-		if to.get_error() != OK:
-			to.close()
-			DirAccess.remove_absolute(part)
-			return UIText.t("The game could not be copied there. Is the disk full?")
-		progress.call(float(from.get_position()) / total)
-	to.close()
-	from.close()
-	if not same_file_end(exe, part):
-		DirAccess.remove_absolute(part)
-		return UIText.t("The game copied there came out different. Install again.")
+	var why := copy_checked(exe, part, progress)
+	if not why.is_empty():
+		return why
 	# Looked at again: Windows lets a running game be renamed, so put_in_place wouldn't notice.
 	if exe_in_use(folder):
 		DirAccess.remove_absolute(part)
@@ -492,10 +476,38 @@ static func copy_game(folder: String, progress: Callable) -> String:
 	return ""
 
 
-## Moves the whole file part to target. A file already there is kept beside it
-## (REPLACED_SUFFIX) until part has taken its place, and is put back when that
-## fails; then part is removed and this is false. The kept file is only ever
-## deleted while target is there, as it may be the only game left.
+## Copies the file source to part, then reads part back: it must have source's
+## SHA-256, else it is removed. progress is called with 0.0 to 1.0. Returns "" or
+## what went wrong.
+static func copy_checked(source: String, part: String, progress: Callable) -> String:
+	var from := FileAccess.open(source, FileAccess.READ)
+	var to := FileAccess.open(part, FileAccess.WRITE)
+	if from == null or to == null:
+		return UIText.t("The game could not be copied there.")
+	var hashing := HashingContext.new()
+	hashing.start(HashingContext.HASH_SHA256)
+	var total := maxi(from.get_length(), 1)
+	while from.get_position() < from.get_length():
+		var chunk := from.get_buffer(COPY_CHUNK)
+		hashing.update(chunk)
+		to.store_buffer(chunk)
+		if to.get_error() != OK:
+			to.close()
+			DirAccess.remove_absolute(part)
+			return UIText.t("The game could not be copied there. Is the disk full?")
+		progress.call(float(from.get_position()) / total)
+	to.close()
+	from.close()
+	if GameUpdates.file_sha256(part) != hashing.finish().hex_encode():
+		DirAccess.remove_absolute(part)
+		return UIText.t("The game copied there came out different. Install again.")
+	return ""
+
+
+## Moves the whole file part to target. A file already there stays beside it
+## (REPLACED_SUFFIX) for go_back, until remove_replaced, and is put back when part
+## can't take its place; then part is removed and this is false. An older kept
+## file is only ever deleted while target is there, as it may be the only game left.
 static func put_in_place(part: String, target: String) -> bool:
 	var old := target + REPLACED_SUFFIX
 	if FileAccess.file_exists(target):
@@ -507,9 +519,6 @@ static func put_in_place(part: String, target: String) -> bool:
 			_rename(old, target)
 		DirAccess.remove_absolute(part)
 		return false
-	# One that can't go now goes with the next update.
-	if FileAccess.file_exists(old):
-		DirAccess.remove_absolute(old)
 	return true
 
 
@@ -551,16 +560,47 @@ static func exe_in_use(folder: String) -> bool:
 	return false
 
 
-## True when both files have the same size and end the same way.
-static func same_file_end(a: String, b: String) -> bool:
-	var left := FileAccess.open(a, FileAccess.READ)
-	var right := FileAccess.open(b, FileAccess.READ)
-	if left == null or right == null or left.get_length() != right.get_length():
-		return false
-	var tail := mini(COPY_CHECK_TAIL, left.get_length())
-	left.seek(left.get_length() - tail)
-	right.seek(right.get_length() - tail)
-	return left.get_buffer(tail) == right.get_buffer(tail)
+## Takes an update back that never came up (GameUpdates.start_awaited): the game
+## it replaced (REPLACED_SUFFIX) gets its place again, with its marker (as text)
+## and the save it left, kept by begin_install(). The save as the update left it
+## goes into VERSIONS_FOLDER under the update's version. Returns "" or what went wrong.
+static func go_back(folder: String, marker: String) -> String:
+	folder = clean(folder)
+	var target := folder.path_join(EXE_NAME)
+	var old := target + REPLACED_SUFFIX
+	if not FileAccess.file_exists(old):
+		return UIText.t("The old version is no longer there.")
+	if exe_in_use(folder):
+		return UIText.t("The installed game is running. Close it first.")
+	var aside := target + ".part"
+	DirAccess.remove_absolute(aside)
+	if FileAccess.file_exists(target) and not _rename(target, aside):
+		return UIText.t("Windows didn't let the game write there.")
+	if not _rename(old, target):
+		_rename(aside, target)
+		return UIText.t("Windows didn't let the game write there.")
+	DirAccess.remove_absolute(aside)
+	var version := install_version(folder)
+	var data: Variant = JSON.parse_string(marker)
+	var replaced := str(data.get("version", "")) if data is Dictionary else ""
+	var saves := save_root_of(folder) + SAVE_FOLDER
+	var kept := saves + VERSIONS_FOLDER + replaced + "/"
+	# With no save in kept, there was none or it couldn't be copied: the present one stays.
+	if not replaced.is_empty() and replaced != version and FileAccess.file_exists(kept + CARRIED_FILES[0]) \
+			and copy_saves(saves, saves + VERSIONS_FOLDER + version + "/"):
+		copy_saves(kept, saves)
+	var file := FileAccess.open(folder.path_join(MARKER), FileAccess.WRITE)
+	if file != null:
+		file.store_string(marker)
+	return ""
+
+
+## Deletes the game an update replaced, once the new one is known to work; never
+## while it is the only game there.
+static func remove_replaced(folder: String) -> void:
+	var target := clean(folder).path_join(EXE_NAME)
+	if FileAccess.file_exists(target) and FileAccess.file_exists(target + REPLACED_SUFFIX):
+		DirAccess.remove_absolute(target + REPLACED_SUFFIX)
 
 
 ## Copies the save and settings files in save_folder (with a trailing "/"), with
