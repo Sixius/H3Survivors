@@ -24,16 +24,24 @@ extends Node
 ## lower level, whatever it is (single, blue or red), so they never come alone.
 ## Experience per creature falls as a difficulty's heads rise above Normal's
 ## (xp_heads_power), so a Hero is about the same level on the same Day.
+## On Impossible+ from plus.next_rank_from every creature comes a rank higher
+## (next_rank()): a single one as a blue stack of its kind, a blue stack as a red
+## one. A stack costs all its creatures' AI value, so fewer bodies come.
 ## Once Pandora's Box is opened (pandora) the horde comes for the rest of the
 ## run: spawner.pandora's max_alive (as many as the game can hold) and
 ## interval in place of the usual, and each wave brings per_wave creatures
 ## whatever their AI value, as well as its budget. The faster the Hero defeats
 ## enemies, the more of those come as blue or red stacks (pandora.stacks,
 ## horde_stack_tier()): stronger, not more, so the crowd on screen stays within
-## what the game can hold.
+## what the game can hold. With each Day since the Box was opened more of them are
+## stacks, and every stack is larger and strikes harder (horde_days()), without
+## end, so nobody lasts for ever.
 
 const BALANCE_PATH := "res://data/balance.json"
 const TOP_LEVEL := 7
+## horde_growth() stops here, long past what any Hero lives through, so a
+## stack's count stays a number the game can hold.
+const HORDE_GROWTH_MOST := 1e9
 
 ## The creature the Week is named after (ContentFilter), set by the Week's event.
 var week_creature: Dictionary = {}
@@ -46,7 +54,10 @@ var map: WorldMap
 ## Hero is near the enemy castle (SiegeGarrison.wave_share).
 var share: Callable = func() -> float: return 1.0
 ## Pandora's Box is open: the horde's rules (spawner.pandora) hold.
-var pandora := false
+var pandora := false:
+	set(open):
+		pandora = open
+		_pandora_from = Calendar.day if open else 0
 
 var _hero: Hero
 var _spawn: Callable
@@ -62,6 +73,8 @@ var _next_relocate := 0.0
 var _owed := 0.0
 ## How many level 7 arrivals came in a row, up to the latest.
 var _top_run := 0
+## The Day pandora was set; 0 while it isn't.
+var _pandora_from := 0
 ## GameClock times of the latest defeats, oldest first, for the Hero's pace.
 var _defeats: Array[float] = []
 
@@ -470,14 +483,14 @@ func _horde(terrain: String) -> void:
 	for i in horde_size():
 		if SpatialGrid.count() >= max_alive():
 			return
-		var stack := _stack_of(horde_stack_tier())
+		var stack := _ranked_stack(horde_stack_tier())
 		if not stack.is_empty():
 			_send(stack["stats"])
 			continue
 		var raw := pick(terrain)
 		if raw.is_empty():
 			return
-		_send(EnemyFactory.create(raw))
+		_send(_one_of(raw)["stats"])
 
 
 # Spends a wave's budget on creatures for a terrain: each costs its AI value.
@@ -494,15 +507,43 @@ func _buy(budget: float, terrain: String) -> void:
 		var raw := pick(terrain)
 		if raw.is_empty():
 			return
-		_owed -= maxf(float(raw["ai_value"]), 1.0)
-		_send(EnemyFactory.create(raw))
+		var one := _one_of(raw)
+		_owed -= float(one["cost"])
+		_send(one["stats"])
+
+
+## Whether the waves' creatures come a rank higher (Impossible+ from
+## plus.next_rank_from).
+func next_rank() -> bool:
+	return Settings.plus_rule("next_rank_from")
+
+
+# One creature of its kind for a wave, as {stats, cost}: a single one, or a blue
+# stack of them while next_rank() holds.
+func _one_of(raw: Dictionary) -> Dictionary:
+	if next_rank():
+		var count := stack_count("blue")
+		var stats := _stack_stats(raw, "blue", count)
+		if not stats.is_empty():
+			return {"stats": stats, "cost": EnemyFactory.stack_cost(raw, count)}
+	return {"stats": EnemyFactory.create(raw), "cost": maxf(float(raw["ai_value"]), 1.0)}
+
+
+# _stack_of() a tier rolled for the waves, a blue one as a red one while
+# next_rank() holds; blue still where no creature is weak enough for a red one.
+func _ranked_stack(tier: String) -> Dictionary:
+	if tier == "blue" and next_rank():
+		var stack := _stack_of("red")
+		if not stack.is_empty():
+			return stack
+	return _stack_of(tier)
 
 
 # Buys a stack in place of a single creature when the roll says so and there is
 # a creature weak enough. A red stack too dear for this Week comes smaller,
 # made of the weakest creature. False when none was bought.
 func _buy_stack() -> bool:
-	var stack := _stack_of(stack_tier())
+	var stack := _ranked_stack(stack_tier())
 	if stack.is_empty():
 		return false
 	_owed -= float(stack["cost"])
@@ -523,14 +564,28 @@ func horde_stack_tier() -> String:
 
 ## The chance that the horde's next creature is a stack of the tier: from its
 ## "slow" value with no enemy defeated lately to its "fast" one at pace_full
-## defeats a second (pandora.stacks).
+## defeats a second (pandora.stacks), and per_day more each Day since the Box was
+## opened.
 func horde_stack_chance(tier: String) -> float:
 	var stacks: Dictionary = _rules.get("pandora", {}).get("stacks", {})
 	if stacks.is_empty():
 		return 0.0
 	var chance: Dictionary = stacks.get(tier, {})
 	var share := clampf(defeat_pace() / maxf(float(stacks["pace_full"]), 0.1), 0.0, 1.0)
-	return lerpf(float(chance.get("slow", 0.0)), float(chance.get("fast", 0.0)), share)
+	return minf(lerpf(float(chance.get("slow", 0.0)), float(chance.get("fast", 0.0)), share)
+			+ float(chance.get("per_day", 0.0)) * horde_days(), 1.0)
+
+
+## Days since Pandora's Box was opened; 0 on that Day and while it is shut.
+func horde_days() -> int:
+	return maxi(Calendar.day - _pandora_from, 0) if pandora else 0
+
+
+## What the stacks' size ("size") or blows ("damage") are multiplied by for the
+## Days since the Box was opened: pandora.stacks' <what>_per_day, compounding.
+func horde_growth(what: String) -> float:
+	var stacks: Dictionary = _rules.get("pandora", {}).get("stacks", {})
+	return minf(pow(float(stacks.get(what + "_per_day", 1.0)), horde_days()), HORDE_GROWTH_MOST)
 
 
 ## Enemies the Hero has defeated a second, over pandora.stacks.pace_seconds.
@@ -563,10 +618,20 @@ func _stack_of(tier: String) -> Dictionary:
 		if weaker.is_empty():
 			return {}
 	var raw: Dictionary = weaker[Rng.randi_range(0, weaker.size() - 1)]
-	var stats := EnemyFactory.create_stack(raw, tier, count, week_creature)
+	var stats := _stack_stats(raw, tier, count)
 	if stats.is_empty():
 		return {}
 	return {"stats": stats, "cost": EnemyFactory.stack_cost(raw, count)}
+
+
+# A stack's stats, grown with the Days since Pandora's Box was opened (more
+# creatures in it, harder blows). What it costs a wave doesn't grow.
+func _stack_stats(raw: Dictionary, tier: String, count: int) -> Dictionary:
+	var stats := EnemyFactory.create_stack(raw, tier, roundi(count * horde_growth("size")), week_creature)
+	if not stats.is_empty():
+		stats["damage"] *= horde_growth("damage")
+		stats["min_damage"] *= horde_growth("damage")
+	return stats
 
 
 # The creatures below level 7 a stack of this tier and count may be made of. A
@@ -610,7 +675,9 @@ func may_come(terrain: String) -> Array:
 	result.append_array(locals(terrain))
 	var stacks: Dictionary = _rules.get("stacks", {})
 	for tier: String in ["blue", "red"]:
-		if Calendar.curve_week() < int(stacks.get("from_week", {}).get(tier, 1)):
+		# A blue stack a rank higher is a red one, before red ones come by themselves.
+		var from := "blue" if next_rank() else tier
+		if Calendar.curve_week() < int(stacks.get("from_week", {}).get(from, 1)):
 			continue
 		if _grown_chance(tier) > 0.0 or crowded() or pandora:
 			var choices := _stack_choices(tier)

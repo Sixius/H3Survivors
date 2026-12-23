@@ -1498,9 +1498,10 @@ func _command_far_every(frames: String) -> String:
 # Pandora's horde stacks (spawner.pandora.stacks): the chances at the Hero's pace now.
 func _command_horde_stacks() -> String:
 	var spawner: Spawner = run._spawner
-	return "%.1f defeated a second%s: each of the horde's creatures a stack: blue %.1f%%, red %.1f%%" % [
+	return "%.1f defeated a second%s: each of the horde's creatures a stack: blue %.1f%%, red %.1f%%; stacks x%.2f size, x%.2f damage" % [
 			spawner.defeat_pace(), "" if spawner.pandora else " (Pandora's Box not open)",
-			100.0 * spawner.horde_stack_chance("blue"), 100.0 * spawner.horde_stack_chance("red")]
+			100.0 * spawner.horde_stack_chance("blue"), 100.0 * spawner.horde_stack_chance("red"),
+			spawner.horde_growth("size"), spawner.horde_growth("damage")]
 
 
 # Options' Run music: switches it ("combat" or "terrain") and tells what plays.

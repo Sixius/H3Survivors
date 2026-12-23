@@ -87,6 +87,7 @@
     "sound_miss": "sfx/siege/wall_miss",
     "none_text": "No catapults available",
     "first_week": 2,
+    "flyers_wait": true,
     "week_text": "Catapults can't be set up until Week 2"
   },
   "keep": {

@@ -134,6 +134,7 @@
         "stone": {"type": "string", "pattern": "^ui/siege/"},
         "hit": {"type": "string", "pattern": "^ui/siege/", "description": "The burst where a stone lands."},
         "per_level": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"type": "integer", "minimum": 0}, "description": "Catapults for the run by Ballistics level, from none to Expert."},
+        "flyers_wait": {"type": "boolean", "description": "The Hero's flying creatures stay outside the walls and leave alone those behind them until the Hero has set up a catapult, a gate or section is open, or the Hero is inside; not for a Hero who can never have one (every Secondary skill slot full, no Ballistics and no Catapult)."},
         "bought": {"type": "integer", "minimum": 0, "description": "Catapults the Blacksmith's Catapult gives for the run, when Ballistics gives fewer."},
         "toughness": {"type": "integer", "minimum": 1, "description": "Points a gate or section takes to break; it shows damaged in between."},
         "place_reach": {"type": "number", "minimum": 0, "description": "How close to an empty site the Hero sets up a catapult."},

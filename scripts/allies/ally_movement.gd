@@ -254,7 +254,12 @@ func walk(goal: Vector2, delta: float, look_at_creature: Creature, catch_up := f
 			goal = goal.lerp(_hero.position, pull * pull)
 			pace = lerpf(pace, hurry, pull)
 	var ground_now := _hero.map.siege_ground if _hero.map != null else null
-	if ground_now != null and not _ally.airborne:
+	# While flyers stay outside the castle, its walls stop them in the air too.
+	var kept_out: bool = ground_now != null and _ally.is_flying() and not ground_now.far_from(at) \
+			and _manager.flyers_wait.call()
+	if kept_out:
+		goal = ground_now.outside_point(goal)
+	if ground_now != null and (kept_out or not _ally.airborne):
 		if not ground_now.can_reach(at, _hero.position):
 			# Allies can't climb: cut off, it rejoins beside the Hero after a while.
 			if _cut_off_since < 0.0:
@@ -270,7 +275,7 @@ func walk(goal: Vector2, delta: float, look_at_creature: Creature, catch_up := f
 			var way := ground_now.steer(at, _hero.position, straight)
 			if way != straight:
 				goal = at + way * at.distance_to(goal)
-		if ground_now.is_moat(at):
+		if not _ally.airborne and ground_now.is_moat(at):
 			pace *= float(ground_now.rules["moat_speed"])
 	# Ultimate Pathfinding: the Hero's creatures ride the roads' bonus too.
 	var roads := _hero.stats.get_stat("road_bonus_mult")
@@ -291,7 +296,7 @@ func walk(goal: Vector2, delta: float, look_at_creature: Creature, catch_up := f
 	var next := _kept_apart(at + velocity * delta, still, delta)
 	if _ally.is_flying():
 		_take_off_or_land(next.distance_to(goal), look_at_creature)
-	if ground_now != null and not _ally.airborne:
+	if ground_now != null and (kept_out or not _ally.airborne):
 		next = ground_now.slide(at, next)
 	var moved := (next - at) / maxf(delta, 0.001)
 	travelled += at.distance_to(next)

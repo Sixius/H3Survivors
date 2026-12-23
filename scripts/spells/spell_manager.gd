@@ -329,10 +329,12 @@ func fill_mana() -> void:
 	shared_mana = most
 
 
-## What every spell's mana cost is multiplied by, from balance.json.
+## What every spell's mana cost is multiplied by, from balance.json: mana's
+## cost_mult, and Impossible+'s plus.spell_cost_mult from plus.spell_cost_from.
 static func cost_mult() -> float:
 	var mana: Variant = JsonFile.cached_field(BALANCE_PATH, "mana")
-	return mana.get("cost_mult", 1.0) if mana is Dictionary else 1.0
+	var plus := Settings.plus_value("spell_cost_mult", 1.0) if Settings.plus_rule("spell_cost_from") else 1.0
+	return (float(mana.get("cost_mult", 1.0)) if mana is Dictionary else 1.0) * plus
 
 
 ## Mana coming in each second.

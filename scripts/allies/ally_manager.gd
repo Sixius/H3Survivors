@@ -23,6 +23,10 @@ const PIERCE_LEAST := 120.0
 static var _rules: Dictionary = {}
 static var _formula: Dictionary = {}
 
+## Whether flyers stay outside the enemy castle's walls for now
+## (SiegeCatapults.flyers_wait).
+var flyers_wait: Callable = func() -> bool: return false
+
 var _hero: Hero
 var _world: Node
 ## Tier -> Ally.

@@ -19,6 +19,17 @@
       }
     },
     "max_pickups": { "description": "Most Experience pickups lying on the map at once; past this, new Experience joins the nearest piece.", "type": "integer", "minimum": 1 },
+    "primary_least": {
+      "type": "object",
+      "description": "The least each of the Hero's own primary skills falls to when a level-up takes a point off one (Impossible+, balance.json plus.primary_loss_from).",
+      "additionalProperties": false,
+      "properties": {
+        "attack": { "type": "integer", "minimum": 0 },
+        "defense": { "type": "integer", "minimum": 0 },
+        "spell_power": { "type": "integer", "minimum": 0 },
+        "knowledge": { "type": "integer", "minimum": 0 }
+      }
+    },
     "level_up_heal": { "type": "number", "minimum": 0, "description": "Hit Points each level gained gives back to the Hero." },
     "magnet_acceleration": { "description": "How fast a pickup pulled towards the Hero speeds up, in pixels per second each second.", "type": "number", "minimum": 1 },
     "collect_distance": { "description": "How close, in pixels, a pulled pickup must come to the Hero to be collected.", "type": "number", "minimum": 1 },

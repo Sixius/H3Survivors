@@ -327,6 +327,7 @@ func _start_map(data: Dictionary) -> void:
 	_siege.keep.announce = announce
 	_siege.garrison.spawn = spawn_creature
 	_siege.garrison.allies = allies
+	allies.flyers_wait = _siege.catapults.flyers_wait
 	_siege.garrison.shots = _shots
 	_spawner.share = _siege.garrison.wave_share
 	_siege.keep.taken.connect(_on_castle_taken)

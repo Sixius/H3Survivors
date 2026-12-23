@@ -440,6 +440,15 @@ func _level_offers() -> void:
 	screen.set_charges({"rerolls": 3, "banishes": 0, "can_reroll": true, "can_banish": false, "single": false})
 	await _shot("offers_only_reroll")
 	await _free(run)
+	# Impossible+35: a primary skill lost beside the one gained.
+	run = await _run("solmyr")
+	_do("impossible_plus 35")
+	_do("level_up")
+	await _frames(40)
+	await _shot("primary_lost")
+	await _free(run)
+	_do("impossible_plus 0")
+	root.get_node("Settings").difficulty = "normal"
 
 
 # A treasure chest's window: an early one, a late one with the Experience picked, and the check mark next.
@@ -907,7 +916,7 @@ func _new_game_chosen() -> void:
 	screen.select(screen.selected_id)
 	await _shot("random")
 	await _free(screen)
-	for tier: int in [5, 10]:
+	for tier: int in [5, 10, 35]:
 		_do("impossible_plus %d" % tier)
 		screen = load("res://ui/hero_select.tscn").instantiate()
 		root.add_child(screen)

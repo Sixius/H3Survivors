@@ -153,6 +153,159 @@ func test_no_safety_after_a_hit_from_tier_15() -> void:
 	assert_eq(hero._shot_grace, 0.0)
 
 
+func test_spells_cost_half_again_as_much_from_tier_25() -> void:
+	var more := Settings.plus_value("spell_cost_mult")
+	assert_eq(more, 1.5)
+	var hero: Hero = add_child_autofree(HERO.instantiate())
+	hero.setup(HeroData.find("solmyr"))
+	hero.set_process(false)
+	hero.spellbook.set_process(false)
+	var bolt := SpellData.find("lightning_bolt")
+	Settings.impossible_plus = 24
+	var before := SpellManager.cost_mult()
+	var plain := [SpellBase.cost_at(bolt, 1), hero.spellbook._spells.values()[0].mana_cost()]
+	Settings.impossible_plus = 25
+	assert_almost_eq(SpellManager.cost_mult(), before * more, 0.0001)
+	assert_almost_eq(SpellBase.cost_at(bolt, 1), float(plain[0]) * more, 0.001, "on its card")
+	assert_almost_eq(hero.spellbook._spells.values()[0].mana_cost(), float(plain[1]) * more, 0.001, "and when cast")
+
+
+func test_a_level_up_takes_a_primary_skill_from_tier_35() -> void:
+	var hero := _knight()
+	Settings.impossible_plus = 34
+	assert_eq(LevelUpPool.lose_primary(hero, 2, "attack"), "", "not before its tier")
+	Settings.impossible_plus = 35
+	hero.stats.set_primary_skills({"attack": 5, "defense": 5, "spell_power": 5, "knowledge": 5})
+	var lost := LevelUpPool.lose_primary(hero, 2, "attack")
+	assert_has(["defense", "spell_power", "knowledge"], lost, "never the one gained")
+	assert_eq(hero.stats.base_primary_skills()[lost], 4)
+	hero.stats.set_primary_skills({"attack": 5, "defense": 5, "spell_power": 5, "knowledge": 5})
+	assert_eq(LevelUpPool.lose_primary(hero, 2, "attack"), lost, "the same seed takes the same")
+
+
+func test_the_skills_a_class_seldom_gains_go_most_often() -> void:
+	Settings.impossible_plus = 35
+	var hero := _knight()
+	hero.stats.set_primary_skills({"attack": 5, "defense": 5, "spell_power": 5, "knowledge": 5})
+	var weights := LevelUpPool.loss_weights(hero, 2, "knowledge")
+	# A Knight gains Attack 35, Defense 45 and Spell Power 10 of 100 times.
+	assert_almost_eq(float(weights["spell_power"]) / float(weights["attack"]), 3.5, 0.001)
+	assert_gt(float(weights["attack"]), float(weights["defense"]))
+	assert_eq(float(weights["knowledge"]), 0.0, "the one gained stays")
+
+
+func test_no_primary_skill_falls_below_its_least() -> void:
+	Settings.impossible_plus = 35
+	var hero := _knight()
+	hero.stats.set_primary_skills({"attack": 0, "defense": 1, "spell_power": 1, "knowledge": 1})
+	assert_eq(LevelUpPool.lose_primary(hero, 2, "attack"), "defense", "the only one that can fall")
+	assert_eq(LevelUpPool.lose_primary(hero, 3, "attack"), "", "then none")
+	assert_eq(hero.stats.base_primary_skills(), {"attack": 0, "defense": 0, "spell_power": 1, "knowledge": 1})
+
+
+func test_the_level_up_window_shows_the_skill_lost() -> void:
+	var hero := _knight()
+	for lost: String in ["", "spell_power"]:
+		var window: Control = load("res://ui/level_up_screen.tscn").instantiate()
+		window.setup(hero, 2, "attack", LevelUpPool.offers(hero, 2), lost)
+		add_child_autofree(window)
+		var words: Array = window.find_children("*", "Label", true, false).map(func(label: Label) -> String: return label.text)
+		assert_has(words, "Attack +1")
+		assert_eq("Spell Power -1" in words, lost != "")
+
+
+func _knight() -> Hero:
+	var hero: Hero = add_child_autofree(HERO.instantiate())
+	hero.setup(HeroData.find("orrin"))
+	hero.set_process(false)
+	hero.spellbook.set_process(false)
+	return hero
+
+
+## A Spawner that needs no screen or Hero.
+class OffScreen extends Spawner:
+	func edge_position() -> Vector2:
+		return Vector2.ZERO
+
+
+# What waves of this budget send in a Week, as their stats.
+func _sent(week: int, budget: float) -> Array[Dictionary]:
+	var sent: Array[Dictionary] = []
+	var spawner: Spawner = autofree(OffScreen.new())
+	spawner.setup(null, func(stats: Dictionary, _at: Vector2) -> void: sent.append(stats))
+	spawner.week_creature = _raw("swordsman")
+	var before := Calendar.week
+	Calendar.week = week
+	Rng.seed_run(3)
+	spawner._buy(budget, "grass")
+	Calendar.week = before
+	return sent
+
+
+func test_every_wave_creature_comes_a_rank_higher_from_tier_30() -> void:
+	var tiers := func(sent: Array[Dictionary]) -> Array:
+		return sent.map(func(stats: Dictionary) -> String: return stats.get("stack_tier", ""))
+	var worth := func(sent: Array[Dictionary]) -> float:
+		return sent.reduce(func(total: float, stats: Dictionary) -> float:
+			return total + float(_raw(stats["id"])["ai_value"]) * int(stats.get("stack", 1)), 0.0)
+	for week: int in [1, 5]:
+		Settings.impossible_plus = 29
+		var plain := _sent(week, 200000.0)
+		assert_has(tiers.call(plain), "", "singles before it")
+		Settings.impossible_plus = 30
+		var higher := _sent(week, 200000.0)
+		assert_does_not_have(tiers.call(higher), "", "Week %d: none alone" % week)
+		assert_has(tiers.call(higher), "blue", "those once single")
+		assert_eq("red" in tiers.call(higher), week > 1, "those once blue, from their Week on")
+		assert_lt(higher.size(), plain.size(), "fewer bodies")
+		assert_almost_eq(worth.call(higher) / worth.call(plain), 1.0, 0.05, "worth as much in all")
+
+
+func test_red_stacks_keep_to_their_most_at_tier_30() -> void:
+	Settings.impossible_plus = 30
+	var most := int(JsonFile.load_field("res://data/balance.json", "spawner")["stacks"]["red_count"]["most_by_plus"].back()[1])
+	for stats in _sent(9, 2000000.0):
+		if stats["stack_tier"] == "red":
+			assert_lte(int(stats["stack"]), most)
+
+
+func test_the_artifact_hunt_finds_one_more_every_five_tiers() -> void:
+	var every := int(JsonFile.load_field(ArtifactManager.PATH, "hunt_find")["plus_every"])
+	for run_seed in 20:
+		Settings.impossible_plus = 0
+		var plain := ArtifactManager.hunt_classes(run_seed)
+		for row: Array in [[every - 1, 0], [every, 1], [every * 2, 2], [100, 100 / every]]:
+			Settings.impossible_plus = row[0]
+			var classes := ArtifactManager.hunt_classes(run_seed)
+			assert_eq(classes.size(), plain.size() + int(row[1]), "tier %d" % row[0])
+			assert_eq(classes.slice(0, plain.size()), plain, "the same ones first")
+	Settings.impossible_plus = 0
+	var none := ArtifactManager.hunt_classes(1).size()
+	Settings.impossible_plus = 100
+	Settings.difficulty = "expert"
+	assert_eq(ArtifactManager.hunt_classes(1).size(), none, "nothing extra below Impossible")
+
+
+func test_the_hunts_many_artifacts_land_apart() -> void:
+	var drops: ArtifactDrops = add_child_autofree(ArtifactDrops.new())
+	drops.set_process(false)
+	drops.setup(null, add_child_autofree(Node2D.new()), 32.0)
+	var ids: Array[String] = []
+	ids.resize(25)
+	ids.fill("centaur_axe")
+	for run_seed in 10:
+		drops.spawn(Vector2.ZERO, ids, run_seed)
+		var spots := drops.spots().slice(run_seed * 25)
+		assert_eq(spots.size(), 25)
+		var close := 0
+		for i in spots.size():
+			assert_lt(spots[i].length(), 32.0 * 9.0, "still in view")
+			for j in range(i + 1, spots.size()):
+				if spots[i].distance_to(spots[j]) < 16.0:
+					close += 1
+		assert_lt(close, 4, "seed %d: hardly any on top of another" % run_seed)
+
+
 func test_the_difficulty_text_lists_the_rules() -> void:
 	Settings.impossible_plus = 20
 	var text := "\n".join(HERO_SELECT.plus_lines())
@@ -161,6 +314,18 @@ func test_the_difficulty_text_lists_the_rules() -> void:
 	assert_string_contains(text, "+1 Speed")
 	assert_string_contains(text, "+5 base Hit Points")
 	assert_string_contains(text, "no Hit Points or Spell Points")
+	assert_false(text.contains("more Spell Points"), "not before its tier")
+	Settings.impossible_plus = 25
+	assert_string_contains("\n".join(HERO_SELECT.plus_lines()), "50% more Spell Points")
+	var short := "\n".join(HERO_SELECT.plus_lines(25, true))
+	for rule: String in ["lv.1: +13/+12 to lv.7: +7/+6", "Slowest: +1 Speed", "+5 base Hit Points", "50% more Spell Points"]:
+		assert_string_contains(short, rule)
+	assert_lt(short.count("\n"), "\n".join(HERO_SELECT.plus_lines()).count("\n"), "the same rules in fewer lines")
+	assert_false(text.contains("primary skill"), "not before its tier")
+	Settings.impossible_plus = 30
+	assert_string_contains("\n".join(HERO_SELECT.plus_lines()), "a rank higher")
+	Settings.impossible_plus = 35
+	assert_string_contains("\n".join(HERO_SELECT.plus_lines()), "another primary skill -1")
 
 
 func _raw(id: String) -> Dictionary:

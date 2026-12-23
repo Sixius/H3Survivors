@@ -33,6 +33,8 @@ static var PRIMARY_ICON: Rect2:
 	get: return WindowLayout.rect(LAYOUT, "primary_icon")
 static var PRIMARY_LINE: Rect2:
 	get: return WindowLayout.rect(LAYOUT, "primary_line")
+static var LOST_SHIFT: float:
+	get: return WindowLayout.point(LAYOUT, "lost_shift").x
 static var PROMPT: Rect2:
 	get: return WindowLayout.rect(LAYOUT, "prompt")
 const CHOICES_TOP := 311.0
@@ -72,6 +74,7 @@ const SIDE_UNSELECTED := Color(0.72, 0.72, 0.72)
 var _hero: Hero
 var _level := 1
 var _primary := ""
+var _lost := ""
 var _offers: Array = []
 var _armed := false
 var _selected := 0
@@ -95,11 +98,13 @@ var side_cards: Array[Control] = []
 var _side_holder: Control
 
 
-## Who levelled, to which level, the primary skill gained ("" for none) and the choices.
-func setup(hero: Hero, level: int, primary: String, offers: Array) -> void:
+## Who levelled, to which level, the primary skill gained ("" for none), the
+## choices and the primary skill lost (Impossible+; "" for none).
+func setup(hero: Hero, level: int, primary: String, offers: Array, lost := "") -> void:
 	_hero = hero
 	_level = level
 	_primary = primary
+	_lost = lost
 	_offers = offers
 
 
@@ -195,8 +200,13 @@ func _ready() -> void:
 	_picture(window, PORTRAIT, "hero/%s/portrait" % _hero.hero_id)
 	_label(window, LEVEL_LINE, GameText.line(GameText.GENERAL, "level_up_line", "%s: level %d %s.") % [hero_name, _level, class_title])
 	if not _primary.is_empty():
-		_picture(window, PRIMARY_ICON, "ui/primary/" + _primary)
-		_label(window, PRIMARY_LINE, "%s +1" % PRIMARY_NAMES.get(_primary, _primary))
+		var words := _show_primary(window, _primary, "+1", 0.0)
+		if not _lost.is_empty():
+			words.position.x += WindowLayout.point(LAYOUT, "gained_words").x
+	if not _lost.is_empty():
+		# Beside the one gained, which keeps the frame in the art.
+		_show_primary(window, _lost, "-1", LOST_SHIFT) \
+				.add_theme_color_override("font_color", theme.get_color("town_unaffordable", "UIKit"))
 
 	_label(window, PROMPT, UIText.t("Your hero may learn the following:"), &"HommOutlinedLabel", true)
 	_window_art = window
@@ -449,6 +459,15 @@ func _label(parent: Control, rect: Rect2, text: String, variation := &"", wrap :
 	label.size = rect.size
 	parent.add_child(label)
 	return label
+
+
+# A primary skill's picture, shift pixels right of the middle, with its name and
+# change under it. Returns those words.
+func _show_primary(window: Control, skill: String, change: String, shift: float) -> Label:
+	var aside := Vector2(shift, 0.0)
+	_picture(window, Rect2(PRIMARY_ICON.position + aside, PRIMARY_ICON.size), "ui/primary/" + skill)
+	return _label(window, Rect2(PRIMARY_LINE.position + aside, PRIMARY_LINE.size),
+			"%s %s" % [PRIMARY_NAMES.get(skill, skill), change])
 
 
 # A picture fitted into a rect.

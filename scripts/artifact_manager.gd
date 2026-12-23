@@ -302,8 +302,8 @@ func take(artifact_id: String) -> void:
 
 
 ## The classes of the artifacts the Artifact hunt's dig spawns (hunt_find in
-## artifacts.json): min to max of them, the first of a rare class, the rest by
-## the class weights. From the run's seed; Rng's sequence is left alone.
+## artifacts.json): min to max of them and one more for each plus_every tiers of
+## Impossible+, the first of a rare class, the rest by the class weights. From the run's seed; Rng's sequence is left alone.
 static func hunt_classes(run_seed: int) -> Array[String]:
 	var rules: Variant = JsonFile.cached_field(PATH, "hunt_find")
 	var result: Array[String] = []
@@ -311,6 +311,9 @@ static func hunt_classes(run_seed: int) -> Array[String]:
 		return result
 	var low := int(rules["min"])
 	var count := low + posmod(hash([run_seed, "hunt", "count"]), maxi(int(rules["max"]) - low + 1, 1))
+	var plus_every := int(rules.get("plus_every", 0))
+	if plus_every > 0:
+		count += floori(float(Settings.plus_tier()) / plus_every)
 	var rare: Array = rules["rare"]
 	result.append(rare[posmod(hash([run_seed, "hunt", "rare"]), rare.size())])
 	var weights: Dictionary = rules["weights"]

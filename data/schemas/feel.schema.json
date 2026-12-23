@@ -684,6 +684,8 @@
         "hop_distance": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "number", "minimum": 0}},
         "hop_bounces": {"type": "integer", "minimum": 0},
         "hop_spread": {"type": "number", "minimum": 0},
+        "hop_ring": {"type": "integer", "minimum": 0, "description": "Artifacts landing in one ring round the hole; more than that land in further rings outside it. 0 or left out: all in one ring."},
+        "hop_ring_gap": {"type": "number", "minimum": 0, "description": "Tiles each further ring of artifacts lies outside the one before (hop_ring)."},
         "pile_distance": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "number", "minimum": 0}},
         "pile_spread": {"type": "number", "minimum": 0},
         "hop_rest": {"type": "number", "minimum": 0, "description": "Seconds an artifact lies on the ground after its last bounce before it can be picked up (made up, 2026-12-02)."}

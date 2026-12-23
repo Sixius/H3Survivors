@@ -48,7 +48,8 @@ func window() -> Control:
 
 
 ## Shows the next waiting level-up, unless a window is open, nothing waits or the
-## winning moment plays. The primary skill rises at once; the window offers the rest.
+## winning moment plays. The primary skill rises at once (and on high Impossible+
+## tiers another falls); the window offers the rest.
 func show_next() -> void:
 	var hero := run.hero
 	if run._is_window_open() or run.is_winning() or _pending_levels.is_empty() or hero == null or not hero.is_alive():
@@ -56,6 +57,7 @@ func show_next() -> void:
 	GameClock.pause(LEVEL_SOURCE)
 	var level: int = _pending_levels.pop_front()
 	var primary := LevelUpPool.gain_primary(hero, level)
+	var lost := LevelUpPool.lose_primary(hero, level, primary)
 	_offers = LevelUpPool.offers(hero, level, run.banished)
 	run.log.offered(_offers)
 	_level_shown = level
@@ -66,6 +68,8 @@ func show_next() -> void:
 	if _offers.is_empty() or not taken.is_empty():
 		GameClock.resume(LEVEL_SOURCE)
 		var gained: String = InfoCards.PRIMARY[primary][0] + " +1" if InfoCards.PRIMARY.has(primary) else ""
+		if InfoCards.PRIMARY.has(lost):
+			gained += (", " if not gained.is_empty() else "") + InfoCards.PRIMARY[lost][0] + " -1"
 		if not taken.is_empty():
 			LevelUpPool.apply(taken, hero, run.experience)
 			Events.upgrade_chosen.emit(taken["kind"], taken["id"])
@@ -83,7 +87,7 @@ func show_next() -> void:
 			show_next.call_deferred()
 		return
 	_level_screen = LEVEL_UP.instantiate()
-	_level_screen.setup(hero, level, primary, _offers)
+	_level_screen.setup(hero, level, primary, _offers, lost)
 	_level_screen.set_charges(_level_charges())
 	_level_screen.chosen.connect(_on_choice)
 	_level_screen.reroll_requested.connect(reroll)

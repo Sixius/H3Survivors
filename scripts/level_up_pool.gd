@@ -29,12 +29,18 @@ static func class_of(hero: Hero) -> Dictionary:
 	return {}
 
 
-## Raises one primary skill by 1 and returns its id, or "".
-static func gain_primary(hero: Hero, level: int) -> String:
+# The chances, in percent, of each primary skill rising at a level by the class;
+# {} after an error.
+static func _primary_odds(hero: Hero, level: int) -> Dictionary:
 	var entry := class_of(hero)
 	if entry.is_empty():
-		return ""
-	var odds: Dictionary = entry["primary_gain"]["to_level_9" if level <= 9 or Settings.class_odds_all_levels else "from_level_10"]
+		return {}
+	return entry["primary_gain"]["to_level_9" if level <= 9 or Settings.class_odds_all_levels else "from_level_10"]
+
+
+## Raises one primary skill by 1 and returns its id, or "".
+static func gain_primary(hero: Hero, level: int) -> String:
+	var odds := _primary_odds(hero, level)
 	var names := odds.keys()
 	var chosen := _pick(names.map(func(n: String) -> float: return odds[n]), _roll(level, "primary"))
 	if chosen < 0:
@@ -43,6 +49,37 @@ static func gain_primary(hero: Hero, level: int) -> String:
 	primary[names[chosen]] += 1
 	hero.stats.set_primary_skills(primary)
 	return names[chosen]
+
+
+## On Impossible+ from plus.primary_loss_from a level-up also lowers one primary
+## skill by 1: never the one gained at it, nor one of the Hero's own at
+## progression.json's primary_least. Each is as likely as its chance to rise is
+## small, so those the class seldom gains go most often. Its id, or "" for none.
+static func lose_primary(hero: Hero, level: int, gained: String) -> String:
+	if not Settings.plus_rule("primary_loss_from"):
+		return ""
+	var weights := loss_weights(hero, level, gained)
+	var names := weights.keys()
+	var chosen := _pick(weights.values(), _roll(level, "primary_loss"))
+	if chosen < 0:
+		return ""
+	var primary := hero.stats.base_primary_skills()
+	primary[names[chosen]] -= 1
+	hero.stats.set_primary_skills(primary)
+	return names[chosen]
+
+
+## How likely lose_primary() is to take each primary skill, against the others:
+## 1 over its chance to rise, 0 for the one gained and those that can't fall.
+static func loss_weights(hero: Hero, level: int, gained: String) -> Dictionary:
+	var odds := _primary_odds(hero, level)
+	var least: Dictionary = JsonFile.cached(PATH).get("primary_least", {})
+	var own := hero.stats.base_primary_skills()
+	var weights := {}
+	for skill: String in odds:
+		var falls: bool = skill != gained and int(own.get(skill, 0)) > int(least.get(skill, 0))
+		weights[skill] = 1.0 / maxf(float(odds[skill]), 1.0) if falls else 0.0
+	return weights
 
 
 ## The choices for one level: skills, then the extras. Never the same thing

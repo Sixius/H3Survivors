@@ -18,7 +18,7 @@
     "expert": { "name": "Expert", "locked": true, "heads": 3.9, "heads_per_week": 0.25, "crowd_shots": 0.7, "wave_weeks": [1, 1, 1, 1, 1, 1, 1.07, 1.17, 0.55, 0.72, 0.87, 1], "gold_mult": 1.3, "mana_regen": 0.0 },
     "impossible": { "name": "Impossible", "locked": true, "heads": 5.0, "heads_per_week": 0.3, "gold_mult": 1.45, "mana_regen": 0.0,
       "wave_weeks": [1, 1, 1, 1, 1.1, 1.2, 1.3, 0.55, 0.72, 0.85, 0.85, 0.85],
-      "plus": { "max": 100, "open_above": 5, "heads_mult": 1.12, "bordered_hp_mult": 1.12, "score_mult": 1.1, "gold_mult": 0.05, "mana_regen": 0.0, "attack_defense_every": 1, "attack_defense_level_delay": 2, "faster_from": 5, "faster_share": 0.33, "faster_speed": 1, "ultimate_skills_from": 10, "ultimate_skills_level": 15, "no_level_gains_from": 15, "more_hp_from": 20, "more_hp": 5 } }
+      "plus": { "max": 100, "open_above": 5, "heads_mult": 1.12, "bordered_hp_mult": 1.12, "score_mult": 1.1, "gold_mult": 0.05, "mana_regen": 0.0, "attack_defense_every": 1, "attack_defense_level_delay": 2, "faster_from": 5, "faster_share": 0.33, "faster_speed": 1, "ultimate_skills_from": 10, "ultimate_skills_level": 15, "no_level_gains_from": 15, "more_hp_from": 20, "more_hp": 5, "spell_cost_from": 25, "spell_cost_mult": 1.5, "next_rank_from": 30, "primary_loss_from": 35 } }
   },
   "unit_scale": { "creature": 0.8, "hero": 1.1 },
   "blink": { "wait": 0.8, "range_mult": { "arch_devil": 1.2 }, "fuzz": { "first": 0.8, "wait": 0.35, "scatter_degrees": 25 } },
@@ -302,7 +302,8 @@
     "upgraded_bosses_from_month": 3,
     "pandora": {
       "max_alive": 800, "interval": 0.5, "per_wave": 40,
-      "stacks": { "pace_seconds": 10, "pace_full": 30, "blue": { "slow": 0.02, "fast": 0.3 }, "red": { "slow": 0.0, "fast": 0.08 } }
+      "stacks": { "pace_seconds": 10, "pace_full": 30, "blue": { "slow": 0.02, "fast": 0.3, "per_day": 0.02 }, "red": { "slow": 0.0, "fast": 0.08, "per_day": 0.02 },
+        "size_per_day": 1.08, "damage_per_day": 1.05 }
     },
     "overtime": { "after_month": 4, "interval_mult_per_week": 0.8, "min_interval": 0.5, "count_per_week": 1.0, "max_alive_per_week": 50, "max_alive_cap": 800 },
     "relocate_margin": 200,

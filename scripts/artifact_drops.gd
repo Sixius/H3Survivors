@@ -69,7 +69,7 @@ func spawn(from: Vector2, artifact_ids: Array[String], run_seed: int, toward := 
 	for id in artifact_ids:
 		drops.append({"id": id, "art": ART + id})
 	_spring(from, drops, run_seed, "", _feel.get("hop_distance", [2.2, 3.2]), float(_feel.get("hop_spread", 0.15)),
-			toward, shine)
+			toward, shine, int(_feel.get("hop_ring", 0)))
 
 
 ## The Grail springing out of the hole at from, as an artifact does.
@@ -92,9 +92,11 @@ func spawn_piles(from: Vector2, piles: Array, run_seed: int, key := "", toward :
 
 
 # Sets drops (each with its art id) hopping off round from, evenly round the
-# hole with a little jitter, between reach tiles away.
+# hole with a little jitter, between reach tiles away. ring above 0: no more than
+# that many in one ring, the rest in further ones hop_ring_gap tiles apart, each
+# turned half a place from the last (not with toward, a fan).
 func _spring(from: Vector2, drops: Array[Dictionary], run_seed: int, key: String, reach: Array, spread: float,
-		toward := Vector2.ZERO, shine := false) -> void:
+		toward := Vector2.ZERO, shine := false, ring := 0) -> void:
 	var tile := float(_feel.get("tile", 32.0))
 	var wait := 0.0
 	if shine:
@@ -102,14 +104,21 @@ func _spring(from: Vector2, drops: Array[Dictionary], run_seed: int, key: String
 		wait = float(light["wait"])
 		spread = float(light["spread"])
 	var turn := _roll(run_seed, key + "turn") * TAU
+	if ring <= 0:
+		ring = drops.size()
 	for i in drops.size():
 		var drop := drops[i]
-		var angle := turn + TAU * i / drops.size() + (_roll(run_seed, i if key.is_empty() else key + str(i)) - 0.5) * 0.6
+		var row := i / ring
+		var in_row := mini(drops.size() - row * ring, ring)
+		var angle := turn + TAU * (i % ring + row * 0.5) / in_row + (_roll(run_seed, i if key.is_empty() else key + str(i)) - 0.5) * 0.6
 		if toward != Vector2.ZERO:
 			# Fanned a little round the way: a sixth of a turn across in all.
 			var fan := (i - (drops.size() - 1) / 2.0) * TAU / 18.0
 			angle = toward.angle() + fan + (_roll(run_seed, key + "fan%d" % i) - 0.5) * 0.3
-		var distance := lerpf(float(reach[0]), float(reach[1]), _roll(run_seed, key + "far%d" % i)) * tile
+		var far := lerpf(float(reach[0]), float(reach[1]), _roll(run_seed, key + "far%d" % i))
+		if toward == Vector2.ZERO:
+			far += row * float(_feel.get("hop_ring_gap", 0.0))
+		var distance := far * tile
 		var sprite: PileSprite = _pool.take(_world)
 		sprite.show_art(drop["art"])
 		sprite.offset = Vector2(0.0, -sprite.texture.get_height() / 2.0) if sprite.texture != null else Vector2.ZERO

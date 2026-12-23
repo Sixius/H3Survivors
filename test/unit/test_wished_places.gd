@@ -93,6 +93,29 @@ func test_the_horde_holds_as_many_enemies_as_its_rules_allow() -> void:
 	assert_lt(spawner.interval(), float(spawner._rules["interval"]))
 
 
+func test_the_horde_grows_with_each_day_and_never_stops() -> void:
+	var day := Calendar.day
+	Calendar.day = 20
+	var spawner: Spawner = autofree(Spawner.new())
+	spawner._rules = JsonFile.load_field("res://data/balance.json", "spawner")
+	spawner.week_creature = ContentFilter.creatures("castle")[2]
+	assert_eq(spawner.horde_growth("size"), 1.0, "shut: as they are")
+	spawner.pandora = true
+	var chance := spawner.horde_stack_chance("red")
+	var first: Dictionary = spawner._stack_stats(ContentFilter.creatures("castle")[0], "blue", 5)
+	assert_eq(int(first["stack"]), 5, "nothing more on the Day it opens")
+	Calendar.day = 30
+	assert_gt(spawner.horde_stack_chance("red"), chance, "more of it stacks")
+	var later: Dictionary = spawner._stack_stats(ContentFilter.creatures("castle")[0], "blue", 5)
+	assert_gt(float(later["hit_points"]), float(first["hit_points"]))
+	assert_gt(float(later["damage"]), float(first["damage"]))
+	assert_eq(spawner.horde_size(), int(spawner._rules["pandora"]["per_wave"]), "never more bodies")
+	Calendar.day = 200
+	assert_eq(spawner.horde_stack_chance("red"), 1.0, "all of it in the end")
+	assert_gt(spawner.horde_growth("size"), 1000.0, "without an end")
+	Calendar.day = day
+
+
 func test_the_forest_of_knowledge_teaches_ten_levels_for_free_once() -> void:
 	var forest := _site("forest_of_knowledge")
 	assert_eq(forest[0].price(forest[1]), {}, "free")

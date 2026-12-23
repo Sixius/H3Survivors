@@ -8,7 +8,7 @@
   "slots": {"head": 1, "shoulders": 1, "neck": 1, "right_hand": 1, "left_hand": 1, "torso": 1, "ring": 2, "feet": 1, "misc": 5},
   "chest_class": "treasure",
   "boss_classes": ["treasure", "minor", "major"],
-  "hunt_find": {"min": 2, "max": 5, "rare": ["major", "relic"], "weights": {"treasure": 4, "minor": 3, "major": 2, "relic": 1}},
+  "hunt_find": {"min": 2, "max": 5, "plus_every": 5, "rare": ["major", "relic"], "weights": {"treasure": 4, "minor": 3, "major": 2, "relic": 1}},
   "artifacts": [
     {"id": "centaurs_axe", "name": "Centaur's Axe", "slot": "right_hand", "class": "treasure", "cost": 2000, "bonuses": {"attack": 2}, "status": "working"},
     {"id": "blackshard_of_the_dead_knight", "name": "Blackshard of the Dead Knight", "slot": "right_hand", "class": "minor", "cost": 3000, "bonuses": {"attack": 3}, "status": "working"},

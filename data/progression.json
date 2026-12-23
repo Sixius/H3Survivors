@@ -23,5 +23,6 @@
   "owned_weight": 2.0,
   "banned_spell_weight": 1.0,
   "luck_flatten": 0.0,
-  "level_up_heal": 1
+  "level_up_heal": 1,
+  "primary_least": {"attack": 0, "defense": 0, "spell_power": 1, "knowledge": 1}
 }

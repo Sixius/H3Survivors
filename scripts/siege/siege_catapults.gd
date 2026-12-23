@@ -96,6 +96,19 @@ func in_season() -> bool:
 	return Calendar.week >= int(_rules["first_week"])
 
 
+## Whether the Hero's flying creatures stay outside the walls for now
+## (flyers_wait): until the Hero has set up a catapult, a gate or section is
+## open or the Hero is inside. Never for a Hero who can't get a catapult any
+## more: none from Ballistics or the Blacksmith, and no slot left to learn it.
+func flyers_wait() -> bool:
+	if not _rules.get("flyers_wait", false) or _hero == null or _castle.is_taken() or placed() > 0:
+		return false
+	var ground := _hero.map.siege_ground if _hero.map != null else null
+	if ground == null or ground.is_breached() or ground.is_inside(_hero.position):
+		return false
+	return allowed() > 0 or _hero.skills.ids().size() < LevelUpPool.skill_cap(_hero)
+
+
 ## Sets up a catapult on a site, if the Week allows and Ballistics leaves one,
 ## and the castle still stands. Returns whether it did.
 func place(index: int) -> bool:

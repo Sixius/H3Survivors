@@ -38,6 +38,7 @@
       "properties": {
         "min": {"type": "integer", "minimum": 1},
         "max": {"type": "integer", "minimum": 1},
+        "plus_every": {"type": "integer", "minimum": 0, "description": "One artifact more, past max too, for each full this many Impossible+ tiers; 0 or left out for none."},
         "rare": {"type": "array", "minItems": 1, "items": {"enum": ["treasure", "minor", "major", "relic"]}},
         "weights": {
           "type": "object",

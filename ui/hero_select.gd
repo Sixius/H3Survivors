@@ -1063,8 +1063,9 @@ static func difficulty_lines(id: String) -> Array[String]:
 
 ## The Impossible+ rules a tier brings beyond the numbers above, as
 ## short lines. The one on Ultimate skill levels shows only once Ultimate skills
-## are open.
-static func plus_lines(tier := Settings.plus_tier()) -> Array[String]:
+## are open. short: fewer lines, with Attack and Defense for the lowest and highest
+## level alone.
+static func plus_lines(tier := Settings.plus_tier(), short := false) -> Array[String]:
 	var lines: Array[String] = []
 	var points: Array[String] = []
 	for level: int in range(1, 8):
@@ -1072,7 +1073,9 @@ static func plus_lines(tier := Settings.plus_tier()) -> Array[String]:
 		var defense := EnemyFactory.plus_points(false, level, tier)
 		if attack + defense > 0:
 			points.append(UIText.t("lv.%d: +%d/+%d") % [level, attack, defense])
-	if not points.is_empty():
+	if short and points.size() > 1:
+		lines.append(UIText.t("Attack/Defense: %s to %s") % [points[0], points[-1]])
+	elif not points.is_empty():
 		lines.append(UIText.t("Creatures' Attack/Defense:"))
 		for first: int in range(0, points.size(), 4):
 			lines.append(", ".join(points.slice(first, first + 4)))
@@ -1080,11 +1083,22 @@ static func plus_lines(tier := Settings.plus_tier()) -> Array[String]:
 		lines.append(UIText.t("Slowest creatures: +%d Speed") % roundi(Settings.plus_value("faster_speed")))
 	if Settings.plus_rule("more_hp_from", tier):
 		lines.append(UIText.t("Creatures: +%d base Hit Points") % roundi(Settings.plus_value("more_hp")))
+	if short and Settings.plus_rule("more_hp_from", tier) and Settings.plus_rule("faster_from", tier):
+		# The two above on one line.
+		lines.resize(lines.size() - 2)
+		lines.append(UIText.t("Slowest: +%d Speed   All: +%d base Hit Points") % [
+				roundi(Settings.plus_value("faster_speed")), roundi(Settings.plus_value("more_hp"))])
 	if Settings.plus_rule("ultimate_skills_from", tier) and Ultimate.is_unlocked("skills"):
 		lines.append(UIText.t("Ultimate skill levels from Hero level %d") % roundi(Settings.plus_value("ultimate_skills_level")))
 	if Settings.plus_rule("no_level_gains_from", tier):
 		lines.append(UIText.t("Level-up: no Hit Points or Spell Points"))
 		lines.append(UIText.t("No safety moment after a hit"))
+	if Settings.plus_rule("spell_cost_from", tier):
+		lines.append(UIText.t("Spells cost %d%% more Spell Points") % roundi(100.0 * (Settings.plus_value("spell_cost_mult", 1.0) - 1.0)))
+	if Settings.plus_rule("next_rank_from", tier):
+		lines.append(UIText.t("No single creatures: all come a rank higher"))
+	if Settings.plus_rule("primary_loss_from", tier):
+		lines.append(UIText.t("Level-up: another primary skill -1"))
 	return lines
 
 
@@ -1109,14 +1123,17 @@ func _show_difficulty() -> void:
 
 
 # What the chosen difficulty changes, under its name; short puts the numbers
-# every difficulty has two to a line and leaves out the empty line.
-func _difficulty_text(short: bool) -> String:
+# every difficulty has two to a line and leaves out the empty line, shortest
+# Impossible+'s rules in fewer lines too (plus_lines).
+func _difficulty_text(short: bool, shortest := false) -> String:
 	var title := "Difficulty: %s" % Settings.difficulty_name()
 	var lines := difficulty_lines(Settings.difficulty)
 	if not short:
 		return "%s\n\n%s" % [title, "\n".join(lines)]
-	var rules := plus_lines().size() if Settings.difficulty == "impossible" and Settings.plus_tier() > 0 else 0
-	var numbers := lines.slice(0, lines.size() - rules)
+	var plus := Settings.difficulty == "impossible" and Settings.plus_tier() > 0
+	var numbers := lines.slice(0, lines.size() - (plus_lines().size() if plus else 0))
+	if plus and shortest:
+		lines = numbers + plus_lines(Settings.plus_tier(), true)
 	var rows: Array[String] = [title]
 	for first: int in range(0, numbers.size(), 2):
 		rows.append("   ".join(numbers.slice(first, first + 2)))
@@ -1126,7 +1143,7 @@ func _difficulty_text(short: bool) -> String:
 # Writes the difficulty's text from its usual top (feel.json
 # new_game.difficulty_text_y), or higher as far as a long text needs, so it ends
 # inside its box: up to DIFFICULTY_TOP_MOST, or the war machines' row while that
-# shows. A text too long even so is written short.
+# shows. A text too long even so is written short, then shortest.
 func _fit_difficulty_text(details: Label) -> void:
 	var usual := float(_layout.get("difficulty_text_y", DIFFICULTY_TEXT.position.y))
 	var top_most := DIFFICULTY_UNDER_MACHINES if _machines_heading != null and _machines_heading.visible \
@@ -1135,6 +1152,9 @@ func _fit_difficulty_text(details: Label) -> void:
 	details.size.y = 0.0
 	if details.get_minimum_size().y > DIFFICULTY_BOTTOM - top_most:
 		details.text = _difficulty_text(true)
+		details.size.y = 0.0
+	if details.get_minimum_size().y > DIFFICULTY_BOTTOM - top_most:
+		details.text = _difficulty_text(true, true)
 		details.size.y = 0.0
 	var top := clampf(DIFFICULTY_BOTTOM - details.get_minimum_size().y, top_most, usual)
 	details.position.y = top

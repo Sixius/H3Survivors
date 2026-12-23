@@ -19,12 +19,26 @@ static func same(enemy: Variant, serial: int) -> bool:
 ## Pooled enemies are reused, so a dead or distant one is let go.
 static func worth_chasing(ally: Ally, creature: Creature, reach: float) -> bool:
 	return creature != null and creature.is_inside_tree() and creature.is_alive() \
-			and creature.position.distance_to(ally.hero().position) <= reach
+			and creature.position.distance_to(ally.hero().position) <= reach and not walled_off(ally, creature)
+
+
+## Whether enemy stands behind the enemy castle's walls while the Hero's flyers
+## stay outside them (AllyManager.flyers_wait): a flyer then leaves it alone.
+## Shooters shoot over the walls from beside the Hero, so not for them.
+static func walled_off(ally: Ally, enemy: Creature) -> bool:
+	if ally.role == "support" or not ally.is_flying():
+		return false
+	var map := ally.hero().map
+	return map != null and map.siege_ground != null and map.siege_ground.is_inside(enemy.position) \
+			and ally.manager().flyers_wait.call()
 
 
 ## An attacker's next enemy, within reach of the Hero.
 static func pick_prey(ally: Ally, reach: float) -> Creature:
-	return pick(ally, SpatialGrid.in_radius(ally.hero().position, reach), ally.position, reach)
+	var near := SpatialGrid.in_radius(ally.hero().position, reach)
+	if ally.is_flying():
+		near = near.filter(func(enemy: Creature) -> bool: return not walled_off(ally, enemy))
+	return pick(ally, near, ally.position, reach)
 
 
 ## The enemies other allies and guests are after that their next blow will fell.
@@ -209,7 +223,7 @@ static func pick_threat(ally: Ally) -> Creature:
 	var best: Creature = null
 	var best_score := INF
 	for enemy in SpatialGrid.in_radius(hero.position, rules["guard_radius"]):
-		if not enemy.is_alive() or (enemy.airborne and not ally.is_flying()):
+		if not enemy.is_alive() or (enemy.airborne and not ally.is_flying()) or walled_off(ally, enemy):
 			continue
 		var apart := enemy.position - hero.position
 		var score := 0.0
