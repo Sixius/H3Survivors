@@ -301,9 +301,8 @@ func _test_save_data() -> void:
 	_check(export is Dictionary and str(export.get("player", "")).length() == 16
 			and export["player"] == load("res://scripts/run_export.gd").player_id(),
 			"the export names a random id that stays the same: " + str(export.get("player", "") if export is Dictionary else ""))
-	_check(export is Dictionary and export["progress"].get("ultimate", {}).has("grail_buildings")
-			and export["progress"]["ultimate"].get("unlocked") is Array,
-			"the export says which Ultimate parts this computer has")
+	_check(export is Dictionary and export["progress"].has("towns") and not export["progress"].has("ultimate"),
+			"the export leaves Ultimate out while none of it is unlocked")
 	_check(export is Dictionary and export["runs"].size() == 15 and export["high_scores"].size() == 10
 			and board.export_notice != null, "Export Runs writes the runs to a file: " + exported)
 	DirAccess.remove_absolute(exported)
