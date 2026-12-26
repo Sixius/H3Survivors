@@ -172,6 +172,11 @@ func add_prestige(action: Callable) -> HommButton:
 		_answer(cancelled)
 		action.call())
 	UIKit.link_focus([prestige_button, cancel_button], true)
+	# Tab goes between the two as well.
+	for pair: Array in [[prestige_button, cancel_button], [cancel_button, prestige_button]]:
+		var button: Control = pair[0]
+		button.focus_next = button.get_path_to(pair[1])
+		button.focus_previous = button.focus_next
 	return prestige_button
 
 
