@@ -93,8 +93,9 @@ var _pieces: Array[Control] = []
 
 ## stats is the Hero's in a run, null in town. ally, the army's stack of the
 ## creature in a run: the rows show what it fights with now (spells, skills,
-## artifacts, a specialty), its damage times Offense or Archery.
-func _init(town_id: String, creature_id: String, stats: StatBlock = null, ally: Ally = null) -> void:
+## artifacts, a specialty), its damage times Offense or Archery. growth: what
+## the stack gains a Week in this run (AllyManager.growth_of); below 0, the Town's.
+func _init(town_id: String, creature_id: String, stats: StatBlock = null, ally: Ally = null, growth := -1.0) -> void:
 	super(ART, SIZE)
 	var data := find(town_id, creature_id)
 	label(TITLE, data.get("name", creature_id.capitalize()), &"HommHeading")
@@ -107,6 +108,8 @@ func _init(town_id: String, creature_id: String, stats: StatBlock = null, ally: 
 	var base_damage := Vector2(data["dmg_min"], data["dmg_max"])
 	var damage := base_damage
 	var speed := float(data["speed"])
+	if growth < 0.0:
+		growth = AllyGrowth.weekly(town_id, int(data["level"]))
 	if ally != null:
 		attack = ally.attack_now() - float(data["att"])
 		defense = ally.defense_now() - float(data["def"])
@@ -116,7 +119,7 @@ func _init(town_id: String, creature_id: String, stats: StatBlock = null, ally: 
 		"Attack": _with_bonus(data["att"], attack), "Defense": _with_bonus(data["def"], defense),
 		"Damage": damage_with_bonus(base_damage, damage),
 		"Role": AllyManager.role_for(data).capitalize(),
-		"Growth": "+%s" % AllyGrowth.text(AllyGrowth.weekly(town_id, int(data["level"]))),
+		"Growth": "+%s" % AllyGrowth.text(growth),
 		"Speed": _with_bonus(data["speed"], speed - float(data["speed"])),
 	}
 	if "ranged" in data["flags"]:
@@ -130,7 +133,7 @@ func _init(town_id: String, creature_id: String, stats: StatBlock = null, ally: 
 		label(rect, values[name], &"HommOutlinedLabel", HORIZONTAL_ALIGNMENT_RIGHT)
 	_add_role_icon(AllyManager.role_for(data))
 	role_row = _row_spot(ROW_NAMES.find("Role"), role_card.bind(data))
-	growth_row = _row_spot(ROW_NAMES.find("Growth"), growth_card.bind(town_id, data))
+	growth_row = _row_spot(ROW_NAMES.find("Growth"), growth_card.bind(town_id, data, growth))
 
 	_text = TermText.new()
 	add_child(_text)
@@ -168,16 +171,21 @@ static func role_card(data: Dictionary) -> HommWindow:
 			[text, UIText.t(ROLE_DEFEND) % roundi(share * 100.0), UIText.t(ROLE_RULE)])
 
 
-## How many of the creature join each Week, and which buildings give that.
-static func growth_card(town_id: String, data: Dictionary) -> HommWindow:
+## How many of the creature join each Week (growth), and which buildings give
+## that; the rest of it is the Hero's.
+static func growth_card(town_id: String, data: Dictionary, growth: float) -> HommWindow:
 	var tier := int(data["level"])
 	var lines: Array = [UIText.t(GROWTH_RULE)]
 	var rows: Array[Array] = []
 	for source: Dictionary in AllyGrowth.sources(town_id, tier):
 		lines.append([source["name"], "+" + AllyGrowth.text(source["amount"])])
 		rows.append(["", "+" + AllyGrowth.text(source["amount"])])
+	var heros := growth - AllyGrowth.weekly(town_id, tier)
+	if heros > 0.005:
+		lines.append([UIText.t("Specialty and artifacts"), "+" + AllyGrowth.text(heros)])
+		rows.append(["", "+" + AllyGrowth.text(heros)])
 	lines.append(AllyGrowth.part_note(rows))
-	return InfoCards.card(UIText.t("Growth: +%s each Week") % AllyGrowth.text(AllyGrowth.weekly(town_id, tier)), null, lines)
+	return InfoCards.card(UIText.t("Growth: +%s each Week") % AllyGrowth.text(growth), null, lines)
 
 
 # The swords, shield or arrow from the art's own rows, over the Role row's icon.

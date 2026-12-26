@@ -827,9 +827,11 @@ static func primary_totals(id: String, stats: StatBlock, town_points := 0) -> Ar
 	rows.append([UIText.t("Your creatures' Defense"), "%+d" % roundi(points)])
 	var rules := AllyManager.rules()
 	rows.append([UIText.t("Their Hold"), UIText.t("up to %+d%%") % roundi(points * float(rules["defend"]["per_defense"]) * 100.0)])
+	# All that slows an enemy together stops at max_slow.
+	var most := float(behavior.get("max_slow", 1.0)) if behavior is Dictionary else 1.0
 	var slow := points * float(rules["slow_per_defense"])
-	rows.append([UIText.t("Enemies they touch: slower"), "%+d%%" % roundi(slow * 100.0)])
-	rows.append([UIText.t("Touching defenders: slower"), "%+d%%" % roundi(slow * float(rules["defender_slow_bonus"]) * 100.0)])
+	rows.append([UIText.t("Enemies they touch: slower"), "%+d%%" % roundi(minf(slow, most) * 100.0)])
+	rows.append([UIText.t("Touching defenders: slower"), "%+d%%" % roundi(minf(slow * float(rules["defender_slow_bonus"]), most) * 100.0)])
 	return rows
 
 

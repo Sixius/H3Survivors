@@ -73,3 +73,11 @@ func test_every_creature_stands_on_the_stage() -> void:
 		var feet := CreatureCard.standing_at(creature["id"])
 		assert_between(feet.y, CreatureCard.FEET.y, CreatureCard.STAGE.size.y, creature["id"])
 	assert_eq(CreatureCard.standing_at("pikeman"), CreatureCard.FEET, "one that fits stands where HoMM3's do")
+
+
+func test_in_a_run_growth_counts_the_heros_part_too() -> void:
+	var town := AllyGrowth.weekly("castle", 1)
+	var card: CreatureCard = autofree(CreatureCard.new("castle", "pikeman", null, null, town + 1.0))
+	assert_eq(card.values["Growth"], "+" + AllyGrowth.text(town + 1.0))
+	var plain: CreatureCard = autofree(CreatureCard.new("castle", "pikeman"))
+	assert_eq(plain.values["Growth"], "+" + AllyGrowth.text(town))

@@ -676,7 +676,8 @@ func _picture(id: String, rect: Rect2) -> TextureRect:
 
 # A creature's card as it fights now, with its morale and luck.
 func _army_card(creature: String) -> CreatureCard:
-	var card := CreatureCard.new(_hero.town, creature, _hero.stats, _army_ally(creature))
+	var card := CreatureCard.new(_hero.town, creature, _hero.stats, _army_ally(creature),
+			_allies.growth_of(creature) if _allies != null else -1.0)
 	_show_morale_luck(card, creature)
 	return card
 

@@ -752,7 +752,7 @@ static func causes_card(title: String, by: Dictionary) -> HommWindow:
 	for cause: String in causes:
 		if roundi(float(by[cause])) <= 0:
 			continue
-		lines.append([cause_name(cause), "%d  (%d%%)" % [roundi(float(by[cause])), roundi(float(by[cause]) / whole * 100.0)]])
+		lines.append([cause_name(cause), "%d  (%s)" % [roundi(float(by[cause])), share_text(float(by[cause]) / whole)]])
 	return InfoCards.card(title, null, lines)
 
 

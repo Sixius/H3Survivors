@@ -328,6 +328,15 @@ func weekly_growth(tier: int) -> float:
 	return _hero.artifacts.growth(tier, weekly)
 
 
+## What a creature of the army gains each Week, for its card; -1 for one that
+## isn't in it (a guest).
+func growth_of(creature_id: String) -> float:
+	for tier: int in _allies:
+		if _allies[tier].creature_id == creature_id:
+			return weekly_growth(tier)
+	return -1.0
+
+
 ## A tier's stack, parts of a creature included.
 func stack(tier: int) -> float:
 	if not _stacks.has(tier):

@@ -59,6 +59,13 @@ func test_defense_lists_damage_taken_and_slowing() -> void:
 			"%+d%%" % roundi(slow * float(AllyManager.rules()["defender_slow_bonus"]) * 100.0))
 
 
+func test_defense_slows_no_more_than_the_most() -> void:
+	var most := float(JsonFile.load_field("res://data/balance.json", "enemy_behavior")["max_slow"])
+	var rows := InfoCards.primary_totals("defense", _stats(0, 90))
+	assert_eq(_row(rows, "Enemies they touch: slower"), "%+d%%" % roundi(most * 100.0))
+	assert_eq(_row(rows, "Touching defenders: slower"), "%+d%%" % roundi(most * 100.0))
+
+
 func test_defense_names_armorer_when_it_cuts_damage() -> void:
 	var stats := _stats(0, 5)
 	stats.add_modifier("skill_armorer", "damage_reduction", "flat", 0.1)

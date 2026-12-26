@@ -851,7 +851,8 @@ func _army_info(index: int) -> Control:
 	if index >= _army_ids.size():
 		return null
 	var card := CreatureCard.new(_hero.town, _army_ids[index], _hero.stats,
-			_allies.army_ally(_army_ids[index]) if _allies != null else null)
+			_allies.army_ally(_army_ids[index]) if _allies != null else null,
+			_allies.growth_of(_army_ids[index]) if _allies != null else -1.0)
 	card.show_morale_luck(InfoCards.morale_luck_of(CreatureCard.find(_hero.town, _army_ids[index]), _hero, _allies))
 	if necromancy != null and _army_ids[index] == necromancy.raised_creature().get("id", ""):
 		card.add_note(necromancy.tally_text())
