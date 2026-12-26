@@ -596,8 +596,16 @@ func plus_value(key: String, fallback := 0.0) -> float:
 	return float(plus.get(key, fallback)) if plus is Dictionary else fallback
 
 
-## A compounding Impossible+ factor (plus.heads_mult, bordered_hp_mult,
-## score_mult) to the power of the tier that counts now: 1 below Impossible+.
+## What an Impossible+ share (plus.heads_per_tier, bordered_hp_per_tier)
+## multiplies Impossible's own number by at a tier, the one that counts now
+## unless given: 1 and the share more for each tier, a straight line. 1 below
+## Impossible+.
+func plus_growth(key: String, tier := plus_tier()) -> float:
+	return 1.0 + maxi(tier, 0) * plus_value(key)
+
+
+## A compounding Impossible+ factor (plus.score_mult) to the power of the tier
+## that counts now: 1 below Impossible+.
 func plus_mult(key: String) -> float:
 	var plus: Variant = _impossible_plus_block()
 	var tier := plus_tier()
@@ -629,14 +637,14 @@ func crowd_shots() -> float:
 
 ## How many come on a difficulty in a Week, as a multiple of a wave's budget:
 ## its heads, grown by heads_per_week for each Week after the first, and on the
-## current difficulty times plus.heads_mult for each Impossible+ tier. 1 for an
-## unknown difficulty.
+## current difficulty more by plus.heads_per_tier for each Impossible+ tier. 1
+## for an unknown difficulty.
 func heads(week: int, id := difficulty) -> float:
 	var block := _difficulty_block(id)
 	if block.is_empty():
 		return 1.0
 	var result := float(block.get("heads", 1.0)) * (1.0 + float(block.get("heads_per_week", 0.0)) * maxi(week - 1, 0))
-	return result * plus_mult("heads_mult") if id == difficulty else result
+	return result * plus_growth("heads_per_tier") if id == difficulty else result
 
 
 ## The difficulty's name, with its Impossible+ tier: "Impossible+3".
@@ -667,8 +675,8 @@ func _difficulty_block(id := difficulty) -> Dictionary:
 
 
 ## heads (Week 1's; see heads() for a Week), gold_mult and mana_regen of the
-## current difficulty, with each Impossible+ tier's: heads compound by
-## plus.heads_mult, the others add plus' share. {} after an error.
+## current difficulty, with each Impossible+ tier's: heads grow by
+## plus.heads_per_tier of their own, the others add plus' share. {} after an error.
 func difficulty_multipliers() -> Dictionary:
 	var blocks: Variant = JsonFile.cached_field(BALANCE_PATH, "difficulties")
 	if not blocks is Dictionary:
@@ -688,7 +696,7 @@ func difficulty_multipliers() -> Dictionary:
 	if tier > 0 and plus is Dictionary:
 		for key: String in ["gold_mult", "mana_regen"]:
 			result[key] += tier * float(plus.get(key, 0.0))
-		result["heads"] *= plus_mult("heads_mult")
+		result["heads"] *= plus_growth("heads_per_tier")
 	return result
 
 

@@ -123,10 +123,10 @@ function lines() {
     result.push({id: 'plus', base: 'impossible', name: `Impossible+${tier}`, plus: tier, color: COLORS.plus});
   return result;
 }
-// The budget's multiplier in a Week (Settings.heads): heads, grown by heads_per_week, compounding per Impossible+ tier.
+// The budget's multiplier in a Week (Settings.heads): heads, grown by heads_per_week and by heads_per_tier for each Impossible+ tier.
 function headsAt(d, week) {
   const b = D.difficulties[d.base], plus = D.difficulties.impossible.plus || {};
-  return (b.heads ?? 1) * (1 + (b.heads_per_week || 0) * Math.max(week - 1, 0)) * Math.pow(plus.heads_mult || 1, d.plus);
+  return (b.heads ?? 1) * (1 + (b.heads_per_week || 0) * Math.max(week - 1, 0)) * (1 + (plus.heads_per_tier || 0) * d.plus);
 }
 function stackChances(d, week) {
   const st = D.spawner.stacks || {}, ch = (st.chance || {})[d.base] || {};
@@ -183,7 +183,7 @@ function lifeHp(d, c, kind, week) {
   const seconds = Array.isArray(listed) ? (listed[Math.min(Math.max(Math.ceil(week / 4), 1), listed.length) - 1] || 0) : listed;
   if (seconds <= 0) return 0;
   const danger = ((D.enemies.boss.by_value || {}).danger || {})[c.id] || 1;
-  const plus = Math.pow((D.difficulties.impossible.plus || {}).bordered_hp_mult || 1, d.plus);
+  const plus = 1 + ((D.difficulties.impossible.plus || {}).bordered_hp_per_tier || 0) * d.plus;
   return armyDps(d, week) * seconds / danger * plus;
 }
 // EnemyFactory.slow_life_mult: more Hit Points for a slow one (enemies.slow_life).
@@ -271,7 +271,7 @@ function shownList() {
       id === 'plus' ? 'Impossible+ (tier at right)' : D.difficulties[id].name));
   }
   const plus = D.difficulties.impossible.plus || {};
-  $('plus-rule').textContent = `heads x${plus.heads_mult ?? 1} each (compounding), bordered Hit Points x${plus.bordered_hp_mult ?? 1}, and ${(D.spawner.stacks.red_count || {}).per_plus ?? 0} of a red stack's count`;
+  $('plus-rule').textContent = `${plus.heads_per_tier ?? 0} of Impossible's heads more each (not compounding), ${plus.bordered_hp_per_tier ?? 0} of its bordered Hit Points, and ${(D.spawner.stacks.red_count || {}).per_plus ?? 0} of a red stack's count`;
 }
 // A number input bound to get/put; marks itself when unlike the file's value.
 function num(get, put, was, props = {}) {

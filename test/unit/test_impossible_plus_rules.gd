@@ -59,9 +59,9 @@ func test_each_tier_brings_more_creatures() -> void:
 	Settings.impossible_plus = 0
 	var plain := [Settings.heads(5), Settings.heads(5, "normal"), Spawner.wave_worth(5), _wave_budget_spent()]
 	Settings.impossible_plus = 3
-	var more := pow(float(plus["heads_mult"]), 3)
+	var more := 1.0 + 3 * float(plus["heads_per_tier"])
 	assert_gt(more, 1.0)
-	assert_almost_eq(Settings.heads(5), plain[0] * more, 0.001, "compounding, a tier at a time")
+	assert_almost_eq(Settings.heads(5), plain[0] * more, 0.001, "a straight line, not compounding")
 	assert_almost_eq(Settings.heads(5, "normal"), plain[1], 0.001, "another difficulty's measure stays")
 	assert_almost_eq(Spawner.wave_worth(5), plain[2] * more, 0.01, "a bank's guard is measured in as many")
 	assert_almost_eq(_wave_budget_spent(), plain[3] * more, 0.01, "and a wave spends as much more")
@@ -109,11 +109,22 @@ func test_each_tier_gives_bosses_and_stacks_more_hit_points() -> void:
 	var plain: Dictionary = made.call()
 	Settings.impossible_plus = 3
 	var harder: Dictionary = made.call()
-	var more := pow(float(plus["bordered_hp_mult"]), 3)
+	var more := 1.0 + 3 * float(plus["bordered_hp_per_tier"])
 	assert_gt(more, 1.0)
 	for kind: String in plain:
 		var expected: float = plain[kind]["hit_points"] * (1.0 if kind == "a plain creature" else more)
 		assert_almost_eq(float(harder[kind]["hit_points"]), expected, expected * 0.0001, kind)
+
+
+func test_every_tier_adds_the_same_step() -> void:
+	for key: String in ["heads_per_tier", "bordered_hp_per_tier"]:
+		var step := Settings.plus_growth(key, 1) - 1.0
+		assert_gt(step, 0.0, key)
+		for tier: int in [0, 5, 20, 100]:
+			assert_almost_eq(Settings.plus_growth(key, tier), 1.0 + step * tier, 0.0001, "%s at +%d" % [key, tier])
+	Settings.impossible_plus = 10
+	Settings.difficulty = "expert"
+	assert_eq(Settings.plus_growth("heads_per_tier"), 1.0, "nothing below Impossible")
 
 
 func test_only_the_slowest_third_is_faster() -> void:

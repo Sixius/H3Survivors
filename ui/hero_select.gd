@@ -1051,7 +1051,7 @@ static func difficulty_lines(id: String) -> Array[String]:
 	if id == "impossible" and plus is Dictionary and tier > 0:
 		for key: String in ["gold_mult", "mana_regen"]:
 			block[key] = float(block[key]) + tier * float(plus.get(key, 0.0))
-		block["heads"] = float(block["heads"]) * pow(float(plus.get("heads_mult", 1.0)), tier)
+		block["heads"] = float(block["heads"]) * Settings.plus_growth("heads_per_tier", tier)
 	var normal: float = float(blocks.get("normal", block).get("heads", 1.0))
 	# Normal is the measure: only the others are "of Normal".
 	lines.append(UIText.t("Creatures: 100%") if id == "normal"

@@ -5,7 +5,7 @@ extends RefCounted
 ## many come. Bordered ones (bosses, mini bosses and stacks) get the
 ## difficulty's resistance (enemies.bordered_resist: to slowing and to Blind and
 ## Berserk, "resist" in the stats) and, on Impossible+, more Hit Points each
-## tier (difficulties.impossible.plus.bordered_hp_mult). The Hero's Spell Power
+## tier (difficulties.impossible.plus.bordered_hp_per_tier). The Hero's Spell Power
 ## cuts that resistance to their Blind and Berserk (resist_cut()).
 ## A boss's and a mini boss's Hit Points are worked out in one place each
 ## (boss_life(), mini_boss_life()), whose answer names the rule that set them.
@@ -151,7 +151,7 @@ static func plus_points(attack: bool, level: int, tier := Settings.plus_tier()) 
 
 ## The Hit Points of an elite ("boss" or "mini_boss") by its bonus alone, the
 ## rule "elite": the creature's own (base: base_hp() times enemies.hp_scale) times
-## the bonus's hp (elite) times Impossible+'s bordered_hp_mult (plus).
+## the bonus's hp (elite) times Impossible+'s bordered_hp_per_tier (plus).
 ## {rule, base, elite, plus, hit_points}; {} after an error.
 static func elite_life(raw: Dictionary, elite: String) -> Dictionary:
 	var rules: Variant = JsonFile.cached_field(BALANCE_PATH, "enemies")
@@ -159,7 +159,7 @@ static func elite_life(raw: Dictionary, elite: String) -> Dictionary:
 		return {}
 	var base: float = base_hp(raw) * rules["hp_scale"]
 	var bonus := float(rules[elite]["hp"])
-	var plus := Settings.plus_mult("bordered_hp_mult")
+	var plus := Settings.plus_growth("bordered_hp_per_tier")
 	return {"rule": "elite", "base": base, "elite": bonus, "plus": plus, "hit_points": base * bonus * plus}
 
 
@@ -208,7 +208,7 @@ static func _listed_life(raw: Dictionary, kind: String, week: int) -> Dictionary
 		return {}
 	var slow := slow_life_mult(raw, kind)
 	return {"rule": "life", "army_dps": army_dps(week), "seconds": life_seconds(kind, week), "danger": danger(raw),
-			"plus": Settings.plus_mult("bordered_hp_mult"), "slow": slow, "hit_points": lives * slow}
+			"plus": Settings.plus_growth("bordered_hp_per_tier"), "slow": slow, "hit_points": lives * slow}
 
 
 ## What a Month's boss's blows are multiplied by, beside its elite bonus's
@@ -280,13 +280,13 @@ static func slow_life_mult(raw: Dictionary, kind := "mini_boss") -> float:
 ## The Hit Points a boss or mini boss (kind) of raw has in this Week by
 ## enemies.life: the damage a typical army deals a second then (army_dps()),
 ## times the seconds it should live (life_seconds()), over its danger
-## (enemies.boss.by_value.danger), times Impossible+'s bordered_hp_mult. 0 on a
+## (enemies.boss.by_value.danger), times Impossible+'s bordered_hp_per_tier. 0 on a
 ## difficulty life doesn't list.
 static func life_hit_points(raw: Dictionary, kind: String, week: int) -> float:
 	var seconds := life_seconds(kind, week)
 	if seconds <= 0.0:
 		return 0.0
-	return army_dps(week) * seconds / danger(raw) * Settings.plus_mult("bordered_hp_mult")
+	return army_dps(week) * seconds / danger(raw) * Settings.plus_growth("bordered_hp_per_tier")
 
 
 ## The seconds a boss or mini boss (kind) should live in this Week on the run's
@@ -396,7 +396,7 @@ static func create_stack(raw: Dictionary, tier: String, count: int, week_raw: Di
 	stats["stack_tier"] = tier
 	var rules: Variant = JsonFile.cached_field(BALANCE_PATH, "enemies")
 	_border(stats, rules if rules is Dictionary else {})
-	stats["hit_points"] *= Settings.plus_mult("bordered_hp_mult")
+	stats["hit_points"] *= Settings.plus_growth("bordered_hp_per_tier")
 	return stats
 
 

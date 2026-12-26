@@ -55,7 +55,7 @@ Rewards of banks and sieges are unchanged. The plan's siege decision "no growth 
 
 #### Boss and mini boss life
 
-- `EnemyFactory.life_hit_points(raw, kind, week)` = `army_dps(week)` x the kind's seconds (`enemies.life.boss_seconds` per Month, `mini_boss_seconds`) / `danger(raw)` x Impossible+'s `bordered_hp_mult`. It gives 0 on a difficulty `life` doesn't list (Easy), which keeps the old rule.
+- `EnemyFactory.life_hit_points(raw, kind, week)` = `army_dps(week)` x the kind's seconds (`enemies.life.boss_seconds` per Month, `mini_boss_seconds`) / `danger(raw)` x Impossible+'s `bordered_hp_per_tier` growth. It gives 0 on a difficulty `life` doesn't list (Easy), which keeps the old rule.
 - `EnemyFactory.army_dps(week)`: `life.army_dps[difficulty]` holds one number per Month, at its boss's Week (4, 8, 12), with straight lines between. Week 1 is at `week_one` of Month 1's number, and past Week 12 the line is flat.
 - `scale_boss(stats, raw, month, upgraded, week)`: the boss's Hit Points come from `life_hit_points` where `life` lists the difficulty, otherwise from x `boss_ratio` as in round 1. Blows still go by `boss_ratio ^ damage_power`: a boss hits as hard as in round 1 and only its life changes.
 - `scale_mini_boss(stats, raw, week)`: the Hit Points come from `life_hit_points`. Blows stay the mini boss's x1.2.
@@ -193,7 +193,7 @@ AI value alone would not fix it: the Town level 7s run from Behemoth 3,162 to De
 - `EnemyFactory.scale_boss(stats, raw, month, upgraded)`: Hit Points x the ratio, blows x the ratio ^ `damage_power` (blows are capped by the Hero's `most_share` anyway).
 - Applied to the Month's boss in `WeekMonthEvents._send_boss` and to the debug command `spawn_boss` (which now prints its Hit Points and ratio). Mini bosses, bank guards and stacks are unchanged.
 - The Difficulty tab's boss Hit Points use the same ratio (`bossRatio` in `tools/editor_common/difficulty_page.html`).
-- Impossible+ still multiplies a boss's Hit Points by `bordered_hp_mult` per tier (stage 2).
+- Impossible+ still multiplies a boss's Hit Points by its tiers' growth (`bordered_hp_per_tier`, stage 2).
 
 ### Numbers (`enemies.boss.by_value` in `data/balance.json`, all made up)
 

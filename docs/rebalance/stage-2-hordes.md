@@ -12,7 +12,7 @@ Built 2026-12-07 on `preview-0.6.0` (a1ce006). Report: [2026-12-07-rebalance-hor
 - **The crowd's ticks.** `enemy_behavior.collision.crowd`: each enemy within `reach` (60 px) of the space round the Hero adds `growth` (0.06 / 0.1 / 0.15) to the pressing (`Hero.crowd_factor`).
 - **Experience** per creature falls as heads rise (`Spawner.xp_factor`, `xp_heads_power` 0.8), so level by Day stays near equal.
 - **Pandora's Box** multiplies the difficulty's heads (`Spawner.horde_size`).
-- **Impossible+** compounds: `plus.heads_mult` and `bordered_hp_mult` 1.12 a tier, `score_mult` 1.1; tiers open 5 above the best won (`open_above`; `SaveData.plus_won`, save version 22); High Scores show the tier (`difficulty` field). `Settings.impossible_plus_open`, `plus_mult`, `plus_name`.
+- **Impossible+** compounded: `plus.heads_mult` and `bordered_hp_mult` 1.12 a tier (a straight line since 2026-12-25: `heads_per_tier` and `bordered_hp_per_tier` 0.2, [report](../reports/2026-12-25-plus-linear.md)), `score_mult` 1.1, which still compounds; tiers open 5 above the best won (`open_above`; `SaveData.plus_won`, save version 22); High Scores show the tier (`difficulty` field). `Settings.impossible_plus_open`, `plus_mult`, `plus_name`.
 - **New Game** names the Town a difficulty is meant for (`difficulties.<id>.town_note`) on its card and the status bar.
 
 ## Tests
