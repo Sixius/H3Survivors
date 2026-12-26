@@ -58,7 +58,7 @@ func answered(site: MapSite, choice: String) -> void:
 	site.use_up()
 	var experience := manager.experience
 	var levels := int(site.entry["effect"].get("gives_levels", 1))
-	experience.gain(maxf(experience.threshold(experience.level + levels) - experience.experience, 0.0), SOURCE)
+	experience.gain_levels(levels, SOURCE)
 
 
 ## What this place asks, {} when free: one of costs, from the run's seed.

@@ -92,8 +92,11 @@ static func all() -> Array:
 	return rules().get("goals", []).map(_for_difficulty)
 
 
-## Whether the chosen difficulty's maps can hold what the goal asks (its difficulties).
+## Whether the chosen difficulty's maps can hold what the goal asks (its
+## difficulties); none has Obelisks or a Grail while the Grail hunt is off.
 static func is_offered(goal: Dictionary) -> bool:
+	if not Settings.grail_hunt and goal.get("kind", "") in ["find_grail", "solve_puzzle"]:
+		return false
 	return Settings.difficulty in goal.get("difficulties", [Settings.difficulty])
 
 

@@ -1138,7 +1138,12 @@ func _ride_through_portal(town_id: String) -> void:
 
 # Unless the goal was met in the same frame: then the run is won.
 func _retreat() -> void:
-	if not _dying and not _winning:
+	if _dying or _winning:
+		return
+	_check_victory_goal()
+	if victory_goal.is_met and victory_goal.replaces_survival():
+		_win()
+	else:
 		_end_run("retreat")
 
 
@@ -1356,6 +1361,8 @@ func _on_goal_met() -> void:
 	AudioDB.play_sfx("sfx/creature_bank")
 	announce(UIText.t("Victory goal met: %s") % victory_goal.goal["name"])
 	if victory_goal.replaces_survival():
+		# No blow later in this frame takes the Victory back.
+		hero.invulnerable = true
 		_win.call_deferred()
 
 

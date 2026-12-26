@@ -288,7 +288,11 @@ static func _result(entry: Dictionary) -> String:
 	var result := "Victory" if entry.get("victory", false) else "Defeat"
 	if entry.get("retreat", false):
 		result = "Retreat"
-	if not str(entry.get("goal", "")).is_empty():
+	# A goal not met is named on a Defeat only: "Victory: Slayer" says it was.
+	var review: Variant = entry.get("review")
+	var goal: Variant = review.get("goal") if review is Dictionary else null
+	var missed: bool = goal is Dictionary and not goal.get("met", true) and result != "Defeat"
+	if not missed and not str(entry.get("goal", "")).is_empty():
 		result = "%s: %s" % [result, entry["goal"]]
 	var difficulty := str(entry.get("difficulty", ""))
 	var plus := difficulty.find("+")

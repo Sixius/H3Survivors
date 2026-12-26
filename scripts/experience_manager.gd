@@ -107,6 +107,14 @@ func gain(amount: float, source := "creatures") -> void:
 		Events.level_up.emit(level)
 
 
+## Gains what the next count levels take from where the Hero stands.
+func gain_levels(count: int, source: String) -> void:
+	# First, or gain() would shrink what the Hero has after the sum is made
+	# (Ultimate Learning taken in the same moment).
+	_keep_progress()
+	gain(maxf(threshold(level + count) - experience, 0.0), source)
+
+
 ## A pickup worth amount. When there are too many, it joins the nearest one.
 func drop(amount: int, at: Vector2) -> void:
 	if _pickups.size() >= int(_rules["max_pickups"]):

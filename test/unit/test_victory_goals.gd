@@ -75,6 +75,24 @@ func test_an_offer_the_difficulty_lacks_makes_way_for_another() -> void:
 	SaveData.set_tavern_offers(kept)
 
 
+func test_no_grail_goal_is_offered_with_the_hunt_off() -> void:
+	var was := Settings.grail_hunt
+	Settings.grail_hunt = false
+	assert_false(TavernGoals.is_offered(TavernGoals.find("find_grail")))
+	assert_false(TavernGoals.is_offered(TavernGoals.find("solve_puzzle")))
+	assert_true(TavernGoals.is_offered(TavernGoals.find("hero_level")))
+	Settings.grail_hunt = was
+
+
+func test_high_scores_name_a_missed_goal_on_a_defeat_only() -> void:
+	var scores := preload("res://ui/high_scores.gd")
+	var entry := {"victory": true, "goal": "Slayer", "review": {"goal": {"met": false}}}
+	assert_eq(scores._result(entry), "Victory")
+	entry["review"]["goal"]["met"] = true
+	assert_eq(scores._result(entry), "Victory: Slayer")
+	assert_eq(scores._result({"victory": false, "goal": "Slayer", "review": {"goal": {"met": false}}}), "Defeat: Slayer")
+
+
 func test_a_chosen_goal_waits_for_a_difficulty_that_has_it() -> void:
 	var kept := SaveData.tavern_goal()
 	Settings.difficulty = "impossible"
