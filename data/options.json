@@ -313,6 +313,7 @@
       "info": [
         "On: runs have Obelisks. Each one visited uncovers more of the puzzle map of where the Grail is buried. Dig there ({dig}) and win the run to take the Grail home.",
         "Off: no Obelisks and nothing to dig for.",
+        "A change counts from the next run.",
         "A Town that has built its Grail building hunts for a hoard of artifacts instead."
       ]
     },
@@ -323,6 +324,7 @@
       "info": [
         "On: a spell is cast the moment it has Spell Points enough, even with no enemy in reach or while its last cast still works.",
         "Off: a spell waits for an enemy in reach and for its last cast to end, so no Spell Points are wasted.",
+        "Spells that need an enemy to land on, such as Slow or Curse, still wait for one.",
         "Spells that strengthen you or your creatures, such as Haste or Bless, always wait for their last cast to wear off."
       ]
     },

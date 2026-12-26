@@ -46,6 +46,13 @@ func draw_around(map: WorldMap, run_seed: int, spot: Vector2i, cross: Vector2, r
 	var first := map.cell_at(corner)
 	var last := map.cell_at(corner + Vector2(size))
 	_ground.show_area(map, run_seed, Rect2i(first - Vector2i.ONE, last - first + Vector2i.ONE * 3), roads)
+	# The ground redraws itself when rivers or snow are switched; the picture is taken anew with it.
+	if not Settings.changed.is_connected(_take_anew):
+		Settings.changed.connect(_take_anew)
+
+
+func _take_anew() -> void:
+	render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
 ## The X's place for a run: the same for the same seed, off the middle on each

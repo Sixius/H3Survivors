@@ -721,7 +721,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("toggle_fullscreen") and not OptionsData.locked("screen_mode"):
 		fullscreen = not fullscreen
 		get_viewport().set_input_as_handled()
-	elif event.is_action_pressed("toggle_hero_directions") and not OptionsData.locked("hero_directions"):
+	# Nor does the key change one the window leaves out (Debug off).
+	elif event.is_action_pressed("toggle_hero_directions") and OptionsData.in_window("hero_directions") \
+			and not OptionsData.locked("hero_directions"):
 		hero_directions = not hero_directions
 		get_viewport().set_input_as_handled()
 
