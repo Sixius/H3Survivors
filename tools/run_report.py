@@ -320,6 +320,9 @@ def one_run(index, run):
     print(" weeks (kills/experience/hurt/dealt): " + " | ".join("%d: %d/%d/%d/%d" % (
         w["week"], w["kills"], w["experience"], w["hurt"], sum(w["dealt"].values())) for w in log["weeks"]))
     days = log["days"]
+    if not days:
+        print(" no Day in the log")
+        return
     print(" each 7th Day (level/army/most enemies/Hit Points %/gold): " + " ".join("%d: %d/%d/%d/%d/%d" % (
         d["day"], d["level"], d["army"], d["enemies_peak"], percent(d["hit_points"], d["max_hit_points"]), d["gold"])
         for d in days if d["day"] % 7 == 0 or d is days[-1]))
@@ -551,13 +554,13 @@ def bot_target(target):
 def targets_report(runs, calibrate=False):
     """Each difficulty's runs against data/balance.json's targets: the good players, the
     other players and the bot by Town profile, apart. Runs left from System Options,
-    runs without a log and Impossible+N runs (they have no target) are left out."""
+    runs without a log or a Day in it and Impossible+N runs (they have no target) are left out."""
     targets = balance()["targets"]
     good = set(targets["good_players"])
     groups = collections.defaultdict(list)
     plus_runs = 0
     for run in runs:
-        if not run.get("log") or "left" in run or difficulty_id(run) not in targets["by_difficulty"]:
+        if not (run.get("log") or {}).get("days") or "left" in run or difficulty_id(run) not in targets["by_difficulty"]:
             continue
         if plus_of(run):
             plus_runs += 1

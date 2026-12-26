@@ -1288,6 +1288,21 @@ class UltimateNotes(unittest.TestCase):
         back = notes.read_notes(notes.write_notes(written, names))
         self.assertEqual(back, {"general": written["general"], "spell:fireball": written["spell:fireball"]})
 
+    def test_a_note_whose_entry_is_gone_stays_and_a_heading_is_refused(self):
+        import ultimate_notes_page as notes
+        with tempfile.TemporaryDirectory() as folder:
+            old = notes.NOTES
+            notes.NOTES = Path(folder) / "ULTIMATE-CHANGES.md"
+            try:
+                notes.NOTES.write_text(notes.HEAD + "\n## Spell: Gone [gone_spell]\n\nKeep me.\n", encoding="utf-8")
+                kept = notes.state()["notes"]
+                self.assertEqual(notes.save({"stamp": notes._text_stamp(), "notes": {**kept, "general": "Hello."}}), [])
+                self.assertEqual(notes.read_notes(notes._text_stamp()), {"general": "Hello.", "spell:gone_spell": "Keep me."})
+                split = {"general": "One\n## Spell: Haste [haste]\nTwo"}
+                self.assertEqual(len(notes.save({"stamp": notes._text_stamp(), "notes": split})), 1)
+            finally:
+                notes.NOTES = old
+
     def test_every_ultimate_spell_and_skill_is_listed(self):
         import ultimate_notes_page as notes
         entries = notes.state()["entries"]
@@ -1449,6 +1464,8 @@ class ChangeNotes(unittest.TestCase):
                 # A tab that loaded before the note was written can't overwrite it.
                 stale = {"creature": {"pikeman": ["", "Other."]}}
                 self.assertEqual(len(change_notes.problems(stale, names)), 1)
+                split = {"creature": {"pikeman": ["First strike.", "One\n## Creature: Archer [archer]"]}}
+                self.assertEqual(len(change_notes.problems(split, names)), 1)
                 change_notes.write({"creature": {"pikeman": ["First strike.", ""]}}, names)
                 self.assertNotIn("pikeman", change_notes.of_kind("creature"))
             finally:

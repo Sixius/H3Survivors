@@ -109,6 +109,8 @@ switch ($Action) {
         }
         if ((git -C $Main branch --show-current) -ne 'main') { throw "The main folder ($Main) is not on branch main" }
         if ($Listed -and (git -C $Folder status --porcelain)) { throw "$Folder has uncommitted changes; commit or discard them first" }
+        $On = if ($Listed) { git -C $Folder branch --show-current } else { $Name }
+        if ($On -ne $Name) { throw "$Folder is on branch '$On', not $Name, so its work would be left out; merge that by hand" }
         if (git -C $Main status --porcelain --untracked-files=no) { throw "Main folder has uncommitted changes; finish those first" }
         Invoke-Git merge --no-ff $Name -m "Merge branch '$Name'"
         # The backup drive follows main (a missing drive is only a warning).

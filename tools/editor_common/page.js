@@ -60,6 +60,12 @@ const Page = (() => {
     if (!unsaved || document.body.inert) return;
     const outdated = Undo.outdated();
     if (outdated) { notes([outdated]); mark(true, outdated); said(false, [outdated]); return; }
+    // A box marked bad holds what the file wouldn't get.
+    const bad = document.querySelectorAll('.f-bad')[0];
+    if (bad) {
+      const why = 'Not saved: "' + bad.value + '" in the marked box is not a number that fits there.';
+      notes([why]); mark(true, why); said(false, [why]); bad.focus(); return;
+    }
     const at = document.activeElement;
     document.body.inert = true;
     try { await send(); } finally {

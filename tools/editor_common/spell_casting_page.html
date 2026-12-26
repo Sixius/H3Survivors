@@ -548,7 +548,8 @@ function show() {
       const input = Object.assign(document.createElement('input'), {type: 'number', step: 'any', value: now ?? ''});
       if (now !== before) input.classList.add('changed-field');
       input.oninput = () => {
-        if (input.value === '') delete holder()[k]; else holder()[k] = Number(input.value);
+        // Undefined is left out of the JSON; typed again, the key is in its old place.
+        if (input.value === '') holder()[k] = undefined; else holder()[k] = Number(input.value);
         input.classList.toggle('changed-field', holder()[k] !== before);
         touched(false);
       };

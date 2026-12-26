@@ -460,7 +460,7 @@ def scenery(game, output, job):
         number = int(columns[5])
         if number not in classes:
             continue
-        name = columns[0].lower().removesuffix(".def")
+        name = re.sub(r"\.def$", "", columns[0].lower())
         # The mask is 8 by 6 tiles, written from its bottom right corner.
         blocked = [(7 - i % 8, 5 - i // 8) for i, mark in enumerate(columns[1]) if mark == "0"]
         terrains = [job["terrain_order"][i] for i, mark in enumerate(reversed(columns[4]))

@@ -235,6 +235,10 @@ def save(body: dict) -> list:
         return ["The page sent no notes."]
     entries = _entries()
     names = {e["key"]: e["name"] for e in entries}
+    # A note whose entry is gone from the data stays, under its id.
+    names |= {k: k.split(":", 1)[1] for k in read_notes(_text_stamp()) if k != "general" and k not in names}
+    if any(HEADING.match(line) for note in notes.values() for line in note.splitlines()):
+        return ["A note has a line like a heading of the file (## Spell: name [id]), which would split it. Write that line another way."]
     unknown = sorted(k for k, v in notes.items() if k != "general" and k not in names and v.strip())
     if unknown:
         return [f"There is no entry {k}." for k in unknown]

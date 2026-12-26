@@ -80,6 +80,9 @@ def problems(changes: dict, names: dict) -> list:
             if now.strip() not in (was.strip(), new.strip()):
                 errors.append(f"The note on {names.get(kind, {}).get(entry, entry)} was changed in another tab since "
                               "this one loaded. Reload to see it (copy your note first).")
+            if any(HEADING.match(line) for line in new.splitlines()):
+                errors.append(f"The note on {names.get(kind, {}).get(entry, entry)} has a line like a heading of the "
+                              "file (## Kind: name [id]), which would split it. Write that line another way.")
     return errors
 
 

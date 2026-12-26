@@ -170,7 +170,8 @@ function buildWindow(b) {
 function number(b, field, opts = {}) {
   const box = el('input', {type: 'number', value: b[field] ?? '', min: 0, step: opts.step || 1, placeholder: '-'});
   box.oninput = () => {
-    if (box.value === '') delete b[field];
+    // Kept as undefined, which JSON leaves out: typed again, the key is in its old place.
+    if (box.value === '') b[field] = undefined;
     else if (Number.isFinite(Number(box.value))) b[field] = Number(box.value);
     touched(box);
   };
