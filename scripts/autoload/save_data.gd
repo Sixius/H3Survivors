@@ -29,9 +29,10 @@ extends Node
 ## Secondary Hero chosen for each Hero and whether they join the run (Ultimate
 ## Heroes); 19 the difficulties opened (balance.json's locked ones start shut);
 ## 22 the highest Impossible+ tier each Hero has won on; 23 lets a high score
-## keep its run's end screen ("review"), which older ones lack.
+## keep its run's end screen ("review"), which older ones lack; 24 counts the
+## wins on Impossible by a goal in place of surviving, from the runs still kept.
 ## Older saves are carried over (SaveMigrations).
-const VERSION := 23
+const VERSION := 24
 const MIGRATES_FROM := 4
 ## How many artifact presets each Town has.
 const ARTIFACT_PRESETS := 3

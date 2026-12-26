@@ -31,6 +31,7 @@ static func migrate(data: Dictionary) -> Dictionary:
 		20: _add_ultimate_seen,
 		21: _add_plus_won,
 		22: _keep_high_scores,
+		23: _count_goal_wins,
 	}
 	var result := data.duplicate(true)
 	while steps.has(int(result["version"])):
@@ -209,6 +210,49 @@ static func _add_plus_won(result: Dictionary) -> void:
 # open nothing.
 static func _keep_high_scores(_result: Dictionary) -> void:
 	pass
+
+
+# A version 23 save didn't count a win on Impossible by a goal in place of
+# surviving: those among the high scores and recent runs do now, from the game
+# version records count from (SaveData.is_record). After an Ultimate Prestige
+# only recent runs played since count, as their log tells; a high score doesn't.
+static func _count_goal_wins(result: Dictionary) -> void:
+	var won: Variant = result.get("difficulties_won")
+	var tiers: Variant = result.get("plus_won")
+	if not won is Array or not tiers is Dictionary:
+		return
+	var prestige: Variant = result.get("prestige")
+	var taken := int(prestige) if prestige is float else 0
+	for list: String in ["high_scores", "recent_runs"]:
+		var runs: Variant = result.get(list)
+		if not runs is Array:
+			continue
+		for run: Variant in runs:
+			if not run is Dictionary or not run.get("victory") is bool or not run["victory"]:
+				continue
+			var log: Dictionary = run["log"] if run.get("log") is Dictionary else {}
+			var ultimate: Dictionary = log["ultimate"] if log.get("ultimate") is Dictionary else {}
+			var since: Variant = ultimate.get("prestige")
+			if taken > 0 and not (since is float and int(since) >= taken):
+				continue
+			var tier := _impossible_tier(str(run.get("difficulty", "")))
+			if tier < 0 or not run.get("hero") is String \
+					or not SaveData.is_record(str(run.get("game_version", log.get("game_version", "")))):
+				continue
+			if not "impossible" in won:
+				won.append("impossible")
+			var best: Variant = tiers.get(run["hero"], -1.0)
+			if best is float and tier > int(best):
+				tiers[run["hero"]] = float(tier)
+
+
+# The Impossible+ tier in a kept run's difficulty ("Impossible+14"), 0 for
+# Impossible itself; -1 for any other.
+static func _impossible_tier(difficulty: String) -> int:
+	if difficulty == "Impossible":
+		return 0
+	var tier := difficulty.trim_prefix("Impossible+")
+	return tier.to_int() if tier != difficulty and tier.is_valid_int() else -1
 
 
 # The first Town unlocked, or else the first Hero's; empty if neither is known.

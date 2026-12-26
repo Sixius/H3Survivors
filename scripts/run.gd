@@ -1258,9 +1258,9 @@ func _end_run(result: String) -> void:
 	if victory_goal.is_active() or pandora_day > 0 or tier_mult != 1.0:
 		score = roundi(pandora_days(days) * mult * tier_mult)
 	# A Victory on Impossible unlocks Impossible+, and one on any tier opens
-	# the tiers above it, unless a goal won it in place of surviving;
-	# add_high_score saves it.
-	if won and not (Settings.difficulty == "impossible" and victory_goal.replaces_survival()):
+	# the tiers above it, whether by surviving or by a goal in its place
+	# ; add_high_score saves it.
+	if won:
 		SaveData.add_difficulty_won(Settings.difficulty)
 		if Settings.difficulty == "impossible":
 			SaveData.add_plus_won(hero.hero_id, tier)

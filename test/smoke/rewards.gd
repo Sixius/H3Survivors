@@ -348,18 +348,23 @@ func _test_goal_instead() -> void:
 	_check(_node("Settings").difficulty_unlocked("hard"), "and opens the next difficulty")
 	await _leave(run)
 
-	# On Impossible such a win opens no Impossible+.
+	# On Impossible such a win opens Impossible+, and on a tier those above it.
 	_fresh_save()
 	var settings := _node("Settings")
 	var before: String = settings.difficulty
+	var open_above := int(_difficulties["impossible"]["plus"]["open_above"])
 	settings.difficulty = "impossible"
-	save.set_tavern_goal("hero_level", "instead")
-	run = _start("sandro")
-	_node("DebugConsole").execute("goal met")
-	await _frames(1)
-	_check(run._end_screen != null and run._end_screen.stats["goal"]["won"] and not save.won_on("impossible")
-			and save.best_plus_won() == -1, "a goal in place of surviving on Impossible doesn't open Impossible+")
-	await _leave(run)
+	for tier: int in [0, 3]:
+		settings.impossible_plus = tier
+		save.set_tavern_goal("hero_level", "instead")
+		run = _start("sandro")
+		_node("DebugConsole").execute("goal met")
+		await _frames(1)
+		_check(run._end_screen != null and run._end_screen.stats["goal"]["won"] and save.won_on("impossible")
+				and save.plus_won("sandro") == tier and settings.impossible_plus_open() == tier + open_above,
+				"a goal in place of surviving won on +%d opens up to +%d" % [tier, settings.impossible_plus_open()])
+		await _leave(run)
+	settings.impossible_plus = 0
 	settings.difficulty = before
 
 	# Its score is found by its seed, which --seed= makes the same for both.

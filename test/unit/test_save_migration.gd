@@ -126,6 +126,7 @@ const ADDED := {
 	20: ["ultimate_seen"],
 	21: ["plus_won"],
 	22: [],
+	23: [],
 }
 # What a save that never played is given for each of those fields.
 const EMPTY := {
@@ -351,6 +352,38 @@ func test_a_version_22_saves_high_scores_stay_without_a_review() -> void:
 	assert_false(result["high_scores"][0].has("review"), "their rows open nothing")
 	given["version"] = result["version"]
 	assert_eq(_text(result), _text(given), "nothing but the version changes")
+
+
+func test_a_version_23_saves_goal_wins_on_impossible_count() -> void:
+	var given := _save(23, {"difficulties_won": ["hard"], "plus_won": {"galthran": 10.0}, "prestige": 0.0,
+			"high_scores": [_won("galthran", "Impossible+13"), _won("isra", "Impossible"), _won("sandro", "Hard"),
+					_won("vokial", "Impossible+15").merged({"victory": false}, true),
+					_won("xsi", "Impossible+20").merged({"game_version": "0.5.9"}, true)],
+			"recent_runs": [_won("galthran", "Impossible+14"), _won("galthran", "Impossible+2")]})
+	var result: Dictionary = SaveData._migrate(given)
+	assert_eq(int(result["version"]), SaveData.VERSION)
+	assert_eq(_text(result["plus_won"]), _text({"galthran": 14, "isra": 0}),
+			"each Hero's highest; no Defeat, lower difficulty or run from before 0.6")
+	assert_eq(result["difficulties_won"], ["hard", "impossible"])
+
+
+# A recent run keeps its game version in its log. A Prestige gave its wins up.
+func test_goal_wins_from_before_a_prestige_stay_given_up() -> void:
+	var runs := []
+	for row: Array in [["isra", "Impossible+9", 0.0], ["galthran", "Impossible+4", 1.0]]:
+		var run := _won(row[0], row[1])
+		run.erase("game_version")
+		run["log"] = {"game_version": "0.6.7", "ultimate": {"prestige": row[2]}}
+		runs.append(run)
+	var result: Dictionary = SaveData._migrate(_save(23, {"difficulties_won": [], "plus_won": {}, "prestige": 1.0,
+			"high_scores": [_won("sandro", "Impossible+12")], "recent_runs": runs}))
+	assert_eq(_text(result["plus_won"]), _text({"galthran": 4}))
+	assert_eq(result["difficulties_won"], ["impossible"])
+
+
+# A Victory as the high scores keep it.
+func _won(hero_id: String, difficulty: String) -> Dictionary:
+	return {"hero": hero_id, "difficulty": difficulty, "victory": true, "game_version": "0.6.7"}
 
 
 # Through the real path, from the oldest version carried over: read, written
