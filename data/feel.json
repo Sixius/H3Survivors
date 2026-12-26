@@ -91,11 +91,8 @@
     "width": 1, "pulse": 0.25, "pulse_seconds": 1.2,
     "elites": {
       "boss": {"color": "ffd700", "pulsing": true},
-      "several": {"color": "3c8cff"},
-      "pack": {"color": "ff3020"},
-      "lots": {"color": "ff3020"},
-      "horde": {"color": "ff3020"},
-      "throng": {"color": "ff3020"},
+      "blue": {"color": "3c8cff"},
+      "red": {"color": "ff3020"},
       "mini_boss": {"color": "3c8cff"}
     }
   },

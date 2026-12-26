@@ -1062,7 +1062,7 @@
         "pulse_seconds": { "type": "number", "minimum": 0.01 },
         "elites": {
           "type": "object",
-          "description": "Per elite (boss, mini_boss, guard, or a stack's size name: several, pack, lots, horde, throng): its line.",
+          "description": "Per elite (boss, mini_boss, guard) and per tier of a wave's stack (blue, red): its line.",
           "additionalProperties": {
             "type": "object",
             "required": ["color"],

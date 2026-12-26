@@ -259,3 +259,9 @@ func test_a_pooled_creature_starts_clean() -> void:
 	assert_eq(enemy.shot_mult(), 1.0)
 	assert_eq(enemy.speed_mult(), 1.0)
 	assert_eq(enemy.spell_guard("fire"), 1.0)
+
+
+func test_every_tier_of_stack_has_an_outline() -> void:
+	var lines: Dictionary = JsonFile.feel("outlines")["elites"]
+	for tier: String in ["blue", "red"]:
+		assert_true(lines.has(tier), tier)

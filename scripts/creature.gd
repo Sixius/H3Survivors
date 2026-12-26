@@ -266,7 +266,8 @@ func launch(stats: Dictionary, hero: Hero, enemy_shots: EnemyShots) -> void:
 	body_height = AssetDB.body_height("creature/" + creature_id) * sprite.scale.y
 	_show_hp_bar()
 	var outlines := JsonFile.feel("outlines")
-	var line: Dictionary = outlines.get("elites", {}).get(elite, {})
+	# A stack's goes by its tier: a blue one may grow past a red one's least count.
+	var line: Dictionary = outlines.get("elites", {}).get(elite if stack_tier.is_empty() else stack_tier, {})
 	if not line.is_empty() and Calendar.curve_month() >= int(line.get("from_month", 1)):
 		sprite.set_outline(Color(line["color"] as String), float(outlines["width"]),
 				float(outlines["pulse"]) if line.get("pulsing", false) else 0.0, float(outlines["pulse_seconds"]))
