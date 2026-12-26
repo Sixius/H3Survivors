@@ -103,3 +103,16 @@ func test_the_places_loops_wait_while_the_game_is_paused() -> void:
 	AudioDB._process(0.01)
 	assert_true(player.playing, "and on again")
 	AudioDB.set_ambient({})
+
+
+func test_each_ending_has_its_music_and_a_retreat_none() -> void:
+	var music: RunMusic = autofree(RunMusic.new(null))
+	for result: String in ["victory", "defeat", "retreat"]:
+		AudioDB._streams["music/" + result] = _silence()
+		AudioDB.play_music("music/test_a")
+		music.play_ending(result)
+		var ends := result != "retreat"
+		assert_eq(AudioDB.jingle_playing(), ends, result)
+		assert_eq(AudioDB._music.playing, not ends, "%s: the battle music" % result)
+		AudioDB.stop_jingle()
+		AudioDB._streams.erase("music/" + result)
