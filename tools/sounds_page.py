@@ -79,6 +79,7 @@ EVENTS = {
     "scripts/siege/siege_catapults.gd:_throw": ("Siege", "A siege catapult throws", ["data/siege.json:catapult.sound_throw"]),
     "scripts/siege/siege_catapults.gd:_land": ("Siege", "A siege catapult's stone hits or misses the wall",
                                                ["data/siege.json:catapult.sound_hit", "data/siege.json:catapult.sound_miss"]),
+    "scripts/siege/siege_castle.gd:_swing": ("Siege", "A gate's drawbridge comes down or goes up", ["data/siege.json:bridges.sound"]),
     "scripts/siege/siege_mines.gd:set_off": ("Siege", "A land mine goes off",
                                              ["data/siege.json:mines.sound", "data/siege.json:towns.*.mines.sound"]),
     "scripts/map_objects/map_object_manager.gd:visit": ("Adventure map", "The Hero visits a map place",

@@ -120,7 +120,7 @@
           "contact_only": { "type": "boolean", "description": "Not by a shot." },
           "casts": { "type": "integer", "minimum": 1 },
           "every_rounds": { "type": "number", "minimum": 0.1 },
-          "odds": { "type": "object", "additionalProperties": { "type": "number", "minimum": 0 }, "description": "group_spells: spell id -> its weight in the draw of the spell to cast; one left out is never cast." }
+          "odds": { "type": "object", "additionalProperties": { "type": "number", "minimum": 0 }, "description": "group_spells: spell id -> its weight in the draw of the spell to cast; one left out is never cast." },
           "creature": { "type": "string", "description": "summon_demons: the creature raised." },
           "hit_points": { "type": "number", "minimum": 0, "description": "resurrection: the most HoMM3 Hit Points of a creature it raises." }
         }
