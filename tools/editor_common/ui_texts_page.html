@@ -37,10 +37,13 @@
 <script>
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const n = document.createElement(tag); Object.assign(n, props); n.append(...kids); return n; };
-const HOLES = /%(?:[-+0 ]?\d*(?:\.\d+)?)[sdf%]|\{[^}]*\}/g;
+const HOLES = /%(?:[-+0]?\d*(?:\.\d+)?)[sdf%]|\{[^}]*\}/g;
 let D = null, saved = '';
-// What new words must keep: each %s or %d. Gold {braces} may change, in pairs.
-const holes = text => (text.match(/%(?:[-+0 ]?\d*(?:\.\d+)?)[sdf%]/g) || []).sort().join(' ');
+// What new words must keep, in order: each %s or %d; and no lone % beside them. Gold
+// {braces} may change, in pairs.
+const HOLE = /%(?:[-+0]?\d*(?:\.\d+)?)[sdf%]/g;
+const holes = text => (text.match(HOLE) || []).join(' ');
+const lone = t => holes(t.text) && t.new.replace(HOLE, '').includes('%');
 const paired = text => { let depth = 0; for (const c of text) { depth += c === '{' ? 1 : c === '}' ? -1 : 0; if (depth < 0 || depth > 1) return false; } return depth === 0; };
 
 async function load() {
@@ -74,7 +77,7 @@ function draw() {
     box.oninput = () => {
       t.new = box.value.trim() === '' ? '' : box.value;
       row.classList.toggle('changed', !!t.new);
-      row.classList.toggle('bad', !!t.new && (holes(t.new) !== holes(t.text) || !paired(t.new)));
+      row.classList.toggle('bad', !!t.new && (holes(t.new) !== holes(t.text) || lone(t) || !paired(t.new)));
       fit(); touched();
     };
     requestAnimationFrame(fit);

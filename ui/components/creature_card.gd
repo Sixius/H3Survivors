@@ -163,7 +163,7 @@ static func _row_name(name: String, value: String) -> String:
 ## What the creature's role is and does.
 static func role_card(data: Dictionary) -> HommWindow:
 	var role := AllyManager.role_for(data)
-	var text: String = ROLE_TEXTS.get(role, "")
+	var text := UIText.t(ROLE_TEXTS.get(role, ""))
 	if "%d" in text:
 		text = text % roundi((float(AllyManager.rules()["defender_slow_bonus"]) - 1.0) * 100.0)
 	var share := float(AllyManager.rules()["defend"]["role"].get(role, 0.0))

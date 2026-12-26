@@ -25,8 +25,7 @@ const PLACES: Dictionary[String, Array] = {
 	"homm": ["In Heroes III Folder", "Install in a new H3Survivors folder inside your Heroes III folder"],
 	"elsewhere": ["Elsewhere", "Install in a folder you choose"],
 }
-const HOMM_SAFE := ("Inside your Heroes III folder, installing only adds the new folder %s. "
-		+ "Nothing of Heroes III is changed, moved or deleted, and it plays exactly as before.")
+const HOMM_SAFE := "Inside your Heroes III folder, installing only adds the new folder %s. Nothing of Heroes III is changed, moved or deleted, and it plays exactly as before."
 const REMOVE_NOTE := "To remove H3 Survivors later, use Uninstall in its Options."
 const REMOVE_INSIDE := "Deleting its folder yourself deletes its saves too."
 const REMOVE_OUTSIDE := "Its saves stay in\n%s"
@@ -42,8 +41,7 @@ const SAVE_FOUND := "Save found:"
 const SAVE_OLD_HINT := "This save is from before version 0.4.0 and can't be used: it is left as it is and a new one is started."
 const SAVE_GOOD_HINT := "This save will be used."
 const SAVE_CRUMBLE_HINT := " It is from before version 0.5.0, so its Grail buildings crumble."
-const PLAYTEST_TEXT := ("The playtest goes into its own folder inside your H3 Survivors install in %s. "
-		+ "It plays with a copy of your save: the installed game and its saves are left as they are.")
+const PLAYTEST_TEXT := "The playtest goes into its own folder inside your H3 Survivors install in %s. It plays with a copy of your save: the installed game and its saves are left as they are."
 const PLAYTEST_SAVE_HINT := "A copy of this save will be used; the original is left as it is."
 const PROCEED := "Proceed While Installing"
 const PROCEED_HINT := "Go on to the game while it is installed"
@@ -334,7 +332,7 @@ func _name_button() -> void:
 func _show_note() -> void:
 	var saves := UIText.t(REMOVE_INSIDE) if saves_inside() else UIText.t(REMOVE_OUTSIDE) % _shown(
 			ProjectSettings.globalize_path(GameFolder.outside + GameFolder.SAVE_FOLDER).trim_suffix("/"))
-	_note.text = ((HOMM_SAFE % GameFolder.homm_folder_name() + " ") if place == "homm" else "") + \
+	_note.text = ((UIText.t(HOMM_SAFE) % GameFolder.homm_folder_name() + " ") if place == "homm" else "") + \
 			UIText.t(REMOVE_NOTE) + "\n" + saves
 
 

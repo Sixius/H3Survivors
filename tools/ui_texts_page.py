@@ -21,7 +21,8 @@ SKIP_FILES = {"ui/ui_test.gd", "scripts/data_references.gd", "scripts/data_valid
               "scripts/autoload/asset_db.gd", "scripts/importer_runner.gd", "scripts/terrain_ground.gd", "scripts/ui_text.gd"}
 SKIP_LINE = re.compile(r"push_error|push_warning|\bprint\(|printerr|assert|_fail\(|_check\(|register_command|OS\.|ProjectSettings|load\(|preload\(")
 LIT = re.compile(r'"((?:[^"\\\n]|\\.)*)"')
-PLACEHOLDER = re.compile(r"%(?:[-+0 ]?\d*(?:\.\d+)?)[sdf%]|\{[^}]*\}")
+HOLE = r"%(?:[-+0]?\d*(?:\.\d+)?)[sdf%]"
+PLACEHOLDER = re.compile(r"%(?:[-+0]?\d*(?:\.\d+)?)[sdf%]|\{[^}]*\}")
 # The windows' names, for files whose own name doesn't say it.
 NAMES = {"info_cards": "Right-click cards", "hud": "Run screen (HUD)", "towns": "Town screen", "options": "Options"}
 
@@ -85,16 +86,18 @@ def state() -> dict:
 
 
 def placeholders(text: str) -> list:
-    """What new words must keep: each %s, %d and the like."""
-    return sorted(re.findall(r"%(?:[-+0 ]?\d*(?:\.\d+)?)[sdf%]", text))
+    """What new words must keep, in this order, as the game fills them in turn: each %s, %d and the like."""
+    return re.findall(HOLE, text)
 
 
 def words_problem(text: str, words: str) -> str:
     """Why words can't stand for text, or "": they keep text's %s, %d and the
-    like (as many of each), and each { has its } (the words between are gold)."""
+    like in their order, write any other percent sign of such a text as %%, and each { has its } (the words between are gold)."""
     if placeholders(words) != placeholders(text):
-        want = ", ".join(sorted(set(placeholders(text)), key=placeholders(text).index))
-        return f'"{text[:60]}": keep {want or "no %s or %d"} as the old words have them (as many of each).'
+        want = ", ".join(placeholders(text))
+        return f'"{text[:60]}": keep {want or "no %s or %d"} as the old words have them, in this order.'
+    if placeholders(text) and "%" in re.sub(HOLE, "", words):
+        return f'"{text[:60]}": write a percent sign as %% in these words.'
     depth = 0
     for char in words:
         depth += {"{": 1, "}": -1}.get(char, 0)

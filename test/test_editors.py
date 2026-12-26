@@ -134,6 +134,9 @@ class WindowTexts(unittest.TestCase):
         self.assertTrue(ui_texts_page.words_problem("Not enough Gold", "Not enough {Gold"), "a { needs its }")
         self.assertTrue(ui_texts_page.words_problem("Not enough Gold", "{Not {enough}} Gold"), "no gold inside gold")
         self.assertTrue(ui_texts_page.words_problem("Page %d of %d", "Page {%d}"), "the holes stay")
+        self.assertTrue(ui_texts_page.words_problem("%s: %d%% less", "%d%% less: %s"), "in their order")
+        self.assertTrue(ui_texts_page.words_problem("%d%% more", "%d%% (100% more)"), "a lone % breaks a pattern")
+        self.assertEqual(ui_texts_page.words_problem("a point counts 60% for damage", "a point counts 60% as damage"), "")
 
     def test_a_rewrite_must_keep_its_holes(self):
         import ui_texts_page
