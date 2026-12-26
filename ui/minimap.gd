@@ -256,6 +256,11 @@ func is_peeking() -> bool:
 	return _peeking
 
 
+## How far looking around has moved the camera off the Hero.
+func look_offset() -> Vector2:
+	return _camera.position - _camera_home if _peeking and is_instance_valid(_camera) else Vector2.ZERO
+
+
 # Not while something else has paused the game: a window is up.
 func _start_peek(at: Vector2) -> void:
 	if _peeking or GameClock.is_paused() or not is_instance_valid(_camera):

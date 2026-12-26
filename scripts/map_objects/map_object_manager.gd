@@ -650,12 +650,9 @@ func call_at(at: Vector2, slack: float) -> bool:
 	return true
 
 
-## Whether any of a place's body is in view.
+## Whether any of a place's body is in view round the Hero.
 func on_screen(site: MapSite) -> bool:
-	if not site.is_inside_tree():
-		return false
-	var view := site.get_viewport()
-	return (view.get_canvas_transform().affine_inverse() * view.get_visible_rect()).intersects(site.body_area())
+	return site.is_inside_tree() and hero != null and hero.view_rect().intersects(site.body_area())
 
 
 ## Visits a place now: shows its window, if it has one. Until the Hero rides

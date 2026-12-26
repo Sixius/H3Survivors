@@ -440,6 +440,7 @@ func _start_hud(data: Dictionary, ballista_refund: Dictionary) -> void:
 	_shroud.setup(map, int(JsonFile.feel("ground")["outside_tiles"]))
 	_hud.minimap.shroud = _shroud
 	experience.looking_away = _hud.minimap.is_peeking
+	hero.look_offset = _hud.minimap.look_offset
 	_hud.minimap.areas = func() -> Array:
 		var shown: Array = JsonFile.feel("grail_puzzle")["seer_size"]
 		return map_objects.seer_areas(Vector2(float(shown[0]), float(shown[1])))
@@ -1030,9 +1031,9 @@ func _follow_town_siege() -> void:
 	_town_siege = on
 
 
-# Whether a Month's boss (elite "boss") is alive on screen.
+# Whether a Month's boss (elite "boss") is alive on screen round the Hero.
 func _boss_on_screen() -> bool:
-	var screen := _screen_rect()
+	var screen := hero.view_rect()
 	for creature in SpatialGrid.all():
 		if creature.elite == "boss" and creature.is_alive() and screen.has_point(creature.position):
 			return true

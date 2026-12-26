@@ -29,6 +29,9 @@ var war_machines: Array[String] = []
 ## Those of war_machines bought at a Weaponsmith, in the second slot: a
 ## Blacksmith still sells the first of each beside them.
 var second_war_machines: Array[String] = []
+## () -> Vector2: how far the player has moved the camera off by looking round
+## with the minimap (Minimap.look_offset). Unset: not at all.
+var look_offset := Callable()
 ## Class id, for the odds in classes.json.
 var hero_class := ""
 ## The Secondary Hero's id (Ultimate Heroes), or "" without one.
@@ -585,6 +588,18 @@ func _tally_regeneration(amount: float) -> void:
 			"skill_first_aid":
 				source = "first_aid"
 		HurtTally.add_healed(source, amount * float(part["value"]) / whole)
+
+
+## What the camera shows round the Hero, in world coordinates: also while the
+## player looks elsewhere with the minimap and the battle goes on. Without a
+## camera (tests), everywhere.
+func view_rect() -> Rect2:
+	var camera := get_node_or_null("Camera2D") as Camera2D
+	if camera == null or not camera.is_inside_tree():
+		return Rect2(-Vector2.ONE * 1e9, Vector2.ONE * 2e9)
+	var shown := camera.get_viewport().get_visible_rect().size / camera.zoom
+	var aside: Vector2 = look_offset.call() if look_offset.is_valid() else Vector2.ZERO
+	return Rect2(camera.get_screen_center_position() - aside - shown / 2.0, shown)
 
 
 # Keeps the view's corner a quarter of a pixel past a whole pixel, wherever

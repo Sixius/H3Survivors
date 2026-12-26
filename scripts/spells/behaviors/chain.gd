@@ -30,7 +30,7 @@ static func needs(_data: Dictionary) -> Array[String]:
 
 # A creature in range and in view that it can hurt.
 func has_target() -> bool:
-	return _nearest(hero.position, stat("range"), {}, _view()) != null
+	return _nearest(hero.position, stat("range"), {}, hero.view_rect()) != null
 
 
 # Strikes the first creature, then sets the chain (and forks) leaping from it.
@@ -74,7 +74,7 @@ func _leap(now: float) -> void:
 		return
 	var look: Dictionary = JsonFile.feel("spells")["chain_ray"]
 	var gap := float(look.get("leap_gap", 0.0))
-	var view := _view()
+	var view := hero.view_rect()
 	for chain: Dictionary in _chains.duplicate():
 		while int(chain["left"]) > 0 and float(chain["at"]) <= now:
 			var from: Vector2 = chain["from"]
@@ -109,7 +109,7 @@ func leap_share(distance: float) -> float:
 func _first_target() -> Creature:
 	var radius := stat("group_radius")
 	var pull := stat("group_pull")
-	var view := _view()
+	var view := hero.view_rect()
 	if radius <= 0.0 or pull <= 0.0:
 		return _nearest(hero.position, stat("range"), {}, view)
 	var best: Creature = null
@@ -142,16 +142,6 @@ func _nearest(from: Vector2, reach: float, struck: Dictionary, view: Rect2) -> C
 			closest = distance
 			best = creature
 	return best
-
-
-# What the Hero's camera shows, in world coordinates; without a camera (tests),
-# everywhere.
-func _view() -> Rect2:
-	var camera := hero.get_node_or_null("Camera2D") as Camera2D
-	if camera == null or not camera.is_inside_tree():
-		return Rect2(-Vector2.ONE * 1e9, Vector2.ONE * 2e9)
-	var size := camera.get_viewport().get_visible_rect().size / camera.zoom
-	return Rect2(camera.get_screen_center_position() - size / 2.0, size)
 
 
 # A crooked bolt from one creature to the next.
