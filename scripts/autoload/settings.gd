@@ -129,6 +129,14 @@ var damage_numbers: bool = true:
 			damage_numbers = value
 			changed.emit()
 
+## The helpful spells on the Hero and their creatures are listed in the map's
+## top right corner, with the seconds each has left.
+var spell_times_shown: bool = true:
+	set(value):
+		if value != spell_times_shown:
+			spell_times_shown = value
+			changed.emit()
+
 ## A blow the Hero's Defense stopped much of rings on their shield, with how
 ## much was blocked beside them. Off: neither.
 var blocked_hits_shown: bool = true:

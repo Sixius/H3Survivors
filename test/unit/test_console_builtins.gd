@@ -14,7 +14,7 @@ const BUILTINS: Dictionary = {
 	"play_sound": [1, 1], "prestige": [0, 1], "research": [2, 2], "reset_town": [1, 1],
 	"resume": [0, 0], "screen": [1, 1], "secondary_hero": [2, 2], "secondary_joins": [1, 1],
 	"seed": [0, 0], "seer_area": [0, 0], "skill_windows": [0, 0], "slow_loads": [0, 0],
-	"sound_fade": [0, 0], "sounds_reload": [0, 0], "spell_bans": [0, 1], "spell_charge": [0, 0],
+	"sound_fade": [0, 0], "sounds_reload": [0, 0], "spell_bans": [0, 1], "spell_charge": [0, 0], "spell_times": [0, 0],
 	"town_held_back": [0, 0], "town_unused": [0, 0], "ultimate": [0, 0], "ultimate_seen": [1, 1],
 	"unlock_all": [0, 0], "unlock_difficulties": [0, 0], "upgrade_growth": [1, 1], "week_sound": [0, 0], "hoofbeats": [0, 0],
 }
@@ -28,6 +28,7 @@ const SWITCHES: Array = [
 	["seer_area", "minimap_seer_area", "Seer's treasure area on the minimap"],
 	["damage_numbers", "damage_numbers", "damage numbers"],
 	["spell_charge", "spell_charge_percent", "spell charge in numbers"],
+	["spell_times", "spell_times_shown", "helpful spells' seconds on the map"],
 	["excess_damage", "excess_damage_shown", "excess damage on the end screen"],
 	["focus_pause", "pause_on_focus_loss", "pause when the window loses focus"],
 	["class_odds", "class_odds_all_levels", "class odds up to level 9 at every level"],

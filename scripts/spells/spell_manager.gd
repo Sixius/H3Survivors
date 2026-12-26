@@ -294,6 +294,21 @@ func ids() -> Array:
 	return _spells.keys()
 
 
+## The spells helping the Hero and their creatures now, as {id, name, left}
+## (left: the seconds they still last): those known, then those cast from
+## scrolls and Tomes.
+func helping() -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	var spells: Array = _spells.values()
+	for scrolled in _scroll_spells:
+		spells.append(scrolled["spell"])
+	for spell: SpellBase in spells:
+		var left := spell.time_left()
+		if left > 0.0:
+			result.append({"id": spell.id, "name": spell.data["name"], "left": left})
+	return result
+
+
 ## How many spells the Hero learned: those a worn artifact casts take no room
 ## in the Spellbook (progression.json spell_cap).
 func learned_count() -> int:

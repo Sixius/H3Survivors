@@ -52,6 +52,7 @@
         {"setting": "cast_when_full"},
         {"setting": "spell_circles"},
         {"setting": "spell_charge_percent"},
+        {"setting": "spell_times_shown"},
         {"setting": "town_portal_cancel"},
         {"group": "Level-up"},
         {"setting": "class_odds_all_levels"},
@@ -475,6 +476,15 @@
         "On: the damage of each hit rises in numbers over the one hit: yellow on enemies, red on your Hero.",
         "Off: no numbers. The hit's flash still shows.",
         "Only the look changes."
+      ]
+    },
+    "spell_times_shown": {
+      "kind": "switch",
+      "title": "Spell durations",
+      "state": "shown",
+      "info": [
+        "On: helpful spells on your Hero and creatures are listed in the map's top right corner, with the seconds each has left.",
+        "Off: no list."
       ]
     },
     "blocked_hits_shown": {

@@ -248,6 +248,7 @@ func _set_hud() -> void:
 	await _hud_shot("secondary_ten_spells")
 	await _free(run)
 	await _hud_late()
+	await _hud_finds()
 	await _hud_windows()
 
 
@@ -331,6 +332,30 @@ func _hud_late() -> void:
 	_do("death_scene")
 	await _frames(40)
 	_save(_view(), "falls")
+	await _free(run)
+
+
+# Several artifacts picked up at once, some with no slot left for them, and the
+# helpful spells on the Hero and their creatures, beside what enemies left on them.
+func _hud_finds() -> void:
+	var run := await _run("orrin")
+	run.hero.invulnerable = true
+	_hud_fill(0, 6, 7)
+	for id: String in ["bless", "stone_skin", "fire_shield", "haste", "prayer"]:
+		_do("give_spell " + id)
+	for i in 2:
+		_do("level_spell bless")
+	for id: String in run.hero.spellbook.ids():
+		run.hero.spellbook.get_spell(id).cast()
+	for ability: String in ["curse", "poison"]:
+		_do("afflict " + ability)
+	run._announced_until = 0.0
+	for id: String in ["centaurs_axe", "blackshard_of_the_dead_knight", "greater_gnolls_flail", "sword_of_hellfire"]:
+		run._take_dug_artifact(id)
+	await _hud_shot("finds")
+	run._announced_until = 0.0
+	run._take_dug_artifact("titans_gladius")
+	await _hud_shot("find")
 	await _free(run)
 
 

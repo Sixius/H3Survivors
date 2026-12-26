@@ -40,6 +40,11 @@ func is_busy() -> bool:
 	return not _objects.is_empty()
 
 
+# How long they still circle.
+func time_left() -> float:
+	return maxf(_until - GameClock.now(), 0.0) if is_busy() else 0.0
+
+
 # Turns the objects round the Hero and hits what they touch (each creature again
 # only after hit_interval); when the time is up they go, or burst outward.
 func update(delta: float) -> void:

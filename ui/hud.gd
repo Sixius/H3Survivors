@@ -138,6 +138,10 @@ var minimap := Minimap.new()
 ## their creatures, with the seconds left.
 var effects_box := VBoxContainer.new()
 var _shown_effects := ""
+## A line for each helpful spell on the Hero and their creatures, with the
+## seconds left (Settings.spell_times_shown), as far from the map's right edge.
+var spells_box := VBoxContainer.new()
+var _shown_spells := ""
 var _puzzle_row := HBoxContainer.new()
 var _puzzle_piece: TextureRect
 var _obelisks_laid := 0
@@ -217,10 +221,15 @@ func _ready() -> void:
 	_build_map_frame()
 	_build_panel()
 	_build_bar()
+	for box: VBoxContainer in [effects_box, spells_box]:
+		box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		box.add_theme_constant_override("separation", 0)
+		add_child(box)
 	effects_box.position = EFFECTS
-	effects_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	effects_box.add_theme_constant_override("separation", 0)
-	add_child(effects_box)
+	spells_box.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	spells_box.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	spells_box.offset_right = -covered().x - EFFECTS.x
+	spells_box.offset_top = EFFECTS.y
 	_refresh()
 
 
@@ -297,15 +306,12 @@ func _refresh() -> void:
 	var effects_text := str(effects)
 	if effects_text != _shown_effects:
 		_shown_effects = effects_text
-		for line in effects_box.get_children():
-			effects_box.remove_child(line)
-			line.queue_free()
-		for text: String in effects:
-			var line := EdgedLabel.new()
-			line.text = text
-			line.theme_type_variation = &"HommOutlinedLabel"
-			line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			effects_box.add_child(line)
+		_list(effects_box, effects, HORIZONTAL_ALIGNMENT_LEFT)
+	var helping := spell_lines()
+	var helping_text := str(helping)
+	if helping_text != _shown_spells:
+		_shown_spells = helping_text
+		_list(spells_box, helping, HORIZONTAL_ALIGNMENT_RIGHT)
 
 	var army: Array = []
 	var counts: Array = []
@@ -362,6 +368,30 @@ func _show_morale_luck(icon: TextureRect, more: Label, kind: String, value: int)
 		icon.texture = symbol
 	else:
 		icon.texture = AssetDB.get_texture(MoraleLuck.icon(kind, value))
+
+
+# Fills a corner's list anew, a line for each text.
+func _list(box: VBoxContainer, texts: Array[String], side: HorizontalAlignment) -> void:
+	for line in box.get_children():
+		box.remove_child(line)
+		line.queue_free()
+	for text in texts:
+		var line := EdgedLabel.new()
+		line.text = text
+		line.theme_type_variation = &"HommOutlinedLabel"
+		line.horizontal_alignment = side
+		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		box.add_child(line)
+
+
+## The helpful spells on the Hero and their creatures now, a line each with the
+## whole seconds left: "Bless (5 s)". None with Settings.spell_times_shown off.
+func spell_lines() -> Array[String]:
+	var lines: Array[String] = []
+	if Settings.spell_times_shown:
+		for spell in _hero.spellbook.helping():
+			lines.append("%s (%d s)" % [spell["name"], ceili(spell["left"])])
+	return lines
 
 
 ## What enemy creatures' abilities have on the Hero and their creatures now,

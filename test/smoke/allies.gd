@@ -346,6 +346,16 @@ func _test_enemy_abilities() -> void:
 	abilities.cure(run.hero)
 	await _frames(2)
 	_check(run._hud.effects_box.get_child_count() == 0 and skeleton.sprite.modulate == Color.WHITE, "Cure takes all off")
+	run.hero.spellbook.acquire("fire_shield")
+	run.hero.spellbook.get_spell("fire_shield").cast()
+	await _frames(2)
+	_check(run._hud.spells_box.get_child_count() == run._hud.spell_lines().size()
+			and run._hud.spell_lines().any(func(line: String) -> bool: return line.begins_with("Fire Shield (")),
+			"a helpful spell is listed at the right: %s" % [run._hud.spell_lines()])
+	_node("Settings").spell_times_shown = false
+	_check(run._hud.spell_lines().is_empty(), "not with Spell durations off")
+	_node("Settings").spell_times_shown = true
+	run.hero.spellbook.remove("fire_shield")
 	_check("off" in run.debug._command_enemy_ability("curse", "off") and abilities.of("black_knight") == []
 			and "curse" in run.debug._command_enemy_abilities(), "enemy_ability switches one off")
 	run.debug._command_enemy_ability("death_blow", "chance", "1")

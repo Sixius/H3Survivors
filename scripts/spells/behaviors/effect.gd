@@ -131,6 +131,13 @@ func holds_back() -> bool:
 	return (target == "allies" or (target == "hero" and not _heals())) and is_busy()
 
 
+# How long the last cast stays on the Hero or their stacks.
+func time_left() -> float:
+	if not holds_back() or (rules().get("target") == "allies" and stat("permanent") > 0.0):
+		return 0.0
+	return maxf(_lasts_until - GameClock.now(), 0.0)
+
+
 ## Ends the spell where it still works, for an enemy's Dispel; false when it doesn't.
 func dispel() -> bool:
 	if not holds_back():

@@ -15,6 +15,7 @@ const SWITCHES: Array[Array] = [
 	["seer_area", "minimap_seer_area", "Seer's treasure area on the minimap"],
 	["damage_numbers", "damage_numbers", "damage numbers"],
 	["spell_charge", "spell_charge_percent", "spell charge in numbers"],
+	["spell_times", "spell_times_shown", "helpful spells' seconds on the map"],
 	["excess_damage", "excess_damage_shown", "excess damage on the end screen"],
 	["focus_pause", "pause_on_focus_loss", "pause when the window loses focus"],
 	["class_odds", "class_odds_all_levels", "class odds up to level 9 at every level"],

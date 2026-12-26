@@ -185,6 +185,12 @@ func holds_back() -> bool:
 	return false
 
 
+## Seconds the last cast still helps the Hero or their creatures, for the HUD's
+## list; 0 when it doesn't, and for a spell that lasts for good.
+func time_left() -> float:
+	return 0.0
+
+
 ## True while another spell should be cast before this one (the Elemental spells
 ## take turns).
 func yields() -> bool:

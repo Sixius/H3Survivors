@@ -73,7 +73,7 @@ const SAVED_SETTINGS: Array[String] = [
 	"difficulty", "impossible_plus", "faction", "screen_mode", "max_fps", "vsync", "pause_on_focus_loss", "mute_on_focus_loss",
 	"check_updates", "check_updates_asked", "debug_options",
 	"damage_numbers", "blocked_hits_shown", "ultimate_procs_recoloured", "ultimate_procs_stacked",
-	"spell_charge_percent", "excess_damage_shown", "last_hero", "last_hero_random", "hero_directions", "hero_hp_bar", "camera_shake",
+	"spell_charge_percent", "spell_times_shown", "excess_damage_shown", "last_hero", "last_hero_random", "hero_directions", "hero_hp_bar", "camera_shake",
 	"spread_animations", "attacks_hold_still", "cast_when_full", "castle_courtyard", "rivers", "less_white_snow", "mountain_hop",
 	"held_no_contact",
 	"grail_hunt", "class_odds_all_levels", "level_up_spells", "town_spell_bans", "enemy_morale_luck", "town_portal_cancel", "forge_combinations_shown",
