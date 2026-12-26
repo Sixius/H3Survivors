@@ -118,6 +118,12 @@ static func combined(hero: Dictionary, secondary: Dictionary) -> Dictionary:
 	for entry: Dictionary in [hero, secondary]:
 		if entry.get("specialty") is Dictionary:
 			specialties.append(entry["specialty"])
+	# A war machine specialty (Torosar's Ballista) brings its skill too.
+	for entry: Dictionary in specialties:
+		var skill := String(WarMachines.find(entry.get("war_machine", "")).get("skill", ""))
+		if not skill.is_empty() and not levels.has(skill):
+			levels[skill] = 1
+			order.append(skill)
 	return {"primary_skills": primary,
 			"starting_skills": order.map(func(id: String) -> Dictionary: return {"id": id, "level": levels[id]}),
 			"spells": spells, "specialties": specialties}

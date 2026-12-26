@@ -67,6 +67,13 @@ func test_a_shared_skill_at_expert_rises_only_with_ultimate_skills() -> void:
 			"Ultimate once Ultimate Skills is unlocked")
 
 
+func test_a_war_machine_specialty_brings_its_skill() -> void:
+	var skills: Array = SecondaryHero.combined(HeroData.find("torosar"), {})["starting_skills"]
+	assert_true(skills.has({"id": "artillery", "level": 1}), "New Game names it too")
+	skills = SecondaryHero.combined(HeroData.find("christian"), {})["starting_skills"]
+	assert_eq(skills.filter(func(entry: Dictionary) -> bool: return entry["id"] == "artillery").size(), 1)
+
+
 func test_the_run_gets_both_specialties_spells_and_skills() -> void:
 	var hero: Hero = add_child_autofree(HERO.instantiate())
 	hero.setup(HeroData.find("christian"), HeroData.find("cuthbert"))

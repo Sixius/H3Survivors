@@ -163,11 +163,6 @@ func setup(data: Dictionary, secondary: Dictionary = {}) -> void:
 		skills.acquire(entry["id"])
 		for i in int(entry["level"]) - 1:
 			skills.level_up(entry["id"])
-	# A war machine specialty (Torosar's Ballista) brings its skill too.
-	for machine: String in skills.specialty_war_machines():
-		var machine_skill: String = WarMachines.find(machine).get("skill", "")
-		if not machine_skill.is_empty():
-			skills.acquire(machine_skill)
 	effects.setup(self)
 	hp = max_hp()
 	study_by_chance = false
