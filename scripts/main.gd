@@ -345,10 +345,11 @@ func _show_hero_select() -> void:
 	_show_lobby()
 
 
-# The New Game screen itself.
+# The New Game screen itself. The music after the screen, here and in the two
+# below: a run left for it silences its own as it goes (RunMusic.stop).
 func _show_lobby() -> void:
-	AudioDB.play_music(MENU_MUSIC)
 	_show(HERO_SELECT.instantiate())
+	AudioDB.play_music(MENU_MUSIC)
 	_screen.closed.connect(_show_main_menu, CONNECT_DEFERRED)
 	_screen.begin_requested.connect(_start_run, CONNECT_DEFERRED)
 	_screen.hero_pick_requested.connect(_show_hero_pick, CONNECT_DEFERRED)
@@ -356,8 +357,8 @@ func _show_lobby() -> void:
 
 # The first New Game's choice of starting Town.
 func _show_town_pick() -> void:
-	AudioDB.play_music(MENU_MUSIC)
 	_show(TOWN_PICK.new())
+	AudioDB.play_music(MENU_MUSIC)
 	_screen.closed.connect(_show_main_menu, CONNECT_DEFERRED)
 	_screen.town_chosen.connect(_show_hero_pick, CONNECT_DEFERRED)
 
@@ -365,10 +366,10 @@ func _show_town_pick() -> void:
 # Back goes to the Town pick while the Town isn't saved yet; else to the New
 # Game screen when another Town has a Hero, or the menu. It asks again next time.
 func _show_hero_pick(town_id: String) -> void:
-	AudioDB.play_music(MENU_MUSIC)
 	var screen := HERO_PICK.new()
 	screen.town_id = town_id
 	_show(screen)
+	AudioDB.play_music(MENU_MUSIC)
 	_screen.closed.connect(func() -> void:
 		if not HeroData.is_town_unlocked(town_id):
 			_show_town_pick()
