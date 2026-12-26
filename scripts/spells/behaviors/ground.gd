@@ -405,7 +405,9 @@ func _set_off(group: Dictionary) -> void:
 		for part: String in ["spots", "nodes", "armed", "lit"]:
 			(group[part] as Array).remove_at(i)
 		if stat("chain") > 0.0:
-			_light_near(group, spot, now + stat("chain_delay"))
+			# Mines of other casts lying near are lit too.
+			for other in _groups:
+				_light_near(other, spot, now + stat("chain_delay"))
 
 
 # Blows the mine at a spot under the first creature on it that it can hurt, and

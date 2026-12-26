@@ -140,6 +140,18 @@ func test_an_ultimate_mines_chain_runs_from_mine_to_mine() -> void:
 	assert_eq(left, [row.size() - 1, row.size() - 2, row.size() - 3] as Array[int], "one link at a time")
 
 
+func test_an_ultimate_mines_chain_lights_another_casts_mines() -> void:
+	var mines := _learn("land_mine", 4)
+	var at := Vector2(4000, 4000)
+	_enemy_at(at)
+	var earlier := _lay_mines(mines, [at + Vector2(float(mines.stat("chain_reach")) - 10.0, 0.0)], true)
+	var far := _lay_mines(mines, [at + Vector2(0.0, 2000.0)], true)
+	_lay_mines(mines, [at], true)
+	mines.update(0.0)
+	assert_false((earlier["lit"] as Array).has(INF), "lit from the cast beside it")
+	assert_eq((far["lit"] as Array).min(), INF, "those out of reach are not")
+
+
 func test_destroy_undead_passes_the_living_by_at_every_level() -> void:
 	var spell := _learn("destroy_undead", 3)
 	var living: Creature = autofree(Creature.new())
