@@ -39,7 +39,6 @@ How a playtest build differs from the stable game, so the next playtest is made 
   - its version is at least the one the playtest previews (`0.6.0` for `0.6.0.x`).
 
   Then run `tools\update-check-live.ps1 <newest playtest version> -Playtest` (e.g. `0.6.0.20`): it must say the playtest is over and name that .exe as the download, not "none".
-- **Release notes of the first playtest with the hand-over** (a line to put in them): "When the stable 0.6.0 comes out, this playtest offers to move you over to it and lets you keep your playtest save. If you turned off update checks, install the stable game yourself: it offers your playtest save when it starts."
 
 ## When a playtest is over
 

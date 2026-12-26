@@ -147,7 +147,7 @@ A `_meta` block says where the numbers come from (`sources`, `homm3`, `design`, 
 
 ### Content
 
-What each data file holds is listed once in [CONTRACTS.md](CONTRACTS.md#data-files), and each file's exact fields are in its schema in `data/schemas/`. Only entries with `status` `enabled` are offered in play.
+What each data file holds is listed once in [CONTRACTS.md](CONTRACTS.md#data-files). Only entries with `status` `enabled` are offered in play.
 
 ### Adding content
 
@@ -171,11 +171,9 @@ After any of these, run `tools/validate_data.gd`; it names the file and field th
 
 ### Tuning
 
-Tuning is in `balance.json` (gameplay), `progression.json` (Experience and level-ups) and `feel.json` (looks and timing only). What every data file holds is listed once, in [CONTRACTS.md](CONTRACTS.md#data-files).
+Tuning is in `balance.json` (gameplay), `progression.json` (Experience and level-ups) and `feel.json` (looks and timing only).
 
 Distances are in pixels, times in seconds of game time. Where things sit on a window's art is layout and stays in the `ui/` scripts; colors, sizes and fonts of controls come from `ui/homm3_theme.tres`.
-
-[towns.json](../data/towns.json) lists HoMM3's 9 Towns.
 
 The save file is `save/save-0.4.json` in the install folder (`user://save/` when not installed; `user_data/save/` in the checkout when run from Godot, so main and each worktree have their own; up to 0.5.7 it lay loose beside the game, and is moved into `save/` on start): high scores, resources, buildings and freed Heroes. Game 0.4 started it anew: saves of 0.3 and before (`save.json`) don't carry over and are left as they are. Until the first 0.4 save is written, the main menu says so in a message box, once a session. Within 0.4 and later, an older save is carried over where it can be; one that can't is kept as `save-0.4.json.reset.bak` and the game starts afresh. Each time the save or the settings are written, the new file is read back before it replaces the old one, and the file replaced is kept as `.bak` beside it (`save-0.4.json.bak`, `settings.json.bak`): the last save before, one step back. Each start also keeps a copy of the save in `save/backups/`, the last 5 different ones. A save that can't be used is read from `.bak` instead, else from the newest backup, and written again; only with no good copy does the game start afresh. An earlier `.reset.bak` is renamed by its date (`save-0.4.json.reset-<date>.bak`), never replaced. Settings are in `save/settings.json` and carry over between versions. Console: `save_files`.
 
