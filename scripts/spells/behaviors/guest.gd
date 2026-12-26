@@ -78,7 +78,7 @@ func fire() -> bool:
 		if stack == null:
 			return false
 		if stat("daily") > 0.0:
-			seconds = stat("days") * Calendar.day_seconds()
+			seconds = stat("days") * Calendar.day_seconds() * hero.stats.get_stat("spell_duration_mult", filter())
 			_cast_day = Calendar.day
 		var at := stack.position + Vector2.from_angle(Rng.randf() * TAU) * stack.radius * 2.0
 		guest = manager.allies.add_spell_guest(stack.raw, at, seconds, stat("leave"), stack.count())

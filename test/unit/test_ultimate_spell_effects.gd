@@ -736,3 +736,14 @@ func test_an_upgraded_stacks_count_stands_under_its_new_ring() -> void:
 
 func test_ultimate_teleport_costs_the_authors_72() -> void:
 	assert_almost_eq(SpellBase.cost_at(SpellData.find("teleport"), 4), 72.0, 0.001)
+
+
+func test_ultimate_clones_stay_longer_with_a_longer_spell_duration() -> void:
+	hero.town = "castle"
+	assert_eq(allies.add("pikeman"), "")
+	var spell := _learn("clone")
+	hero.stats.add_modifier("test", "spell_duration_mult", "percent", 0.5)
+	assert_true(spell.fire())
+	var copy: Ally = allies.spell_guests().front()
+	assert_almost_eq(float(allies._spell_guests[copy][0]) - GameClock.now(),
+			spell.stat("days") * Calendar.day_seconds() * 1.5, 0.01, "3 Days and half as long again")
