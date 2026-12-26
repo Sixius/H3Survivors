@@ -82,6 +82,24 @@ func test_one_shut_out_still_climbs_until_it_is_in() -> void:
 	assert_false(enemy.behavior._climbing, "inside with the Hero: on foot again")
 
 
+func test_one_held_on_its_way_round_is_not_jammed() -> void:
+	if ground == null:
+		return
+	hero.position = ground.nearest_open(door + Vector2(0, 45))
+	var enemy := _enemy(ground.outside_point(door))
+	enemy.behavior._detour = true
+	enemy.behavior._watch_jam(enemy, ground, STEP)
+	assert_gt(enemy.behavior._steps_then, -1, "its pace is watched")
+	# Held for five seconds: the clock runs on, its own steps don't.
+	for frame in 150:
+		GameClock._process(STEP)
+	enemy.behavior._watch_jam(enemy, ground, STEP)
+	assert_false(enemy.behavior._climbing, "held, not stuck")
+	for frame in 90:
+		enemy.behavior._watch_jam(enemy, ground, STEP)
+	assert_true(enemy.behavior._climbing, "three seconds of walking and no nearer: stuck")
+
+
 func test_a_shooter_held_by_the_keep_makes_its_post_where_it_is() -> void:
 	if ground == null:
 		return

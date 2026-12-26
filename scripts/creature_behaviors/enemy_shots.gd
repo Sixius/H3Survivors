@@ -80,6 +80,7 @@ func _process(delta: float) -> void:
 		var shot := _shots[i]
 		var node: SpellEffect = shot["node"]
 		# "at" is on the straight path; a zigzagging shot is only drawn to its side.
+		var was: Vector2 = shot["at"]
 		shot["at"] += shot["velocity"] * delta
 		var at: Vector2 = shot["at"]
 		var travelled := at.distance_to(shot["from"])
@@ -89,7 +90,8 @@ func _process(delta: float) -> void:
 				+ ShotArt.arc(shot["creature"], part, shot["velocity"]))
 		ShotArt.aim(node, shot["creature"], ShotArt.arc_heading(shot["creature"], part, shot["velocity"], shot["reach"]))
 		var target: Hero = shot["target"]
-		var hit: bool = at.distance_to(target.position) <= rules["hero_radius"]
+		# Anywhere on this step, so a long frame carries none through its target.
+		var hit := _passes(was, at, target.position, rules["hero_radius"])
 		# A shot that bursts does so where it was aimed.
 		var burst: bool = shot["burst"] > 0.0 and travelled >= shot["reach"]
 		var damage: float = shot["damage"]
@@ -108,12 +110,17 @@ func _process(delta: float) -> void:
 				EnemyAbilities.on_hit(shooter as Creature, target, taken, false, at)
 		var aim: Variant = shot["aim"]
 		var spent: bool = aim != null and (not is_instance_valid(aim)
-				or at.distance_to((aim as Node2D).position) <= rules["hero_radius"])
+				or _passes(was, at, (aim as Node2D).position, rules["hero_radius"]))
 		if hit or spent or burst:
 			ShotArt.land(target.spellbook, shot["creature"], at)
 		if hit or spent or burst or GameClock.now() >= shot["until"]:
 			_pool.release(node)
 			_shots.remove_at(i)
+
+
+# Whether the way from one point to another comes within radius of a spot.
+static func _passes(from: Vector2, to: Vector2, spot: Vector2, radius: float) -> bool:
+	return Geometry2D.get_closest_point_to_segment(spot, from, to).distance_to(spot) <= radius
 
 
 # The pool's waiting shots are not in the tree, so they are freed here.

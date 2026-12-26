@@ -32,9 +32,11 @@ var _hop_wait := 0.0
 var _detour := false
 ## Given up on a crowded way round: heading straight for the wall to hop it.
 var _climbing := false
-## Steps left to the Hero when the current look at its pace began, and when.
+## Steps left to the Hero when the current look at its pace began, how long it has
+## walked since, and how many steps it could have made.
 var _steps_then := -1
-var _watched_since := 0.0
+var _watched := 0.0
+var _could := 0.0
 ## A hop over the wall or a mountain under way: from where to where, and how
 ## far along (0 to 1); negative when not hopping. It takes _hop_seconds and
 ## rises _hop_height at the top.
@@ -550,26 +552,32 @@ func _hop(creature: Creature, delta: float) -> void:
 
 
 # Going round, an enemy that gets along the way at well under its own pace is
-# stuck in a crowd, at a gate or a breach, and climbs instead.
-func _watch_jam(creature: Creature, ground: SiegeGround, _delta: float) -> void:
+# stuck in a crowd, at a gate or a breach, and climbs instead. Only the time it
+# could walk counts: one held (Tactics, Blind) isn't jammed.
+func _watch_jam(creature: Creature, ground: SiegeGround, delta: float) -> void:
 	if not _detour:
 		_stop_climbing()
 		return
 	var steps := ground.steps_to(creature.position, creature.target.position)
-	var window := float(ground.rules["jam_seconds"])
 	if _steps_then < 0:
-		_steps_then = steps
-		_watched_since = GameClock.now()
+		_look_from(steps)
 		return
-	if GameClock.now() < _watched_since + window:
+	_watched += delta
+	_could += _speed(creature) * delta / ground.cell * SiegeGround.STRAIGHT
+	if _watched < float(ground.rules["jam_seconds"]):
 		return
-	var could := _speed(creature) * window / ground.cell * SiegeGround.STRAIGHT
 	# Inside with the Hero no opening is jammed: it waits its turn in the crowd.
-	if _steps_then - steps < could * float(ground.rules["jam_pace"]) \
+	if _steps_then - steps < _could * float(ground.rules["jam_pace"]) \
 			and not ground.both_inside(creature.position, creature.target.position):
 		_climbing = true
+	_look_from(steps)
+
+
+# Starts a look at its pace, with so many steps left.
+func _look_from(steps: int) -> void:
 	_steps_then = steps
-	_watched_since = GameClock.now()
+	_watched = 0.0
+	_could = 0.0
 
 
 # Back to going round the walls instead of over them.
