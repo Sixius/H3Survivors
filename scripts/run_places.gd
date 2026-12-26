@@ -115,9 +115,16 @@ func _show_prison(request: Dictionary) -> void:
 	run._ui.add_child(_prison_show)
 
 
+# What a shop's window is centred in: Escape leaves the shop, as in a Town.
+func _shop_holder() -> Control:
+	var holder := ShopHolder.new()
+	holder.cancelled.connect(answer.bind(""))
+	return holder
+
+
 # The War Machine Factory: the Town Blacksmith's window.
 func _show_blacksmith(request: Dictionary) -> void:
-	_place_shop = Control.new()
+	_place_shop = _shop_holder()
 	var center := UIKit.center_window(_place_shop)
 	var shop := BLACKSMITH_WINDOW.new(UIText.t("Return to the map"), run.hero, int(request.get("copies", 1)),
 			String(request.get("title", "Blacksmith")))
@@ -130,7 +137,7 @@ func _show_blacksmith(request: Dictionary) -> void:
 
 # One of _shop_window()'s, centred in its holder.
 func _show_shop(shop_window: Control) -> void:
-	_place_shop = Control.new()
+	_place_shop = _shop_holder()
 	UIKit.center_window(_place_shop).add_child(shop_window)
 	shop_window.closed.connect(answer.bind(""))
 	run._ui.add_child(_place_shop)
@@ -316,3 +323,14 @@ func _close_puzzle() -> void:
 	_puzzle_window = null
 	GameClock.resume(PUZZLE_SOURCE)
 	run._show_waiting()
+
+
+## Holds a shop's window, which has no Escape of its own.
+class ShopHolder extends Control:
+	signal cancelled
+
+
+	func _unhandled_input(event: InputEvent) -> void:
+		if event is not InputEventMouse and (event.is_action_pressed("ui_cancel") or event.is_action_pressed("pause")):
+			get_viewport().set_input_as_handled()
+			cancelled.emit()

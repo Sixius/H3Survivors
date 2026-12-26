@@ -73,11 +73,12 @@ static func status(id: String, hero: Hero = null, most := 1) -> String:
 ## and the Ballista that Artillery brings (the map's
 ## Blacksmith doesn't sell what the Hero has). Artillery's Ballista is the one
 ## already brought, if there is one, except for a Ballista specialist, who has
-## both.
+## both; one from the Weaponsmith rides beside it.
 static func owned(id: String, hero: Hero) -> int:
 	var count := hero.war_machines.count(id)
 	if id == "ballista" and hero.skills.level("artillery") > 0:
-		count = count + 1 if "ballista" in hero.skills.specialty_war_machines() else maxi(count, 1)
+		count = count + 1 if "ballista" in hero.skills.specialty_war_machines() \
+				else maxi(count, 1 + hero.second_war_machines.count(id))
 	return count
 
 

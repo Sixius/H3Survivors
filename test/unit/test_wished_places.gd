@@ -361,3 +361,14 @@ func test_the_grail_is_buried_until_dug_up() -> void:
 	hunt.carried = false
 	hunt.hoard_found = true
 	assert_eq(hunt.buried_spot(), WorldMap.NO_SPOT, "the hoard dug up")
+
+
+func test_the_weaponsmiths_ballista_rides_beside_artillerys() -> void:
+	var hero := _hero("sandro")
+	_set_owned("gold", 100000)
+	WarMachines.equip(hero, [])
+	hero.skills.acquire("artillery")
+	assert_eq(WarMachines.owned("ballista", hero), 1, "Artillery's own")
+	assert_true(WarMachines.buy("ballista", hero, 2))
+	assert_eq(WarMachines.owned("ballista", hero), 2)
+	assert_eq(WarMachines.status("ballista", hero), "bought", "a Blacksmith has no more to sell")
