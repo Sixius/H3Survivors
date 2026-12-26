@@ -892,6 +892,7 @@ func _test_mines(run: Node2D, places: Node, clock: Node) -> void:
 	var landed := func(c: Creature) -> bool: return not (c.behavior is AmbushHopBehavior) and c.sprite.position.y == 0.0
 	_check(came >= int(ambush["count"][0]) and came <= int(ambush["count"][1]) and leapt.size() == came
 			and leapt.all(hopping), "a Gold Mine's Troglodytes leap out: %d" % came)
+	_check(leapt.all(func(c: Creature) -> bool: return c.crowd), "and strike as hard as the waves' do")
 	await _frames(int(ceilf(float(ambush["hop_seconds"]) * 60.0)) + 2)
 	# One may fall to the Hero's creatures mid-leap (seed 202): only the living land.
 	var living := leapt.filter(func(c: Creature) -> bool: return c.is_alive())

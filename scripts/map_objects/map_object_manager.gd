@@ -874,7 +874,7 @@ func boost(source: String, stat: String, percent: float, seconds: float, fade_te
 	else:
 		hero.stats.remove_modifiers(source)
 		hero.stats.add_modifier(source, stat, kind, percent)
-	_boosts[source] = {"until": until, "fade_text": fade_text,
+	_boosts[source] = {"until": until, "amount": percent, "fade_text": fade_text,
 			"warn_text": warn_text if seconds > warn_seconds else "", "warn_at": until - warn_seconds}
 
 
@@ -890,6 +890,11 @@ func boost_left(source: String) -> float:
 	if not _boosts.has(source):
 		return 0.0
 	return maxf(float(_boosts[source]["until"]) - GameClock.now(), 0.0)
+
+
+## What a boost gives while it is on (its percent or points); -INF when it isn't.
+func boost_amount(source: String) -> float:
+	return float(_boosts[source]["amount"]) if boost_left(source) > 0.0 else -INF
 
 
 # Warns before boosts run out, then takes those that have off and says so.

@@ -1462,7 +1462,7 @@ func _visit_hurt(id: String) -> Array:
 	var announced: Array[String] = []
 	setup[0].manager.announce = func(text: String) -> void: announced.append(text)
 	assert_eq(setup[0].visit(setup[1]), {}, "%s: no window" % id)
-	return [hero, announced, setup[1]]
+	return [hero, announced, setup[1], setup[0].manager]
 
 
 func test_the_temple_gives_two_morale_on_the_seventh_day() -> void:
@@ -1473,6 +1473,27 @@ func test_the_temple_gives_two_morale_on_the_seventh_day() -> void:
 		var visit := _visit_hurt("temple")
 		assert_eq(visit[0].stats.get_stat("morale"), morale + case[1], "Day %d" % case[0])
 		assert_string_contains(visit[1][0], "+%d Morale" % case[1])
+	Calendar.day = day
+
+
+func test_a_better_blessing_stays_when_a_worse_one_is_given() -> void:
+	var day := Calendar.day
+	Calendar.day = 7
+	var visit := _visit_hurt("temple")
+	var hero: Hero = visit[0]
+	var morale := hero.stats.get_stat("morale")
+	var setup := _site("temple")
+	var manager: MapObjectManager = visit[3]
+	setup[0].manager = manager
+	Calendar.day = 8
+	setup[0].visit(setup[1])
+	assert_eq(hero.stats.get_stat("morale"), morale, "+2 stays, not +1")
+	assert_string_contains(visit[1].back(), "stays")
+	manager._boosts["map_object/temple"]["until"] = 0.0
+	setup = _site("temple")
+	setup[0].manager = manager
+	setup[0].visit(setup[1])
+	assert_eq(hero.stats.get_stat("morale"), morale - 1.0, "worn off, +1 is given")
 	Calendar.day = day
 
 

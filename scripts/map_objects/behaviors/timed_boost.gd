@@ -4,8 +4,10 @@ extends MapObjectBehavior
 ## StatBlock stat raised by "percent", or "invulnerable". No window: text
 ## (with %d for the Days) rises over the map, and fade_text when the boost
 ## runs out. Visiting another place of the same kind while it lasts starts its
-## Days again. With warn_text (%d for the seconds left) and warn_seconds, that
-## is said shortly before it runs out: the Sanctuary's warning.
+## Days again, unless what it gives is worse than what lasts: that stays then,
+## with its own Days. With warn_text (%d for the seconds
+## left) and warn_seconds, that is said shortly before it runs out: the
+## Sanctuary's warning.
 ## "points" in place of "percent" adds that many points flat. With
 ## "stats_by_weekday" (seven lists of stats, for the Week's Days 1 to 7) in
 ## place of "stat", each stat of the Day's list is raised: the Idol of Fortune
@@ -60,17 +62,21 @@ func visit(site: MapSite) -> Dictionary:
 	var flat := effect.has("points") or effect.has("points_by_weekday") or effect.has("points_choices")
 	var amount := float(_points(site)) if flat else float(effect.get("percent", 0.0))
 	var source := "map_object/" + String(site.entry["id"])
+	var better_stays := false
 	for i in stats.size():
 		# One source a stat, so each can be set again; only the first speaks. Where
 		# the Day picks the stats the source names its own, so another Day's boost
 		# doesn't take it off.
 		var own_source := source + "/" + String(stats[i]) if effect.has("stats_by_weekday") \
 				else source if i == 0 else "%s/%d" % [source, i]
+		if manager.boost_amount(own_source) > amount:
+			better_stays = true
+			continue
 		manager.boost(own_source, stats[i], amount,
 				float(effect["days"]) * Calendar.day_seconds(), effect.get("fade_text", "") if i == 0 else "",
 				effect.get("warn_text", "") if i == 0 else "", float(effect.get("warn_seconds", 0.0)),
 				"flat" if flat else "percent")
-	if flat:
+	if flat and not better_stays:
 		for stat: String in stats:
 			manager.show_stat_change(stat, int(amount))
 	if effect.has("regen"):
@@ -82,6 +88,8 @@ func visit(site: MapSite) -> Dictionary:
 	var text: String = effect["text"]
 	var names := " and ".join(stats.map(func(stat: String) -> String: return stat.capitalize()))
 	text = text.replace("{stats}", names).replace("{points}", "%+d" % int(amount))
+	if better_stays:
+		text = UIText.t("%s: the better blessing you have stays.") % site.entry["name"]
 	manager.announce.call(text % int(effect["days"]) if "%d" in text else text)
 	site.use_up()
 	if effect.has("refresh_weeks"):
