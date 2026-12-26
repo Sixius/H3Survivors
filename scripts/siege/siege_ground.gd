@@ -253,6 +253,19 @@ func both_inside(a: Vector2, b: Vector2) -> bool:
 	return is_inside(a) and is_inside(b)
 
 
+## How far something pushed straight from one point to another gets: to the other,
+## or up to the first wall on the way.
+func up_to_wall(from: Vector2, to: Vector2) -> Vector2:
+	var steps := ceili(from.distance_to(to) / (cell / 2.0))
+	var last := from
+	for step in range(1, steps + 1):
+		var at := from.lerp(to, float(step) / steps)
+		if is_blocked(at):
+			return last
+		last = at
+	return to
+
+
 ## Where a unit on foot moving from from to to ends up: it slides along a wall
 ## it runs into at its full pace, unless it walks almost straight into it. One
 ## standing in a wall (dropped there) steps out to the nearest open ground.

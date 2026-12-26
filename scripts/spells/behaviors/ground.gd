@@ -457,7 +457,7 @@ func _catch(group: Dictionary) -> void:
 
 
 # Force Field: those on foot inside a patch are put back at its edge, or with
-# throw slide back from it.
+# throw slide back from it. The enemy castle's walls stop them.
 func _push_out(group: Dictionary) -> void:
 	for spot: Vector2 in group["spots"]:
 		for creature in SpatialGrid.overlap_circle(spot, stat("area")):
@@ -467,10 +467,14 @@ func _push_out(group: Dictionary) -> void:
 			var away := creature.position - spot
 			var direction := away.normalized() if away.length() > 0.01 else Vector2.from_angle(creature.serial)
 			var edge := spot + direction * (stat("area") + creature.radius)
-			if stat("throw") > 0.0:
-				creature.throw_to(edge + direction * stat("throw"), stat("throw_seconds"))
+			var throw := stat("throw")
+			var to := edge + direction * throw
+			if hero.map != null and hero.map.siege_ground != null:
+				to = hero.map.siege_ground.up_to_wall(creature.position, to)
+			if throw > 0.0:
+				creature.throw_to(to, stat("throw_seconds"))
 			else:
-				creature.move_to(edge)
+				creature.move_to(to)
 
 
 # Goes from the rise art to the effect art once it has played, and to the end

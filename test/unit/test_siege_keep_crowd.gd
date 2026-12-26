@@ -82,6 +82,16 @@ func test_one_shut_out_still_climbs_until_it_is_in() -> void:
 	assert_false(enemy.behavior._climbing, "inside with the Hero: on foot again")
 
 
+func test_a_push_ends_at_the_wall() -> void:
+	if ground == null:
+		return
+	var outside := ground.outside_point(door)
+	var pushed := ground.up_to_wall(outside, door)
+	assert_false(ground.is_blocked(pushed), "in front of the wall, not in it")
+	assert_false(ground.is_inside(pushed), "and not past it")
+	assert_eq(ground.up_to_wall(outside, outside + Vector2(1, 0)), outside + Vector2(1, 0), "nothing in the way")
+
+
 func test_one_held_on_its_way_round_is_not_jammed() -> void:
 	if ground == null:
 		return

@@ -149,7 +149,7 @@ Names only. Parameters, types and behaviour are in the code: grep the script bef
 - `SiegeKeep` (`scripts/siege/siege_keep.gd`): signal `taken`, `rules`, `progress`, `setup`, `is_taken`, `at_keep`, `take`, `announce`, `zone_oval`, `in_zone`
 - `SiegeGround`: `rules`, `cell`, `sections` (`gate`, `upper`, `upper_gate`, `lower_gate`, `bottom`, each with `_west` or `_east`), `set_open`, `is_open`, `is_breached`, `covers`, `is_blocked`, `is_moat`, `is_inside`, `both_inside`, `outside_point`, `slide`, `nearest_open`, `can_reach`, `steer`, `inside_points`, `hop_target`, `far_from`, `debug_cells`, `clock`
 - `SiegeKeep`: `zone_shown`; siege.json `keep.zone.fade_seconds`
-- `SiegeGround`: `STEP_Y`; `RouteField`: `laying`, `reached`, `asked`, `asked_open`; siege.json `ground.route_cells_a_frame`
+- `SiegeGround`: `STEP_Y`, `up_to_wall`; `RouteField`: `laying`, `reached`, `asked`, `asked_open`; siege.json `ground.route_cells_a_frame`
 
 **Save, Towns and the lobby**
 
