@@ -188,6 +188,16 @@ func test_strikes_due_together_land_one_after_the_other() -> void:
 	assert_eq(stack.follow_ups_waiting(), 0)
 
 
+func test_an_extra_strike_reaches_no_further_than_the_blow() -> void:
+	var stack := _stack("pikeman")
+	var enemy := _enemy("swordsman", stack.position + Vector2(200, 0))
+	stack._follow_ups.append({"at": 0.0, "enemy": enemy, "serial": enemy.serial, "double": false, "gap": 0.0,
+			"or_another": true})
+	stack._strike_follow_ups()
+	assert_true(stack._pending_blow.is_empty(), "its charge went on past it")
+	assert_eq(stack.follow_ups_waiting(), 0)
+
+
 func test_strikes_there_was_no_time_for_land_with_the_next_attack() -> void:
 	var stack := _stack("pikeman")
 	var enemy := _enemy("swordsman", Vector2(4, 60))

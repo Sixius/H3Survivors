@@ -431,7 +431,8 @@ func _process(delta: float) -> void:
 ## better at it. Creature.speed_mult() caps the total.
 func slow_strength() -> float:
 	var rules := AllyManager.rules()
-	var defense := defense_now()
+	# Below 0 (Frenzy, then a Disease) it slows nothing: it never speeds them up.
+	var defense := maxf(defense_now(), 0.0)
 	var bonus: float = rules["defender_slow_bonus"] if role == "defender" else 1.0
 	return defense * rules["slow_per_defense"] * bonus * (1.0 + buff("slow_bonus"))
 
@@ -861,8 +862,8 @@ func _strike_follow_ups() -> void:
 
 # The earliest strike to come that is due by then, at its enemy while it lives.
 # Morale's extra ones go to the best other enemy in reach once theirs has fallen,
-# or will to the shots already flying at it; the strikes after that stay on the
-# new one.
+# or will to the shots already flying at it, or is out of a melee stack's reach
+# (its charge went on past it); the strikes after that stay on the new one.
 func _strike_next(by: float) -> void:
 	var due := -1
 	for i in _follow_ups.size():
@@ -873,6 +874,9 @@ func _strike_next(by: float) -> void:
 	var entry: Dictionary = _follow_ups.pop_at(due)
 	var enemy: Variant = entry["enemy"]
 	var standing := AllyTargeting.same(enemy, entry["serial"])
+	if standing and entry.get("or_another", false) and role != "support" \
+			and AllyTargeting.gap(self, enemy) > float(AllyManager.rules()["melee_reach"]):
+		standing = false
 	if entry.get("or_another", false) and (not standing or _manager.doomed(enemy)):
 		var other := _in_reach()
 		if other != null:

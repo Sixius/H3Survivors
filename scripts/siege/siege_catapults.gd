@@ -356,7 +356,8 @@ func _throw_with_creatures(marks: Array) -> void:
 		var level := -1
 		for ability: String in AllyAbilities.of(ally.creature_id):
 			level = maxi(level, int(AllyAbilities.entry(ability).get("ballistics", -1)))
-		if level < 0:
+		# One held still (Petrified, Blinded) throws nothing.
+		if level < 0 or ally.is_held():
 			continue
 		var accuracy: Dictionary = _rules["accuracy"][clampi(level, 0, 3)]
 		var section := _aim(marks)
@@ -387,7 +388,7 @@ func _aim(marks: Array) -> String:
 		if needed.has(stone["section"]):
 			aimed[stone["section"]] += 1
 			if stone["hit"]:
-				needed[stone["section"]] -= 1
+				needed[stone["section"]] -= _sure_points(stone)
 	var open := marks.filter(func(section: String) -> bool: return needed[section] > 0)
 	if open.is_empty():
 		open = marks
@@ -403,6 +404,12 @@ func _aim(marks: Array) -> String:
 		fewest = minf(fewest, needed[section])
 	var weakest := open.filter(func(section: String) -> bool: return needed[section] == fewest)
 	return weakest[Rng.randi_range(0, weakest.size() - 1)]
+
+
+# The points a hitting stone takes off at least (2 at Expert); 1 where it may be none.
+func _sure_points(stone: Dictionary) -> int:
+	var odds: Array = _rules["accuracy"][clampi(int(stone.get("level", _level())), 0, 3)]["damage"]
+	return 2 if float(odds[0]) + float(odds[1]) <= 0.0 else 1
 
 
 # Each stone waits its turn, then flies in an arc and lands.

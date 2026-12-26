@@ -84,9 +84,10 @@ func _process(_delta: float) -> void:
 	for creature in SpatialGrid.in_radius(_hero.position, widest):
 		if _rolled.has(creature.serial) or not in_reach(creature, reach):
 			continue
-		_rolled[creature.serial] = true
+		# One that can't join yet keeps its roll for when it can.
 		if not may_join(creature, level_limit(creature)):
 			continue
+		_rolled[creature.serial] = true
 		if _allies.guests().size() < int(_rules["max_at_once"]) and Rng.randf() < chance_for(creature):
 			join(creature)
 		else:
