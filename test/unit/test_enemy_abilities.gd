@@ -194,6 +194,27 @@ func test_a_phoenix_may_rise_once() -> void:
 	phoenix.hp = phoenix.max_hp
 
 
+func test_a_harpy_flies_off_after_its_blow_and_comes_again() -> void:
+	var harpy := _enemy("harpy")
+	harpy.set_airborne(false)
+	harpy.move_to(harpy.contact_spot(hero) + Vector2(harpy.behavior._reach(harpy), 0))
+	var away := func() -> float: return harpy.position.distance_to(harpy.contact_spot(hero))
+	var full := hero.hp
+	harpy.behavior.update(harpy, 0.016)
+	assert_lt(hero.hp, full, "it strikes")
+	var struck: float = away.call()
+	var seconds := float(EnemyAbilities.entry("strike_and_return")["seconds"])
+	# The blow's animation holds it still while it plays.
+	harpy.sprite.play("idle")
+	GameClock._elapsed += seconds / 2.0
+	harpy.behavior.update(harpy, 0.1)
+	var off: float = away.call()
+	assert_gt(off, struck + 1.0, "then it flies off")
+	GameClock._elapsed += seconds / 2.0 + 0.01
+	harpy.behavior.update(harpy, 0.1)
+	assert_lt(away.call(), off, "and comes again")
+
+
 func test_a_pegasus_makes_spells_dearer_while_it_lives() -> void:
 	assert_eq(EnemyAbilities.mana_cost_added(), 0.0)
 	var pegasus := _enemy("pegasus")

@@ -373,8 +373,17 @@ func _test_goal_instead() -> void:
 	_fresh_save()
 
 
+# Waits for the loading screen to make way for the run; returns the screen then.
+func _loaded(main: Node) -> Node:
+	for frame in 1200:
+		if main._screen.get("hero") != null:
+			break
+		await process_frame
+	return main._screen
+
+
 # The whole way a new player takes: New Game, Town, Hero, Begin, loading, the run,
-# its end and back to the menu.
+# Restart from System Options, the run's end and back to the menu.
 func _test_main() -> void:
 	if _skip_without_art("the way from the main menu to a run"):
 		return
@@ -402,12 +411,25 @@ func _test_main() -> void:
 	main._screen.begin_button.pressed.emit()
 	await _frames(3)
 	_check(main._screen.get("hero_id") == "adelaide" and main._screen.has_method("progress"), "Begin loads first")
-	for frame in 1200:
-		if main._screen.get("hero") != null:
-			break
-		await process_frame
-	var run: Node = main._screen
+	var run: Node = await _loaded(main)
 	_check(run.get("hero") != null and run.hero.hero_id == "adelaide" and not paused, "then the run starts with that Hero")
+	run.set_spawning(false)
+	_node("Calendar").skip_to(3)
+	run.open_system_options()
+	await _frames(2)
+	run._options.options.buttons["restart"].pressed.emit()
+	await _frames(2)
+	run._options._asking.cancel_button.pressed.emit()
+	await _frames(3)
+	_check(main._screen == run and paused and run._options != null, "Restart asks first, and Cancel stays in the run")
+	run._options.options.buttons["restart"].pressed.emit()
+	await _frames(2)
+	run._options._asking.ok_button.pressed.emit()
+	await _frames(3)
+	_check(main._screen.get("hero_id") == "adelaide" and main._screen.has_method("progress"), "OK loads the run again")
+	run = await _loaded(main)
+	_check(run.get("hero") != null and run.hero.hero_id == "adelaide" and not paused and _node("Calendar").day == 1,
+			"and it starts over on Day 1 with the same Hero")
 	run.set_spawning(false)
 	run.hero.lose(run.hero.hp + 1.0, "test")
 	await _frames(3)
@@ -415,6 +437,7 @@ func _test_main() -> void:
 	run._end_screen.new_game_requested.emit()
 	await _frames(3)
 	_check(main._screen.has_signal("begin_requested") and not paused, "New Game from there goes straight to the Heroes")
+	_check(_node("AudioDB")._music_id == "music/main_menu", "with the menu's music, not the silence the run left")
 	main._screen.closed.emit()
 	await _frames(3)
 	_check(main._is_menu_shown(), "and Back to the main menu")
