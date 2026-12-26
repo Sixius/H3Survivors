@@ -710,8 +710,9 @@ func _show_row() -> void:
 
 
 ## The dig button, its shovel greyed once the Day's dig is used; the Grail in
-## its place once found. hunt: something is still buried; else the button hides. seer: a Seer's treasure is
-## buried, so the dig button shows, ready, and so does the Seer's map button.
+## its place once found. hunt: something is still buried; else the button hides.
+## seer: a Seer's treasure is buried, so the dig button shows, ready, and so does
+## the Seer's map button.
 func show_grail(hunt: bool, can_dig: bool, carried: bool, seer := false) -> void:
 	if dig_button == null:
 		return

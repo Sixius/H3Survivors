@@ -367,6 +367,8 @@ func _test_goal_instead() -> void:
 	save.set_tavern_goal("hero_level", "instead")
 	run = _start("sandro")
 	_node("Calendar").skip_to(_last_day + 1)
+	# The Defeat comes once the Day's income is counted.
+	await _frames(1)
 	score = _score_of(_node("Rng").current_seed)
 	_check(not score["victory"] and not run._end_screen.stats["goal"]["met"], "the last Day past without the goal is a Defeat")
 	await _leave(run)
