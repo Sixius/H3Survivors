@@ -4,6 +4,9 @@ extends "res://test/smoke/smoke_group.gd"
 
 
 func _test_run() -> void:
+	var save: Node = _node("SaveData")
+	save.add_artifact("necropolis", "ring_of_vitality")
+	save.set_artifact_preset("necropolis", save.chosen_artifact_preset("necropolis"), ["ring_of_vitality"])
 	var run: Node2D = load("res://scenes/run.tscn").instantiate()
 	root.add_child(run)
 	# The one run whose ground is drawn (smoke.gd hides the others').
@@ -15,6 +18,9 @@ func _test_run() -> void:
 	await _frames(2)
 	var hero: Node2D = run.hero
 	_check(hero != null and hero.hp == hero.max_hp(), "run starts with a full-health Hero")
+	_check(hero.artifacts.ids().has("ring_of_vitality") and run.log._healed_total < 1.0,
+			"what the ring adds at the start is no healing to the run log: %s" % run.log._healed_total)
+	save.reset_artifacts()
 	var key := InputEventKey.new()
 	key.physical_keycode = KEY_D
 	key.pressed = true

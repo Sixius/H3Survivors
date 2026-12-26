@@ -762,7 +762,6 @@ func _on_place_visited(place_id: String) -> void:
 	_visits.append({"day": Calendar.day, "seconds": snappedf(GameClock.now(), 0.1), "place": place_id})
 
 
-# Numbers to one decimal, through nested dictionaries.
 # The enemy abilities switched off for this run, in the data or for the session.
 static func _abilities_off() -> Array:
 	var abilities: Variant = JsonFile.cached_field(EnemyAbilities.PATH, "enemy_abilities")

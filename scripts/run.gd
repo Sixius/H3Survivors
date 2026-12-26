@@ -450,14 +450,15 @@ func _start_first_day(hero_id: String) -> void:
 	if MageGuild.has(hero.town, "full_start"):
 		hero.spellbook.fill_mana()
 	_start_town_specials()
+	# Full Hit Points once every start bonus is on: artifacts, buildings and
+	# skills raise the most after Hero.setup() filled them. Before the log looks
+	# at them, or it counts the rise as healing.
+	hero.hp = hero.max_hp()
 	add_child(log)
 	log.setup(self)
 	# Piles picked up are saved every few seconds, not each one.
 	SaveData.hold_saves(true)
 	Events.run_started.emit(hero_id, Settings.difficulty)
-	# Full Hit Points once every start bonus is on: artifacts, buildings and
-	# skills raise the most after Hero.setup() filled them.
-	hero.hp = hero.max_hp()
 	_sample(Calendar.day)
 	_announce_goal()
 
