@@ -81,6 +81,8 @@ var _twinkles_due := 0.0
 ## When each firework rocket goes up, in show seconds.
 var _rockets_at: Array[float] = []
 var _coin_left := 0
+## The part of a coin due, carried to the next frame.
+var _coins_due := 0.0
 var _noise_count := 0
 var _noise_seed := 0
 
@@ -444,7 +446,9 @@ func _rain_coins(delta: float) -> void:
 	if _coin_left <= 0:
 		return
 	var rest: float = maxf(length - _time, delta)
-	var due := ceili(_coin_left * delta / rest)
+	_coins_due += _coin_left * delta / rest
+	var due := floori(_coins_due)
+	_coins_due -= due
 	for i in mini(due, _coin_left):
 		_coin_left -= 1
 		_particles.append({"kind": "coin", "p": Vector2(_stage.size.x * _noise(), -20.0),
@@ -479,6 +483,9 @@ func _move_particles(delta: float) -> void:
 		if particle["age"] < particle["life"] and particle["p"].y < _stage.size.y + 40.0:
 			kept.append(particle)
 	_particles = kept
+	# The bars bend first, and fly once that is over.
+	if _time - _reveal_at < float(_feel["bend_seconds"]):
+		return
 	for bar in _flying_bars:
 		bar["v"] += Vector2.DOWN * gravity * delta
 		bar["p"] += bar["v"] * delta
