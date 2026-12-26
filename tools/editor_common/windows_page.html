@@ -75,20 +75,27 @@ const kind = v => 'points' in v ? 'points' : 'value' in v ? 'value' : !('x' in v
 const numbersOnly = k => !['rect', 'point', 'points'].includes(k);
 const color = name => COLORS[Object.keys(places()).indexOf(name) % COLORS.length];
 const dataKey = d => d.file + ':' + JSON.stringify(d.path);
+// The data texts changed here since the page opened: {dataKey: {file, path, window, first: what
+// the file held then, now: what it holds}}. The page's data has no data texts, and
+// Undo past a Save needs them to put the words back.
+let touchedTexts = {};
 
-async function load() {
-  D = await (await fetch('data')).json();
-  if (!Page.restoring) {
-    D.edits = D.edits || {texts: {}, data: {}};
-    // A size that follows a box starts linked when it is that box's size now.
-    for (const [wid, rows] of Object.entries(D.extras)) for (const row of rows) {
-      const box = row.follows && D.windows.find(w => w.id === wid).places[row.follows];
-      row.linked = !!box && row.value[0] === box.w && row.value[1] === box.h;
-    }
-    saved = snapshot();
-    // The pictures so far are of the files as they were before a Save.
-    shots = {}; told = {}; failed = {};
+async function load(afterSave = false) {
+  if (afterSave) {
+    for (const [key, d] of Object.entries(D.edits.data)) touchedTexts[key].now = d.value;
+    // The boxes stay until the next picture, and go from what the files hold now.
+    for (const w of said?.words || []) for (const d of w.data) d.text = touchedTexts[dataKey(d)]?.now ?? d.text;
   }
+  D = await (await fetch('data')).json();
+  D.edits = {texts: {}, data: {}};
+  // A size that follows a box starts linked when it is that box's size now.
+  for (const [wid, rows] of Object.entries(D.extras)) for (const row of rows) {
+    const box = row.follows && D.windows.find(w => w.id === wid).places[row.follows];
+    row.linked = !!box && row.value[0] === box.w && row.value[1] === box.h;
+  }
+  saved = snapshot();
+  // The pictures so far are of the files as they were before a Save.
+  shots = {}; told = {}; failed = {};
   if (!$('wins').options.length) {
     $('wins').replaceChildren(...D.windows.map(w => el('option', {value: w.id, textContent: w.name + (Object.keys(w.places).length ? '' : ' (words only)')})));
     const hash = new URLSearchParams(location.hash.slice(1)).get('window');
@@ -96,7 +103,33 @@ async function load() {
   }
   pick();
   Page.clean();
-  if (snapshot() !== saved) Page.dirty();
+}
+// A step for Undo: what the page shows, whatever of it the files hold already. The words are
+// those that differ from the code's own, and from what the data files first held.
+function snap() {
+  const sorted = o => Object.fromEntries(Object.entries(o).sort(([a], [b]) => a < b ? -1 : 1));
+  const texts = {...D.texts, ...D.edits.texts}, data = {};
+  for (const code of Object.keys(texts)) if (texts[code] === code) delete texts[code];
+  for (const [key, t] of Object.entries(touchedTexts)) {
+    const words = D.edits.data[key]?.value ?? t.now;
+    if (words !== t.first) data[key] = words;
+  }
+  return {windows: D.windows.map(w => ({name: w.name, places: w.places})), extras: D.extras, texts: sorted(texts), data: sorted(data)};
+}
+// Shows a step again: where its words differ from the files as they are now, they are unsaved changes.
+function put(step) {
+  D.windows.forEach((w, i) => { w.places = step.windows[i].places; });
+  D.extras = step.extras;
+  D.edits = {texts: {}, data: {}};
+  for (const code of new Set([...Object.keys(D.texts), ...Object.keys(step.texts)])) {
+    const words = step.texts[code] ?? code;
+    if (words !== (D.texts[code] ?? code)) D.edits.texts[code] = words;
+  }
+  for (const [key, t] of Object.entries(touchedTexts)) {
+    const words = step.data[key] ?? t.first;
+    if (words !== t.now) D.edits.data[key] = {file: t.file, path: t.path, value: words, was: t.now, window: t.window};
+  }
+  pick();
 }
 function pick() {
   const w = win(), show = w.show || {};
@@ -353,9 +386,9 @@ function codeField(code) {
 function dataField(d) {
   const key = dataKey(d), now = D.edits.data[key]?.value ?? d.text;
   return field(`${d.file} ${d.path.join('.')}`, now, d.text, v => {
-    // What the file held when the edit began, so a Save sees a change made elsewhere;
-    // once the file holds the edit (Undo past a Save), that is what it goes from.
+    // What the file held when the edit began, so a Save sees a change made elsewhere.
     const made = D.edits.data[key], was = made && made.value !== d.text ? made.was : d.text;
+    touchedTexts[key] = {first: was, ...touchedTexts[key], file: d.file, path: d.path, window: win().id, now: was};
     D.edits.data[key] = {file: d.file, path: d.path, value: v, was, window: win().id};
   }, v => keep(d.text, v));
 }
@@ -426,5 +459,5 @@ $('wins').onchange = () => { location.hash = 'window=' + $('wins').value; said =
 $('show').onchange = () => { said = null; words(); draw(); };
 $('zoom').onchange = draw; $('marks').onchange = draw; $('wordmarks').onchange = draw;
 for (const id of ['show', 'zoom']) Choice.buttons(document.getElementById(id));
-Page.init({tool: 'windows', load, body});
+Page.init({tool: 'windows', load, body, snap, put, stamps: () => ({stamps: D.stamps})});
 </script>

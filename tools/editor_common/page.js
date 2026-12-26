@@ -1,6 +1,6 @@
 // Save, Revert, the unsaved mark and undo, shared by the editing pages. A page
 // has #save, #revert, #state and #notes, and calls Page.init({tool, load, body}):
-// load() (re)reads its data, body() is what Save sends. Undo (panels.js) keeps
+// load(saved) (re)reads its data (saved: after a Save), body() is what Save sends. Undo (panels.js) keeps
 // the page's global D by default and shows an earlier step by running load()
 // with that step in place of the file's data (Page.restoring is true then: a
 // page keeps its "as saved" copy). A page whose data isn't D passes snap() and
@@ -36,8 +36,8 @@ const Page = (() => {
     Undo.touch();
   }
   // Reads the file again, as the newest step of the history.
-  async function reload(ownSave = false) {
-    await opts.load();
+  async function reload(saved = false, ownSave = saved) {
+    await opts.load(saved);
     Undo.loaded(ownSave);
   }
   // The default undo: the page's D, shown again through its own load().
@@ -82,7 +82,7 @@ const Page = (() => {
       return;
     }
     notes(['Saved. Run tools\\check.ps1 before committing.'], true);
-    await reload(!answer.moved);
+    await reload(true, !answer.moved);
     mark(false, 'Saved');
     said(true, []);
   }

@@ -558,6 +558,77 @@ const run = async whole => {
 """
 
 
+# The Windows tab's own page in Node, over a server that keeps one place, the code's
+# rewritten words and one data text. Prints what the files hold after each Save.
+WINDOWS_UNDO_SCRIPT = r"""
+const fs = require('fs'), vm = require('vm');
+const nothing = new Proxy(function () {}, {get: (_, name) => name === Symbol.toPrimitive ? () => '' : nothing, set: () => true, apply: () => nothing});
+const node = () => ({style: {setProperty() {}}, classList: {add() {}, toggle() {}}, dataset: {}, options: [], value: '', append() {}, addEventListener() {},
+  replaceChildren(...kids) { this.kids = kids; if (kids[0] && kids[0].textContent && 'value' in kids[0]) this.options = kids; },
+  focus() {}, blur() {}, setAttribute() {}, getContext: () => nothing, querySelector: () => null, querySelectorAll: () => []});
+const nodes = {}, out = [];
+const file = {place: 10, texts: {}, words: 'Old words'};
+const answer = value => ({ok: true, json: async () => JSON.parse(JSON.stringify(value))});
+const w = {console, setTimeout, clearTimeout, setInterval() {}, addEventListener() {}, confirm: () => true, getComputedStyle: () => ({}),
+  URLSearchParams, Image: function () {}, btoa: () => '', unescape: x => x, Choice: {buttons() {}}, Response: function (text) { return answer(JSON.parse(text)); },
+  location: {pathname: '/windows/', hash: ''}, localStorage: {getItem: () => null, setItem() {}, removeItem() {}},
+  document: {body: Object.assign(node(), {inert: false}), head: node(), documentElement: node(), readyState: 'loading', activeElement: null,
+    createElement: node, addEventListener() {}, querySelectorAll: () => [], getElementById: id => (nodes[id] ??= node())},
+  fetch: async (url, options) => {
+    if (url === 'data') return answer({windows: [{id: 'forge', name: 'Forge', places: {exit: {x: file.place, y: 0}}}],
+      texts: file.texts, extras: {}, stamps: {layouts: file.place, texts: JSON.stringify(file.texts), extras: 0}});
+    if (url !== 'save') return answer({});
+    const sent = JSON.parse(options.body);
+    for (const d of sent.data) if (file.words !== d.was && file.words !== d.value) return answer({errors: ['changed on disk']});
+    for (const p of sent.places) file.place = p.value;
+    for (const [code, words] of Object.entries(sent.texts)) { if (words) file.texts[code] = words; else delete file.texts[code]; }
+    for (const d of sent.data) file.words = d.value;
+    return answer({errors: []});
+  }};
+w.window = w.parent = w;
+vm.createContext(w);
+const common = process.argv[1] + '/';
+for (const name of ['panels.js', 'page.js']) vm.runInContext(fs.readFileSync(common + name, 'utf8'), w);
+const html = fs.readFileSync(common + 'windows_page.html', 'utf8');
+const pieces = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
+vm.runInContext(pieces[pieces.length - 1], w);
+const rest = () => new Promise(done => setTimeout(done, 5));
+const js = code => vm.runInContext(code, w);
+const step = async way => { js(`Undo.${way}()`); await rest(); };
+const save = async () => { nodes.save.disabled = false; await nodes.save.onclick(); await rest(); out.push([file.place, file.texts.Forge ?? 'Forge', file.words]); };
+// Types into the box of the code's word, and into that of the data text, as the game's picture names them.
+const type = async (box, text) => { js(`{ const box = ${box}[1]; box.value = ${JSON.stringify(text)}; box.oninput(); }`); await rest(); };
+const code = `codeField('Forge')`, data = `dataField(said.words[0].data[0])`;
+(async () => {
+  await rest();
+  js(`said = {size: [1, 1], heard: [], words: [{text: '', code: '', data: [{file: 'buildings.json', path: ['a'], text: 'Old words'}]}]}`);
+  js(`places().exit.x = 20; touched()`); await rest();
+  await type(code, 'Smithy');
+  await type(data, 'New words');
+  await save();
+  await step('undo'); await save();
+  await step('undo'); await save();
+  await step('undo'); await save();
+  await step('redo'); await step('redo'); await step('redo'); await save();
+  await type(data, 'Newer words'); await save();
+  await step('undo'); await save();
+  console.log(JSON.stringify(out));
+  process.exit(0);
+})();
+"""
+
+
+class UndoPastASave(unittest.TestCase):
+    @unittest.skipUnless(shutil.which("node"), "needs node")
+    def test_windows_puts_the_words_back_in_the_files(self):
+        import subprocess
+        answer = subprocess.run(["node", "-e", WINDOWS_UNDO_SCRIPT, str(page_server.COMMON)], capture_output=True, text=True, timeout=30)
+        self.assertTrue(answer.stdout, answer.stderr)
+        self.assertEqual(json.loads(answer.stdout), [
+            [20, "Smithy", "New words"], [20, "Smithy", "Old words"], [20, "Forge", "Old words"], [10, "Forge", "Old words"],
+            [20, "Smithy", "New words"], [20, "Smithy", "Newer words"], [20, "Smithy", "New words"]])
+
+
 class UndoAfterAForeignChange(unittest.TestCase):
     """Undo (editor_common/panels.js) shows a step from before a file was changed elsewhere,
     and Save (page.js) refuses it."""
