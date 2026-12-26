@@ -1138,7 +1138,8 @@
               "art": {"type": "string"},
               "sound": {"type": "string"},
               "alpha": {"type": "number", "minimum": 0, "maximum": 1},
-              "scale": {"type": "number", "minimum": 0.01}
+              "scale": {"type": "number", "minimum": 0.01},
+              "at_body": {"type": "boolean", "description": "Drawn at the height where the shot struck, the middle of its target's body, and not at the spells' height."}
             }
           }
         },

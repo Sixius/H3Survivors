@@ -686,7 +686,7 @@ func _process(delta: float) -> void:
 			var shooter: Variant = shot["shooter"]
 			var chained: bool = shot.get("chained", false)
 			if not chained or _cloud_ability(shot["creature"]).is_empty():
-				ShotArt.land(_hero.spellbook, shot["creature"], at, _cloud_ability(shot["creature"]))
+				ShotArt.land(_hero.spellbook, shot["creature"], at, _cloud_ability(shot["creature"]), shot["end_lift"])
 			if is_instance_valid(shooter) and not chained:
 				# Those on its way first, while the creature aimed at still stands.
 				var ray := _strike_ray(shot, at)

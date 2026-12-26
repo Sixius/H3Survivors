@@ -158,8 +158,9 @@ static func _levelness(rules: Dictionary, direction: Vector2) -> float:
 ## its sound. Nothing for shots without one. An impact listed under the
 ## creature's own id comes before its projectile set's (the Magog's fireball
 ## bursts, the Gog's doesn't), and one under ability, what makes the shot burst,
-## before both (the Hero's Cyclops King's boulder; an enemy's only lands).
-static func land(spells: SpellManager, creature_id: String, at: Vector2, ability := "") -> void:
+## before both (the Hero's Cyclops King's boulder; an enemy's only lands). height:
+## how high over at it struck, for an impact with at_body.
+static func land(spells: SpellManager, creature_id: String, at: Vector2, ability := "", height := -1.0) -> void:
 	var feel: Dictionary = JsonFile.feel("shots")
 	var set_name: String = feel["creatures"].get(creature_id, "")
 	var impacts: Dictionary = feel.get("impacts", {})
@@ -172,6 +173,8 @@ static func land(spells: SpellManager, creature_id: String, at: Vector2, ability
 	node.modulate.a = float(impact.get("alpha", 1.0))
 	if impact.has("scale"):
 		node.scale_by(float(impact["scale"]))
+	if impact.get("at_body", false) and height >= 0.0:
+		node.lift(height)
 	if impact.has("sound"):
 		AudioDB.play_sfx(impact["sound"])
 

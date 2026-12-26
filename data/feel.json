@@ -107,7 +107,7 @@
     "spin": {"boulder": 2.5},
     "impacts": {"death_cloud": {"art": "shot/death_cloud_hit", "sound": "sfx/death_cloud", "alpha": 0.5},
       "magog": {"art": "spell/fireball/effect", "alpha": 0.85, "scale": 0.45},
-      "boulder_burst": {"art": "ui/siege/wall_hit", "alpha": 0.9, "scale": 1.0}},
+      "boulder_burst": {"art": "ui/siege/wall_hit", "alpha": 0.55, "scale": 0.55, "at_body": true}},
     "beam": {"seconds": 0.3, "width": 1.5, "widths": {"arch_mage": 3.0}, "core_white": 0.6},
     "sky_bolt": {"art": "spell/titans_lightning_bolt/effect", "hit": "spell/titans_lightning_bolt/hit", "sound": "sfx/spell/lightning_bolt", "fade": 0.35, "scale": 0.6},
     "jump": {"outer": "6fa8ff", "core": "ffffff", "width": 2.0, "jag": 7, "flicker": 0.05, "seconds": 0.25},
