@@ -172,7 +172,7 @@ static func mini_boss_count() -> int:
 
 
 ## The creature's upgraded form for a Week, worth the plain form's Experience:
-## a copy carrying the plain form's ai_value, which only Experience reads.
+## a copy carrying the plain form's ai_value, which is also what it costs a wave.
 func upgraded_week(creature: Dictionary) -> Dictionary:
 	var upgraded := upgrade_of(creature)
 	if upgraded == creature:

@@ -396,7 +396,7 @@
             "interval": {"type": "number", "minimum": 0.1, "description": "Seconds between one tower's arrows."},
             "reach": {"type": "number", "minimum": 0},
             "speed": {"type": "number", "minimum": 1, "description": "The arrow's speed, in map pixels a second."},
-            "like": {"type": "string", "description": "A creature of the town whose damage an arrow does."},
+            "like": {"type": "string", "description": "A creature of any Town whose damage an arrow does, the same in every Town unless a Town sets its own."},
             "own": {
               "type": "object",
               "description": "Once the castle is taken, the Hero's own Town's tower shooter (its towers.shooter) stands in each tower while the Hero is near the castle, and shoots the nearest enemy in reach; it goes linger seconds after the Hero leaves. Left out: the towers stay empty.",

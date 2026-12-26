@@ -1846,7 +1846,7 @@
         "wave_budget_after": {
           "type": "number",
           "minimum": 0,
-          "description": "Past the end of wave_budget, this share of its last entry is added each Week; 0 when missing."
+          "description": "Past the end of wave_budget, this share of its last entry is added each step (harder difficulties take more than one a Week: week_pace); 0 when missing."
         },
         "max_alive": {
           "type": "integer",
