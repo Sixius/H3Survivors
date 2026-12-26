@@ -732,3 +732,7 @@ func test_an_upgraded_stacks_count_stands_under_its_new_ring() -> void:
 	var fresh := StackCountBox.new(stack.radius * float(JsonFile.feel("ally_marker")["height"]) / 2.0)
 	assert_eq(stack._count_box.position, fresh.position)
 	fresh.free()
+
+
+func test_ultimate_teleport_costs_the_authors_72() -> void:
+	assert_almost_eq(SpellBase.cost_at(SpellData.find("teleport"), 4), 72.0, 0.001)

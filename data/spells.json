@@ -1060,7 +1060,7 @@
         "basic": { "mana_cost": -3 },
         "advanced": { "mana_cost": -6 },
         "expert": { "mana_cost": -3 },
-        "ultimate": { "door": 1, "mana_cost": 19.5 }
+        "ultimate": { "door": 1, "mana_cost": 21 }
       }
     },
     {
