@@ -53,3 +53,18 @@ func test_a_worn_box_still_takes_off() -> void:
 	assert_eq(screen.worn_spots.size(), 1)
 	screen.worn_spots[0].pressed.emit()
 	assert_true(screen.empty_spots.has("right_hand"))
+
+
+func test_the_keyboard_stays_on_the_figure_as_an_artifact_comes_off() -> void:
+	var screen := _screen()
+	screen.put_on("centaurs_axe")
+	screen.worn_spots[0].grab_focus()
+	screen.worn_spots[0].pressed.emit()
+	var focused := get_viewport().gui_get_focus_owner()
+	assert_not_null(focused)
+	assert_true(screen.is_ancestor_of(focused) and not focused.is_queued_for_deletion())
+
+
+func test_the_forge_over_it_is_out_of_the_arrows_reach() -> void:
+	var screen := _screen()
+	assert_true(screen.open_forge().top_level, "so the arrows and Tab stay in it")

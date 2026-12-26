@@ -674,7 +674,11 @@ func _show_overlay(scene: PackedScene, button_id: String) -> void:
 		_menu.show()
 		_check_towns()
 		_show_prestige()
-		_buttons[button_id].grab_focus())
+		# A Prestige in Towns leaves no Town to open.
+		var back := button_id
+		if _buttons[back].disabled:
+			back = "quit" if _buttons["new_game"].disabled else "new_game"
+		_buttons[back].grab_focus())
 	if screen.has_signal("run_requested"):
 		screen.run_requested.connect(func(hero_id: String) -> void: run_requested.emit(hero_id))
 	if screen.has_signal("playtest_progress_requested"):

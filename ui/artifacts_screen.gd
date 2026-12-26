@@ -208,7 +208,7 @@ func open_forge() -> ForgeWindow:
 	forge_window = ForgeWindow.new()
 	forge_window.town_id = town_id
 	forge_window.closed.connect(close_forge)
-	add_child(forge_window)
+	UIKit.open_over(self, forge_window)
 	return forge_window
 
 
@@ -364,6 +364,11 @@ func _refresh() -> void:
 	for slot: String in empty_spots:
 		if focused != null and focused in empty_spots[slot]:
 			focused_empty = [slot, empty_spots[slot].find(focused)]
+	# Any other box or arrow drawn afresh, by where it stands.
+	var focused_at := Vector2.INF
+	if focused != null and focused.get_parent() == _dynamic:
+		focused_at = focused.position
+		focused.release_focus()
 	for child in _dynamic.get_children():
 		child.queue_free()
 	collection_spots.clear()
@@ -384,6 +389,10 @@ func _refresh() -> void:
 		collection_spots[mini(focused_index, collection_spots.size() - 1)].grab_focus()
 	elif not focused_empty.is_empty() and focused_empty[1] < empty_spots.get(focused_empty[0], []).size():
 		empty_spots[focused_empty[0]][focused_empty[1]].grab_focus()
+	elif focused_at.is_finite():
+		var there: Array = _dynamic.get_children().filter(func(child: Node) -> bool:
+			return child is HommButton and not child.is_queued_for_deletion() and child.position == focused_at)
+		UIKit.refocus(self, there + collection_spots + [exit_button])
 
 
 # The figure, framed, from the hero screen's art.

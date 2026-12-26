@@ -145,6 +145,8 @@ var _window: ArtWindow
 var _center: Control
 ## The backpack row, redrawn when it scrolls.
 var _backpack: Control
+## The backpack's arrows by the way they scroll, -1 or 1; none while all fits.
+var _backpack_arrows: Dictionary[int, HommButton] = {}
 var _backpack_from := 0
 
 
@@ -224,7 +226,7 @@ func open_artifacts() -> Control:
 		artifacts_screen.queue_free()
 		artifacts_screen = null
 		artifacts_button.grab_focus())
-	add_child(artifacts_screen)
+	UIKit.open_over(self, artifacts_screen)
 	return artifacts_screen
 
 
@@ -482,6 +484,7 @@ func _build_backpack() -> void:
 	for child in _backpack.get_children():
 		child.queue_free()
 	backpack_spots.clear()
+	_backpack_arrows.clear()
 	if not _hero.artifacts.backpack().is_empty():
 		_window.label(BACKPACK_TITLE, UIText.t(BACKPACK_TEXT), &"HommOutlinedLabel", HORIZONTAL_ALIGNMENT_LEFT).reparent(_backpack)
 	# Copies share one box, with their number.
@@ -518,8 +521,12 @@ func _build_backpack() -> void:
 		arrow.set_enabled(_backpack_from + step >= 0 and _backpack_from + step <= found.size() - BACKPACK_SLOTS)
 		arrow.pressed.connect(func() -> void:
 			_backpack_from += step
-			_build_backpack())
+			arrow.release_focus()
+			_build_backpack()
+			# Drawn afresh, or turned off at the end: the other gets the keyboard.
+			UIKit.refocus(self, [_backpack_arrows.get(step), _backpack_arrows.get(-step)]))
 		_backpack.add_child(arrow)
+		_backpack_arrows[step] = arrow
 
 
 ## What enemy creatures have left on the Hero, a line each for the box beside
@@ -631,7 +638,7 @@ func open_spell_book() -> SPELL_BOOK:
 		book.queue_free()
 		if is_instance_valid(focused):
 			focused.grab_focus())
-	add_child(book)
+	UIKit.open_over(self, book)
 	return book
 
 

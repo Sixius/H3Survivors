@@ -101,7 +101,7 @@ static func open_over(list: Control, town_id: String, first: String) -> Control:
 		window.queue_free()
 		if is_instance_valid(from):
 			from.grab_focus())
-	list.add_child(window)
+	UIKit.open_over(list, window)
 	return window
 
 
@@ -180,6 +180,8 @@ func order_by(row: int) -> void:
 func turn(direction: int) -> void:
 	page += direction
 	_show_page()
+	# At the last page its arrow turns off: the other gets the keyboard.
+	UIKit.refocus(self, [page_buttons[direction], page_buttons[-direction]])
 
 
 ## How many pages the columns fill at the table's size now.
