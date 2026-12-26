@@ -130,11 +130,13 @@ func crowd_heading() -> Vector2:
 	return _crowd
 
 
-## Ranged creatures support. Otherwise Attack against Defense decides, and tier
-## settles a tie.
+## Ranged creatures support, and one that strikes and returns (Harpies) attacks.
+## Otherwise Attack against Defense decides, and tier settles a tie.
 static func role_for(creature: Dictionary) -> String:
 	if "ranged" in creature["flags"]:
 		return "support"
+	if "strike_and_return" in AllyAbilities.of(creature["id"]):
+		return "attacker"
 	if creature["att"] != creature["def"]:
 		return "attacker" if creature["att"] > creature["def"] else "defender"
 	return "defender" if creature["level"] <= rules()["defender_ties_up_to_level"] else "attacker"

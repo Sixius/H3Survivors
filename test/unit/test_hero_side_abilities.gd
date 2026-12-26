@@ -338,6 +338,11 @@ func test_azure_dragon_fear_stops_enemies_near_it() -> void:
 	assert_between(stopped, 10, 60, "about 10% of 300")
 
 
+func test_harpies_fight_as_attackers() -> void:
+	for id: String in ["harpy", "harpy_hag"]:
+		assert_eq(AllyManager.role_for(_raw(id)), "attacker", "%s strikes and returns" % id)
+
+
 func test_harpy_flies_back_after_its_blow() -> void:
 	var harpy := _guest("harpy")
 	var enemy := _enemy("pikeman", Vector2(60, 0))
