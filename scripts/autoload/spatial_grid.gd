@@ -198,6 +198,23 @@ func along_line(from: Vector2, to: Vector2, width: float, at_body := false) -> A
 	return result
 
 
+## Creatures whose body as it is drawn, from its feet to its head, the line from
+## `from` to `to` that is `width` wide crosses. Both ends are points on the
+## picture, not on the ground.
+func across_bodies(from: Vector2, to: Vector2, width: float) -> Array[Creature]:
+	var result: Array[Creature] = []
+	var area := Rect2(from, Vector2.ZERO).expand(to).grow(width / 2.0 + _max_radius)
+	# Half a body more, for those drawn higher than they stand (in the air).
+	area = area.grow_individual(0.0, 0.0, 0.0, _max_height * 1.5)
+	for creature: Creature in _candidates(area):
+		var body := creature.body_column()
+		var closest := Geometry2D.get_closest_points_between_segments(from, to, body[0], body[1])
+		var reach := width / 2.0 + creature.radius
+		if closest[0].distance_squared_to(closest[1]) <= reach * reach:
+			result.append(creature)
+	return result
+
+
 # Body centres stand above the feet the grid files creatures by, so a query at
 # body height also looks below its area.
 func _reach_area(area: Rect2, at_body: bool) -> Rect2:

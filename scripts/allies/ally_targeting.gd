@@ -182,9 +182,13 @@ static func aim_pull(ally: Ally, enemy: Creature, from: Vector2) -> float:
 	var rules: Dictionary = AllyManager.rules()["beam_aim"]
 	if not aims_line(ally):
 		return float(rules["waste_pull"]) * clampf(enemy.hp / maxf(ally.expected_blow(enemy), 0.001), 0.0, 1.0)
-	var to := from + from.direction_to(enemy.position) * ally.shoot_range()
+	# The line it would draw, from where its art lets the ray go.
+	var height := float(AllyManager.rules()["shot_height"])
+	var launch := ShotArt.launch(ally.sprite, from, enemy.position, height)
+	var line := ShotArt.ray_line(launch["from"], launch["lift"], enemy.position,
+			ShotArt.middle_height(enemy, height), ally.shoot_range())
 	var struck := 0
-	for other in SpatialGrid.along_line(from, to, float(AllyAbilities.entry("ray")["width"]) * 2.0):
+	for other in SpatialGrid.across_bodies(line[0], line[1], float(AllyAbilities.entry("ray")["width"]) * 2.0):
 		struck += int(other != enemy and other.is_alive())
 	return float(rules["line_pull"]) * mini(struck, int(rules["line_most"]))
 

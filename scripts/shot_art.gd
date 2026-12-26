@@ -38,6 +38,14 @@ static func launch(sprite: UnitSprite, at: Vector2, toward: Vector2, height: flo
 	return {"from": at + Vector2(point.x, 0.0), "lift": -point.y}
 
 
+## A ray's line as it is drawn, [start, end]: straight from lift over from
+## through end_lift over at, and on at the same angle until it is reach long.
+static func ray_line(from: Vector2, lift: float, at: Vector2, end_lift: float, reach: float) -> PackedVector2Array:
+	var start := from + Vector2.UP * lift
+	var through := at + Vector2.UP * end_lift
+	return PackedVector2Array([start, start + start.direction_to(through) * maxf(reach, start.distance_to(through))])
+
+
 ## How high over its foot the middle of a unit's drawn body is: a creature's,
 ## an ally's or the Hero's, as high as it flies or hops. A shot arrives at that
 ## height, so it meets the body it is aimed at, not the ground under it. fallback for a node without a unit's art.

@@ -769,32 +769,29 @@ func _chain(shot: Dictionary, at: Vector2) -> void:
 	_shots[-1]["chained"] = true
 
 
-# Where a beam ends: at its aim, or with a ray at the end of the shooter's
-# range. A shot sent on by Ultimate Archery is only a shot.
-func _beam_end(shot: Dictionary, at: Vector2) -> Vector2:
-	if shot.get("chained", false) or shot.has("through") or not "ray" in AllyAbilities.of(shot["creature"]):
-		return at
-	var from: Vector2 = shot["from"]
-	return from + from.direction_to(at) * maxf(float(shot["range"]), from.distance_to(at))
-
-
-# Down to the middle of the one aimed at, then level: straight from a raised
-# staff to its far end, a ray would pass over the heads of those it strikes.
+# A beam to its aim, or a ray's whole line (ShotArt.ray_line). A shot sent on by
+# Ultimate Archery is only a shot.
 func _draw_beam(shot: Dictionary, at: Vector2) -> void:
-	_beams.beam(_world, shot["creature"], shot["from"], shot["lift"], at, shot["end_lift"])
-	var end := _beam_end(shot, at)
-	if not end.is_equal_approx(at):
-		_beams.beam(_world, shot["creature"], at, shot["end_lift"], end, shot["end_lift"])
+	if shot.get("chained", false) or shot.has("through") or not "ray" in AllyAbilities.of(shot["creature"]):
+		_beams.beam(_world, shot["creature"], shot["from"], shot["lift"], at, shot["end_lift"])
+		return
+	var line := _ray_line(shot, at)
+	_beams.beam(_world, shot["creature"], line[0], 0.0, line[1], 0.0)
 
 
-# The Arch Mage's ray also strikes everyone else on its way, for the ability's
+func _ray_line(shot: Dictionary, at: Vector2) -> PackedVector2Array:
+	return ShotArt.ray_line(shot["from"], shot["lift"], at, shot["end_lift"], shot["range"])
+
+
+# The Arch Mage's ray also strikes everyone else its drawn line crosses, for the ability's
 # share of the damage, or all of it with Ultimate Precision, which would let the
 # shot fly on. True when the shot was a ray.
 func _strike_ray(shot: Dictionary, at: Vector2) -> bool:
 	if not "ray" in AllyAbilities.of(shot["creature"]):
 		return false
 	var data := AllyAbilities.entry("ray")
-	for enemy in SpatialGrid.along_line(shot["from"], _beam_end(shot, at), float(data["width"]) * 2.0):
+	var line := _ray_line(shot, at)
+	for enemy in SpatialGrid.across_bodies(line[0], line[1], float(data["width"]) * 2.0):
 		if enemy.is_alive() and (enemy != shot["target"] or shot["lost"]):
 			_also_strike(shot["shooter"], enemy, shot["roll"], 1.0 if shot["pierces"] else float(data["share"]))
 	return true

@@ -46,14 +46,20 @@ func _guest(id: String) -> Ally:
 func _enemy(at: Vector2) -> Creature:
 	var enemy: Creature = add_child_autofree(CREATURE.instantiate())
 	enemy.setup("pikeman", LIFE, 10.0)
+	# As tall as launch() makes it.
+	SpatialGrid.unregister(enemy)
+	enemy.body_height = AssetDB.body_height("creature/pikeman") * enemy.sprite.scale.y
+	SpatialGrid.register(enemy)
 	enemy.set_process(false)
 	enemy.move_to(hero.position + at)
 	return enemy
 
 
-# Shoots at target and lets every shot land. hit is what the target is struck for.
-func _shoot(shooter: Ally, target: Creature, frames := 400) -> void:
-	allies.shoot(hero.position, target, _whole(shooter, target), shooter, ROLL)
+# Shoots at target and lets every shot land; from the height of its middle, so
+# a ray flies level, unless told how high.
+func _shoot(shooter: Ally, target: Creature, frames := 400, lift := -1.0) -> void:
+	var height := lift if lift >= 0.0 else ShotArt.middle_height(target, float(AllyManager.rules()["shot_height"]))
+	allies.shoot(hero.position, target, _whole(shooter, target), shooter, ROLL, height)
 	for i in frames:
 		allies._process(FRAME)
 
@@ -80,6 +86,33 @@ func test_an_arch_mages_ray_strikes_all_on_its_way_for_its_share() -> void:
 	assert_almost_eq(_lost(behind), _whole(mage, behind) * share, 0.01)
 	assert_eq(_lost(aside), 0.0, "off its way")
 	assert_eq(_lost(too_far), 0.0, "past its range")
+
+
+func test_a_ray_strikes_those_its_drawn_line_crosses() -> void:
+	# From a raised staff it goes down through the target's middle and on, at one angle.
+	var mage := _guest("arch_mage")
+	var lift := 60.0
+	var lift_of_shots := float(AllyManager.rules()["shot_height"])
+	for way: Vector2 in [Vector2(100, 0), Vector2(40, 0), Vector2(-120, 30), Vector2(20, 120), Vector2(20, -120)]:
+		var target := _enemy(way)
+		var line := ShotArt.ray_line(hero.position, lift, target.position, ShotArt.middle_height(target, lift_of_shots), mage.shoot_range())
+		var middle := target.body_column()
+		var on_line := Geometry2D.get_closest_point_to_segment((middle[0] + middle[1]) / 2.0, line[0], line[1])
+		assert_almost_eq(on_line, (middle[0] + middle[1]) / 2.0, Vector2(0.1, 0.1), "through the target's middle")
+		# One whose middle is on the line farther on, and one the same way over the ground but off the line.
+		var up := (middle[0] + middle[1]) / 2.0 - target.position
+		var far := line[0].lerp(line[1], 0.9)
+		var crossed := _enemy(far - up - hero.position)
+		var beside := _enemy(far - up + line[0].direction_to(line[1]).orthogonal() * 120.0 - hero.position)
+		_shoot(mage, target, 400, lift)
+		assert_gt(_lost(target), 0.0, str(way))
+		assert_gt(_lost(crossed), 0.0, "crossed, " + str(way))
+		assert_eq(_lost(beside), 0.0, "beside it, " + str(way))
+		assert_eq(allies._beams.shown(), 1, "one straight beam")
+		for enemy: Creature in [target, crossed, beside]:
+			SpatialGrid.unregister(enemy)
+		GameClock._elapsed += 1.0
+		allies._process(FRAME)
 
 
 func test_ultimate_precision_gives_a_ray_its_whole_damage_once() -> void:

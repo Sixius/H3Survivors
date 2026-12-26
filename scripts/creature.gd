@@ -302,6 +302,20 @@ func body_center() -> Vector2:
 	return position + Vector2(0.0, -maxf(middle - effect, 0.0))
 
 
+## The line up the middle of its drawn body, as high as it flies: [lower end,
+## upper end], each its radius short of its feet and head, so that all within
+## radius of the line is the body.
+func body_column() -> PackedVector2Array:
+	var tall := body_height
+	if tall <= 0.0:
+		# No art: as tall as makes the usual height its middle.
+		var effect: float = JsonFile.cached_field(EnemyFactory.BALANCE_PATH, "spell_effect_height")
+		tall = effect * 2.0
+	var feet := position + Vector2(0.0, sprite.position.y)
+	var short := minf(radius, tall / 2.0)
+	return PackedVector2Array([feet + Vector2.UP * short, feet + Vector2.UP * (tall - short)])
+
+
 ## In the air (drawn above the others and passing over them) or on the ground.
 func set_airborne(value: bool) -> void:
 	airborne = value
