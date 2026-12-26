@@ -172,12 +172,12 @@ static func role_card(data: Dictionary) -> HommWindow:
 
 
 ## How many of the creature join each Week (growth), and which buildings give
-## that; the rest of it is the Hero's.
+## that; the rest of it is the Hero's. No buildings for one that doesn't grow.
 static func growth_card(town_id: String, data: Dictionary, growth: float) -> HommWindow:
 	var tier := int(data["level"])
 	var lines: Array = [UIText.t(GROWTH_RULE)]
 	var rows: Array[Array] = []
-	for source: Dictionary in AllyGrowth.sources(town_id, tier):
+	for source: Dictionary in (AllyGrowth.sources(town_id, tier) if growth > 0.0 else []):
 		lines.append([source["name"], "+" + AllyGrowth.text(source["amount"])])
 		rows.append(["", "+" + AllyGrowth.text(source["amount"])])
 	var heros := growth - AllyGrowth.weekly(town_id, tier)

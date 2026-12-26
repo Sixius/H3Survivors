@@ -86,7 +86,8 @@ func _init(request: Dictionary) -> void:
 				STAGE_FEET))
 		var card := hotspot(Rect2(at, CARD), UIText.t("Recruit %s") % offer["name"], pick.bind(i))
 		card.focus_exited.connect(_show_picked)
-		InfoPopup.attach(card, func() -> Control: return CreatureCard.new(offer["town"], offer["id"]))
+		# Hired stacks don't grow.
+		InfoPopup.attach(card, func() -> Control: return CreatureCard.new(offer["town"], offer["id"], null, null, 0.0))
 		cards.append(card)
 	label(AVAILABLE_TITLE, UIText.t("Available"))
 	_available = label(AVAILABLE, "")
