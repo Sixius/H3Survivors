@@ -188,7 +188,11 @@ func scroll_list(step: int) -> void:
 	if to == first:
 		return
 	_list_first = to
+	var focused := _town_spots.values().any(func(spot: Control) -> bool: return spot.has_focus())
 	_build_town_list(_panel, _view.size.y)
+	# The slot that had the focus is gone: the Town shown takes it, or the first in sight.
+	if focused:
+		(_town_spots.get(_town_id, _town_spots.values()[0]) as Control).grab_focus()
 
 
 ## Shows the Town before (-1) or after (1) this one in the list, if there is one.

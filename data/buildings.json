@@ -465,7 +465,7 @@
         {"id": "marketplace", "name": "Marketplace", "cost": {"wood": 5, "gold": 500}, "requires": [], "market": true, "x": 129, "y": 301, "z": 3},
         {"id": "resource_silo", "name": "Resource Silo", "cost": {"ore": 5, "gold": 5000}, "requires": ["marketplace"], "hall_after": "marketplace", "x": 245, "y": 324, "z": 4, "income_per_week": {"crystal": 1}},
         {"id": "blacksmith", "name": "Blacksmith", "cost": {"wood": 5, "gold": 1000}, "requires": [], "war_machines": true, "x": 558, "y": 105, "z": -3},
-        {"id": "mage_guild", "name": "Mage Guild", "cost": {"wood": 5, "ore": 5, "gold": 2000}, "requires": [], "x": 454, "y": 200, "z": -1, "mana_regen": 1},
+        {"id": "mage_guild", "name": "Mage Guild Level 1", "cost": {"wood": 5, "ore": 5, "gold": 2000}, "requires": [], "x": 454, "y": 200, "z": -1, "mana_regen": 1},
         {"id": "mage_guild_2", "name": "Mage Guild Level 2", "cost": {"wood": 5, "mercury": 4, "ore": 5, "sulfur": 4, "crystal": 4, "gems": 4, "gold": 1000}, "requires": [], "x": 438, "y": 178, "z": -1, "upgrades": "mage_guild", "mana_regen": 2},
         {"id": "mage_guild_3", "name": "Mage Guild Level 3", "cost": {"wood": 5, "mercury": 6, "ore": 5, "sulfur": 6, "crystal": 6, "gems": 6, "gold": 1000}, "requires": [], "x": 418, "y": 153, "z": -1, "upgrades": "mage_guild_2", "mana_regen": 3},
         {"id": "mage_guild_4", "name": "Mage Guild Level 4", "cost": {"wood": 5, "mercury": 8, "ore": 5, "sulfur": 8, "crystal": 8, "gems": 8, "gold": 1000}, "requires": [], "x": 406, "y": 129, "z": -1, "upgrades": "mage_guild_3", "mana_regen": 4},
