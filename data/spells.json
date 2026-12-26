@@ -865,7 +865,7 @@
       "id": "mirth",
       "name": "Mirth",
       "description": "Your creatures fight in high spirits.",
-      "level_descriptions": ["One stack:\nMorale +1 for 1 Day", "All your stacks:\nMorale +1 for 1 Day", "All your stacks:\nMorale +2 for 1 Day", "All your stacks:\nMorale +2 for 1 Day\nEach enemy defeated: +1 second, up to 3 Days"],
+      "level_descriptions": ["One stack:\nMorale +1 for 1 Day", "All your stacks:\nMorale +1 for 1 Day", "All your stacks:\nMorale +2 for 1 Day", "All your stacks:\nMorale +2 for 1 Day\nEach enemy your creatures defeat: +1 second, up to 3 Days"],
       "advanced_one_target": "One stack:\nMorale +2 for 1 Day",
       "status": "enabled",
       "school": "water",

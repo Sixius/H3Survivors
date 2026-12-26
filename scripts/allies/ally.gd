@@ -989,8 +989,8 @@ func _roll() -> int:
 		return int(raw["dmg_max"])
 	var low := int(raw["dmg_min"])
 	# Cursed by an enemy (a Black Knight), the Hero or this stack: always the
-	# bottom of the range.
-	if _hero.effects.has("curse") or buff("min_damage") > 0.0:
+	# bottom of the range. The Hero's doesn't work on a stack immune to it.
+	if _hero.effects.has("curse") and not AllyAbilities.is_immune(self, "curse") or buff("min_damage") > 0.0:
 		return low
 	return low + posmod(hash([Rng.current_seed, creature_id, _attacks]), int(raw["dmg_max"]) - low + 1)
 

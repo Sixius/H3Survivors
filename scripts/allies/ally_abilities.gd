@@ -301,19 +301,25 @@ static func return_seconds(creature_id: String) -> float:
 	return float(entry("strike_and_return").get("seconds", 0.0)) if "strike_and_return" in of(creature_id) else 0.0
 
 
+## Whether a stack is immune to an enemy ability's effect: by an ability of its
+## own (immune_to), or as one of the mindless by their flags.
+static func is_immune(ally: Ally, enemy_ability: String) -> bool:
+	for ability: String in of(ally.creature_id):
+		if enemy_ability in entry(ability).get("immune_to", []):
+			return true
+	var mind := entry("mind_immunity")
+	return is_on("mind_immunity") and enemy_ability in mind.get("immune_to", []) \
+			and mind.get("flags", []).any(func(flag: String) -> bool: return flag in ally.raw.get("flags", []))
+
+
 ## Whether an enemy ability's effect is kept off a stack: by an immunity of its
 ## own (immune_to; the mindless by their flags), or by the chance of its magic
 ## resistance or of a Unicorn's aura near it. The chance holds for a round at a
 ## time, as the enemies' does.
 static func shrugs_off(ally: Ally, hero: Hero, enemy_ability: String) -> bool:
-	var own := of(ally.creature_id)
-	for ability: String in own:
-		if enemy_ability in entry(ability).get("immune_to", []):
-			return true
-	var mind := entry("mind_immunity")
-	if is_on("mind_immunity") and enemy_ability in mind.get("immune_to", []) \
-			and mind.get("flags", []).any(func(flag: String) -> bool: return flag in ally.raw.get("flags", [])):
+	if is_immune(ally, enemy_ability):
 		return true
+	var own := of(ally.creature_id)
 	var chance := 0.0
 	for ability: String in own:
 		if entry(ability).get("kind", "") == RESISTANCE:

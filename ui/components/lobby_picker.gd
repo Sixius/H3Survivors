@@ -110,7 +110,8 @@ func show_choice(town_id: String, hero_id: String) -> void:
 	for i in _towns.size():
 		var id: String = _towns[i]["id"]
 		var title: String = _towns[i]["name"]
-		var open := id in _new_towns \
+		# The Secondary Hero's window shows the Hero's own Town, pickable or not.
+		var open := offers_none or id in _new_towns \
 				or _roster.call(id).any(func(hero: Dictionary) -> bool: return hero["id"] in _playable) as bool
 		var spot := _spot(_town_panel, _cell(i, TOWN_COLUMNS), "ui/lobby/town/" + id, title, open)
 		if id in _new_towns:

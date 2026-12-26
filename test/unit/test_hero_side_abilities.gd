@@ -387,3 +387,8 @@ func test_phoenix_raises_a_hero_crushed_by_a_crowd() -> void:
 	hero.take_collision(hero.max_hp() * 100.0)
 	assert_false(hero.is_alive(), "only once a run")
 	assert_signal_emitted(hero, "defeated")
+
+
+func test_the_heros_curse_spares_the_immune() -> void:
+	assert_true(AllyAbilities.is_immune(_guest("black_dragon"), "curse"))
+	assert_false(AllyAbilities.is_immune(_guest("pikeman"), "curse"))

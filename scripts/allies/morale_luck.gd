@@ -62,6 +62,9 @@ static func stat_parts(stats: StatBlock, stat: String) -> Array:
 		var name := id.capitalize()
 		if id.begins_with("skill_"):
 			name = SkillManager.find(id.trim_prefix("skill_")).get("name", name)
+		elif id.begins_with("map_object/"):
+			var place := id.get_slice("/", 1)
+			name = MapObjectManager.find(place).get("name", place.capitalize())
 		parts.append([name, roundi(source["value"])])
 	return parts
 

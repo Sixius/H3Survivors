@@ -1310,3 +1310,8 @@ func test_a_scroll_says_the_experience_it_gave() -> void:
 	var scrolls := _scrolls()
 	var amount := float(scrolls._rules["experience"]) * hero.stats.get_stat("xp_mult")
 	assert_string_contains(scrolls.read(), "+%d Experience" % roundi(amount))
+
+
+func test_a_places_morale_is_named_as_the_place() -> void:
+	hero.stats.add_modifier("map_object/rally_flag/1", "morale", "flat", 1.0)
+	assert_eq(MoraleLuck.stat_parts(hero.stats, "morale"), [[MapObjectManager.find("rally_flag")["name"], 1]])
