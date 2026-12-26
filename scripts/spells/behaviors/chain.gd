@@ -35,12 +35,13 @@ func has_target() -> bool:
 
 # Strikes the first creature, then sets the chain (and forks) leaping from it.
 func fire() -> bool:
+	# A cast before the last one's leaps are done lets those go at once, before
+	# it looks for its own target: they may slay it.
+	_leap(INF)
 	var creature := _first_target()
 	if creature == null:
 		return false
 	var look: Dictionary = JsonFile.feel("spells")["chain_ray"]
-	# A cast before the last one's leaps are done lets those go at once.
-	_leap(INF)
 	_struck = {creature.get_instance_id(): true}
 	# A creature slain by the strike goes back to its pool, so its place is kept first.
 	var first := creature.position

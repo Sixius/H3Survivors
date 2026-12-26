@@ -320,8 +320,10 @@ func dispel() -> int:
 	return ended
 
 
-## Every spell is ready to be cast at once.
+## Every spell is ready to be cast at once, also one an artifact put on just now
+## brings (a run's first Day starts before the first frame).
 func fill_mana() -> void:
+	_keep_artifact_spells()
 	var most := 0.0
 	for spell: SpellBase in _spells.values():
 		spell.mana = spell.mana_cost()

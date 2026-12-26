@@ -62,6 +62,8 @@ var _hero_until := 0.0
 var _lasts_until := 0.0
 ## Stacks given the spell, so removing it can take it back.
 var _stacks: Array[Ally] = []
+## The Hero level, as specialties count it, the stacks were last given it at.
+var _given_level := 0.0
 ## Ultimate Air Shield: when the wind next slows the flyers near the Hero.
 var _next_gust := 0.0
 ## Ultimate Resurrection: when the last cast's creature stays for good (0: none
@@ -249,6 +251,7 @@ func _on_stacks() -> bool:
 	if _sacrifices():
 		return _sacrifice(stacks)
 	_end_on_hero()
+	_given_level = hero.skills.counted_level()
 	if stat("all") <= 0.0:
 		if stat("random_stacks") > 0.0:
 			stacks = _random_stacks(stacks)
@@ -371,12 +374,16 @@ func _stack_seconds() -> float:
 	return PERMANENT_SECONDS if stat("permanent") > 0.0 else stat("duration")
 
 
-# A permanent spell, once cast, also goes on every stack that comes later.
+# A permanent spell, once cast, also goes on every stack that comes later, and
+# is given anew when the Hero levels up: a specialty in it (Cyra's Haste) grows.
 func _keep_on_stacks() -> void:
 	if _stacks.is_empty() or stat("permanent") <= 0.0 or rules().get("target") != "allies":
 		return
+	var level := hero.skills.counted_level()
+	var grown := level != _given_level
+	_given_level = level
 	for ally in _eligible():
-		if not ally.has_buff(_source()):
+		if grown or not ally.has_buff(_source()):
 			ally.add_buff(_source(), _own_values(_for_stack(_stack_values(), ally), ally), PERMANENT_SECONDS)
 			if not ally in _stacks:
 				_stacks.append(ally)

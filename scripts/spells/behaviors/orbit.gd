@@ -29,9 +29,10 @@ func fire() -> bool:
 	return true
 
 
-# Creatures a little beyond the orbit are about to walk into it.
+# Creatures it can hurt a little beyond the orbit are about to walk into it.
 func has_target() -> bool:
-	return not SpatialGrid.overlap_circle(hero.position, stat("area") * manager.orbit_reach).is_empty()
+	return SpatialGrid.overlap_circle(hero.position, stat("area") * manager.orbit_reach).any(
+			func(creature: Creature) -> bool: return not ignores(creature))
 
 
 # Busy while the objects circle.
