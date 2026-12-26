@@ -114,7 +114,8 @@ func fire() -> bool:
 		play_cast_sound()
 		return true
 	var best := hero.position
-	var fewest := _crowding(hero.position)
+	var reach := _check_reach()
+	var fewest := _crowding(hero.position, reach)
 	var tries := int(stat("tries"))
 	for i in tries:
 		# Every other spot at half the range, turned half a step.
@@ -123,7 +124,7 @@ func fire() -> bool:
 		var spot := hero.position + Vector2.from_angle(angle) * stat("range") * (0.5 if near else 1.0)
 		if not _may_stand(spot):
 			continue
-		var count := _crowding(spot)
+		var count := _crowding(spot, reach)
 		if count < fewest:
 			fewest = count
 			best = spot
@@ -136,9 +137,9 @@ func fire() -> bool:
 	return true
 
 
-# How many creatures stand within danger (or reach) of a point.
-func _crowding(at: Vector2, reach := -1.0) -> int:
-	return SpatialGrid.overlap_circle(at, stat("danger") if reach < 0.0 else reach).size()
+# How many creatures stand within reach of a point.
+func _crowding(at: Vector2, reach: float) -> int:
+	return SpatialGrid.overlap_circle(at, reach).size()
 
 
 # Whether the Hero may stand there: on the map, not on mountains or lakes, not
