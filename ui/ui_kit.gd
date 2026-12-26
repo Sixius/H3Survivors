@@ -95,6 +95,23 @@ static func balanced_in(text: String, width: float, font: Font, font_size: int) 
 	return "\n".join(result)
 
 
+## Names with commas between, as a dialog's text wraps them but broken only
+## between two names: "Armor of Wonder, / Sword of Judgement". ending follows the last.
+static func listed(names: Array, ending := "", width := -1.0) -> String:
+	var font := theme().get_font("font", &"Label")
+	var font_size := theme().get_font_size("font_size", &"Label")
+	var room := width if width > 0.0 else float(size("dialog_width"))
+	var lines := PackedStringArray([""])
+	for i in names.size():
+		var part := String(names[i]) + ("," if i < names.size() - 1 else ending)
+		var longer := part if lines[-1].is_empty() else lines[-1] + " " + part
+		if lines[-1].is_empty() or font.get_string_size(longer, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x <= room:
+			lines[-1] = longer
+		else:
+			lines.append(part)
+	return "\n".join(lines)
+
+
 # A paragraph's lines when wrapped at width.
 static func _wrapped(paragraph: String, width: float, font: Font, font_size: int) -> PackedStringArray:
 	var shaped := TextParagraph.new()

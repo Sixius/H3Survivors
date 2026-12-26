@@ -207,6 +207,16 @@ func test_a_part_as_many_presets_wear_as_there_are_copies_stays_off_the_anvil() 
 	assert_true(window.can_add(AXE))
 
 
+func test_a_list_breaks_only_between_names() -> void:
+	var names: Array = ArtifactManager.find("angelic_alliance")["parts"].map(
+			func(part: String) -> String: return ArtifactManager.find(part)["name"])
+	var lines := UIKit.listed(names, "?").split("\n")
+	assert_gt(lines.size(), 1)
+	assert_eq(" ".join(lines), ", ".join(names) + "?")
+	for i in lines.size() - 1:
+		assert_true(lines[i].ends_with(","), lines[i])
+
+
 func test_the_question_names_the_presets_that_wear_a_part() -> void:
 	const PARTS: Array[String] = ["armor_of_wonder", "sword_of_judgement"]
 	for part in PARTS:
@@ -215,7 +225,11 @@ func test_the_question_names_the_presets_that_wear_a_part() -> void:
 	var window := ForgeWindow.new()
 	window.town_id = TOWN
 	add_child_autofree(window)
-	assert_eq(window._worn_parts(PARTS), "Sword of Judgement (Preset 1)")
+	assert_eq(window._worn_parts(PARTS), "Preset 1 wears:\nSword of Judgement")
+	SaveData.set_artifact_preset(TOWN, 1, PARTS)
+	assert_eq(window._worn_parts(PARTS),
+			"Preset 1 wears:\nSword of Judgement\nPreset 2 wears:\nArmor of Wonder, Sword of Judgement")
+	SaveData.set_artifact_preset(TOWN, 1, [])
 	SaveData.add_artifact(TOWN, PARTS[1])
 	assert_eq(window._worn_parts(PARTS), "", "one to spare: nothing to say")
 

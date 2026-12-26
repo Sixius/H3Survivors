@@ -311,8 +311,7 @@ func forgeable() -> Array[String]:
 func ask_forge(artifact_id: String) -> HommDialog:
 	var data := ArtifactManager.find(artifact_id)
 	var parts: Array = data["parts"].map(func(part: String) -> String: return ArtifactManager.find(part)["name"])
-	var dialog := HommDialog.new("", UIText.t("Forge the %s from the %s? One copy of each is destroyed.")
-			% [data["name"], ", ".join(parts)])
+	var dialog := HommDialog.new("", ForgeWindow.forge_question(data["name"], parts))
 	dialog.name = "ask_forge"
 	dialog.confirmed.connect(forge.bind(artifact_id))
 	add_child(dialog)

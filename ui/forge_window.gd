@@ -550,14 +550,19 @@ func _recipe_icon(id: String, have: bool, frame: Color) -> TextureRect:
 	return icon
 
 
+## The question before forging: an artifact's name and its parts' names.
+static func forge_question(made: String, parts: Array) -> String:
+	return UIText.t("Forge the %s from the\n%s\nOne copy of each is destroyed.") % [made, UIKit.listed(parts, "?")]
+
+
 ## Asks, then forges a combination artifact from its parts.
 func ask_combination(artifact_id: String) -> HommDialog:
 	var data := ArtifactManager.find(artifact_id)
 	var parts: Array = data["parts"].map(func(part: String) -> String: return ArtifactManager.find(part)["name"])
-	var text := UIText.t("Forge the %s from the %s? One copy of each is destroyed.") % [data["name"], ", ".join(parts)]
+	var text := forge_question(data["name"], parts)
 	var worn := _worn_parts(data["parts"])
 	if not worn.is_empty():
-		text += "\n\n" + UIText.t("Your presets wear: %s.") % worn
+		text += "\n\n" + worn
 	question = HommDialog.new("", text)
 	question.confirmed.connect(forge_combination.bind(artifact_id))
 	question.tree_exited.connect(func() -> void: question = null)
@@ -565,13 +570,17 @@ func ask_combination(artifact_id: String) -> HommDialog:
 	return question
 
 
-# The parts whose last free copy a preset wears, each with its presets: "Ring of
-# Life (Preset 1 and 2), ..."; "" when forging takes none of those worn.
+# The parts whose last free copy a preset wears, under each preset: "Preset 1
+# wears:", then "Ring of Life, ..."; "" when forging takes none of those worn.
 func _worn_parts(parts: Array) -> String:
 	var held := parts.filter(is_held_by_preset)
-	return ", ".join(held.map(func(part: String) -> String:
-		return UIText.t("%s (Preset %s)") % [ArtifactManager.find(part)["name"], " and ".join(worn_in(part).map(
-				func(preset: int) -> String: return str(preset)))]))
+	var lines: Array[String] = []
+	for preset in range(1, SaveData.ARTIFACT_PRESETS + 1):
+		var worn := held.filter(func(part: String) -> bool: return preset in worn_in(part))
+		if not worn.is_empty():
+			lines.append(UIText.t("Preset %d wears:") % preset + "\n"
+					+ UIKit.listed(worn.map(func(part: String) -> String: return ArtifactManager.find(part)["name"])))
+	return "\n".join(lines)
 
 
 ## Forges a combination artifact from one copy of each part.
