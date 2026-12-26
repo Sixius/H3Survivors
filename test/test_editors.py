@@ -618,7 +618,70 @@ const code = `codeField('Forge')`, data = `dataField(said.words[0].data[0])`;
 """
 
 
+# The Texts or Sounds tab's own page in Node, over a server that keeps one text and
+# one sound. Prints what the file holds after each Save.
+PLAIN_UNDO_SCRIPT = r"""
+const fs = require('fs'), vm = require('vm');
+const boxes = [], nodes = {}, out = [];
+const node = () => ({style: {setProperty() {}}, classList: {add() {}, toggle() {}}, dataset: {}, options: [], value: '', textContent: '',
+  lastChild: {replaceWith() {}}, append() {}, addEventListener() {}, replaceChildren() {}, focus() {}, blur() {}, setAttribute() {},
+  querySelector: () => null, querySelectorAll: () => []});
+const tab = process.argv[2], file = {words: 'A.wav'};
+const answer = value => ({ok: true, json: async () => JSON.parse(JSON.stringify(value))});
+const w = {console, setTimeout, clearTimeout, setInterval() {}, addEventListener() {}, confirm: () => true, getComputedStyle: () => ({}),
+  requestAnimationFrame() {}, URLSearchParams, Audio: function () { return node(); }, Choice: {buttons() {}}, Flags: {load: async () => {}},
+  location: {pathname: '/' + tab + '/', hash: ''}, localStorage: {getItem: () => null, setItem() {}, removeItem() {}},
+  document: {body: Object.assign(node(), {inert: false}), head: node(), documentElement: node(), readyState: 'loading', activeElement: null,
+    createElement: name => { const n = node(); if (name === 'textarea') boxes.push(n); return n; },
+    addEventListener() {}, querySelectorAll: () => [], getElementById: id => (nodes[id] ??= node())},
+  fetch: async (url, options) => {
+    if (url === 'data') return answer(tab === 'texts'
+      ? {files: [{file: 'a.json', texts: [{path: ['a'], label: 'A', value: file.words}]}], stamps: {'a.json': file.words}}
+      : {ids: {'sfx/a': {kind: 'sound', name: file.words}}, events: [], stamp: file.words});
+    if (url !== 'save') return answer({});
+    const sent = JSON.parse(options.body);
+    if (tab === 'texts') for (const f of Object.values(sent.files)) for (const c of f.changes) file.words = c.value;
+    else file.words = sent.changes['sfx/a'] ?? file.words;
+    return answer({errors: []});
+  }};
+w.window = w.parent = w;
+vm.createContext(w);
+const common = process.argv[1] + '/';
+for (const name of ['panels.js', 'page.js']) vm.runInContext(fs.readFileSync(common + name, 'utf8'), w);
+const pieces = [...fs.readFileSync(common + tab + '_page.html', 'utf8').matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
+vm.runInContext(pieces[pieces.length - 1], w);
+const js = code => vm.runInContext(code, w);
+if (tab === 'sounds') js('list = show = picker = files = starred = modeButtons = () => {}');
+const rest = () => new Promise(done => setTimeout(done, 5));
+const step = async way => { js(`Undo.${way}()`); await rest(); };
+const save = async () => { nodes.save.disabled = false; await nodes.save.onclick(); await rest(); out.push(file.words); };
+const change = async text => {
+  if (tab === 'texts') { const box = boxes[boxes.length - 1]; box.value = text; box.oninput(); }
+  else js(`picking = 'sfx/a'; choose('${text}')`);
+  await rest();
+};
+(async () => {
+  await rest();
+  await change('B.wav'); await save();
+  await step('undo'); await save();
+  await step('redo'); await save();
+  await change('C.wav'); await save();
+  await step('undo'); await step('undo'); await save();
+  console.log(JSON.stringify(out));
+  process.exit(0);
+})();
+"""
+
+
 class UndoPastASave(unittest.TestCase):
+    @unittest.skipUnless(shutil.which("node"), "needs node")
+    def test_texts_and_sounds_put_the_old_one_back(self):
+        import subprocess
+        for tab in ("texts", "sounds"):
+            answer = subprocess.run(["node", "-e", PLAIN_UNDO_SCRIPT, str(page_server.COMMON), tab], capture_output=True, text=True, timeout=30)
+            self.assertTrue(answer.stdout, answer.stderr)
+            self.assertEqual(json.loads(answer.stdout), ["B.wav", "A.wav", "B.wav", "C.wav", "A.wav"], tab)
+
     @unittest.skipUnless(shutil.which("node"), "needs node")
     def test_windows_puts_the_words_back_in_the_files(self):
         import subprocess

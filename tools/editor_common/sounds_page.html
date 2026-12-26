@@ -310,6 +310,7 @@ function files() {
   marks();
 }
 function choose(name) {
+  first[picking] ??= info(picking).name || '';
   if (same(name, info(picking).name)) delete changes[picking]; else changes[picking] = name;
   touched();
   picker();
@@ -337,6 +338,25 @@ function fromHash(hash) {
   picking = hash.get('pick'); mode = 'id'; sel = picking; modeButtons();
   return true;
 }
+// The file each id changed here had first: a step of Undo is what differs from it,
+// so one from before a Save puts the old sound back.
+const first = {};
+function snap() {
+  const step = {};
+  for (const id of Object.keys(first).sort()) {
+    const now = changes[id] || info(id).name;
+    if (now && !same(now, first[id])) step[id] = now;
+  }
+  return step;
+}
+function put(step) {
+  changes = {};
+  for (const id of Object.keys(first)) {
+    const name = (step || {})[id] || first[id];
+    if (name && !same(name, info(id).name)) changes[id] = name;
+  }
+  list(); show(); if (picking) picker();
+}
 addEventListener('hashchange', () => { if (D && fromHash(new URLSearchParams(location.hash.slice(1)))) { list(); show(); picker(); } });
 async function load() {
   D = await (await fetch('data')).json();
@@ -358,9 +378,9 @@ $('onlych').onchange = list;
 Page.init({
   tool: 'sounds', load,
   body: () => ({stamp: D.stamp, changes}),
-  snap: () => JSON.parse(JSON.stringify(changes)),
+  snap,
   stamps: () => ({stamp: D.stamp}),
-  put: value => { changes = value || {}; list(); show(); if (picking) picker(); },
+  put,
   describe: (before, after) => {
     const ids = [...new Set([...Object.keys(before || {}), ...Object.keys(after || {})])].filter(id => (before || {})[id] !== (after || {})[id]);
     return ids.length === 1 ? `${ids[0]} → ${(after || {})[ids[0]] || 'as it was'}` : `${ids.length} sounds`;

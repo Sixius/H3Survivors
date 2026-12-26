@@ -37,6 +37,10 @@ const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const n = document.createElement(tag); Object.assign(n, props); n.append(...kids); return n; };
 let D = null;
 const changes = {};   // "file|path" -> new words
+// What each text changed here held first, and what every text's file holds now:
+// a step of Undo is what differs from the first, so one from before a Save puts the words back.
+const first = {};
+let held = {};
 const key = (file, t) => file + '|' + JSON.stringify(t.path);
 
 // The words as the game writes them: keywords in gold.
@@ -50,6 +54,7 @@ function look(text) {
 async function load() {
   D = await (await fetch('data')).json();
   for (const k of Object.keys(changes)) delete changes[k];
+  held = Object.fromEntries(D.files.flatMap(f => f.texts.map(t => [key(f.file, t), t.value])));
   const keep = $('file').value;
   $('file').replaceChildren(el('option', {value: '', textContent: 'All files'}),
     ...D.files.map(f => el('option', {value: f.file, textContent: `${f.file} (${f.texts.length})`})));
@@ -78,6 +83,7 @@ function draw() {
       const preview = look(box.value);
       const fit = () => { box.style.height = 'auto'; box.style.height = (box.scrollHeight + 2) + 'px'; };
       box.oninput = () => {
+        first[k] ??= t.value;
         if (box.value === t.value) delete changes[k]; else changes[k] = box.value;
         row.classList.toggle('changed', k in changes);
         row.lastChild.replaceWith(look(box.value));
@@ -106,10 +112,18 @@ $('file').onchange = draw;
 $('find').oninput = draw;
 $('only').onchange = draw;
 // Undo keeps the changed texts only (D is the file's).
-Page.init({tool: 'texts', load, body, snap: () => ({changes}), stamps: () => ({stamps: D.stamps}), describe: (before, after) => {
+function snap() {
+  const step = {};
+  for (const k of Object.keys(first).sort()) {
+    const now = changes[k] ?? held[k];
+    if (now !== undefined && now !== first[k]) step[k] = now;
+  }
+  return {changes: step};
+}
+Page.init({tool: 'texts', load, body, snap, stamps: () => ({stamps: D.stamps}), describe: (before, after) => {
   // The step's name: where the first changed text is, with its words before and after.
   for (const f of D.files) for (const t of f.texts) {
-    const k = key(f.file, t), a = before.changes[k] ?? t.value, b = after.changes[k] ?? t.value;
+    const k = key(f.file, t), a = before.changes[k] ?? first[k] ?? t.value, b = after.changes[k] ?? first[k] ?? t.value;
     if (a === b) continue;
     const cut = s => s.length > 30 ? s.slice(0, 28) + '…' : s;
     return `${f.file} › ${t.label}: "${cut(a)}" → "${cut(b)}"`;
@@ -117,7 +131,10 @@ Page.init({tool: 'texts', load, body, snap: () => ({changes}), stamps: () => ({s
   return null;
 }, put: value => {
   for (const k of Object.keys(changes)) delete changes[k];
-  Object.assign(changes, value.changes);
+  for (const k of Object.keys(first)) {
+    const words = value.changes[k] ?? first[k];
+    if (held[k] !== undefined && words !== held[k]) changes[k] = words;
+  }
   draw();
 }});
 </script>
