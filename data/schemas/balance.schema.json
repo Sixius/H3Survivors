@@ -2041,6 +2041,7 @@
         "attack_interval",
         "shoot_interval",
         "melee_reach",
+        "beam_shooters",
         "shot_speed",
         "shot_height",
         "slow_per_defense",
@@ -2201,6 +2202,7 @@
           "type": "number",
           "minimum": 0
         },
+        "beam_shooters": { "type": "array", "items": { "type": "string" }, "description": "The Hero's creatures whose shots are beams (feel.json shots.beam) that strike at once, whatever shot_speed says." },
         "shot_speed": { "type": "array", "minItems": 7, "maxItems": 7, "items": { "type": "number", "minimum": 0 } },
         "shot_height": {
           "type": "number",

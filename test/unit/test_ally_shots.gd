@@ -1,7 +1,7 @@
 extends GutTest
 ## The shots of the Hero's creatures that strike more than one enemy: the Arch
 ## Mage's ray, the Titan's jumping lightning and the Cyclops King's bursting
-## boulder.
+## boulder; and the beams that strike at once.
 
 const HERO := preload("res://scenes/hero.tscn")
 const CREATURE := preload("res://scenes/creature.tscn")
@@ -98,9 +98,36 @@ func test_a_mages_bolt_strikes_only_its_target() -> void:
 	var behind := _enemy(Vector2(150, 0))
 	_shoot(mage, target, 1)
 	assert_eq(_lost(target), 0.0, "it flies")
+	assert_eq(allies._beams.shown(), 0)
 	_shoot(mage, target)
 	assert_gt(_lost(target), 0.0)
 	assert_eq(_lost(behind), 0.0)
+
+
+func test_an_evil_eyes_beam_strikes_at_once_and_only_its_target() -> void:
+	var eye := _guest("evil_eye")
+	var target := _enemy(Vector2(200, 0))
+	var before := _enemy(Vector2(100, 0))
+	var behind := _enemy(Vector2(230, 0))
+	_shoot(eye, target, 1)
+	assert_almost_eq(_lost(target), _whole(eye, target), 0.01, "on the next frame")
+	assert_eq(_lost(before) + _lost(behind), 0.0)
+	assert_eq(allies._shots.size(), 0)
+	assert_eq(allies._beams.shown(), 1, "its beam shows")
+	GameClock._elapsed += float(JsonFile.feel("shots")["beam"]["seconds"]) + 0.01
+	allies._process(FRAME)
+	assert_eq(allies._beams.shown(), 0, "and fades")
+
+
+func test_a_beam_whose_target_fell_goes_on_to_its_range() -> void:
+	var eye := _guest("evil_eye")
+	var target := _enemy(Vector2(100, 0))
+	var behind := _enemy(Vector2(150, 0))
+	allies.shoot(hero.position, target, 10.0, eye, ROLL, -1.0, target.position)
+	allies._process(FRAME)
+	assert_eq(_lost(target) + _lost(behind), 0.0, "a miss strikes nobody")
+	assert_eq(allies._shots.size(), 0)
+	assert_eq(allies._beams.shown(), 1)
 
 
 func test_a_titans_lightning_jumps_to_the_nearest_others_once_each() -> void:
@@ -147,3 +174,15 @@ func test_the_enemys_own_shooters_have_none_of_it() -> void:
 		for ability: String in ["ray", "chain_shot", "boulder_burst"]:
 			assert_does_not_have(EnemyAbilities.of(id), ability, id)
 	assert_true(EnemyAbilities.entry("ray").is_empty())
+
+
+func test_with_no_beam_shooters_the_rays_fly_again() -> void:
+	var rules := AllyManager.rules()
+	var kept: Array = rules["beam_shooters"]
+	rules["beam_shooters"] = []
+	var eye := _guest("evil_eye")
+	var target := _enemy(Vector2(200, 0))
+	_shoot(eye, target, 1)
+	assert_eq(_lost(target), 0.0, "still on its way")
+	assert_eq(allies._beams.shown(), 0)
+	rules["beam_shooters"] = kept

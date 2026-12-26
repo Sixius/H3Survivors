@@ -1,7 +1,8 @@
 class_name ShotBeams
 extends RefCounted
-## The lightning that jumps on from a Titan's shot. Looks only, from "shots" in
-## feel.json (jump).
+## The lines of light the Hero's creatures' shots leave: the beams of those whose
+## shots strike at once (balance.json allies.beam_shooters) and the lightning that
+## jumps on from a Titan's. Looks only, from "shots" in feel.json (beam, jump).
 
 var _pool: NodePool
 ## {node, from, until} for each line shown.
@@ -10,6 +11,17 @@ var _shown: Array[Dictionary] = []
 
 func _init(scene: PackedScene) -> void:
 	_pool = NodePool.new(scene)
+
+
+## A creature's beam between two points on the ground, each drawn lift pixels
+## higher, in its ray's colors.
+func beam(world: Node, creature_id: String, from: Vector2, lift: float, to: Vector2, end_lift: float) -> void:
+	var feel: Dictionary = JsonFile.feel("shots")
+	var look: Dictionary = feel["beam"]
+	var colors: Array = feel["rays"].get(creature_id, ["ffffff", "ffffff"])
+	var width := float((look["widths"] as Dictionary).get(creature_id, look["width"]))
+	_line(world, from + Vector2.UP * lift, to + Vector2.UP * end_lift, Color(colors[0]),
+			Color(colors[1]).lerp(Color.WHITE, float(look["core_white"])), width, 0.0, INF, float(look["seconds"]))
 
 
 ## Crooked lightning between two such points.

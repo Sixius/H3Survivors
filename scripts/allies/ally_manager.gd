@@ -19,6 +19,9 @@ const SYMBOL_TINT := preload("res://scripts/effects/symbol_tint.gdshader")
 ## and the least way it flies past its target.
 const PIERCE_WIDTH := 16.0
 const PIERCE_LEAST := 120.0
+## The speed of a shot that strikes at once (beam_shooters): the longest way in
+## one frame.
+const BEAM_SPEED := 1000000.0
 
 static var _rules: Dictionary = {}
 static var _formula: Dictionary = {}
@@ -583,11 +586,15 @@ func shoot(from: Vector2, target: Creature, damage: float, shooter: Ally, roll: 
 	var aim := lost_at if lost else target.position
 	ShotArt.show(node, shooter.creature_id, from.direction_to(aim), SHOT_ART,
 			lift if lift >= 0.0 else height)
+	var beam: bool = shooter.creature_id in rules()["beam_shooters"]
+	if beam:
+		# Only its beam is seen, drawn as it lands (_draw_beam).
+		node.modulate.a = 0.0
 	var shot := {"node": node, "target": target, "serial": target.serial, "aim": aim, "lost": false, "damage": damage,
 			"from": from, "at": from, "lift": lift if lift >= 0.0 else height,
 			"end_lift": height if lost else ShotArt.middle_height(target, height),
 			"shooter": shooter, "creature": shooter.creature_id, "roll": roll,
-			"speed": by_level("shot_speed", int(shooter.raw["level"])),
+			"speed": BEAM_SPEED if beam else by_level("shot_speed", int(shooter.raw["level"])), "beam": beam,
 			"range": shooter.shoot_range(), "pierces": shooter.buff("pierce_shots") > 0.0}
 	if lost:
 		_miss(shot)
@@ -669,6 +676,8 @@ func _process(delta: float) -> void:
 		node.lift(ShotArt.lift_along(shot["lift"], shot["end_lift"], gone / reach)
 				+ ShotArt.arc(shot["creature"], gone / reach, heading))
 		if at.is_equal_approx(shot["aim"]):
+			if shot.get("beam", false):
+				_draw_beam(shot, at)
 			if shot.has("through"):
 				_shot_pool.release(node)
 				_shots.remove_at(i)
@@ -760,10 +769,22 @@ func _chain(shot: Dictionary, at: Vector2) -> void:
 	_shots[-1]["chained"] = true
 
 
-# Where a ray ends: at the end of the shooter's range.
-func _ray_end(shot: Dictionary, at: Vector2) -> Vector2:
+# Where a beam ends: at its aim, or with a ray at the end of the shooter's
+# range. A shot sent on by Ultimate Archery is only a shot.
+func _beam_end(shot: Dictionary, at: Vector2) -> Vector2:
+	if shot.get("chained", false) or shot.has("through") or not "ray" in AllyAbilities.of(shot["creature"]):
+		return at
 	var from: Vector2 = shot["from"]
 	return from + from.direction_to(at) * maxf(float(shot["range"]), from.distance_to(at))
+
+
+# Down to the middle of the one aimed at, then level: straight from a raised
+# staff to its far end, a ray would pass over the heads of those it strikes.
+func _draw_beam(shot: Dictionary, at: Vector2) -> void:
+	_beams.beam(_world, shot["creature"], shot["from"], shot["lift"], at, shot["end_lift"])
+	var end := _beam_end(shot, at)
+	if not end.is_equal_approx(at):
+		_beams.beam(_world, shot["creature"], at, shot["end_lift"], end, shot["end_lift"])
 
 
 # The Arch Mage's ray also strikes everyone else on its way, for the ability's
@@ -773,7 +794,7 @@ func _strike_ray(shot: Dictionary, at: Vector2) -> bool:
 	if not "ray" in AllyAbilities.of(shot["creature"]):
 		return false
 	var data := AllyAbilities.entry("ray")
-	for enemy in SpatialGrid.along_line(shot["from"], _ray_end(shot, at), float(data["width"]) * 2.0):
+	for enemy in SpatialGrid.along_line(shot["from"], _beam_end(shot, at), float(data["width"]) * 2.0):
 		if enemy.is_alive() and (enemy != shot["target"] or shot["lost"]):
 			_also_strike(shot["shooter"], enemy, shot["roll"], 1.0 if shot["pierces"] else float(data["share"]))
 	return true
