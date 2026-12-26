@@ -8,12 +8,14 @@ const HERO := preload("res://scenes/hero.tscn")
 var _resources_before: Dictionary
 var _machines_before: Array
 var _options_before: Dictionary
+var _towns_before: Dictionary
 
 
 func before_each() -> void:
 	_resources_before = SaveData.resources()
 	_machines_before = SaveData.war_machines()
 	_options_before = SaveData._war_machine_options.duplicate(true)
+	_towns_before = SaveData._towns.duplicate(true)
 	SaveData._war_machines.clear()
 	SaveData._war_machine_options.clear()
 	_set_gold(50000)
@@ -23,6 +25,7 @@ func after_each() -> void:
 	SaveData._resources = _resources_before
 	SaveData._war_machines = _machines_before
 	SaveData._war_machine_options = _options_before
+	SaveData._towns = _towns_before
 	SaveData.save()
 
 
@@ -65,6 +68,9 @@ func test_autobuy_buys_only_those_ticked_and_affordable() -> void:
 	SaveData.set_war_machine_option("ammo_cart", "autobuy", true)
 	SaveData.set_war_machine_option("first_aid_tent", "in_new_run", true)
 	assert_true(WarMachines.buy("ammo_cart"))
+	SaveData._towns = {}
+	assert_eq(WarMachines.autobuy(), [] as Array[String], "nothing without a Blacksmith (after a Prestige)")
+	SaveData.add_building("castle", "blacksmith", {})
 	var gold := _gold()
 	assert_eq(WarMachines.autobuy(), ["ballista"] as Array[String], "the cart was bought already; the tent isn't ticked")
 	assert_eq(_gold(), gold - _cost("ballista"))

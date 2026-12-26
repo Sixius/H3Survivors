@@ -524,8 +524,12 @@ func _prestige_step(step: int) -> void:
 	# Escape on the telling leaves too: no Town is open any more.
 	if last:
 		prestige_question.cancelled.connect(leave, CONNECT_DEFERRED)
-	prestige_question.tree_exited.connect(func() -> void: prestige_question = null)
-	add_child(prestige_question)
+	# The next question is up before this one has gone.
+	var asked := prestige_question
+	asked.tree_exited.connect(func() -> void:
+		if prestige_question == asked:
+			prestige_question = null)
+	add_child(asked)
 
 
 # As in HoMM3, building returns to the town, where the new building appears.

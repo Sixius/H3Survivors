@@ -150,9 +150,13 @@ static func undo(id: String, hero: Hero = null) -> bool:
 
 
 ## Buys for the next run each war machine ticked for autobuy, not bought yet and
-## affordable, in the shop's order. Returns the ids bought.
+## affordable, in the shop's order. Nothing while no Town has a Blacksmith (after
+## a Prestige the ticks stay, and only the shop could clear them). Returns the
+## ids bought.
 static func autobuy() -> Array[String]:
 	var bought: Array[String] = []
+	if not TownRules.town_ids().any(func(town_id: String) -> bool: return opens_shop(town_id, "blacksmith")):
+		return bought
 	for entry: Dictionary in sold():
 		var id: String = entry["id"]
 		if SaveData.war_machine_option(id, "autobuy") and buy(id):
