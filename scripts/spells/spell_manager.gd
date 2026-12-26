@@ -81,8 +81,9 @@ var _scroll_spells: Array[Dictionary] = []
 ## Spell id -> the levels of Wisdom's bonus (the stat spell_level_bonus) it has
 ## had already, so each rises once per level of bonus, the ones learned later too.
 var _bonus_given: Dictionary[String, int] = {}
-## The spells in the Spellbook only because a worn artifact casts them.
-var _from_artifacts: Array[String] = []
+## The spells a worn artifact casts -> the level the Hero has of them without it:
+## 0 for one in the Spellbook only because of the artifact.
+var _own_levels: Dictionary[String, int] = {}
 ## ArtifactManager.revision when those were last looked through.
 var _artifacts_seen := -1
 
@@ -149,8 +150,12 @@ func give_level_bonus() -> void:
 			continue
 		_bonus_given[id] = bonus
 		var spell: SpellBase = _spells[id]
+		var top := SpellBase.top_level(spell.data) if bonus >= ULTIMATE_BONUS else mini(BONUS_TOP, SpellBase.top_level(spell.data))
+		# One an artifact raised keeps the bonus on the Hero's own level too.
+		var own: int = _own_levels.get(id, 0)
+		if own > 0:
+			_own_levels[id] = maxi(mini(own + bonus - given, top), own)
 		for i in bonus - given:
-			var top := SpellBase.top_level(spell.data) if bonus >= ULTIMATE_BONUS else mini(BONUS_TOP, SpellBase.top_level(spell.data))
 			if spell.level >= top or not spell.level_up():
 				break
 
@@ -248,9 +253,14 @@ func scroll_spells() -> int:
 	return _scroll_spells.size()
 
 
-## False if the spell isn't known or is already at its highest level.
+## False if the spell isn't known or is already at its highest level. A level of
+## one a worn artifact casts is the Hero's own, and stays without the artifact.
 func level_up(id: String) -> bool:
-	return _spells.has(id) and _spells[id].level_up()
+	if not _spells.has(id) or not _spells[id].level_up():
+		return false
+	if _own_levels.has(id):
+		_own_levels[id] += 1
+	return true
 
 
 ## Forgets a spell, clearing what it has in the world. False if not known.
@@ -261,6 +271,7 @@ func remove(id: String) -> bool:
 	_spells.erase(id)
 	_bonus_given.erase(id)
 	_costs_seen.erase(id)
+	_own_levels.erase(id)
 	return true
 
 
@@ -277,7 +288,7 @@ func ids() -> Array:
 ## How many spells the Hero learned: those a worn artifact casts take no room
 ## in the Spellbook (progression.json spell_cap).
 func learned_count() -> int:
-	return _spells.size() - _from_artifacts.size()
+	return _spells.size() - _own_levels.values().count(0)
 
 
 ## From 0 to 1: how much of the spell's mana has come in.
@@ -451,24 +462,41 @@ func clear() -> void:
 
 
 # A spell a worn artifact casts (Titan's Thunder, Ironfist of the Ogre) is in
-# the Spellbook while the artifact is worn, at the level the artifact gives,
-# and leaves with it. One the Hero knew already stays as it was.
+# the Spellbook while the artifact is worn, at the level the artifact gives with
+# Wisdom's on top, and leaves with it. One the Hero knows is at that level
+# meanwhile too, unless their own is higher.
 func _keep_artifact_spells() -> void:
 	if _hero == null or _hero.artifacts == null or _hero.artifacts.revision == _artifacts_seen:
 		return
 	_artifacts_seen = _hero.artifacts.revision
 	var cast := _hero.artifacts.cast_spells()
-	for id: String in _from_artifacts.duplicate():
-		if not id in cast:
-			_from_artifacts.erase(id)
+	# So the Hero's own levels hold all of Wisdom's before they are noted.
+	give_level_bonus()
+	for id: String in _own_levels.keys():
+		if id in cast:
+			continue
+		if _own_levels[id] <= 0:
 			remove(id)
+			continue
+		var spell: SpellBase = _spells[id]
+		if spell.level > _own_levels[id]:
+			# What the higher level left on (a Haste that never ends) goes with it.
+			spell.dispel()
+			spell.level = _own_levels[id]
+		_own_levels.erase(id)
 	for id: String in cast:
-		if not _spells.has(id) and acquire(id):
-			_from_artifacts.append(id)
-			# The artifact's level, then Wisdom's on top, whichever came first.
-			_spells[id].level = mini(cast[id], SpellBase.top_level(_spells[id].data))
-			_bonus_given.erase(id)
-			give_level_bonus()
+		if _own_levels.has(id):
+			continue
+		var own := _spells[id].level if _spells.has(id) else 0
+		if own <= 0 and not acquire(id):
+			continue
+		var spell: SpellBase = _spells[id]
+		# The artifact's level, then Wisdom's on top, whichever came first.
+		spell.level = mini(cast[id], SpellBase.top_level(spell.data))
+		_bonus_given.erase(id)
+		give_level_bonus()
+		spell.level = maxi(spell.level, own)
+		_own_levels[id] = own
 
 
 # Each frame: the artifacts' spells, Wisdom's bonus, each spell's update, the scroll spells' time,
@@ -615,11 +643,12 @@ func _cast_from_shared_meter(income: float) -> void:
 
 # Past the shortest gap (none for an Ultimate magic school's spells), and
 # unless casting when full, done with the last cast. A buff on the Hero's side
-# always waits for its last cast to wear off.
+# always waits for its last cast to wear off, and an Elemental spell for its turn.
 func _may_cast(spell: SpellBase) -> bool:
 	var gap := _min_gap * (_hero.stats.get_stat("cast_gap_mult", spell.filter()) if _hero != null and _hero.stats != null else 1.0)
 	return GameClock.now() - spell.last_cast >= gap \
-			and (Settings.cast_when_full or not spell.is_busy()) and not spell.holds_back()
+			and (Settings.cast_when_full or not spell.is_busy()) \
+			and not spell.holds_back() and not spell.yields()
 
 
 # The effects live next to the Hero, not under it. When the run is torn down

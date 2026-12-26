@@ -55,6 +55,19 @@ func test_only_a_summoned_elemental_holds_back_another_kind() -> void:
 	assert_false(spell.has_target())
 
 
+func test_the_elemental_spells_take_turns() -> void:
+	var fire := _learn("fire_elemental", 1)
+	var water := _learn("water_elemental", 1)
+	fire.mana = fire.mana_cost()
+	water.mana = water.mana_cost()
+	assert_false(fire.yields() or water.yields(), "neither cast yet: the first ready goes")
+	fire.last_cast = GameClock.now()
+	assert_true(fire.yields(), "the other was cast longer ago")
+	assert_false(water.yields())
+	water.mana = 0.0
+	assert_false(fire.yields(), "one that isn't ready keeps nobody waiting")
+
+
 # A tough creature standing that far from the Hero.
 func _enemy(away: Vector2, id := "pikeman") -> Creature:
 	var enemy: Creature = add_child_autofree(CREATURE.instantiate())

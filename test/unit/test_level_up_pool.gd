@@ -89,6 +89,23 @@ func test_a_known_spell_an_artifact_casts_too_keeps_its_place() -> void:
 	assert_eq(hero.spellbook.learned_count(), 2, "Slow and Haste")
 
 
+func test_a_known_spell_is_at_the_artifacts_level_while_it_is_worn() -> void:
+	hero.spellbook.acquire("haste")
+	hero.spellbook.acquire("bloodlust")
+	hero.spellbook.get_spell("bloodlust").level = 4
+	hero.artifacts.setup(hero.stats)
+	hero.artifacts.equip("ironfist_of_the_ogre")
+	hero.spellbook._keep_artifact_spells()
+	assert_eq(hero.spellbook.get_spell("haste").level, 3, "Expert, as the card says")
+	assert_eq(hero.spellbook.get_spell("bloodlust").level, 4, "Ultimate stays Ultimate")
+	hero.artifacts.take_off("ironfist_of_the_ogre")
+	hero.spellbook._keep_artifact_spells()
+	assert_eq(hero.spellbook.get_spell("haste").level, 1, "its own level again")
+	assert_eq(hero.spellbook.get_spell("bloodlust").level, 4)
+	assert_null(hero.spellbook.get_spell("counterstrike"), "those not known leave")
+	assert_eq(hero.spellbook.learned_count(), 3)
+
+
 func test_offers_are_never_repeated_within_a_level() -> void:
 	var choices := LevelUpPool.choice_count()
 	for level in range(2, 200):

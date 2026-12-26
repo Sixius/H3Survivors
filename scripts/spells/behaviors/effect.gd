@@ -279,31 +279,36 @@ func _on_stacks() -> bool:
 	return true
 
 
-# What a stack is given at the spell's level. At Ultimate, hero_attack and
-# hero_defense add the Hero's own primary skill in full to what the spell gives
-# to its Attack, or to Slayer's Attack against those it names.
+# What a stack is given at the spell's level.
 func _stack_values() -> Dictionary:
 	var values := {}
 	for value in ALLY_VALUES:
 		var amount := stat(value)
 		if amount != 0.0:
 			values[value] = amount
-	var primary := hero.stats.primary_skills()
-	var own_attack := float(primary.get("attack", 0)) if stat("hero_attack") > 0.0 else 0.0
-	if stat("hero_defense") > 0.0:
-		values["defense"] = float(values.get("defense", 0.0)) + float(primary.get("defense", 0))
 	var kinds := int(stat("slayer_kinds"))
 	if kinds > 0:
 		var ids: Array = []
 		for listed: Array in (data["slayer_kinds"] as Array).slice(0, kinds):
 			ids.append_array(listed)
-		values["attack_vs"] = {"ids": ids, "attack": stat("slayer_attack") + own_attack}
+		values["attack_vs"] = {"ids": ids, "attack": stat("slayer_attack")}
 		if stat("slayer_level") > 0.0:
 			values["attack_vs"]["level"] = int(stat("slayer_level"))
 			values["attack_vs"]["damage"] = stat("slayer_damage")
-	elif own_attack > 0.0:
-		values["attack"] = float(values.get("attack", 0.0)) + own_attack
 	return values
+
+
+# At Ultimate, hero_attack and hero_defense add the Hero's own primary skill in
+# full to what the spell gives. A specialty in the spell
+# makes only the spell's part larger, not this one.
+func _with_own_skill(values: Dictionary) -> Dictionary:
+	var primary := hero.stats.primary_skills()
+	var added := values
+	for skill: String in ["attack", "defense"]:
+		if stat("hero_" + skill) > 0.0:
+			added = added.duplicate()
+			added[skill] = float(added.get(skill, 0.0)) + float(primary.get(skill, 0))
+	return added
 
 
 # Ultimate Mirth: an enemy fell to the Hero's creatures while the spell is on.
@@ -390,11 +395,12 @@ func _keep_on_stacks() -> void:
 
 
 ## A Hero with this spell as specialty (Cyra's Haste) makes its values larger,
-## most on low-level creatures, as spell_mult does for damage.
+## most on low-level creatures, as spell_mult does for damage. What the Hero's own
+## skill adds comes on top.
 func _for_stack(values: Dictionary, ally: Ally) -> Dictionary:
 	var mult := hero.skills.spell_mult(id, int(ally.raw.get("level", 1)))
 	if mult == 1.0:
-		return values
+		return _with_own_skill(values)
 	var scaled := values.duplicate()
 	for value in ALLY_VALUES:
 		if scaled.has(value):
@@ -408,7 +414,7 @@ func _for_stack(values: Dictionary, ally: Ally) -> Dictionary:
 		for what: String in ["attack", "damage"]:
 			if scaled["attack_vs"].has(what):
 				scaled["attack_vs"][what] *= mult
-	return scaled
+	return _with_own_skill(scaled)
 
 
 # What the spell works out for this stack itself, added to its values: the

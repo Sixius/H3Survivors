@@ -620,8 +620,8 @@ func _test_more_spells_3() -> void:
 	hero.artifacts.equip("ironfist_of_the_ogre")
 	await _frames(2)
 	_check(["bloodlust", "fire_shield", "counterstrike"].all(func(id: String) -> bool:
-		return id in book.ids() and book.get_spell(id).level == 3) and book.get_spell("haste").level == 1,
-			"Ironfist of the Ogre casts its spells at Expert, and leaves a known one as it is")
+		return id in book.ids() and book.get_spell(id).level == 3) and book.get_spell("haste").level == 3,
+			"Ironfist of the Ogre casts its spells at Expert, a known one too")
 	var spell_row: Control = run._hud.spell_row
 	var skill_row: Control = run._hud.skill_row
 	var skills_at := skill_row.global_position.y

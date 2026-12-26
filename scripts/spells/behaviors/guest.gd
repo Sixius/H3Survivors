@@ -8,7 +8,8 @@ extends SpellBase
 ##   creature level effect, as many as it holds.
 ## - "summon" (the Elemental spells): effect x Spell Power of the creature the
 ##   spell's summons names, at least one, range from the Hero. As in HoMM3, it waits
-##   while another spell's summoned creatures are still there.
+##   while another spell's summoned creatures are still there. With several of
+##   them ready, the one cast longest ago comes first (yields()).
 ## It isn't cast again while its last guest is still there.
 ## Ultimate: with more, Hypnotize wins over that many more enemies in one cast.
 ## With daily, Clone is cast once each Day and its copy stays for days Days, so
@@ -46,6 +47,19 @@ func is_busy() -> bool:
 # It waits for its guest to leave even when casting when full.
 func holds_back() -> bool:
 	return is_busy()
+
+
+# Another Elemental spell is ready too and was cast longer ago. It may still wait
+# for this one's creatures to walk off.
+func yields() -> bool:
+	if not _summons():
+		return false
+	for other_id: String in manager.ids():
+		var other := manager.get_spell(other_id)
+		if other != self and other.data.get("guest_source") == "summon" and other.last_cast < last_cast \
+				and not other.holds_back() and not other.summoned().is_empty() and manager.charge(other_id) >= 1.0:
+			return true
+	return false
 
 
 # Wins over the enemies, or copies the stack, as a guest for the spell's time.

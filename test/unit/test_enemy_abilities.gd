@@ -279,6 +279,7 @@ func test_spells_pass_by_those_immune_to_them() -> void:
 func test_spell_damage_by_creature() -> void:
 	assert_almost_eq(EnemyAbilities.spell_damage_mult(_enemy("iron_golem"), _spell("magic_arrow")), 0.25, 0.001)
 	assert_almost_eq(EnemyAbilities.spell_damage_mult(_enemy("fire_elemental"), _spell("ice_bolt")), 2.0, 0.001)
+	assert_almost_eq(EnemyAbilities.spell_damage_mult(_enemy("water_elemental"), _spell("land_mine")), 2.0, 0.001)
 	assert_almost_eq(EnemyAbilities.spell_damage_mult(_enemy("pikeman"), _spell("ice_bolt")), 1.0, 0.001)
 	# A caster's own entry is what it casts, not what protects it.
 	assert_almost_eq(EnemyAbilities.spell_damage_mult(_enemy("storm_elemental"), _spell("magic_arrow")), 1.0, 0.001)

@@ -185,6 +185,12 @@ func holds_back() -> bool:
 	return false
 
 
+## True while another spell should be cast before this one (the Elemental spells
+## take turns).
+func yields() -> bool:
+	return false
+
+
 ## Each frame: moves on whatever the spell left in the world.
 func update(_delta: float) -> void:
 	pass
