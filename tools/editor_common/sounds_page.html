@@ -142,7 +142,8 @@ Flags.load().catch(e => { Flags.failed = 'The stars could not be read: ' + e.mes
 
 // ---------------------------------------------------------------- what a sound is
 const info = id => D.ids[id] || {kind: 'none'};
-const isMusic = id => id.startsWith('music/');
+// The boss tune is one of the install's sounds, not its music.
+const isMusic = id => info(id).kind === 'music' || info(id).kind === 'none' && id.startsWith('music/');
 // Music names differ in case between the map and the install (COMBAT01.mp3, COMBAT01.MP3).
 const same = (a, b) => !!a && !!b && a.toLowerCase() === b.toLowerCase();
 const changeable = id => !['mix', 'own'].includes(info(id).kind);

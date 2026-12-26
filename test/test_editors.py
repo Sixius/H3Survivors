@@ -1397,6 +1397,15 @@ class Sounds(unittest.TestCase):
         self.assertEqual(known["sfx/creature/imp/attack"]["name"], "dragattk.wav")
         self.assertEqual(known["sfx/creature/imp/death"]["name"], "imppkill.wav")
 
+    def test_the_boss_tune_stays_a_sound(self):
+        import sounds_page
+        asset_map = {"version": 1, "jobs": [{"type": "sounds", "items": {"music/boss": "battle05"}},
+                                            {"type": "music", "items": {"music/victory": "Win Scenario"}}]}
+        self.assertTrue(sounds_page.apply(asset_map, {"music/boss": "COMBAT01.mp3"}), "the game would still find the WAV")
+        self.assertEqual(sounds_page.apply(asset_map, {"music/boss": "battle02.wav"}), [])
+        self.assertEqual([job["items"] for job in asset_map["jobs"]],
+                         [{"music/boss": "battle02"}, {"music/victory": "Win Scenario"}])
+
     def test_the_map_keeps_its_layout(self):
         import sounds_page
         text = ('{\n  "version": 3,\n\n  "jobs": [\n    {"type": "animations", "items": {\n'

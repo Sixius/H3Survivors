@@ -436,12 +436,15 @@ def apply(asset_map: dict, changes: dict) -> list:
     for asset_id, name in changes.items():
         info = ids.get(asset_id, {"kind": "none"})
         is_music = name.lower().endswith(".mp3")
+        # The boss tune is one of the install's sounds, not its music: it stays a WAV,
+        # which the game would go on finding before an MP3 of the same id.
+        wants_music = info["kind"] == "music" or info["kind"] == "none" and asset_id.startswith("music/")
         stem = name.rsplit(".", 1)[0]
         if info["kind"] in ("mix", "own"):
             errors.append(f"{asset_id} isn't the install's: it is {'built from other sounds' if info['kind'] == 'mix' else 'the game’s own file'}.")
-        elif is_music != asset_id.startswith("music/"):
-            errors.append(f"{asset_id}: {'music' if asset_id.startswith('music/') else 'a sound'} takes "
-                          f"{'an MP3' if asset_id.startswith('music/') else 'a WAV'}, not {name}.")
+        elif is_music != wants_music:
+            errors.append(f"{asset_id}: {'music' if wants_music else 'a sound'} takes "
+                          f"{'an MP3' if wants_music else 'a WAV'}, not {name}.")
         elif is_music:
             music["items"][asset_id] = stem
         elif info["kind"] == "sound" and "item" in info or _creature_sound_job(asset_map, asset_id):
