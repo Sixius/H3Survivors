@@ -1,8 +1,8 @@
 # Project status
 
-*Last updated 24 December 2026. Made by `tools/project_status.py` from the data files; edit that script, not this page.*
+*Last updated 26 December 2026. Made by `tools/project_status.py` from the data files; edit that script, not this page.*
 
-**Latest build:** beta 0.6.7, made 24 December 2026
+**Latest build:** beta 0.7.0, made 26 December 2026
 
 ## At a glance
 
