@@ -253,3 +253,11 @@ func test_things_are_laid_beside_a_road_never_on_it() -> void:
 		if tried >= 60:
 			break
 	assert_gt(tried, 0)
+
+
+func test_nothing_is_laid_inside_the_enemy_castle() -> void:
+	var before := map.siege
+	map.siege = Rect2i(map.cell_at(Vector2.ZERO) - Vector2i(4, 3), Vector2i(8, 6))
+	var landed := map.cell_at(map.open_spot(map.middle_of(map.siege.get_center())))
+	assert_false(map.siege.grow(1).has_point(landed), "laid at %s, in the castle at %s" % [landed, map.siege])
+	map.siege = before

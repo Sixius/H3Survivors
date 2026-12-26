@@ -423,7 +423,7 @@ func _lay_edge_piece(pieces: Array[Dictionary], at: Vector2i, covered: Dictionar
 
 ## The nearest point to pos with no scenery on its tile or the tiles around,
 ## so a thing laid there isn't drawn over or under scenery, and no road under
-## it (beside a road is fine), nor a river: pos itself where it is clear, else the middle of
+## it (beside a road is fine), nor a river, nor the enemy castle: pos itself where it is clear, else the middle of
 ## the nearest clear tile within reach tiles. Where none is, the nearest tile
 ## with no scenery on it alone; else pos.
 func open_spot(pos: Vector2, reach := 12) -> Vector2:
@@ -440,7 +440,7 @@ func open_spot(pos: Vector2, reach := 12) -> Vector2:
 				var cell := start + Vector2i(x, y)
 				if not has_cell(cell):
 					continue
-				if bare.x < 0 and cover_of(cell).is_empty():
+				if bare.x < 0 and cover_of(cell).is_empty() and not _in_castle(cell):
 					bare = cell
 				if _clear_around(cell) and (best.x < 0
 						or middle_of(cell).distance_squared_to(pos) < middle_of(best).distance_squared_to(pos)):
@@ -450,10 +450,15 @@ func open_spot(pos: Vector2, reach := 12) -> Vector2:
 	return middle_of(bare) if bare.x >= 0 else pos
 
 
+# Within the enemy castle's walls and moat, where a thing may be out of reach.
+func _in_castle(cell: Vector2i) -> bool:
+	return siege.has_area() and siege.grow(1).has_point(cell)
+
+
 # The tile and the eight around it are on the map with no scenery, and the
-# tile itself is no road or river.
+# tile itself is no road or river, nor in the enemy castle.
 func _clear_around(cell: Vector2i) -> bool:
-	if not road_of(cell).is_empty() or not river_of(cell).is_empty():
+	if not road_of(cell).is_empty() or not river_of(cell).is_empty() or _in_castle(cell):
 		return false
 	for y in range(-1, 2):
 		for x in range(-1, 2):
