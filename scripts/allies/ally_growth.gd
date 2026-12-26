@@ -2,8 +2,9 @@ class_name AllyGrowth
 extends RefCounted
 ## How many creatures a friendly stack gains each Week. The Town's keep (Fort,
 ## Citadel, Castle: each level built counts) and its horde buildings add to a
-## tier's growth; the Grail building then adds half of that, as in VCMI. Not HoMM3's growth: the numbers are much lower, the same for
-## every Town, and live under "growth" in balance.json.
+## tier's growth; the Grail building then adds half of that, as in VCMI. Not HoMM3's
+## growth: the numbers are much lower, the same for every Town but for the creatures
+## in creature_mult, and live under "growth" in balance.json.
 
 const BALANCE_PATH := "res://data/balance.json"
 
@@ -24,10 +25,16 @@ static func forget_rules() -> void:
 	_rules = {}
 
 
-## What one keep level adds to a tier (1 to 7) each Week.
+## What one keep level adds to a tier (1 to 7) each Week, before creature_mult.
 static func per_keep_level(tier: int) -> float:
 	var listed: Array = rules()["per_keep_level"]
 	return float(listed[clampi(tier, 1, listed.size()) - 1])
+
+
+## The same for a Town's creature of that tier: more for one in creature_mult.
+static func keep_level_growth(town_id: String, tier: int) -> float:
+	var more: Dictionary = rules()["creature_mult"]
+	return per_keep_level(tier) * float(more.get(base_creature(town_id, tier).get("id", ""), 1.0))
 
 
 ## Where a tier's weekly growth comes from, as {"id", "name", "amount"}: each keep
@@ -36,7 +43,7 @@ static func per_keep_level(tier: int) -> float:
 ## Growth upgrade's share of all before it (id UltimateUpgrades.GROWTH).
 static func sources(town_id: String, tier: int) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
-	var level := per_keep_level(tier)
+	var level := keep_level_growth(town_id, tier)
 	var before := 0.0
 	for entry: Dictionary in TownRules.buildings(town_id):
 		var counts: bool = entry.get("keep", false) or int(entry.get("horde", 0)) == tier
@@ -72,9 +79,9 @@ static func added_by(town_id: String, building_id: String) -> Array[float]:
 	for tier in range(1, 8):
 		var amount := 0.0
 		if entry.get("keep", false):
-			amount = per_keep_level(tier)
+			amount = keep_level_growth(town_id, tier)
 		elif int(entry.get("horde", 0)) == tier:
-			amount = per_keep_level(tier) * float(rules()["horde_levels"])
+			amount = keep_level_growth(town_id, tier) * float(rules()["horde_levels"])
 		result.append(amount)
 	return result
 
@@ -118,12 +125,17 @@ static func part_note(rows: Array[Array]) -> String:
 	return UIText.t("Parts add up over the Weeks until they make a whole creature.") if has_part else ""
 
 
-## The name of the Town's base creature of a tier.
-static func creature_name(town_id: String, tier: int) -> String:
+## The Town's base creature of a tier; {} for none.
+static func base_creature(town_id: String, tier: int) -> Dictionary:
 	for creature: Dictionary in ContentFilter.creatures(town_id):
 		if int(creature["level"]) == tier and not creature["upgraded"]:
-			return creature["name"]
-	return "Level %d" % tier
+			return creature
+	return {}
+
+
+## The name of the Town's base creature of a tier.
+static func creature_name(town_id: String, tier: int) -> String:
+	return base_creature(town_id, tier).get("name", "Level %d" % tier)
 
 
 ## A stack's size when it first joins a run: one Week's growth, and never fewer

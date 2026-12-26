@@ -2426,11 +2426,12 @@
     "growth": {
       "description": "How many creatures a friendly stack gains each Week from the Town's keep and horde buildings.",
       "type": "object",
-      "required": ["per_keep_level", "horde_levels", "start_min"],
+      "required": ["per_keep_level", "creature_mult", "horde_levels", "start_min"],
       "additionalProperties": false,
       "properties": {
         "note": { "type": "string" },
         "per_keep_level": { "type": "array", "minItems": 7, "maxItems": 7, "items": { "type": "number", "minimum": 0 }, "description": "What each keep level built adds to a tier's weekly growth, tiers 1 to 7, as decimals. The game shows two places." },
+        "creature_mult": { "type": "object", "additionalProperties": { "type": "number", "exclusiveMinimum": 0 }, "description": "Base creature id -> times what each keep level and horde building adds for its tier; its upgrade grows the same." },
         "horde_levels": { "type": "number", "minimum": 0 },
         "start_min": { "type": "number", "minimum": 0 }
       }

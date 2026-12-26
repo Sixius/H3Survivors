@@ -43,3 +43,19 @@ func test_part_note_explains_the_first_part_of_a_creature() -> void:
 			"+0.33 means one more creature every 3 Weeks.")
 	assert_eq(AllyGrowth.part_note([["Archer", "+0.67"]]), "Parts add up over the Weeks until they make a whole creature.")
 	assert_eq(AllyGrowth.part_note([["Pikeman", "+1"]]), "")
+
+
+func test_gremlins_grow_a_third_faster_wherever_growth_shows() -> void:
+	var one := AllyGrowth.per_keep_level(1)
+	assert_eq(AllyGrowth.creature_name("tower", 1), "Gremlin")
+	assert_eq(AllyGrowth.text(AllyGrowth.keep_level_growth("tower", 1)), "1.33")
+	assert_eq(AllyGrowth.text(3.0 * AllyGrowth.keep_level_growth("tower", 1)), "4", "Fort, Citadel and Castle")
+	assert_true(3.0 * AllyGrowth.keep_level_growth("tower", 1) >= 4.0, "four whole ones a Week, never one short")
+	assert_eq(AllyGrowth.building_rows("tower", "citadel")[0], ["Gremlin", "+1.33"])
+	assert_eq(float(AllyGrowth.sources("tower", 1)[0]["amount"]), AllyGrowth.keep_level_growth("tower", 1))
+	assert_eq(AllyGrowth.keep_level_growth("tower", 2), AllyGrowth.per_keep_level(2), "only the Gremlins")
+	assert_eq(AllyGrowth.keep_level_growth("castle", 1), one, "only the Tower's")
+
+
+func test_part_note_passes_over_more_than_one_creature() -> void:
+	assert_eq(AllyGrowth.part_note([["Gremlin", "+1.33"], ["Iron Golem", "+0.5"]]), "+0.5 means one more creature every 2 Weeks.")
