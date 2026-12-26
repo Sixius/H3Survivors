@@ -35,11 +35,7 @@ func _ready() -> void:
 		_status.text = _no_python_text()
 		_skip.grab_focus()
 		return
-	var previous: String = AssetDB.import_report().get("game_dir", "")
-	# Installed inside HoMM3, the folder around the game is the one to import from.
-	_path.text = previous if not previous.is_empty() else GameFolder.homm_around()
-	if _path.text.is_empty():
-		_path.text = ImporterRunner.detect(_python)
+	_path.text = _suggested()
 	if not message.is_empty():
 		_status.text = message
 		_import.grab_focus()
@@ -124,10 +120,19 @@ func _shown(folder: String) -> String:
 # What to say when no Python could be started. Import tries again.
 func _no_python_text() -> String:
 	if FileAccess.file_exists(ImporterRunner.BUNDLED_PYTHON):
-		return (UIText.t("The game's own Python could not be started (in %s). Antivirus may be holding it back: ")
-				+ "press Import to try again.") % ProjectSettings.globalize_path(
+		return UIText.t("The game's own Python could not be started (in %s). Antivirus may be holding it back: press Import to try again.") % ProjectSettings.globalize_path(
 						GameFolder.path(ImporterRunner.USER_PYTHON)).replace("/", "\\")
 	return UIText.t("Python 3.8 or newer was not found. Install it, then press Import, or skip.")
+
+
+# The folder to import from: the last import's while it is still there, else the
+# one around a game installed inside HoMM3, else one the importer finds.
+func _suggested() -> String:
+	var previous: String = AssetDB.import_report().get("game_dir", "")
+	if not previous.is_empty() and DirAccess.dir_exists_absolute(previous):
+		return previous
+	var around := GameFolder.homm_around()
+	return around if not around.is_empty() else ImporterRunner.detect(_python)
 
 
 # Checks for Python and the folder, then starts the import.
@@ -138,7 +143,7 @@ func _start() -> void:
 			_status.text = _no_python_text()
 			return
 		if _path.text.strip_edges().is_empty():
-			_path.text = GameFolder.homm_around()
+			_path.text = _suggested()
 	var folder := _homm_for(_path.text)
 	if folder.is_empty() or not DirAccess.dir_exists_absolute(folder):
 		_status.text = UIText.t("That folder does not exist.")

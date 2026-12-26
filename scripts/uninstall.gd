@@ -76,8 +76,8 @@ const OWN_NAMES: Array[String] = [
 	GameFolder.EXE_NAME, GameFolder.EXE_NAME + ".part", GameFolder.EXE_NAME + GameFolder.REPLACED_SUFFIX,
 	GameFolder.MARKER, GameFolder.SHORTCUT_ICON,
 	"LICENSE.txt", "THIRD-PARTY.txt", GameLogs.OVERRIDE, "logs", "save", "update", "exports",
-	"importer", "python", "imported", "imported-*", "import_progress.json", "import_previous.json",
-	"import_report.json",
+	"importer", "python", "imported", "imported-*", "import_progress.*", "import_previous.json*",
+	"import_report.json", "import_log.txt",
 	# The save's files lay loose here up to game 0.5.7, before SAVE_FOLDER.
 	"save-0.4.json*", "settings.json*", "game.lock", "backups",
 ]
@@ -154,6 +154,18 @@ static func user_data() -> String:
 	return data.path_join(GameFolder.PLAYTEST_FOLDER) if GameFolder.playtest else data
 
 
+## Whether another install on this computer keeps its saves in the user folder:
+## then that folder stays, also when this game's saves aren't kept.
+static func user_data_shared(folder: String) -> bool:
+	var places: Array[String] = [GameFolder.last_install(), GameFolder.default_folder()]
+	var homm := GameFolder.find_homm()
+	if not homm.is_empty():
+		places.append(GameFolder.in_homm(homm))
+	return places.any(func(place: String) -> bool:
+		return GameFolder.is_install(place) and GameFolder.clean(place).to_lower() != GameFolder.clean(folder).to_lower() \
+				and GameFolder.keeps_saves_outside(place))
+
+
 ## Whether a name in an install folder is one of the game's own (OWN_NAMES).
 static func is_own(file_name: String) -> bool:
 	return OWN_NAMES.any(func(own: String) -> bool: return file_name.matchn(own))
@@ -206,13 +218,13 @@ static func list_text(folder: String) -> String:
 
 
 ## The script's arguments for the install folder; -UserData only when the saves
-## aren't kept (PowerShell refuses an empty one).
+## aren't kept (PowerShell refuses an empty one) and no other install uses them.
 static func arguments(script: String, folder: String, keep: bool) -> PackedStringArray:
 	var args := PackedStringArray(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden",
 			"-File", script.replace("/", "\\"), "-Wait", str(OS.get_process_id()),
 			"-Folder", GameFolder.clean(folder).replace("/", "\\"),
 			"-List", script.get_base_dir().path_join(LIST_NAME).replace("/", "\\")])
-	if not keep:
+	if not keep and not user_data_shared(folder):
 		args.append_array(["-UserData", user_data().replace("/", "\\")])
 	return args
 

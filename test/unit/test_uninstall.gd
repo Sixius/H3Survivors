@@ -137,10 +137,27 @@ func test_the_script_gets_the_folder_and_the_user_data_only_when_not_kept() -> v
 	assert_eq(kept[kept.find("-Wait") + 1], str(OS.get_process_id()), "it waits for this game to close")
 
 
+func test_a_save_another_install_uses_stays() -> void:
+	var folder := _fake_install("Game")
+	var other := _fake_install("Other", true)
+	var last := FileAccess.get_file_as_string(GameFolder.last_install_file())
+	GameFolder.set_last_value("folder", other)
+	assert_true(Uninstall.user_data_shared(folder))
+	assert_eq(Uninstall.arguments("C:/Temp/x.ps1", folder, false).find("-UserData"), -1, "the other game's save stays")
+	assert_false(Uninstall.user_data_shared(other), "its own")
+	GameFolder.set_last_value("folder", folder)
+	assert_false(Uninstall.user_data_shared(other), "saves inside: it uses none out there")
+	if last.is_empty():
+		DirAccess.remove_absolute(GameFolder.last_install_file())
+	else:
+		_write(GameFolder.last_install_file(), last)
+
+
 func test_only_the_games_own_files_are_sent_away() -> void:
 	var folder := _fake_install("Game")
 	for own: String in ["save/save-0.4.json", "logs/godot.log", "imported/import_report.json", "imported-art-3.pck",
-			"LICENSE.txt", "override.cfg", "python/python.exe", "update/x.exe", "exports/runs.json"]:
+			"LICENSE.txt", "override.cfg", "python/python.exe", "update/x.exe", "exports/runs.json", "import_log.txt",
+			"import_progress.tmp", "import_previous.json.part"]:
 		_touch(folder.path_join(own))
 	for other: String in ["My notes.txt", "Screenshots/one.png", "H3 Survivors backup.exe"]:
 		_touch(folder.path_join(other))
