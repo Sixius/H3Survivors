@@ -14,6 +14,8 @@ const CLASSES_PATH := "res://data/classes.json"
 const LEVEL_NAMES: Array[String] = ["Basic", "Advanced", "Expert", "Ultimate"]
 ## The schools of magic: a spell of all of them looks for the Hero's highest.
 const SCHOOLS: Array[String] = ["air", "earth", "fire", "water"]
+## How many drawn spells stand before one that is always offered.
+const SURE_PLACE := 2
 ## The Ultimate one has no art of its own: AssetDB marks the Expert picture with a U.
 const SKILL_ICON_SUFFIXES: Array[String] = ["", "_advanced", "_expert", "_ultimate"]
 
@@ -192,8 +194,9 @@ static func extra_choices(rules: Dictionary) -> int:
 ## Spells of one level the Hero could take now, by the level-up's rules (new
 ## ones within Wisdom and the spell cap, known ones that can still rise), up to
 ## count of them, drawn by the Town's chances. A new spell that is always
-## offered (Town Portal) comes first, once, and the rest are drawn. key keeps
-## one draw from another's. [] when there is nothing.
+## offered (Town Portal) takes the third place (SURE_PLACE), or the last with
+## fewer, and the rest are drawn. key keeps one draw from another's. [] when
+## there is nothing.
 static func spell_offers(hero: Hero, spell_level: int, count: int, key: String) -> Array:
 	var rules := JsonFile.load_dict(PATH)
 	var pool := candidates(hero, rules).filter(func(offer: Dictionary) -> bool:
@@ -203,8 +206,9 @@ static func spell_offers(hero: Hero, spell_level: int, count: int, key: String) 
 	sure = sure.slice(0, mini(sure.size(), count))
 	for offer: Dictionary in sure:
 		pool.erase(offer)
-	return sure + _draw(hero, pool, count - sure.size(), rules, func(index: int) -> float:
+	var drawn := _draw(hero, pool, count - sure.size(), rules, func(index: int) -> float:
 		return posmod(hash([Rng.current_seed, "spell_offers", key, index]), 1000000) / 1000000.0)
+	return drawn.slice(0, SURE_PLACE) + sure + drawn.slice(SURE_PLACE)
 
 
 ## Secondary skills the Hero doesn't have and could learn now, by the level-up's

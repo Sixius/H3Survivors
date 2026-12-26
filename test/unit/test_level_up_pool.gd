@@ -197,3 +197,22 @@ func test_spells_above_the_towns_guild_are_offered_with_the_bans_on_or_off() -> 
 		Settings.town_spell_bans = bans
 		assert_has(ids.call(), "chain_lightning")
 		assert_does_not_have(ids.call(), "armageddon", "held back from runs")
+
+
+# Town Portal stands third at a shrine, under either of its names, in every Town.
+func test_town_portal_is_always_the_third_spell_of_a_shrine() -> void:
+	var difficulty := Settings.difficulty
+	Settings.difficulty = "impossible"
+	hero.skills.acquire("wisdom")
+	hero.skills.level_up("wisdom")
+	for town: String in ["necropolis", "stronghold"]:
+		hero.town = town
+		for number in 10:
+			# Three choices, and four with the Library.
+			for count: int in [3, 4]:
+				var ids := LevelUpPool.spell_offers(hero, 4, count, "site%d" % number).map(
+						func(o: Dictionary) -> String: return o["id"])
+				assert_eq(ids.size(), count)
+				assert_eq(ids.find("town_portal"), 2, "%s, shrine %d: %s" % [town, number, ids])
+	assert_eq(LevelUpPool.spell_offers(hero, 4, 1, "test")[0]["id"], "town_portal", "the only choice of a single one")
+	Settings.difficulty = difficulty
