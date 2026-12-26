@@ -121,6 +121,12 @@ var _sweep_view := Rect2()
 var _announced_until := 0.0
 ## GameClock's time of the last announcement.
 var _announced_at := -INF
+## Artifacts picked up this frame, still to be told of.
+var _just_found: Array[String] = []
+## The artifacts the last find's lines tell of, those put on and the rest, and those lines.
+var _found_worn: Array[String] = []
+var _found_stored: Array[String] = []
+var _found_lines := PackedStringArray()
 var _creatures_defeated := 0
 ## Creatures taken so far, numbering each (Creature.serial).
 var _creatures_taken := 0
@@ -489,6 +495,13 @@ func announce(text: String) -> void:
 		var lines := Array(_announcement.said.split("\n"))
 		lines.append(text)
 		text = "\n".join(lines.slice(maxi(lines.size() - int(rules.get("max_lines", 3)), 0)))
+	_say(text)
+
+
+# Puts text at the top of the map, in place of what is there, for its seconds.
+func _say(text: String) -> void:
+	var rules: Dictionary = JsonFile.feel("announcement")
+	var now := GameClock.now()
 	_announcement.say(text, float(rules["width"]))
 	_announced_at = now
 	_announced_until = now + float(rules["seconds"])
@@ -656,18 +669,37 @@ func _take_dug_artifact(id: String) -> void:
 	_announce_artifact(id)
 
 
-# Tells the player of an artifact found, and whether they wear it or it went to the
-# collection; notes it for the run log and the victory goal.
+# Tells the player of an artifact found (_announce_finds) and notes it for the
+# run log and the victory goal.
 func _announce_artifact(id: String) -> void:
 	log.artifact_found(id)
 	victory_goal.on_artifact_found(id)
 	AudioDB.play_sfx("sfx/creature_bank")
-	var artifact_name: String = ArtifactManager.find(id)["name"]
-	if id in hero.artifacts.ids():
-		announce(UIText.t("You found the %s") % artifact_name)
+	# Said once a frame, however many are picked up in it.
+	if _just_found.is_empty():
+		_announce_finds.call_deferred()
+	_just_found.append(id)
+
+
+# Says what was picked up this frame. While the last find's lines still show, it
+# joins them.
+func _announce_finds() -> void:
+	var said := Array(_announcement.said.split("\n"))
+	var joins := not _found_lines.is_empty() and GameClock.now() < _announced_until \
+			and Array(_found_lines).all(func(line: String) -> bool: return line in said)
+	if not joins:
+		_found_worn.clear()
+		_found_stored.clear()
+	for id in _just_found:
+		(_found_worn if id in hero.artifacts.ids() else _found_stored).append(id)
+	_just_found.clear()
+	var before := _found_lines
+	_found_lines = ArtifactManager.found_lines(_found_worn, _found_stored, hero.town)
+	if joins:
+		var lines := said.filter(func(line: String) -> bool: return not line in before) + Array(_found_lines)
+		_say("\n".join(lines.slice(-int(JsonFile.feel("announcement").get("max_lines", 3)))))
 	else:
-		announce(UIText.t("You found the %s. It goes to the %s collection")
-				% [artifact_name, ArtifactManager.town_name(hero.town)])
+		announce("\n".join(_found_lines))
 
 
 # The boss of each Month leaves an artifact behind, of the class of the Month it

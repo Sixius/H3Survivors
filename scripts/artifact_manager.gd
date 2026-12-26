@@ -28,6 +28,26 @@ var _found := 0
 var _picked: Dictionary = {}
 
 
+## What the player is told of artifacts found together (their ids), a line for
+## those put on and one for the rest, which names the Town's collection once.
+static func found_lines(put_on_ids: Array, stored: Array, town_id: String) -> PackedStringArray:
+	var lines := PackedStringArray()
+	if not put_on_ids.is_empty():
+		lines.append(UIText.t("You found the %s") % _listed(put_on_ids))
+	if not stored.is_empty():
+		var words := UIText.t("You found the %s. It goes to the %s collection") if stored.size() == 1 \
+				else UIText.t("You found the %s. They go to the %s collection")
+		lines.append(words % [_listed(stored), town_name(town_id)])
+	return lines
+
+
+# Their names after a "the": "Centaur's Axe, the Clover of Fortune and the Armor of Wonder".
+static func _listed(artifact_ids: Array) -> String:
+	var names := artifact_ids.map(func(id: String) -> String: return String(find(id)["name"]))
+	var last: String = names.pop_back()
+	return last if names.is_empty() else UIText.t("%s and the %s") % [", the ".join(names), last]
+
+
 ## Every artifact in artifacts.json, working or not (forged items aren't there).
 static func all() -> Array:
 	var artifacts: Variant = JsonFile.cached_field(PATH, "artifacts")
