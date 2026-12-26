@@ -231,8 +231,8 @@ func _test_abilities() -> void:
 	_check(abilities.damage_mult("efreeti", never, "master_genie") == 1.5
 			and abilities.damage_mult("arch_devil", never, "angel") == 1.5
 			and abilities.damage_mult("black_dragon", never, "titan") == 1.5, "Efreet, Devils and Black Dragons hate back")
-	_check(is_equal_approx(abilities.damage_mult("thunderbird", always), 1.77)
-			and abilities.damage_mult("thunderbird", never) == 1.0, "Thunderbirds strike with lightning")
+	_check(abilities.calls_lightning("thunderbird", always) and not abilities.calls_lightning("thunderbird", never)
+			and abilities.damage_mult("thunderbird", always) == 1.0, "Thunderbirds call lightning, their own hit a plain one")
 	_check(is_equal_approx(abilities.defense_left("behemoth"), 0.6)
 			and is_equal_approx(abilities.defense_left("ancient_behemoth"), 0.2)
 			and abilities.defense_left("orc") == 1.0, "Behemoths see through Defense")
