@@ -269,6 +269,9 @@ func _check_abilities() -> void:
 		for id: String in abilities[ability].get("spells", []):
 			if not id in known:
 				_fail("abilities", "abilities.%s.spells" % ability, "no spell with id '%s'" % id)
+		for id: String in abilities[ability].get("odds", {}):
+			if not id in known:
+				_fail("abilities", "abilities.%s.odds" % ability, "no spell with id '%s'" % id)
 	for creature: String in _data["abilities"].get("enemy_creatures", {}):
 		if not _creatures.has(creature):
 			_fail("abilities", "enemy_creatures.%s" % creature, "no creature with id '%s'" % creature)

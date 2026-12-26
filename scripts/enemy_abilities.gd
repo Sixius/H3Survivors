@@ -734,7 +734,7 @@ static func _benefit(friend: Creature, data: Dictionary, pick: int, duration: fl
 # An Enchanter's spell: one of three on every enemy near it, or Slow or
 # Weakness on the Hero when they are near (the Hero may resist).
 static func _group_spell(creature: Creature, data: Dictionary, duration: float, hero: Hero) -> bool:
-	var pick := floori(_roll(creature, "group_spells") * 5.0)
+	var pick := AllyAbilities.group_spell(data["odds"], _roll(creature, "group_spells"))
 	var radius := float(data["radius"])
 	if pick >= 3:
 		if creature.position.distance_to(hero.position) > radius:

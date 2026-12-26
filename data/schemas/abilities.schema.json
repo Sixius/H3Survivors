@@ -65,7 +65,8 @@
           "speed": { "type": "number", "minimum": 0, "description": "random_benefit, group_spells: the share faster a stack given Haste moves." },
           "slow": { "type": "number", "minimum": 0, "maximum": 1, "description": "group_spells: the share slower enemies near the caster move under its Slow." },
           "spells": { "type": "array", "items": { "type": "string" }, "description": "offensive_spells: the spells it casts, one at random of those enabled, for no mana, as the Hero knows it or at Basic." },
-          "linger": { "type": "number", "minimum": 0, "description": "offensive_spells: seconds a spell the Hero doesn't know stays in the world past its own time." }
+          "linger": { "type": "number", "minimum": 0, "description": "offensive_spells: seconds a spell the Hero doesn't know stays in the world past its own time." },
+          "odds": { "type": "object", "additionalProperties": { "type": "number", "minimum": 0 }, "description": "group_spells, offensive_spells: spell id -> its weight in the draw of the spell to cast; 0 never. One left out counts 1 for offensive_spells, 0 for group_spells." }
         }
       }
     },
@@ -119,6 +120,7 @@
           "contact_only": { "type": "boolean", "description": "Not by a shot." },
           "casts": { "type": "integer", "minimum": 1 },
           "every_rounds": { "type": "number", "minimum": 0.1 },
+          "odds": { "type": "object", "additionalProperties": { "type": "number", "minimum": 0 }, "description": "group_spells: spell id -> its weight in the draw of the spell to cast; one left out is never cast." }
           "creature": { "type": "string", "description": "summon_demons: the creature raised." },
           "hit_points": { "type": "number", "minimum": 0, "description": "resurrection: the most HoMM3 Hit Points of a creature it raises." }
         }

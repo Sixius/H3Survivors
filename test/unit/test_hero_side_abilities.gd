@@ -314,6 +314,35 @@ func test_enchanter_casts_on_every_stack_or_on_the_enemies_near() -> void:
 	assert_eq(on_stacks + on_enemies, 40, "every cast does one or the other")
 
 
+func test_enchanter_spells_come_by_their_odds() -> void:
+	var odds := {"bless": 2, "stone_skin": 1, "weakness": 1}
+	assert_eq(AllyAbilities.group_spell(odds, 0.0), 0)
+	assert_eq(AllyAbilities.group_spell(odds, 0.49), 0)
+	assert_eq(AllyAbilities.group_spell(odds, 0.51), 2, "Haste, left out, is passed over")
+	assert_eq(AllyAbilities.group_spell(odds, 0.76), 4)
+	assert_eq(AllyAbilities.group_spell(odds, 0.999999), 4)
+
+
+func test_both_enchanters_know_the_odds_of_all_their_spells() -> void:
+	for entry: Dictionary in [AllyAbilities.entry("group_spells"), EnemyAbilities.entry("group_spells")]:
+		assert_eq((entry["odds"] as Dictionary).keys(), Array(AllyAbilities.GROUP_SPELLS))
+
+
+func test_faerie_dragon_knows_the_odds_of_all_its_spells() -> void:
+	var entry := AllyAbilities.entry("offensive_spells")
+	assert_eq((entry["odds"] as Dictionary).keys(), entry["spells"])
+
+
+func test_a_free_spell_is_drawn_by_its_odds() -> void:
+	_enemy("pikeman", Vector2(80, 0))
+	var cast := {"Magic Arrow": 0, "Ice Bolt": 0}
+	for i in 400:
+		cast[hero.spellbook.cast_free(["magic_arrow", "ice_bolt", "fireball"], 0.0,
+				{"magic_arrow": 1, "ice_bolt": 3, "fireball": 0})] += 1
+	assert_eq(cast["Magic Arrow"] + cast["Ice Bolt"], 400, "never one with no weight")
+	assert_between(cast["Magic Arrow"], 65, 135, "a quarter of them")
+
+
 func test_faerie_dragon_casts_a_spell_for_no_mana() -> void:
 	var dragon := _guest("faerie_dragon")
 	_enemy("pikeman", Vector2(80, 0))

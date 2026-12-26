@@ -11,6 +11,8 @@ const RESISTANCE := "resistance"
 ## What a caster's spell on a stack is kept under (Ally.add_buff).
 const BLOODLUST := "ability_bloodlust"
 const BENEFIT := "ability_benefit"
+## What group_spells (the Enchanter) casts, on either side.
+const GROUP_SPELLS: Array[String] = ["bless", "haste", "stone_skin", "slow", "weakness"]
 
 ## Ability -> the Day it last raised a creature (resurrection, summon_demons).
 static var _raised_on: Dictionary = {}
@@ -439,7 +441,7 @@ static func _cast(ally: Ally, hero: Hero, ability: String, data: Dictionary) -> 
 				var pick := floori(_round_roll(ally, ability) * 3.0)
 				_benefit(free[floori(_round_roll(ally, "stack") * free.size())], data, pick, duration, hero)
 		"group_spells":
-			var pick := floori(_round_roll(ally, ability) * 5.0)
+			var pick := group_spell(data["odds"], _round_roll(ally, ability))
 			if pick < 3:
 				for other in fighters:
 					_benefit(other, data, pick, duration, hero)
@@ -453,7 +455,21 @@ static func _cast(ally: Ally, hero: Hero, ability: String, data: Dictionary) -> 
 					enemy.weaken(1.0 - 1.0 / AllyManager.damage_bonus(data["attack"]), duration)
 		"offensive_spells":
 			if hero.spellbook != null:
-				hero.spellbook.cast_free(data["spells"], float(data["linger"]))
+				hero.spellbook.cast_free(data["spells"], float(data["linger"]), data["odds"])
+
+
+## The place in GROUP_SPELLS of the spell a roll (0 to 1) gives, by abilities.json's
+## odds (spell id -> weight).
+static func group_spell(odds: Dictionary, roll: float) -> int:
+	var total := 0.0
+	for id in GROUP_SPELLS:
+		total += float(odds.get(id, 0.0))
+	var left := roll * total
+	for i in GROUP_SPELLS.size():
+		left -= float(odds.get(GROUP_SPELLS[i], 0.0))
+		if left < 0.0:
+			return i
+	return 0
 
 
 # Bless, Haste or Stone Skin on a stack.

@@ -178,14 +178,15 @@ func cast_from_scroll(limit: int, linger: float) -> String:
 
 ## Casts one random spell of spell_ids that is enabled and offered and has something to
 ## cast at, once, for no mana, as a Spell Scroll does (a Faerie Dragon beside
-## the Hero). Returns the spell's name, or "" when none could be cast.
-func cast_free(spell_ids: Array, linger: float) -> String:
+## the Hero). odds: spell id to its weight in the draw, 1 when left out; all alike
+## without it. Returns the spell's name, or "" when none could be cast.
+func cast_free(spell_ids: Array, linger: float, odds: Dictionary = {}) -> String:
 	var pool: Array[Dictionary] = []
 	for data: Dictionary in SpellData.all():
 		if data["id"] in spell_ids and data.get("status") == "enabled" and SpellData.is_offered(data) \
 				and BEHAVIORS.has(data.get("behavior", "")):
 			pool.append(data)
-	return _cast_one_of(pool, linger)
+	return _cast_one_of(pool, linger, 1, odds)
 
 
 ## Casts one random enabled spell of a school that the Hero doesn't know (any of
@@ -207,10 +208,18 @@ func cast_school(school: String, level: int, linger: float) -> String:
 # Casts the first spell of pool, tried in random order, that has something to
 # cast at; one the Hero doesn't know at level, never past Expert. One still in
 # the world from an earlier cast is cast again rather than twice over, so the
-# first can't take off what the second gave. Returns its name, or "".
-func _cast_one_of(pool: Array[Dictionary], linger: float, level := 1) -> String:
+# first can't take off what the second gave. odds as in cast_free. Returns its
+# name, or "".
+func _cast_one_of(pool: Array[Dictionary], linger: float, level := 1, odds: Dictionary = {}) -> String:
 	while not pool.is_empty():
-		var data: Dictionary = pool.pop_at(Rng.randi_range(0, pool.size() - 1))
+		var at := Rng.randi_range(0, pool.size() - 1) if odds.is_empty() else -1
+		if at < 0:
+			var drawn: Variant = Rng.pick_weighted(range(pool.size()),
+					pool.map(func(each: Dictionary) -> float: return float(odds.get(each["id"], 1.0))))
+			if drawn == null:
+				return ""
+			at = drawn
+		var data: Dictionary = pool.pop_at(at)
 		var known: SpellBase = _spells.get(data["id"])
 		var spell: SpellBase = known
 		var again: Dictionary = {}
