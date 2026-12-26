@@ -100,6 +100,8 @@ var _own_shooter := ""
 ## Whether the Hero's shooters stand in the towers now, and since when the Hero
 ## has been away from the castle (below 0: near it).
 var _own_manned := false
+## When the fallen garrison's tower shooters have finished dying.
+var _towers_free_at := 0.0
 var _own_away_since := -1.0
 ## Inside the walls: near the walls (for shooters), and anywhere (the rest).
 var _wall_posts: Array[Vector2] = []
@@ -161,7 +163,10 @@ func fall() -> void:
 	_members.clear()
 	for tower in _towers:
 		tower["pending"] = false
-		(tower["sprite"] as UnitSprite).play("death")
+		var sprite: UnitSprite = tower["sprite"]
+		sprite.play("death")
+		if sprite.has_group("death"):
+			_towers_free_at = maxf(_towers_free_at, GameClock.now() + sprite.group_seconds("death"))
 	if _castle != null:
 		for level in _castle.dwelling_levels():
 			_castle.dwelling_timer(level, -1.0)
@@ -606,7 +611,8 @@ func _guard_taken(now: float) -> void:
 	var close := _hero.is_alive() and _from_walls(_hero.position) <= float(own["near"])
 	if close:
 		_own_away_since = -1.0
-		if not _own_manned:
+		# The garrison's shooters die first: their towers' sprites are taken over.
+		if not _own_manned and now >= _towers_free_at:
 			_man_own(true)
 	elif _own_manned:
 		if _own_away_since < 0.0:

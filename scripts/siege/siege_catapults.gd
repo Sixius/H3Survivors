@@ -27,6 +27,9 @@ const AIR_Z := 60
 ## Takes a text to show, as Run.announce.
 var announce: Callable = func(_text: String) -> void: pass
 
+## The skills banished in this run (Run.banished), so Ballistics may never come.
+var banished: Array[String] = []
+
 var _castle: SiegeCastle
 var _hero: Hero
 var _rules: Dictionary = {}
@@ -44,6 +47,8 @@ var _air := Node2D.new()
 var _told := -1
 ## Glints were drawn last frame (see _sparkling).
 var _sparkled := false
+## The rings were taken away once the castle was taken.
+var _rested := false
 
 
 ## Takes the map's catapult sites, west side first, for this castle and Hero.
@@ -99,14 +104,15 @@ func in_season() -> bool:
 ## Whether the Hero's flying creatures stay outside the walls for now
 ## (flyers_wait): until the Hero has set up a catapult, a gate or section is
 ## open or the Hero is inside. Never for a Hero who can't get a catapult any
-## more: none from Ballistics or the Blacksmith, and no slot left to learn it.
+## more: none from Ballistics or the Blacksmith, and no slot left to learn it or
+## the skill banished.
 func flyers_wait() -> bool:
 	if not _rules.get("flyers_wait", false) or _hero == null or _castle.is_taken() or placed() > 0:
 		return false
 	var ground := _hero.map.siege_ground if _hero.map != null else null
 	if ground == null or ground.is_breached() or ground.is_inside(_hero.position):
 		return false
-	return allowed() > 0 or _hero.skills.ids().size() < LevelUpPool.skill_cap(_hero)
+	return allowed() > 0 or not "ballistics" in banished and _hero.skills.ids().size() < LevelUpPool.skill_cap(_hero)
 
 
 ## Sets up a catapult on a site, if the Week allows and Ballistics leaves one,
@@ -199,6 +205,9 @@ func _process(delta: float) -> void:
 		queue_redraw()
 	_sparkled = sparkling
 	# Once the castle is taken, the catapults stand idle.
+	if _hero != null and _castle.is_taken() and not _rested:
+		_rested = true
+		queue_redraw()
 	if _hero == null or not _hero.is_alive() or _castle.is_taken():
 		return
 	var ultimate := _level() > Ultimate.BASE_LEVELS
@@ -222,7 +231,7 @@ func _process(delta: float) -> void:
 		site["loading"] = maxf(was_loading - delta, 0.0)
 		# Ultimate Ballistics: every loaded catapult aims while the Hero is in any one's ring.
 		var in_reach := distance <= float(_rules["fire_reach"]) or (ultimate and near_any)
-		if site["loading"] <= 0.0 and in_reach:
+		if site["loading"] <= 0.0 and in_reach and not _marks(site).is_empty():
 			site["aiming"] += delta
 			if site["aiming"] >= float(_rules["aim"]):
 				site["aiming"] = 0.0
@@ -249,7 +258,7 @@ func _draw() -> void:
 			if _sparkled:
 				# On the flat mark, squashed as it is.
 				Sparkle.draw(self, site["at"], Vector2(1.0, 0.5) * float(_rules["marker_radius"]), _rules["sparkle"])
-		else:
+		elif not _castle.is_taken():
 			# Faint while reloading, plain when loaded, with the aim filling it.
 			var color := Color(ring[0], ring[1], ring[2], ring[3])
 			var reach := float(_rules["fire_reach"])
@@ -305,11 +314,16 @@ func _throw_together(first: int) -> void:
 			_show_reload(site)
 
 
+# What still stands on a site's side: the gate and wall sections left to break.
+func _marks(site: Dictionary) -> Array:
+	return _castle.sections_of(site["side"]).filter(
+			func(section: String) -> bool: return not _castle.is_destroyed(section))
+
+
 # Starts a throw at the side's next mark: each stone rolls to hit by the
 # Ballistics level. False when nothing there stands.
 func _throw(site: Dictionary) -> bool:
-	var marks := _castle.sections_of(site["side"]).filter(
-			func(section: String) -> bool: return not _castle.is_destroyed(section))
+	var marks := _marks(site)
 	if marks.is_empty():
 		return false
 	var accuracy: Dictionary = _rules["accuracy"][clampi(_level(), 0, 3)]

@@ -141,8 +141,8 @@ func _crowding(at: Vector2, reach := -1.0) -> int:
 	return SpatialGrid.overlap_circle(at, stat("danger") if reach < 0.0 else reach).size()
 
 
-# Whether the Hero may stand there: on the map, not on mountains or lakes, and
-# not on the castle's walls or moat.
+# Whether the Hero may stand there: on the map, not on mountains or lakes, not
+# on the castle's walls or moat, and from outside not behind walls still whole.
 func _may_stand(spot: Vector2) -> bool:
 	var map := hero.map
 	if map == null:
@@ -151,4 +151,8 @@ func _may_stand(spot: Vector2) -> bool:
 			or map.is_rough(spot):
 		return false
 	var ground := map.siege_ground
-	return ground == null or not (ground.is_blocked(spot) or ground.is_moat(spot))
+	if ground == null:
+		return true
+	if ground.is_blocked(spot) or ground.is_moat(spot):
+		return false
+	return ground.is_breached() or not ground.is_inside(spot) or ground.is_inside(hero.position)
