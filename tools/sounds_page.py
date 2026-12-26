@@ -118,6 +118,8 @@ EVENTS = {
     "ui/artifacts_screen.gd:forge": ("Towns and windows", "Artifacts screen: an artifact is forged", None),
     "ui/forge_window.gd:forge": ("Towns and windows", "Forge: an artifact is forged", None),
     "ui/forge_window.gd:forge_combination": ("Towns and windows", "Forge: a combination artifact is forged", None),
+    "ui/ultimate_scrolls.gd:burn_replaced": ("Towns and windows", "A Grail building's window: Ultimate Prestige's scroll burns the first one",
+            ["{data/ultimate.json:scroll_look.burn.sound}"]),
     "ui/forge_window.gd:trash": ("Towns and windows", "Forge: an artifact is thrown away", None),
     "ui/forge_window.gd:_on_filter_input": ("Towns and windows", "Forge: the filter steps back (right-click)", None),
     "ui/level_up_screen.gd:show_offers": ("Towns and windows", "Level-up cards: reroll or banish", None),

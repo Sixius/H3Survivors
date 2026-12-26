@@ -502,7 +502,11 @@ func show_building(building_id: String) -> BUILD:
 	_stage.add_child(window)
 	# Every Grail building keeps Ultimate's scrolls so far, strewn round its window.
 	if building_id == TownRules.GRAIL and TownRules.is_built(_town_id, building_id):
-		window.add_child(UltimateScrolls.new(Ultimate.unlocked()))
+		var scrolls := UltimateScrolls.new(Ultimate.scrolls())
+		window.add_child(scrolls)
+		if Ultimate.burn_due:
+			Ultimate.burn_due = false
+			scrolls.burn_replaced()
 		# And the Ultimate Prestige, once unlocked.
 		if Ultimate.is_unlocked(OPTIONS.PRESTIGE):
 			window.add_prestige(ask_prestige)
@@ -559,6 +563,7 @@ func _buy(building_id: String) -> bool:
 		# The scroll moves here, or goes when this Grail building unlocks nothing.
 		SaveData.set_grail_scroll_town(
 				"" if Ultimate.opened_by(Ultimate.grail_buildings()).is_empty() else _town_id)
+		Ultimate.note_built(Ultimate.grail_buildings())
 		_float_scroll()
 	return true
 

@@ -26,6 +26,9 @@ const INK := Color(0.19, 0.085, 0.018)
 ## The scrolls shown, in order, for tests.
 var scrolls: Array[Control] = []
 
+## The scroll that burns (burn_replaced), until the new one has its place.
+var burning: Control
+
 var _reading := false
 var _previous_focus: Control
 
@@ -71,6 +74,36 @@ func close() -> void:
 	if is_instance_valid(_previous_focus) and _previous_focus.is_inside_tree():
 		_previous_focus.grab_focus()
 	closed.emit()
+
+
+## Burns the scroll that one of those shown replaces: the old one lies in its
+## place for a moment, then a Fireball blasts it and the new one is there. In the
+## tree, as the log only.
+func burn_replaced() -> void:
+	var shown := Ultimate.scrolls()
+	var at := shown.find_custom(func(entry: Dictionary) -> bool: return entry.has("replaces"))
+	if _reading or at < 0 or at >= scrolls.size():
+		return
+	var old := Ultimate.unlocks().filter(func(entry: Dictionary) -> bool: return entry["id"] == shown[at]["replaces"])
+	if old.is_empty():
+		return
+	var look: Dictionary = Ultimate.scroll_look()["burn"]
+	var fresh := scrolls[at]
+	fresh.visible = false
+	burning = scroll(old[0])
+	burning.position = fresh.position
+	burning.rotation = fresh.rotation
+	add_child(burning)
+	var tween := create_tween()
+	tween.tween_interval(float(look["wait_seconds"]))
+	tween.tween_callback(func() -> void:
+		AudioDB.play_sfx(look["sound"])
+		ForgeAnimation.blast(self, fresh.position + fresh.size / 2.0, look))
+	tween.tween_interval(float(look["swap_seconds"]))
+	tween.tween_callback(func() -> void:
+		burning.queue_free()
+		burning = null
+		fresh.visible = true)
 
 
 ## One open scroll with an unlock's words, enlarged by scroll_look's scale, or

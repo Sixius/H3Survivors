@@ -42,6 +42,10 @@
           },
           "scroll": {
             "type": "string"
+          },
+          "replaces": {
+            "description": "The id of an unlock whose scroll this one's takes the place of round a Grail building's window; the first look at it burns the old one.",
+            "type": "string"
           }
         }
       }
@@ -54,7 +58,8 @@
         "bob_seconds",
         "spots",
         "read_scale",
-        "glow"
+        "glow",
+        "burn"
       ],
       "additionalProperties": false,
       "properties": {
@@ -103,6 +108,19 @@
           "type": "number",
           "minimum": 0,
           "maximum": 1
+        },
+        "burn": {
+          "description": "How a scroll that another replaces goes, the first time a Grail building's window opens after it: a spell's blast over it.",
+          "type": "object",
+          "required": ["wait_seconds", "swap_seconds", "effect", "effect_scale", "sound"],
+          "additionalProperties": false,
+          "properties": {
+            "wait_seconds": {"description": "How long the old scroll lies there before the blast.", "type": "number", "minimum": 0},
+            "swap_seconds": {"description": "How far into the blast the new scroll takes the old one's place.", "type": "number", "minimum": 0},
+            "effect": {"description": "The blast's art: an asset id.", "type": "string"},
+            "effect_scale": {"description": "The blast's size, times its art's.", "type": "number", "minimum": 0.01},
+            "sound": {"description": "The blast's sound: an asset id.", "type": "string"}
+          }
         }
       }
     },

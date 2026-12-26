@@ -56,7 +56,7 @@ func _init(parts: Array, from: Array, to: Vector2, result: String, caster_town :
 		for picture in flying:
 			picture.visible = false
 		made.modulate.a = 1.0
-		_blast(to, look))
+		blast(self, to, look))
 	_tween.tween_interval(hold)
 	_tween.tween_property(self, "modulate:a", 0.0, float(look.get("fade_seconds", 0.25)))
 	_tween.tween_callback(func() -> void:
@@ -71,22 +71,23 @@ static func _look() -> Dictionary:
 	return look if look is Dictionary else {}
 
 
-# The spell's blast over where the parts met: its frames run through once.
-func _blast(at: Vector2, look: Dictionary) -> void:
+## A spell's blast in holder, its middle at a point: the frames of look's effect
+## at its effect_scale, run through once.
+static func blast(holder: Node, at: Vector2, look: Dictionary) -> void:
 	var art := String(look.get("effect", ""))
 	var frames := AssetDB.get_frames(art) if not art.is_empty() else null
 	if frames == null or not frames.has_animation("idle") or frames.get_frame_count("idle") == 0:
 		return
 	# A copy: the spell's own frames are shared with the run.
 	frames = frames.duplicate()
-	var blast := AnimatedSprite2D.new()
-	blast.sprite_frames = frames
-	blast.position = at
-	blast.scale = Vector2.ONE * float(look.get("effect_scale", 1.0))
-	add_child(blast)
+	var sprite := AnimatedSprite2D.new()
+	sprite.sprite_frames = frames
+	sprite.position = at
+	sprite.scale = Vector2.ONE * float(look.get("effect_scale", 1.0))
+	holder.add_child(sprite)
 	frames.set_animation_loop("idle", false)
-	blast.play("idle")
-	blast.animation_finished.connect(blast.queue_free)
+	sprite.play("idle")
+	sprite.animation_finished.connect(sprite.queue_free)
 
 
 # A small Hero at each side, facing the anvil, casting once.

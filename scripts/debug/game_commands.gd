@@ -262,12 +262,15 @@ static func _register_ultimate() -> void:
 		var towns := TownRules.town_ids()
 		if not count.is_valid_int() or count.to_int() < 0 or count.to_int() > towns.size():
 			return "usage: grail_buildings <0 to %d>" % towns.size()
+		var before := Ultimate.grail_buildings()
 		for i in towns.size():
 			var built: Array = SaveData.built(towns[i])
 			if i < count.to_int() and not TownRules.GRAIL in built:
 				SaveData.add_building(towns[i], TownRules.GRAIL, {})
 			elif i >= count.to_int() and TownRules.GRAIL in built:
 				SaveData.remove_building(towns[i], TownRules.GRAIL)
+		if Ultimate.grail_buildings() > before:
+			Ultimate.note_built(Ultimate.grail_buildings())
 		var open: Array = Ultimate.unlocked().map(func(entry: Dictionary) -> String: return entry["id"])
 		return "%d Grail buildings stand. Ultimate unlocked: %s" % [Ultimate.grail_buildings(),
 				", ".join(open) if not open.is_empty() else "nothing"])

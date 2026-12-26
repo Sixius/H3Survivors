@@ -51,11 +51,43 @@ func test_the_scrolls_to_read_lie_in_a_row_and_the_log_lies_strewn() -> void:
 
 func test_every_unlocks_scroll_has_its_own_place() -> void:
 	var spots: Array = Ultimate.scroll_look()["spots"]
-	assert_gte(spots.size(), TownRules.town_ids().size(), "one for each Town's Grail building")
+	_grail_buildings(TownRules.town_ids().size())
+	assert_gte(spots.size(), Ultimate.scrolls().size(), "with every Town's Grail building")
 	for i in spots.size():
 		for j in i:
 			assert_gt(Vector2(spots[i]["x"], spots[i]["y"]).distance_to(Vector2(spots[j]["x"], spots[j]["y"])), 60.0,
 					"%d doesn't cover %d" % [i, j])
+
+
+func test_ultimate_prestiges_scroll_takes_the_place_of_the_first() -> void:
+	var words := func() -> Array: return Ultimate.scrolls().map(func(entry: Dictionary) -> String: return entry["id"])
+	var towns := TownRules.town_ids().size()
+	_grail_buildings(towns - 1)
+	assert_eq(words.call()[0], "note")
+	assert_false("prestige" in words.call())
+	Ultimate.note_built(towns - 1)
+	assert_false(Ultimate.burn_due, "nothing burns before")
+	_grail_buildings(towns)
+	assert_eq(words.call()[0], "prestige", "in the first one's place")
+	assert_false("note" in words.call())
+	assert_eq(words.call().size(), towns - 1)
+	Ultimate.note_built(towns)
+	assert_true(Ultimate.burn_due)
+	Ultimate.burn_due = false
+
+
+func test_the_old_scroll_burns_and_the_new_one_lies_there() -> void:
+	_grail_buildings(TownRules.town_ids().size())
+	var log_shown := UltimateScrolls.new(Ultimate.scrolls())
+	_screen().add_child(log_shown)
+	log_shown.burn_replaced()
+	assert_eq(log_shown.burning.get_child(1).text, "BUILD\nMORE\nGRAILS")
+	assert_eq(log_shown.burning.position, log_shown.scrolls[0].position)
+	assert_false(log_shown.scrolls[0].visible)
+	var look: Dictionary = Ultimate.scroll_look()["burn"]
+	await wait_seconds(float(look["wait_seconds"]) + float(look["swap_seconds"]) + 0.3)
+	assert_null(log_shown.burning)
+	assert_true(log_shown.scrolls[0].visible)
 
 
 func test_the_parchment_is_paler_behind_the_words() -> void:
@@ -76,15 +108,15 @@ func _screen() -> Control:
 
 # Ultimate Skills: a 4th level of each skill, reached only once
 # three Towns have their Grail building.
-const GRAIL_TOWNS: Array[String] = ["castle", "tower", "rampart", "necropolis"]
+var grail_towns: Array[String] = TownRules.town_ids()
 
 
 # Grail buildings in exactly the first `count` Towns.
 func _grail_buildings(count: int) -> void:
-	for town in GRAIL_TOWNS:
+	for town in grail_towns:
 		SaveData.reset_town(town)
 	for i in count:
-		SaveData.add_building(GRAIL_TOWNS[i], TownRules.GRAIL, {})
+		SaveData.add_building(grail_towns[i], TownRules.GRAIL, {})
 
 
 func after_each() -> void:
