@@ -197,12 +197,12 @@ static func spell_offers(hero: Hero, spell_level: int, count: int, key: String) 
 
 ## Secondary skills the Hero doesn't have and could learn now, by the level-up's
 ## rules (the class's chances, room for one more), up to count of them (below
-## 0: all), each as its Basic level. key keeps one draw from another's. [] when
-## there is nothing.
-static func skill_offers(hero: Hero, count: int, key: String) -> Array:
+## 0: all), each as its Basic level, without the banished ones. key keeps one
+## draw from another's. [] when there is nothing.
+static func skill_offers(hero: Hero, count: int, key: String, banished: Array = []) -> Array:
 	var rules := JsonFile.load_dict(PATH)
 	var pool := candidates(hero, rules).filter(func(offer: Dictionary) -> bool:
-		return offer["kind"] == "skill" and int(offer["from"]) == 0)
+		return offer["kind"] == "skill" and int(offer["from"]) == 0 and not offer["id"] in banished)
 	return _draw(hero, pool, count if count >= 0 else pool.size(), rules, func(index: int) -> float:
 		return posmod(hash([Rng.current_seed, "skill_offers", key, index]), 1000000) / 1000000.0)
 

@@ -60,6 +60,8 @@ var spawn: Callable
 ## Run.give_artifact. The Wagon and the creature banks use it; unset, their
 ## artifacts are passed by.
 var give_artifact: Callable
+## The skills banished in this run (Run.banished): no place draws them.
+var banished: Array[String] = []
 ## Sets resource piles springing out of a hole to be picked up:
 ## func(piles: Array[Dictionary], at: Vector2, number: int), piles as
 ## [{resource, amount}] and number keeping each hole's hops apart. A Seer's

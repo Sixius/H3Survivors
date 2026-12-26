@@ -133,7 +133,8 @@ static func _asks(effect: Dictionary) -> bool:
 func _offers(site: MapSite) -> Array:
 	var hero := manager.hero
 	if not site.state.has("skills"):
-		var drawn := LevelUpPool.skill_offers(hero, int(site.entry["effect"]["choices"]), "site%d" % site.number)
+		var drawn := LevelUpPool.skill_offers(hero, int(site.entry["effect"]["choices"]), "site%d" % site.number,
+				manager.banished)
 		site.state["skills"] = drawn.map(func(offer: Dictionary) -> String: return offer["id"])
 		site.state["taught"] = []
 	var held: Array = site.state["skills"]

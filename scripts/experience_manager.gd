@@ -145,13 +145,16 @@ func pickup_values() -> PackedInt32Array:
 
 
 ## Sets every piece of Experience on the map flying to the Hero, as if it lay
-## within reach: the Learning Stone. Returns how many pieces were lying.
+## within reach: the Learning Stone. Returns how many pieces were lying, not
+## counting those on their way already.
 func pull_all() -> int:
+	var lying := 0
 	for pickup in _pickups:
 		if not pickup.pulled:
 			_stone_pulled[pickup] = true
+			lying += 1
 		pickup.pulled = true
-	return _pickups.size()
+	return lying
 
 
 ## How many pieces of Experience lie on the map.

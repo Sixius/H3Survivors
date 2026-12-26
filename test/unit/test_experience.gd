@@ -123,3 +123,9 @@ func test_experience_stays_put_while_the_minimap_shows_other_land() -> void:
 	manager.looking_away = func() -> bool: return false
 	manager._process(0.0)
 	assert_gt(manager.pickup_positions()[0].x, -20000.0, "dragged along again")
+
+
+func test_a_learning_stone_counts_only_what_still_lies() -> void:
+	manager.drop(5, Vector2(100, 100))
+	assert_eq(manager.pull_all(), 1)
+	assert_eq(manager.pull_all(), 0, "already on its way")

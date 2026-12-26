@@ -79,7 +79,11 @@ func seer_map(site: MapSite, text: String) -> Dictionary:
 	var request := message(site, text % quest["way"])
 	request["show"] = "seer_map"
 	request["spot"] = quest["cell"]
-	var rewards: Array[Dictionary] = [{"icon": "ui/resource/gold", "caption": str(quest["gold"])}]
+	# As it will be picked up, with the difficulty's share.
+	var gold := int(quest["gold"])
+	if manager.resources != null:
+		gold = manager.resources.worth("gold", gold)
+	var rewards: Array[Dictionary] = [{"icon": "ui/resource/gold", "caption": str(gold)}]
 	for part: Dictionary in quest["resources"]:
 		rewards.append({"icon": "ui/resource/" + String(part["resource"]), "caption": str(part["amount"])})
 	request["rewards"] = rewards

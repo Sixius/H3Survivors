@@ -58,11 +58,20 @@ func _nothing_text(effect: Dictionary) -> String:
 	return effect["nothing_text"]
 
 
-# A spell taken: learned (or raised), and the shrine is used up.
+# A spell taken: learned (or raised), and the shrine is used up. One that can't
+# be learned any more (a level-up answered first took it, or the last place in
+# the spell book) leaves the shrine for later.
 func answered(site: MapSite, choice: String) -> void:
 	for offer: Dictionary in site.state.get("offers", []):
-		if offer["id"] == choice:
-			LevelUpPool.apply(offer, manager.hero, manager.experience)
-			Events.upgrade_chosen.emit(offer["kind"], offer["id"])
-			site.use_up()
+		if offer["id"] != choice:
+			continue
+		var level := int(site.entry["effect"]["spell_level"])
+		var still := LevelUpPool.spell_offers(manager.hero, level, SpellData.all().size(), "site%d" % site.number).filter(
+				func(now: Dictionary) -> bool: return now["id"] == choice)
+		if still.is_empty():
+			manager.announce.call(_nothing_text(site.entry["effect"]))
 			return
+		LevelUpPool.apply(still[0], manager.hero, manager.experience)
+		Events.upgrade_chosen.emit(still[0]["kind"], choice)
+		site.use_up()
+		return

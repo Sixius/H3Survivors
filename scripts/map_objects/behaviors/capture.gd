@@ -39,7 +39,7 @@ func update(site: MapSite, near: bool, delta: float) -> void:
 			AudioDB.play_sfx(site.entry["sound"])
 		var ambush: Variant = effect.get("ambush")
 		if ambush is Dictionary and spring_ambush(site, ambush) > 0:
-			manager.announce.call(ambush.get("text", effect["text"]))
+			manager.announce.call(ambush.get("text", effect["text"]) + _specialty_note(effect))
 		else:
 			manager.announce.call(effect["text"] + _specialty_note(effect))
 
@@ -101,7 +101,7 @@ func _specialty_note(effect: Dictionary) -> String:
 	var mult := _mine_mult()
 	if mult <= 1.0:
 		return ""
-	return " " + UIText.t("Your specialty makes it %d%%.") % roundi(float(effect["run_bonus"]) * mult * 100.0)
+	return ". " + UIText.t("Your specialty makes it %d%%.") % roundi(float(effect["run_bonus"]) * mult * 100.0)
 
 
 # What the Hero's specialty multiplies a mine's share by.

@@ -178,3 +178,11 @@ func _sum(field: String) -> int:
 	for entry: Dictionary in MageGuild.all():
 		total += int(entry.get(field, 0))
 	return total
+
+
+func test_no_place_draws_a_banished_skill() -> void:
+	var gone: String = LevelUpPool.skill_offers(hero, 1, "site1")[0]["id"]
+	var ids := LevelUpPool.skill_offers(hero, -1, "site1", [gone]).map(
+			func(offer: Dictionary) -> String: return offer["id"])
+	assert_gt(ids.size(), 0)
+	assert_does_not_have(ids, gone)
