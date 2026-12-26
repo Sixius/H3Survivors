@@ -7,6 +7,9 @@ extends Node
 ## Hero's tier of that creature; the rest waits for the next Day. The undead and
 ## the non-living leave nothing to raise. Each such creature also heals the Hero
 ## at once: its HoMM3 Hit Points x raise_percent x skills.necromancy.heal_scale.
+## A stack counts as one creature. A Hero who moved to
+## another Town from the raised creature's own still raises it: it fights beside
+## them as those hired do, for the rest of the run, as their army has no place for it.
 
 const BALANCE_PATH := "res://data/balance.json"
 const SOUND := "sfx/necromancy"
@@ -25,6 +28,8 @@ var _rules: Dictionary = {}
 var _entries: Dictionary = {}
 ## Creatures owed, parts included.
 var _owed := 0.0
+## Whether the Hero moved here from the raised creature's Town (Ultimate Town Portal).
+var _far_from_home := false
 
 
 ## Starts a run with nothing raised or owed.
@@ -38,13 +43,15 @@ func setup(hero: Hero, allies: AllyManager) -> void:
 		_entries[entry["id"]] = entry
 	var rules: Variant = JsonFile.load_field(BALANCE_PATH, "skills")
 	_rules = rules["necromancy"] if rules is Dictionary else {}
+	var home: String = _entries.get(_rules.get("raises", ""), {}).get("town", "")
+	_far_from_home = hero.town != home and not hero.hero_id.is_empty() \
+			and HeroData.home_town(HeroData.find(hero.hero_id)) == home
 	if not Events.day_started.is_connected(_on_day_started):
 		Events.day_started.connect(_on_day_started)
 
 
 ## The creature that rises: the raised kind, or its upgrade when that stands in
-## the Hero's army. {} when the Hero's Town has no such tier (another Town's
-## Hero who learned Necromancy).
+## the Hero's army. {} for another Town's Hero who learned Necromancy.
 func raised_creature() -> Dictionary:
 	var base: Dictionary = _entries.get(_rules.get("raises", ""), {})
 	if base.is_empty():
@@ -53,7 +60,7 @@ func raised_creature() -> Dictionary:
 	var present := _allies.in_tier(tier)
 	if present != null and int(present.raw["level"]) == tier and present.raw["town"] == base["town"]:
 		return present.raw
-	if _hero.town != base["town"]:
+	if _hero.town != base["town"] and not _far_from_home:
 		return {}
 	return base
 
@@ -154,15 +161,19 @@ func raise() -> int:
 	var raised := raised_creature()
 	if count <= 0 or raised.is_empty():
 		return 0
-	var tier := int(raised["level"])
-	if _allies.in_tier(tier) == null and not _allies.add(raised["id"]).is_empty():
-		return 0
+	if _far_from_home:
+		_allies.add_hired(raised, count, _hero.position)
+	else:
+		var tier := int(raised["level"])
+		if _allies.in_tier(tier) == null and not _allies.add(raised["id"]).is_empty():
+			return 0
+		_allies.add_creatures(tier, count)
+		raised = _allies.in_tier(tier).raw
 	_owed -= count
-	_allies.add_creatures(tier, count)
 	raised_total += count
 	AudioDB.play_sfx(SOUND)
 	announce.call(UIText.t("%d %s rise from the fallen") % [count,
-			_allies.in_tier(tier).raw["name"] + ("s" if count != 1 else "")])
+			raised["name"] + ("s" if count != 1 else "")])
 	return count
 
 

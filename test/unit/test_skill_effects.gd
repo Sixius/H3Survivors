@@ -1337,3 +1337,20 @@ func test_a_scroll_says_the_experience_it_gave() -> void:
 func test_a_places_morale_is_named_as_the_place() -> void:
 	hero.stats.add_modifier("map_object/rally_flag/1", "morale", "flat", 1.0)
 	assert_eq(MoraleLuck.stat_parts(hero.stats, "morale"), [[MapObjectManager.find("rally_flag")["name"], 1]])
+
+
+func test_a_necropolis_hero_raises_skeletons_in_another_town_too() -> void:
+	hero.town = "castle"
+	var necromancy := _necromancy()
+	var allies: AllyManager = necromancy._allies
+	var pikemen := allies.count(1)
+	assert_eq(necromancy.raised_creature().get("id"), "skeleton")
+	necromancy.add_owed(2.5)
+	assert_eq(necromancy.raise(), 2)
+	assert_eq(allies.count(1), pikemen, "none among the Town's own")
+	assert_eq(allies.hired().size(), 1)
+	assert_eq(allies.hired()[0].creature_id, "skeleton")
+	assert_eq(allies.hired()[0].count(), 2)
+	necromancy.add_owed(1.0)
+	necromancy.raise()
+	assert_eq(allies.hired()[0].count(), 3, "more join the same stack")

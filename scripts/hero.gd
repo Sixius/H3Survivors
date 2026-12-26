@@ -58,6 +58,8 @@ var _safe_until := 0.0
 ## a second, "until": by GameClock}, strongest first; only the first one heals.
 var _mends: Array[Dictionary] = []
 var _grace := 0.0
+## The same for Ultimate Armorer, which gives it back where the difficulty takes it away.
+var _armorer_grace := 0.0
 ## Seconds of the same safety after an enemy's shot (hero_hit.shot_invulnerable_seconds).
 var _shot_grace := 0.0
 ## Ultimate Scholar's "Choose randomly for me" was ticked: chance chooses for the
@@ -193,8 +195,10 @@ func setup(data: Dictionary, secondary: Dictionary = {}) -> void:
 		_collision["fly_height"] = _press_lift(behavior)
 	var hit: Variant = JsonFile.load_field("res://data/feel.json", "hero_hit")
 	_grace = hit["invulnerable_seconds"] if hit is Dictionary else 0.0
+	_armorer_grace = _grace
 	_shot_grace = float((hit as Dictionary).get("shot_invulnerable_seconds", 0.0)) if hit is Dictionary else 0.0
-	# Impossible+ from plus.no_level_gains_from: no moment of safety at all.
+	# Impossible+ from plus.no_level_gains_from: no moment of safety, but for
+	# Ultimate Armorer's after a blow (_blow_grace).
 	if Settings.plus_rule("no_level_gains_from"):
 		_grace = 0.0
 		_shot_grace = 0.0
@@ -352,13 +356,13 @@ func take_damage(amount: float, contact := false, shot := false, source := "", a
 		return 0.0
 	if contact and _blocks_left > 0 and GameClock.now() < _blocks_until:
 		_blocks_left -= 1
-		_safe_until = GameClock.now() + _grace * stats.get_stat("blow_grace_mult")
+		_safe_until = GameClock.now() + _blow_grace()
 		HurtTally.add(source, 0.0, {}, {"spell_shield": amount})
 		blocked.emit(amount, amount)
 		return 0.0
 	wind = 0.0
 	if contact:
-		_safe_until = GameClock.now() + _grace * stats.get_stat("blow_grace_mult")
+		_safe_until = GameClock.now() + _blow_grace()
 	elif shot:
 		_safe_until = maxf(_safe_until, GameClock.now() + _shot_grace)
 	var taken := amount
@@ -492,6 +496,13 @@ func damage_cut(contact: bool, shot: bool) -> float:
 	elif shot:
 		kept *= 1.0 - stats.get_stat("shot_damage_reduction")
 	return kept
+
+
+# Seconds of safety after a blow: as long as Ultimate Armorer's card says on
+# every difficulty.
+func _blow_grace() -> float:
+	var mult := stats.get_stat("blow_grace_mult")
+	return (_armorer_grace if mult > 1.0 else _grace) * mult
 
 
 ## Takes amount Hit Points straight off, past Defense, Resistance and the

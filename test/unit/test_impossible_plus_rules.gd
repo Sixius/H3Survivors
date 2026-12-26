@@ -151,6 +151,10 @@ func test_no_safety_after_a_hit_from_tier_15() -> void:
 	hero.setup(HeroData.find("sandro"))
 	assert_eq(hero._grace, 0.0)
 	assert_eq(hero._shot_grace, 0.0)
+	assert_eq(hero._blow_grace(), 0.0)
+	hero.stats.add_modifier("test", "blow_grace_mult", "percent", 1.0)
+	assert_almost_eq(hero._blow_grace(), 2.0 * float(JsonFile.feel("hero_hit")["invulnerable_seconds"]), 0.0001,
+			"Ultimate Armorer's moment, as its card says")
 
 
 func test_spells_cost_half_again_as_much_from_tier_25() -> void:
