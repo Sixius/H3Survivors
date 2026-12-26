@@ -134,6 +134,14 @@ static func redraw(hero: Hero, level: int, shown: Array, which: Array, attempt: 
 	return result
 
 
+## Whether a skill that isn't among the cards shown could be drawn: without one a
+## reroll would only bring the same cards back.
+static func has_others(hero: Hero, shown: Array, banished: Array = []) -> bool:
+	var ids := shown.map(func(offer: Dictionary) -> String: return offer["id"])
+	return candidates(hero, JsonFile.load_dict(PATH)).any(func(offer: Dictionary) -> bool:
+		return offer["kind"] == "skill" and not offer["id"] in banished and not offer["id"] in ids)
+
+
 ## Whether the offers hold two or more skills and every one is new, to learn at
 ## Basic: then Careful Reroll draws them all again.
 static func all_basic(offers: Array) -> bool:

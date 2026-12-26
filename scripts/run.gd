@@ -731,8 +731,7 @@ func choose_chest(kind: String) -> void:
 	else:
 		# A level this brings is shown by the deferred call it makes.
 		experience.gain(_chest_experience(outcome), "chest")
-	_show_chest.call_deferred()
-	places.show_next.call_deferred()
+	_show_waiting.call_deferred()
 
 
 # Closes the chest window and lets the game run again.

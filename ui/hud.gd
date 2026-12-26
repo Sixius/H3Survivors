@@ -268,7 +268,7 @@ func _refresh() -> void:
 	if hp != _shown_hp or max_hp != _shown_max_hp:
 		_shown_hp = hp
 		_shown_max_hp = max_hp
-		health_bar.set_value(hp, max_hp, "%d / %d" % [ceili(hp), roundi(max_hp)])
+		health_bar.set_value(hp, max_hp, "%d / %d" % [_hero.shown_hp(), roundi(max_hp)])
 	var date := Vector3i(Calendar.month, Calendar.week_of_month(), Calendar.day_of_week())
 	if date != _shown_date:
 		_shown_date = date

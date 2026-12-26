@@ -109,14 +109,14 @@ func choose(offer: Dictionary) -> void:
 ## Draws the waiting level-up's skill cards again for one of the run's
 ## rerolls_left: all of them, or with the Careful Reroll research only the one
 ## at index (all of them when every one is a Basic skill). False when there is
-## no reroll left or nothing to draw again.
+## no reroll left or no other skill to draw.
 func reroll(index := -1) -> bool:
 	if _level_screen == null or run.rerolls_left <= 0:
 		return false
 	var which := _skill_cards()
 	if MageGuild.has(run.hero.town, "single_reroll") and not LevelUpPool.all_basic(_offers):
 		which = which.filter(func(i: int) -> bool: return i == index)
-	if which.is_empty():
+	if which.is_empty() or not LevelUpPool.has_others(run.hero, _offers, run.banished):
 		return false
 	run.rerolls_left -= 1
 	_redraw(which, "reroll")
@@ -174,7 +174,8 @@ func _level_charges() -> Dictionary:
 	var town := run.hero.town
 	return {"rerolls": run.rerolls_left, "banishes": run.banishes_left,
 			"can_reroll": MageGuild.has(town, "rerolls"), "can_banish": MageGuild.has(town, "banishes"),
-			"single": MageGuild.has(town, "single_reroll")}
+			"single": MageGuild.has(town, "single_reroll"),
+			"others": LevelUpPool.has_others(run.hero, _offers, run.banished)}
 
 
 # The player took a card: it is applied and the window closes.

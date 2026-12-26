@@ -395,7 +395,7 @@ func _growth_lines(creature: Dictionary) -> Array:
 
 # Hit Points, Experience and mana.
 func _build_values() -> void:
-	var health := "%d / %d" % [ceili(_hero.hp), roundi(_hero.max_hp())]
+	var health := "%d / %d" % [_hero.shown_hp(), roundi(_hero.max_hp())]
 	var skills := _hero.skills.ids().size()
 	var at := HIT_POINTS if skills < SKILL_SLOTS - 1 else Vector2(SKILL_COLUMNS[1], HIT_POINTS.y)
 	# Under the backpack no art box frames the words: they stand level with the picture's middle.

@@ -215,6 +215,12 @@ func max_hp() -> float:
 	return stats.get_stat("max_hp")
 
 
+## Hit Points as shown: rounded up, so the living never read 0, but never above
+## the most shown.
+func shown_hp() -> int:
+	return mini(ceili(hp), roundi(max_hp()))
+
+
 ## True until Hit Points run out.
 func is_alive() -> bool:
 	return hp > 0.0

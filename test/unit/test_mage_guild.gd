@@ -134,6 +134,15 @@ func test_a_rejected_card_returns_only_when_nothing_else_is_left() -> void:
 			"with every other skill banished the card is left out")
 
 
+func test_no_reroll_when_only_the_same_cards_are_left() -> void:
+	var skills: Array = LevelUpPool.candidates(hero, JsonFile.load_dict(LevelUpPool.PATH)).filter(
+			func(offer: Dictionary) -> bool: return offer["kind"] == "skill")
+	var others: Array = skills.slice(2).map(func(offer: Dictionary) -> String: return offer["id"])
+	var shown := skills.slice(0, 2)
+	assert_true(LevelUpPool.has_others(hero, shown), "others could come")
+	assert_false(LevelUpPool.has_others(hero, shown, others), "only the two shown are left")
+
+
 func test_sure_upgrade_always_offers_a_rise() -> void:
 	SaveData.add_research(TOWN, "sure_upgrade", {})
 	for level in range(2, 60):

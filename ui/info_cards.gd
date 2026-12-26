@@ -717,7 +717,7 @@ static func primary_points(points: Dictionary) -> String:
 ## give, and Knowledge how the mana each second is worked out.
 ## The Hero's Hit Points now and how much blows are cut.
 static func hit_points(hero: Hero) -> HommWindow:
-	var rows: Array = [[UIText.t("Now"), str(ceili(hero.hp))], [UIText.t("At most"), str(roundi(hero.max_hp()))]]
+	var rows: Array = [[UIText.t("Now"), str(hero.shown_hp())], [UIText.t("At most"), str(roundi(hero.max_hp()))]]
 	var cut := roundi(hero.stats.get_stat("damage_reduction") * 100.0)
 	if cut != 0:
 		rows.append([UIText.t("Hits cut by"), "%d%%" % cut])
@@ -740,8 +740,12 @@ static func spell_points(hero: Hero) -> HommWindow:
 
 ## The minimap: what it shows and what holding the button over it does.
 static func minimap() -> HommWindow:
-	return card("Minimap", null, [UIText.t("The land you have seen."),
-			UIText.t("Hold the left button: look there."), UIText.t("The game waits meanwhile.")])
+	var lines: Array = [UIText.t("The land you have seen.")]
+	if Settings.minimap_look:
+		lines.append(UIText.t("Hold the left button: look there."))
+		if Settings.minimap_look_pauses:
+			lines.append(UIText.t("The game waits meanwhile."))
+	return card("Minimap", null, lines)
 
 
 ## A primary skill: what it does, and with the Hero how its number comes about.

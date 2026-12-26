@@ -341,7 +341,7 @@ func _show_charges() -> void:
 	reroll_button.visible = _charges.get("can_reroll", false)
 	reroll_button.text = "Reroll (%d)" % rerolls
 	var single: bool = _charges.get("single", false) and not LevelUpPool.all_basic(_offers)
-	reroll_button.disabled = rerolls <= 0 or not (skill if single else any_skill)
+	reroll_button.disabled = rerolls <= 0 or not (skill if single else any_skill) or not _charges.get("others", true)
 	banish_button.visible = _charges.get("can_banish", false)
 	banish_button.text = "Banish (%d)" % banishes
 	banish_button.disabled = banishes <= 0 or not skill
