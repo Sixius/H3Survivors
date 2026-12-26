@@ -71,3 +71,22 @@ func test_a_layer_loops_or_plays_once_as_asked() -> void:
 	assert_eq((AudioDB._layer.stream as AudioStreamWAV).loop_mode, AudioStreamWAV.LOOP_DISABLED, "the boss tune")
 	assert_eq((AudioDB._streams["music/test_a"] as AudioStreamWAV).loop_mode, AudioStreamWAV.LOOP_DISABLED,
 			"the kept sound is left alone")
+
+
+func test_a_crossfade_cut_short_goes_on_from_its_loudness() -> void:
+	AudioDB.play_playlist(["music/test_a"], 2.0, 1)
+	AudioDB.play_playlist(["music/test_b"], 2.0, 1, 2.0)
+	AudioDB._process(1.0)
+	var halfway := AudioDB._music.volume_db
+	assert_lt(halfway, -1.0, "still fading in")
+	AudioDB.play_playlist(["music/test_c"], 2.0, 1, 2.0)
+	assert_almost_eq(AudioDB._music_out.volume_db, halfway, 0.01, "no jump up as it starts to fade out")
+
+
+func test_a_layer_says_while_it_fades_out() -> void:
+	AudioDB.play_music_layer("music/test_a")
+	assert_false(AudioDB.music_layer_fading())
+	AudioDB.stop_music_layer(1.0)
+	assert_true(AudioDB.music_layer_fading())
+	AudioDB._process(1.1)
+	assert_false(AudioDB.music_layer_fading(), "silent now")

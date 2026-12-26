@@ -47,8 +47,10 @@ var _fade_level := 1.0
 var _fade_last := -INF
 var _music := AudioStreamPlayer.new()
 var _music_id := ""
-## The track a playlist is fading out of.
+## The track a playlist is fading out of, and how loud it was (0 to 1) when the
+## crossfade began: less than 1 when it was itself still fading in.
 var _music_out := AudioStreamPlayer.new()
+var _out_level := 1.0
 ## Ids of a playlist, in this round's order; empty when single music plays.
 var _playlist: Array[String] = []
 var _playlist_tracks: Array[String] = []
@@ -358,6 +360,11 @@ func stop_music_layer(fade_seconds := 0.0) -> void:
 		_layer_id = ""
 
 
+## Whether the track played over the music is still fading out.
+func music_layer_fading() -> bool:
+	return _layer.playing and _layer_target <= 0.0
+
+
 ## The id of the track played over the music, "" when none is.
 func music_layer() -> String:
 	return _layer_id if _layer.playing and _layer_target > 0.0 else ""
@@ -516,8 +523,13 @@ func _apply_layer_volume() -> void:
 # cosine, so together they stay equally loud through the crossfade.
 func _apply_music_volume() -> void:
 	var dip := music_dip_db()
-	_music.volume_db = (0.0 if _fade_t >= 1.0 else linear_to_db(sin(_fade_t * PI / 2.0))) + dip
-	_music_out.volume_db = linear_to_db(cos(_fade_t * PI / 2.0)) + dip
+	_music.volume_db = linear_to_db(_music_level()) + dip
+	_music_out.volume_db = linear_to_db(cos(_fade_t * PI / 2.0) * _out_level) + dip
+
+
+# How loud the music is through the crossfade, 0 to 1, the dip aside.
+func _music_level() -> float:
+	return 1.0 if _fade_t >= 1.0 else sin(_fade_t * PI / 2.0)
 
 
 # Eases the dip under a jingle towards where it is going.
@@ -533,6 +545,7 @@ func _follow_duck(delta: float) -> void:
 # The players swap, so the old track fades out on its own player while stream
 # comes in over fade_seconds (at once with 0 or nothing playing).
 func _swap_in(stream: AudioStream, fade_seconds: float) -> void:
+	_out_level = _music_level()
 	var old := _music
 	_music = _music_out
 	_music_out = old

@@ -394,6 +394,11 @@ func _test_siege_win(run: Node2D, save: Node) -> void:
 	run.music._siege_left_at -= float(siege_music_rules["linger"]) + 1.0
 	run.music.follow_siege_music()
 	_check(not run.music._siege_music and audio.music_layer().is_empty(), "and gives way once the Hero has stayed away")
+	run.music._boss_seen_at = INF
+	run.music._boss_checked_at = -INF
+	run.music.follow_boss_music()
+	_check(audio.music_layer_fading() and not run.music._boss_music, "a boss's tune waits until it has faded out")
+	run.music._boss_seen_at = -INF
 	run.hero.position = gate_spot
 	run.music.follow_siege_music()
 	_check(not run.music._siege_music, "coming straight back doesn't start it again")

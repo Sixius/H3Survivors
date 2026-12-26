@@ -71,7 +71,9 @@ func follow_run_music(at_once := false) -> void:
 	# From the combat music (the run's start or Options) there is nothing to wait for.
 	if not tracks.has(_run_music) or GameClock.now() - _terrain_since >= float(_music_rules.get("terrain_linger", 0.0)):
 		_run_music = terrain
-		AudioDB.play_playlist([tracks[terrain]], fade, hash([Rng.current_seed, "music", terrain]), fade)
+		# The track fades into itself at its end, the run's first one too.
+		AudioDB.play_playlist([tracks[terrain]], float(_music_rules.get("terrain_fade", 0.0)),
+				hash([Rng.current_seed, "music", terrain]), fade)
 
 
 # The combat tracks in a shuffled order of the run's own, crossfading. fade_in:
@@ -126,8 +128,8 @@ func follow_siege_music() -> void:
 ## The boss tune (a short HoMM3 battle jingle) over the combat music, once, when
 ## a boss (elite "boss": only the end of a Month's, spawner.bosses_by_week_of_month;
 ## not mini-bosses or bank guards) comes on screen; again only after no boss has been on screen for
-## combat_music.boss_linger seconds. The siege music goes first: while it plays,
-## the boss tune waits.
+## combat_music.boss_linger seconds. The siege music goes first: until it has
+## faded out, the boss tune waits.
 func follow_boss_music() -> void:
 	var now := GameClock.now()
 	if now - _boss_checked_at < Run.BOSS_CHECK_SECONDS or run._end_screen != null or run.hero == null:
@@ -137,7 +139,7 @@ func follow_boss_music() -> void:
 	var music := JsonFile.feel("combat_music")
 	if not music.has("boss"):
 		return
-	if _siege_music:
+	if _siege_music or AudioDB.music_layer_fading():
 		_boss_music = false
 		return
 	if run._boss_on_screen():

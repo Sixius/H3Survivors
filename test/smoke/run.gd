@@ -61,6 +61,12 @@ func _test_run_music(run: Node2D) -> void:
 	var here: String = map.terrain_of(map.cell_at(run.hero.position))
 	_check(run.music._run_music == here and audio._playlist_tracks == [tracks[here]],
 			"on Terrain the ground's own track takes over at once")
+	audio.play_music("")
+	run.music._run_music = ""
+	run.music.follow_run_music(true)
+	_check(audio._playlist_tracks == [tracks[here]]
+			and audio._fade_seconds == float(run.music._music_rules["terrain_fade"]),
+			"the run's first terrain track fades into itself as the later ones do")
 	var other := Vector2i(-1, -1)
 	for i: int in map.size * map.size:
 		var cell := Vector2i(i % map.size, i / map.size)
