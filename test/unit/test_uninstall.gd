@@ -68,9 +68,19 @@ func test_kept_saves_go_where_a_new_install_finds_them() -> void:
 			"what was there before is kept apart")
 
 
+func test_a_save_already_kept_is_asked_about() -> void:
+	var folder := _fake_install("Game")
+	_write(Uninstall.kept_saves() + SaveData.SAVE_FILE, "another copy's")
+	assert_false(Uninstall.replaces_saves(folder), "this one has no save to keep")
+	_write(folder.path_join(GameFolder.SAVE_FOLDER + SaveData.SAVE_FILE), "progress")
+	assert_true(Uninstall.replaces_saves(folder))
+	assert_false(Uninstall.replaces_saves(_fake_install("Away", true)), "its saves are there already")
+
+
 func test_no_earlier_save_makes_no_before_folder() -> void:
 	var folder := _fake_install("Game")
 	_write(folder.path_join(GameFolder.SAVE_FOLDER + SaveData.SAVE_FILE), "progress")
+	assert_false(Uninstall.replaces_saves(folder))
 	assert_true(Uninstall.keep_saves(folder))
 	assert_false(DirAccess.dir_exists_absolute(Uninstall.kept_saves() + Uninstall.BEFORE_FOLDER))
 

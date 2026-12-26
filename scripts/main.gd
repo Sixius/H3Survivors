@@ -48,6 +48,7 @@ func _ready() -> void:
 	if _save_unusable():
 		return
 	GameLogs.point_here()
+	GameFolder.note_moved()
 	add_child(PadPointer.new())
 	add_child(_importer)
 	add_child(_installer)

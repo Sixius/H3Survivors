@@ -798,13 +798,30 @@ func ask_uninstall() -> void:
 	keep.button_pressed = true
 	relabel.call(true)
 	_ask(text, func() -> void:
-		var failed := Uninstall.start(keeping[0])
-		if failed.is_empty():
-			get_tree().quit()
+		if keeping[0] and Uninstall.replaces_saves(folder):
+			_ask_replace_save()
 		else:
-			_ask(failed, Callable(), false))
+			_uninstall(keeping[0]))
 	dialog.add_content(keep)
 	dialog.use_words(UIText.t("Uninstall"), UIText.t("Cancel"))
+
+
+# Where the save is to be kept lies another already, maybe of another copy of the
+# game: replaced only on a yes, else nothing is uninstalled.
+func _ask_replace_save() -> void:
+	_ask(UIText.t("There is already a save where yours is kept, and another copy of H3 Survivors may use it. Replace it with yours?")
+			+ "\n\n" + UIText.t("The old one stays beside it, in the folder %s.") % Uninstall.BEFORE_FOLDER.trim_suffix("/"),
+			_uninstall.bind(true))
+	dialog.use_words(UIText.t("Replace"), UIText.t("Cancel"))
+
+
+# Removes the game and closes it, or says why it can't be.
+func _uninstall(keep_save: bool) -> void:
+	var failed := Uninstall.start(keep_save)
+	if failed.is_empty():
+		get_tree().quit()
+	else:
+		_ask(failed, Callable(), false)
 
 
 # A message box over everything, like the Credits; action runs on OK.

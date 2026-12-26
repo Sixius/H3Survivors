@@ -673,6 +673,15 @@ static func finish_install(folder: String, desktop_shortcut: bool) -> void:
 		make_shortcut(folder.path_join(EXE_NAME))
 
 
+## An installed game whose folder was moved by hand, as it starts: remembers where
+## it is now, so the next build offers to update it. While the folder remembered
+## still holds an install, that one stays.
+static func note_moved() -> void:
+	var here := clean(root())
+	if is_installed() and is_install(here) and last_install().is_empty():
+		set_last_value("folder", here)
+
+
 ## A key of LAST_INSTALL, or default.
 static func last_value(key: String, default: Variant = null) -> Variant:
 	return _last().get(key, default)

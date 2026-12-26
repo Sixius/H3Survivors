@@ -134,15 +134,38 @@ static func keep_saves(folder := install_folder()) -> bool:
 	return _keep(folder, kept_saves())
 
 
+## Whether keep_saves() would put a save over one that is there already, which
+## another copy of the game may use: asked about first.
+static func replaces_saves(folder := install_folder()) -> bool:
+	var inside := playtest_inside(folder)
+	return _replaces(folder, kept_saves()) or (not inside.is_empty() and _replaces(inside, kept_saves(true)))
+
+
+# The same for one install and where its save goes.
+static func _replaces(folder: String, kept: String) -> bool:
+	return not _saves_to_copy(folder, kept).is_empty() and _holds_save(kept)
+
+
+# Whether a save folder (with a trailing "/") holds a save or settings.
+static func _holds_save(folder: String) -> bool:
+	return GameFolder.CARRIED_FILES.any(func(file: String) -> bool: return FileAccess.file_exists(folder + file))
+
+
+# The install's save folder that is to be copied to kept; "" when there is
+# nothing to copy: the saves are outside, or there already, or there are none.
+static func _saves_to_copy(folder: String, kept: String) -> String:
+	if GameFolder.keeps_saves_outside(folder):
+		return ""
+	var saves := GameFolder.save_root_of(folder) + GameFolder.SAVE_FOLDER
+	return "" if saves.simplify_path() == kept.simplify_path() or not DirAccess.dir_exists_absolute(saves) else saves
+
+
 # Copies one install's save folder to kept, as keep_saves says.
 static func _keep(folder: String, kept: String) -> bool:
-	if GameFolder.keeps_saves_outside(folder):
+	var saves := _saves_to_copy(folder, kept)
+	if saves.is_empty():
 		return true
-	var saves := GameFolder.save_root_of(folder) + GameFolder.SAVE_FOLDER
-	if saves.simplify_path() == kept.simplify_path() or not DirAccess.dir_exists_absolute(saves):
-		return true
-	var earlier := GameFolder.CARRIED_FILES.any(func(file: String) -> bool: return FileAccess.file_exists(kept + file))
-	if earlier and not GameFolder.copy_saves(kept, kept + BEFORE_FOLDER):
+	if _holds_save(kept) and not GameFolder.copy_saves(kept, kept + BEFORE_FOLDER):
 		return false
 	return _copy_folder(saves, kept)
 
