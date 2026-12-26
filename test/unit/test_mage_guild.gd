@@ -134,6 +134,16 @@ func test_a_rejected_card_returns_only_when_nothing_else_is_left() -> void:
 			"with every other skill banished the card is left out")
 
 
+func test_a_card_turned_down_before_comes_ahead_of_the_one_turned_down_now() -> void:
+	var skills: Array = LevelUpPool.candidates(hero, JsonFile.load_dict(LevelUpPool.PATH)).filter(
+			func(offer: Dictionary) -> bool: return offer["kind"] == "skill")
+	var ids: Array = skills.map(func(offer: Dictionary) -> String: return offer["id"])
+	# Three skills left: one kept, one turned down before, one now.
+	for attempt in range(1, 9):
+		var again := LevelUpPool.redraw(hero, 2, [skills[0], skills[1]], [1], attempt, ids.slice(3), [ids[2], ids[1]])
+		assert_eq(again[1]["id"], ids[2], "attempt %d" % attempt)
+
+
 func test_no_reroll_when_only_the_same_cards_are_left() -> void:
 	var skills: Array = LevelUpPool.candidates(hero, JsonFile.load_dict(LevelUpPool.PATH)).filter(
 			func(offer: Dictionary) -> bool: return offer["kind"] == "skill")

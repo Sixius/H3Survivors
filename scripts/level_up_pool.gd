@@ -105,7 +105,8 @@ static func offers(hero: Hero, level: int, banished: Array = []) -> Array:
 ## A level-up's cards (shown) with the skill cards at the indexes in which drawn
 ## again, as a reroll or banish does (MageGuild); the others stay where they
 ## are. A new card is never one still shown or banished, and one of rejected
-## (ids turned down at this level-up) only when nothing else is left. A card
+## (ids turned down at this level-up) only when nothing else is left, the cards
+## now drawn again last of all. A card
 ## with nothing to take its place is left out. attempt keeps one redraw's rolls
 ## from another's.
 static func redraw(hero: Hero, level: int, shown: Array, which: Array, attempt: int,
@@ -122,9 +123,12 @@ static func redraw(hero: Hero, level: int, shown: Array, which: Array, attempt: 
 	var rise_kept := kept.any(func(offer: Dictionary) -> bool: return int(offer["from"]) > 0)
 	var drawn := _draw_skills(hero, fresh, which.size(), rules, roll,
 			MageGuild.has(hero.town, "sure_upgrade") and not rise_kept)
-	var so_far := drawn.size()
-	drawn.append_array(_draw(hero, stale, which.size() - so_far, rules,
-			func(index: int) -> float: return roll.call(index + so_far)))
+	var now := which.map(func(i: int) -> String: return shown[i]["id"])
+	for again: bool in [false, true]:
+		var left := stale.filter(func(offer: Dictionary) -> bool: return (offer["id"] in now) == again)
+		var so_far := drawn.size()
+		drawn.append_array(_draw(hero, left, which.size() - so_far, rules,
+				func(index: int) -> float: return roll.call(index + so_far)))
 	var result: Array = []
 	for i in shown.size():
 		if not i in which:

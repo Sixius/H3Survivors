@@ -553,7 +553,7 @@ func _hop(creature: Creature, delta: float) -> void:
 
 # Going round, an enemy that gets along the way at well under its own pace is
 # stuck in a crowd, at a gate or a breach, and climbs instead. Only the time it
-# could walk counts: one held (Tactics, Blind) isn't jammed.
+# could walk counts: one held (Tactics, Blind, Quicksand) isn't jammed.
 func _watch_jam(creature: Creature, ground: SiegeGround, delta: float) -> void:
 	if not _detour:
 		_stop_climbing()
@@ -562,8 +562,11 @@ func _watch_jam(creature: Creature, ground: SiegeGround, delta: float) -> void:
 	if _steps_then < 0:
 		_look_from(steps)
 		return
+	var pace := _speed(creature)
+	if pace <= 0.0:
+		return
 	_watched += delta
-	_could += _speed(creature) * delta / ground.cell * SiegeGround.STRAIGHT
+	_could += pace * delta / ground.cell * SiegeGround.STRAIGHT
 	if _watched < float(ground.rules["jam_seconds"]):
 		return
 	# Inside with the Hero no opening is jammed: it waits its turn in the crowd.
