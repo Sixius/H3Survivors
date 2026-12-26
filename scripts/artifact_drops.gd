@@ -159,16 +159,19 @@ func _landing(from: Vector2, offset: Vector2, keep_way := false) -> Vector2:
 		for reach: float in (LANDING_REACHES if bare else [1.0]):
 			for turned in turns:
 				var at := from + (offset * reach).rotated(turned)
-				if _can_land(map, at, bare):
+				if _can_land(map, from, at, bare):
 					return at
 	return map.clamp_to_edge(from + offset)
 
 
-# Ground the Hero can reach and no castle wall; bare: also on the map, with no scenery.
-func _can_land(map: WorldMap, at: Vector2, bare: bool) -> bool:
+# Ground the Hero can reach, no castle wall, and not over it into a castle still
+# shut; bare: also on the map, with no scenery.
+func _can_land(map: WorldMap, from: Vector2, at: Vector2, bare: bool) -> bool:
 	if not map.clamp_to_edge(at).is_equal_approx(at):
 		return false
-	if map.siege_ground != null and map.siege_ground.is_blocked(at):
+	var ground := map.siege_ground
+	if ground != null and (ground.is_blocked(at)
+			or (not ground.is_breached() and ground.is_inside(at) and not ground.is_inside(from))):
 		return false
 	if not bare:
 		return true

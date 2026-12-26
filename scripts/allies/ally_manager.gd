@@ -580,7 +580,7 @@ func shoot(from: Vector2, target: Creature, damage: float, shooter: Ally, roll: 
 	var aim := lost_at if lost else target.position
 	ShotArt.show(node, shooter.creature_id, from.direction_to(aim), SHOT_ART,
 			lift if lift >= 0.0 else height)
-	var shot := {"node": node, "target": target, "aim": aim, "lost": false, "damage": damage,
+	var shot := {"node": node, "target": target, "serial": target.serial, "aim": aim, "lost": false, "damage": damage,
 			"from": from, "at": from, "lift": lift if lift >= 0.0 else height,
 			"end_lift": height if lost else ShotArt.middle_height(target, height),
 			"shooter": shooter, "creature": shooter.creature_id, "roll": roll,
@@ -607,7 +607,7 @@ func shoot_from(from: Vector2, target: Creature, damage: float, creature: String
 	node.position = from
 	var height: float = rules()["shot_height"]
 	ShotArt.show(node, creature, from.direction_to(target.position), SHOT_ART, lift if lift >= 0.0 else height)
-	_shots.append({"node": node, "target": target, "aim": target.position, "lost": false, "damage": damage,
+	_shots.append({"node": node, "target": target, "serial": target.serial, "aim": target.position, "lost": false, "damage": damage,
 			"from": from, "at": from, "lift": lift if lift >= 0.0 else height,
 			"end_lift": ShotArt.middle_height(target, height), "shooter": null, "creature": creature, "roll": 0,
 			"speed": speed, "range": reach, "source": source})
@@ -643,7 +643,7 @@ func _process(delta: float) -> void:
 		var shot := _shots[i]
 		var node: SpellEffect = shot["node"]
 		var target: Creature = shot["target"]
-		var alive: bool = not shot["lost"] and target.is_inside_tree() and target.is_alive()
+		var alive: bool = not shot["lost"] and AllyTargeting.same(target, shot["serial"])
 		if alive:
 			shot["aim"] = target.position
 			# It arrives at the middle of the body, however tall or high up.
