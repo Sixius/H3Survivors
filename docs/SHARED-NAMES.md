@@ -81,7 +81,7 @@ Names only. Parameters, types and behaviour are in the code: grep the script bef
 - `FieldCatapult` (`scripts/skills/field_catapult.gd`): `setup`, `is_present`, `fire`, `strongest`, `damage_against`, `damage_to`, `stones_flying`, `holds_still`, `reload_fraction`, `cooldown_bar`, `keep_clear_of`
 - `ExperienceManager`: `looking_away`, `pull_all`, `gain_levels`, `gain`'s `source` (`creatures`, `learning_stone`, `chest`, `scroll`), signal `gained`, `threshold` (optional growth), `growth`; `ExperiencePickup.drag_depth`
 - `SpellData.shown_name`; effect.gd `heal_power`
-- `ResourceManager`: `add_bonus`, `pick_up`, `sweep`; `ArtifactDrops.sweep`; `VictorySweep` (`scripts/effects/victory_sweep.gd`: `fly`)
+- `ResourceManager`: `add_bonus`, `blocked` (as `ChestManager.blocked`), `pick_up`, `sweep`; `ArtifactDrops.sweep`; `VictorySweep` (`scripts/effects/victory_sweep.gd`: `fly`)
 - Effects: `FeelEffects.creature_immune`, `DamageNumber.show_text`, `DamageNumber.pop`, `StackCountBox` (`scripts/effects/stack_count_box.gd`: `new`, `place`, `set_count`, `count_text`), `WorldBar` (`scripts/effects/world_bar.gd`: `new`, `fraction`, `widen_to`, `picture_middle`), `FeelEffects.spell_upgraded`, `DamageNumber.show_icon_text`, `DamageNumber.show_gains`
 - Creature behaviors: `BankGuardBehavior` (`post`, `bank`, `awake`, `at_post`, `grow`, `damage_mult`, `leash`), `GarrisonBehavior` (`SHOOTER`, `FLYER`, `WALKER`, `role_for`, `role`, `post`, `garrison`, `at_post`, `shot_reach`), `AmbushHopBehavior` (`scripts/creature_behaviors/ambush_hop.gd`)
 - `Blink`: `new(creature_id)`, `BALANCE_PATH`

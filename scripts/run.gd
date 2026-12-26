@@ -370,6 +370,7 @@ func _start_places() -> void:
 		artifact_drops.spawn_piles(at, piles, Rng.current_seed, str(number))
 	map_objects.setup(hero, _units, allies, resources, experience)
 	chests.blocked = map_objects.covers.bind(1)
+	resources.blocked = map_objects.covers
 	var hunt_kind := REVEAL_PUZZLE.hunt_kind(hero.town)
 	grail_hunt.setup(hero, map, map_objects.obelisks().y > 0,
 			hunt_kind == REVEAL_PUZZLE.ARTIFACT_HUNT)

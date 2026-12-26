@@ -236,9 +236,10 @@ func _refusal(ignore_day := false) -> String:
 		var reason := _grail_refusal(ignore_day)
 		if reason != "":
 			return reason
-	if not _map.cover_of(_map.cell_at(_hero.position)).is_empty():
-		return GameText.line(GameText.GENERAL, "dig_not_clear", NOT_CLEAR)
+	# The mountains round the map are no clear ground either.
 	var cell := _map.cell_at(_hero.position)
+	if not _map.has_cell(cell) or not _map.cover_of(cell).is_empty():
+		return GameText.line(GameText.GENERAL, "dig_not_clear", NOT_CLEAR)
 	if cell in holes and not (cell in _unsearched and _grail_refusal(ignore_day) == ""):
 		return UIText.t(ON_HOLE)
 	return ""

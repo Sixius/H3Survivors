@@ -17,6 +17,9 @@ const OPEN_TRIES := 12
 ## A pile was picked up: what it came to after the gold bonus and the difficulty.
 signal picked_up(resource: String, amount: int)
 
+## (Vector2) -> bool: whether something else stands there (a map place). Unset:
+## nothing does.
+var blocked: Callable
 ## Resource -> amount picked up in this run.
 var collected: Dictionary = {}
 ## Piles picked up, for taking the sounds in turn.
@@ -159,10 +162,11 @@ func _appear() -> void:
 		spots.append(off_screen(get_viewport(), _hero, direction, _rules["margin"]))
 	var at := spots[0]
 	if _hero.map != null:
-		var open := spots.filter(func(spot: Vector2) -> bool: return _hero.map.open_spot(spot) == spot)
+		var free := func(spot: Vector2) -> bool: return not (blocked.is_valid() and blocked.call(spot))
+		var open := spots.filter(func(spot: Vector2) -> bool: return _hero.map.open_spot(spot) == spot and free.call(spot))
 		if open.is_empty():
 			open = spots.map(func(spot: Vector2) -> Vector2: return _hero.map.open_spot(spot)).filter(
-					func(spot: Vector2) -> bool: return not seen.has_point(spot))
+					func(spot: Vector2) -> bool: return not seen.has_point(spot) and free.call(spot))
 		if not open.is_empty():
 			at = open[0]
 	drop(chosen, amount, at)

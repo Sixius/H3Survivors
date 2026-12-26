@@ -331,12 +331,21 @@ func _by_difficulty(key: String) -> float:
 	return float(value.get(Settings.difficulty, 0.0)) if value is Dictionary else float(value)
 
 
-# Never inside the castle's walls: pushed out away from its middle.
+# Never inside the castle's walls: pushed out away from its middle, or on the
+# Hero's other side where that would bring it into view.
 func _outside_walls(at: Vector2) -> Vector2:
 	if map != null:
 		at = map.mirror_inside(at, _hero.position)
 	var ground := map.siege_ground if map != null else null
-	return ground.outside_point(at) if ground != null else at
+	if ground == null:
+		return at
+	var pushed := ground.outside_point(at)
+	var view := get_viewport().get_visible_rect().size
+	if pushed != at and Rect2(_hero.position - view / 2.0, view).has_point(pushed):
+		var opposite := _hero.position * 2.0 - at
+		if map.has_cell(map.cell_at(opposite)) and ground.outside_point(opposite) == opposite:
+			return opposite
+	return pushed
 
 
 # Sends each wave that is due, and now and then brings back enemies left far behind.
