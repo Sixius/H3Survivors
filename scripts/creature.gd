@@ -505,6 +505,16 @@ func take_damage(amount: float, whole := false) -> void:
 	EnemyAbilities.on_died(self)
 
 
+## What would land of a blow that take_damage doesn't take whole, struck now
+## (DamageTally counts it before the blow).
+func lands(amount: float) -> float:
+	amount = softened(amount, max_hp, level, oneshot_rules(), is_guarded())
+	if burst_share <= 0.0:
+		return amount
+	var taken := _burst_taken if GameClock.now() - _burst_start < burst_window else 0.0
+	return minf(amount, maxf(max_hp * burst_share - taken, 0.0))
+
+
 # What lands of a blow within the burst window: no more than is left of
 # burst_share of its Hit Points; the next window starts afresh.
 func _burst_limited(amount: float) -> float:

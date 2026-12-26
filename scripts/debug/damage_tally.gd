@@ -17,10 +17,13 @@ static var excess: Dictionary = {}
 
 ## Call before the blow lands. source: "spell/<id>", "creature/<id>" (one of
 ## the Hero's creatures), "ballista", "catapult" or "offense" (Ultimate
-## Offense's strike back).
-static func add(source: String, target: Creature, amount: float) -> void:
+## Offense's strike back). whole: as for Creature.take_damage; otherwise only
+## what lands of the blow counts.
+static func add(source: String, target: Creature, amount: float, whole := false) -> void:
 	if not enabled or target == null or not target.is_alive():
 		return
+	if not whole:
+		amount = target.lands(amount)
 	var dealt := minf(amount, target.hp)
 	var week: Dictionary = by_week.get_or_add(Calendar.week, {})
 	var group := source

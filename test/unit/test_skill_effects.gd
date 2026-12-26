@@ -786,6 +786,28 @@ func test_damage_is_tallied_by_creature_and_by_spell() -> void:
 	DamageTally.reset()
 
 
+func test_the_tally_counts_what_lands_of_a_great_blow() -> void:
+	DamageTally.reset()
+	DamageTally.enabled = true
+	var dragon: Creature = add_child_autofree(CREATURE.instantiate())
+	dragon.launch(EnemyFactory.create(_raw("black_dragon")), hero, null)
+	var before := dragon.hp
+	DamageTally.add("ballista", dragon, before)
+	dragon.take_damage(before)
+	assert_true(dragon.is_alive())
+	assert_almost_eq(DamageTally.totals["ballista"], before - dragon.hp, 0.01)
+	# A bank's guard takes no more than its share within the window.
+	dragon.burst_share = 0.2
+	dragon.burst_window = 1.0
+	for i in 2:
+		before = dragon.hp
+		DamageTally.reset()
+		DamageTally.add("ballista", dragon, dragon.max_hp * 0.15)
+		dragon.take_damage(dragon.max_hp * 0.15)
+		assert_almost_eq(DamageTally.totals["ballista"], before - dragon.hp, 0.01)
+	DamageTally.reset()
+
+
 # A creature's entry from creatures_h3.json, {} for none.
 func _raw(id: String) -> Dictionary:
 	for creature: Dictionary in JsonFile.cached_field("res://data/creatures_h3.json", "creatures"):

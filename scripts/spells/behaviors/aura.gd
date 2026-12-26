@@ -104,7 +104,7 @@ func _strike(creature: Creature) -> void:
 		hit(creature)
 		return
 	manager.impact(art("hit"), creature.position, creature)
-	DamageTally.add("spell/" + id, creature, creature.hp)
+	DamageTally.add("spell/" + id, creature, creature.hp, true)
 	creature.take_damage(creature.hp, true)
 
 
