@@ -85,6 +85,8 @@ func test_an_import_on_top_of_the_pack_takes_the_rest_from_it() -> void:
 	_write(loose + GameFolder.IMPORT_REPORT, JSON.stringify({"files": ["sfx/hit.wav", "sfx/miss.wav"]}))
 	assert_true(ArtPack.needs_packing(folder))
 	assert_false(ArtPack.has_whole_import(folder), "the changes alone aren't whole")
+	assert_eq(ArtPack.write_previous(), folder + "/" + ArtPack.PREVIOUS_REPORT, "imported again after a failed packing")
+	assert_false(ArtPack.has_whole_import(folder), "still only the changes")
 	var file := ArtPack.pack(folder, ArtPack.root())
 	assert_ne(file, "")
 	assert_true(ArtPack.matches_loose(file, folder))

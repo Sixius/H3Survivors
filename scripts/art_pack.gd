@@ -70,16 +70,25 @@ static func needs_packing(folder := "") -> bool:
 ## when there is no pack to build on, or loose files whole on their own.
 static func write_previous() -> String:
 	var path := _folder("") + PREVIOUS_REPORT
-	DirAccess.remove_absolute(path)
+	# Asked before the old report goes: with it, loose files a failed packing left
+	# are only changes, and must not pass for a whole import.
+	var whole := has_whole_import()
 	var packed := root()
-	if packed.is_empty() or has_whole_import():
+	if packed.is_empty() or whole:
+		DirAccess.remove_absolute(path)
 		return ""
 	var report := FileAccess.get_file_as_bytes(packed + GameFolder.IMPORT_REPORT)
-	var out := FileAccess.open(path, FileAccess.WRITE)
-	if report.is_empty() or out == null:
+	if report.is_empty():
 		return ""
-	out.store_buffer(report)
+	# Beside the old one first, which stays if the disk is full.
+	var out := FileAccess.open(path + ".part", FileAccess.WRITE)
+	if out == null:
+		return ""
+	var written := out.store_buffer(report)
 	out.close()
+	if not written or DirAccess.rename_absolute(path + ".part", path) != OK:
+		DirAccess.remove_absolute(path + ".part")
+		return ""
 	return path
 
 
