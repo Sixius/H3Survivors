@@ -821,6 +821,20 @@ func _jump(shot: Dictionary, at: Vector2) -> void:
 		_also_strike(shot["shooter"], next, shot["roll"], float(data["share"]))
 
 
+## A bolt from the sky on a creature (feel.json shots.sky_bolt). Looks only.
+func show_lightning(creature: Creature) -> void:
+	if _hero.spellbook == null or not _hero.spellbook.is_inside_tree():
+		return
+	var look: Dictionary = JsonFile.feel("shots")["sky_bolt"]
+	var bolt := _hero.spellbook.impact(look["art"], creature.position, creature, float(look["fade"]))
+	if bolt != null:
+		# In front of what it strikes, as Titan's Lightning Bolt.
+		bolt.z_index = 1
+		bolt.scale_by(float(look["scale"]))
+	_hero.spellbook.impact(look["hit"], creature.position, creature)
+	AudioDB.play_sfx(look["sound"])
+
+
 # The nearest living creature within reach pixels that is none of struck; null for none.
 func _nearest_other(at: Vector2, reach: float, struck: Array[Creature]) -> Creature:
 	var next: Creature = null

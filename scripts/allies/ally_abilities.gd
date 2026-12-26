@@ -93,6 +93,26 @@ static func damage_mult(creature_id: String, roll: Callable, enemy_id := "", hex
 	return mult
 
 
+## Whether a hit calls lightning down (the Thunderbird's). The roll is the one
+## damage_mult() makes for the same hit, so both come together or not at all.
+static func calls_lightning(creature_id: String, roll: Callable) -> bool:
+	return "lightning" in of(creature_id) and roll.call("lightning") < float(entry("lightning")["chance"])
+
+
+## The living enemies near the one struck that the lightning strikes too: the
+## nearest first, no more than its most.
+static func lightning_strikes(enemy: Creature) -> Array[Creature]:
+	var data := entry("lightning")
+	var at := enemy.position
+	var near := SpatialGrid.in_radius(at, float(data["radius"])).filter(
+			func(c: Creature) -> bool: return c != enemy and c.is_alive())
+	near.sort_custom(func(a: Creature, b: Creature) -> bool:
+			return a.position.distance_squared_to(at) < b.position.distance_squared_to(at))
+	var struck: Array[Creature] = []
+	struck.assign(near.slice(0, int(data["most"])))
+	return struck
+
+
 ## Whole hexes in a charge of travelled pixels, at most the creature's Speed, as
 ## a HoMM3 charge can't be longer than one move.
 static func jousting_hexes(travelled: float, creature_speed: float) -> float:

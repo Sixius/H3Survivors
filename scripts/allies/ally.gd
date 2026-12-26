@@ -682,7 +682,7 @@ func _attack(enemy: Creature, double: bool) -> void:
 		sprite.attack_at(enemy.position - position, float(AllyManager.rules()["attack_interval"]) / attack_pace(),
 				attack_pace())
 		_pending_blow = {"enemy": enemy, "serial": enemy.serial, "damage": damage, "roll": rolled, "hexes": hexes,
-				"lucky": lucky}
+				"lucky": lucky, "lightning": AllyAbilities.calls_lightning(creature_id, _chance)}
 	AudioDB.play_sfx("sfx/creature/%s/%s" % [creature_id, "shoot" if shooter else "attack"])
 	if sprite.climax_reached():
 		_release_shots()
@@ -730,6 +730,7 @@ func _land_blow() -> void:
 		if enemy == null:
 			return
 		damage = _strike_damage(enemy, blow["roll"], blow["hexes"], blow["lucky"])
+		blow["lightning"] = AllyAbilities.calls_lightning(creature_id, _chance)
 	# Breath and blows all around land first, while the creature struck is
 	# still there to aim past.
 	var defense_left := AllyAbilities.defense_left(creature_id)
@@ -739,11 +740,27 @@ func _land_blow() -> void:
 		other.take_damage(hurt)
 		if not other.is_alive():
 			_manager.felled.emit(self, other)
+	if blow.get("lightning", false):
+		_call_lightning(enemy, blow["roll"], float(blow["lucky"]))
 	_show_ring()
 	if float(blow["lucky"]) > 1.0:
 		splash(enemy, damage, buff("luck_splash"))
 	strike(enemy, damage)
 	_start_ram(enemy, blow)
+
+
+# Lightning from the sky on the enemy struck, whose share is already in the blow
+# (damage_mult), and on those near it, each for what it adds to a blow at them.
+func _call_lightning(enemy: Creature, roll: int, lucky: float) -> void:
+	_manager.show_lightning(enemy)
+	var added := float(AllyAbilities.entry("lightning")["damage_mult"]) - 1.0
+	for other in AllyAbilities.lightning_strikes(enemy):
+		_manager.show_lightning(other)
+		var hurt := damage_against(other.defense_now(), roll, other) * added * lucky
+		DamageTally.add("creature/" + creature_id, other, hurt)
+		other.take_damage(hurt)
+		if not other.is_alive():
+			_manager.felled.emit(self, other)
 
 
 # Jousting: a charge long enough carries on past the enemy struck

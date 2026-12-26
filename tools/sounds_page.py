@@ -54,6 +54,8 @@ EVENTS = {
     "scripts/effects/feel_effects.gd:creature_hit": ("Battle", "A creature is hit: it winces, or defends (bosses, mighty "
                                                      "creatures, stacks, bank guards)",
                                                      ["sfx/creature/*/wince", "sfx/creature/*/defend"]),
+    "scripts/allies/ally_manager.gd:show_lightning": ("Battle", "A Thunderbird's hit calls down lightning",
+                                                      ["data/feel.json:shots.sky_bolt.sound"]),
     "scripts/shot_art.gd:land": ("Battle", "A shot with a sound of its own lands", ["data/feel.json:shots.impacts.*.sound"]),
     "scripts/hero.gd:take_damage": ("Hero", "The Hero is hurt", None),
     "scripts/effects/feel_effects.gd:_on_hero_blocked": ("Hero", "The Hero's Defense stops half of a blow or more",

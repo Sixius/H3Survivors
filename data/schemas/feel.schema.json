@@ -1115,7 +1115,7 @@
       "description": "How shooters' missiles are drawn: size, tumbling and spinning, arcs, rays and impacts.",
       "type": "object",
       "required": [
-        "width", "creatures", "tumbling", "tumble_fps", "rays", "ray_length", "ray_width", "frame_angles", "beam", "jump"
+        "width", "creatures", "tumbling", "tumble_fps", "rays", "ray_length", "ray_width", "frame_angles", "beam", "jump", "sky_bolt"
       ],
       "additionalProperties": false,
       "properties": {
@@ -1151,6 +1151,17 @@
             "width": {"type": "number", "minimum": 0.1, "description": "Its bright middle in pixels; the glow round it is three times as wide."},
             "widths": {"type": "object", "additionalProperties": {"type": "number", "minimum": 0.1}, "description": "Creature id -> a width of its own."},
             "core_white": {"type": "number", "minimum": 0, "maximum": 1, "description": "How far its middle goes from the ray's color to white."}
+          }
+        },
+        "sky_bolt": {
+          "type": "object", "required": ["art", "hit", "sound", "fade", "scale"], "additionalProperties": false,
+          "description": "The bolt from the sky on each enemy a Thunderbird's lightning strikes.",
+          "properties": {
+            "art": {"type": "string", "description": "The bolt, standing on the ground."},
+            "hit": {"type": "string", "description": "The sparks where it strikes."},
+            "sound": {"type": "string"},
+            "fade": {"type": "number", "minimum": 0.01, "description": "Seconds it takes the bolt to fade."},
+            "scale": {"type": "number", "minimum": 0.01, "description": "The bolt's size against the art's."}
           }
         },
         "jump": {

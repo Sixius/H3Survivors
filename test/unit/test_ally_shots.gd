@@ -1,7 +1,7 @@
 extends GutTest
 ## The shots of the Hero's creatures that strike more than one enemy: the Arch
 ## Mage's ray, the Titan's jumping lightning and the Cyclops King's bursting
-## boulder; and the beams that strike at once.
+## boulder; the beams that strike at once; and the Thunderbird's lightning.
 
 const HERO := preload("res://scenes/hero.tscn")
 const CREATURE := preload("res://scenes/creature.tscn")
@@ -186,3 +186,45 @@ func test_with_no_beam_shooters_the_rays_fly_again() -> void:
 	assert_eq(_lost(target), 0.0, "still on its way")
 	assert_eq(allies._beams.shown(), 0)
 	rules["beam_shooters"] = kept
+
+
+# One blow of a Thunderbird's at the first of enemies, with its lightning or without.
+func _blow(bird: Ally, enemies: Array[Creature], lightning: bool) -> void:
+	# The attack whose roll gives what is asked for.
+	for i in 1000:
+		bird._attacks = i
+		if AllyAbilities.calls_lightning(bird.creature_id, bird._chance) == lightning:
+			break
+	var damage := bird._strike_damage(enemies[0], ROLL, 0.0, 1.0)
+	bird._pending_blow = {"enemy": enemies[0], "serial": enemies[0].serial, "damage": damage, "roll": ROLL, "hexes": 0.0,
+			"lucky": 1.0, "lightning": AllyAbilities.calls_lightning(bird.creature_id, bird._chance)}
+	bird._land_blow()
+
+
+func test_a_thunderbirds_lightning_also_strikes_the_nearest_other() -> void:
+	var bird := _guest("thunderbird")
+	var data := AllyAbilities.entry("lightning")
+	var enemies: Array[Creature] = [_enemy(Vector2(20, 0))]
+	for i in int(data["most"]) + 1:
+		enemies.append(_enemy(Vector2(20.0 + float(data["radius"]) * (0.4 + 0.1 * i), 0)))
+	var far := _enemy(Vector2(20, float(data["radius"]) + 60.0))
+	_blow(bird, enemies, true)
+	var mult := float(data["damage_mult"])
+	assert_almost_eq(_lost(enemies[0]), _whole(bird, enemies[0]) * mult, 0.01, "77% more, as before")
+	for i in range(1, int(data["most"]) + 1):
+		assert_almost_eq(_lost(enemies[i]), _whole(bird, enemies[i]) * (mult - 1.0), 0.01, "what it adds to a blow")
+	assert_eq(_lost(enemies[-1]), 0.0, "no more than its most")
+	assert_eq(_lost(far), 0.0)
+
+
+func test_a_blow_without_lightning_strikes_one() -> void:
+	var bird := _guest("thunderbird")
+	var enemies: Array[Creature] = [_enemy(Vector2(20, 0)), _enemy(Vector2(50, 0))]
+	_blow(bird, enemies, false)
+	assert_almost_eq(_lost(enemies[0]), _whole(bird, enemies[0]), 0.01)
+	assert_eq(_lost(enemies[1]), 0.0)
+
+
+func test_a_roc_calls_no_lightning() -> void:
+	assert_false(AllyAbilities.calls_lightning("roc", func(_ability: String) -> float: return 0.0))
+	assert_true(AllyAbilities.calls_lightning("thunderbird", func(_ability: String) -> float: return 0.0))
