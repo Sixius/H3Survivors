@@ -503,7 +503,8 @@ static func reborn(creature: Creature) -> bool:
 
 ## A creature died: an Archangel near it may raise it, or a Pit Lord a Demon
 ## from it, once each. What rises gives no Experience and is not raised again;
-## from a wave's creature it hits as the waves do.
+## from a wave's creature it hits as the waves do, and from a castle's defender
+## it falls with the castle.
 static func on_died(dead: Creature) -> void:
 	if dead.ability_state.get("raised", false) or dead.is_boss or dead.stack_size > 0 or not spawn.is_valid():
 		return
@@ -526,17 +527,20 @@ static func on_died(dead: Creature) -> void:
 			if dead.crowd:
 				EnemyFactory.join_crowd(stats)
 			# Deferred: this arrives while the dead creature is still being dealt with.
-			_raise.call_deferred(stats, dead.position)
+			var garrison := (dead.behavior as GarrisonBehavior).garrison if dead.behavior is GarrisonBehavior else null
+			_raise.call_deferred(stats, dead.position, garrison)
 			return
 
 
 # Brings what was raised onto the field, marked so that it is not raised again.
-static func _raise(stats: Dictionary, at: Vector2) -> void:
+static func _raise(stats: Dictionary, at: Vector2, garrison: SiegeGarrison = null) -> void:
 	if stats.is_empty() or not spawn.is_valid():
 		return
 	var risen: Variant = spawn.call(stats, at)
 	if risen is Creature:
 		(risen as Creature).ability_state["raised"] = true
+		if is_instance_valid(garrison):
+			garrison.add_raised(risen)
 
 
 ## True for a spell (its entry in spells.json) that passes a creature by: a

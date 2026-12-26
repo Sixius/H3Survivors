@@ -221,6 +221,47 @@ func test_the_slain_count_for_the_gold_and_reinforcements_do_not() -> void:
 	assert_gt(garrison.guarded_value, first, "the later Week's defenders do")
 
 
+func test_a_place_pays_its_gold_once() -> void:
+	Settings.difficulty = "hard"
+	garrison.wake()
+	var rule: Dictionary = garrison.rules["refresh"]["hard"]
+	var size := garrison.members().size()
+	# All of the first are slain, and those sent out meanwhile hold their places.
+	for creature in garrison.members().duplicate():
+		creature.vanish()
+	var slain := garrison.guarded_value
+	for i in size:
+		garrison._send()
+	Calendar.week = 5
+	garrison.refresh()
+	var paid := garrison.members().filter(func(creature: Creature) -> bool: return garrison.creature_value(creature) > 0.0)
+	assert_eq(paid.size(), roundi((garrison.full_size() - size) * float(rule["grow"])), "only the Week's growth pays")
+	assert_gt(garrison.guarded_value, slain)
+
+
+func test_those_its_defenders_raised_fall_with_the_castle() -> void:
+	garrison.wake()
+	var risen: Creature = garrison.spawn.call(EnemyFactory.create(EnemyAbilities.raw_of("pikeman")), Vector2.ZERO)
+	garrison.add_raised(risen)
+	assert_does_not_have(garrison.members(), risen)
+	var other: Creature = garrison.spawn.call(EnemyFactory.create(EnemyAbilities.raw_of("pikeman")), Vector2.ZERO)
+	garrison.add_raised(other)
+	# Fallen meanwhile and back from the pool as another creature.
+	other.serial += 1000
+	garrison.fall()
+	assert_false(risen.is_alive())
+	assert_true(other.is_alive(), "one taken back for something else is left alone")
+	var late: Creature = garrison.spawn.call(EnemyFactory.create(EnemyAbilities.raw_of("pikeman")), Vector2.ZERO)
+	garrison.add_raised(late)
+	assert_false(late.is_alive(), "one raised as it fell goes too")
+
+
+func test_the_towers_reloads_wait_while_tactics_holds_them() -> void:
+	garrison._towers = [{"next": 5.0}, {"next": 7.0}] as Array[Dictionary]
+	garrison._hold_towers(2.0)
+	assert_eq(garrison._towers.map(func(tower: Dictionary) -> float: return tower["next"]), [7.0, 9.0])
+
+
 func test_nobody_rises_when_the_castle_falls() -> void:
 	garrison._town = "conflux"
 	for i in 20:

@@ -80,6 +80,14 @@ func holds_first_shot(creature: Creature) -> bool:
 	return GameClock.now() < _next_attack
 
 
+## Frozen by Tactics, a shooter's reload waits too, or all in reach would shoot
+## at once as the freeze ends.
+func hold_reload(delta: float) -> void:
+	_next_attack += delta
+	if _second_at >= 0.0:
+		_second_at += delta
+
+
 ## The wait until a shooter's next shot: shoot_interval, a little shorter or
 ## longer each time (shoot_fuzz.interval, a share of it), so shooters that began
 ## together drift apart.

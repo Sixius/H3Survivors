@@ -75,12 +75,28 @@ func test_an_effect_ends_with_its_time() -> void:
 	assert_eq(enemy.berserk_seek(), 0.0)
 
 
-func test_the_latest_replaces_the_last_but_quicksand_keeps_the_longer() -> void:
+func test_the_stronger_weakness_and_curse_stay() -> void:
 	var enemy := _enemy()
 	enemy.weaken(0.5, 10.0)
+	enemy.weaken(0.1, 20.0)
+	assert_almost_eq(enemy.damage_dealt(), 5.0, 0.0001, "a weaker one changes nothing")
+	assert_almost_eq(enemy.effect_left(Creature.WEAK), 10.0, 0.0001)
+	enemy.weaken(0.5, 12.0)
+	assert_almost_eq(enemy.effect_left(Creature.WEAK), 12.0, 0.0001, "one as strong starts it anew")
+	enemy.weaken(0.6, 4.0)
+	assert_almost_eq(enemy.damage_dealt(), 4.0, 0.0001, "a stronger one takes its place")
+	GameClock._elapsed += 5.0
 	enemy.weaken(0.1, 2.0)
-	assert_almost_eq(enemy.damage_dealt(), 9.0, 0.0001)
-	assert_almost_eq(enemy.effect_left(Creature.WEAK), 2.0, 0.0001)
+	assert_almost_eq(enemy.damage_dealt(), 9.0, 0.0001, "once it is over any will do")
+	enemy.curse(10.0, 0.25)
+	enemy.curse(20.0)
+	assert_almost_eq(enemy.effect_left(Creature.CURSED), 10.0, 0.0001, "the Hero's Curse stays")
+	enemy.curse(20.0, 0.5)
+	assert_almost_eq(enemy.effect_left(Creature.CURSED), 20.0, 0.0001)
+
+
+func test_quicksand_keeps_the_longer() -> void:
+	var enemy := _enemy()
 	enemy.stick(8.0)
 	enemy.stick(3.0)
 	assert_almost_eq(enemy.effect_left(Creature.STUCK), 8.0, 0.0001, "a shorter one doesn't cut it short")

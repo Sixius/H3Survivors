@@ -50,7 +50,8 @@ func called(site: MapSite) -> void:
 
 
 ## Puts the ambush's creatures on the map, each jumping out of the place's door
-## to a spot round it on the Hero's side. Returns how many came out.
+## to a spot round it on the Hero's side. They hit and shoot as the waves' do on
+## the difficulty. Returns how many came out.
 func spring_ambush(site: MapSite, ambush: Dictionary) -> int:
 	if manager.spawn.is_null():
 		return 0
@@ -75,7 +76,9 @@ func spring_ambush(site: MapSite, ambush: Dictionary) -> int:
 		var far := spread * lerpf(0.7, 1.2, manager.roll(i + 101, key))
 		var landing := site.position + Vector2.from_angle(toward.angle() + fan) * far
 		landing = _clear_of_hero(landing, float(ambush.get("hero_gap", 0.0)), toward)
-		var creature: Creature = manager.spawn.call(EnemyFactory.create(raw), site.position)
+		var stats := EnemyFactory.create(raw)
+		EnemyFactory.join_crowd(stats)
+		var creature: Creature = manager.spawn.call(stats, site.position)
 		if creature == null:
 			continue
 		came += 1

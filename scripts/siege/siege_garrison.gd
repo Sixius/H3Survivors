@@ -65,6 +65,9 @@ var _box := Rect2()
 ## The castle's mirror line on the map, splitting the west towers from the east.
 var _middle_x := 0.0
 var _members: Array[Creature] = []
+## Those its Archangels and Pit Lords raised, by their serial then (a pooled
+## creature may come back as another): no part of the garrison, but they fall with it.
+var _raised: Dictionary[Creature, int] = {}
 var _awake := false
 ## Taken by the Hero (stage 5): no defenders, towers or trickle any more.
 var _fallen := false
@@ -79,8 +82,9 @@ var _filled_week := 0
 var _filled_size := 0
 var _left := false
 ## The AI value of all who have held the castle, slain or not, and of each
-## defender: the Gold for taking it goes by it. Those sent out during the siege
-## don't count, or they could be waited for.
+## defender: the Gold for taking it goes by it, each place once. Those sent out
+## during the siege don't count, or they could be waited for, nor do those who
+## take their places in a later Week.
 var guarded_value := 0.0
 ## Hero levels' worth of Experience its slain gave so far (xp_soft_cap),
 ## and the part of a point still owed.
@@ -155,12 +159,17 @@ func fall() -> void:
 	_fallen = true
 	# None rises from it: no Phoenix by itself, none raised by an Archangel or a
 	# Pit Lord that has still to fall.
-	for creature in members():
+	var falling := members().duplicate()
+	for creature: Creature in _raised:
+		if is_instance_valid(creature) and creature.is_alive() and creature.serial == _raised[creature]:
+			falling.append(creature)
+	for creature: Creature in falling:
 		creature.ability_state["reborn"] = true
 		creature.ability_state["raised"] = true
-	for creature in members():
+	for creature: Creature in falling:
 		creature.take_damage(creature.hp, true)
 	_members.clear()
+	_raised.clear()
 	for tower in _towers:
 		tower["pending"] = false
 		var sprite: UnitSprite = tower["sprite"]
@@ -180,6 +189,15 @@ func behind_shooters(box: Rect2) -> float:
 		if (tower["drawn"] as Rect2).intersects(box):
 			foot = minf(foot, float(tower["foot"]) - SiegeCastle.IN_FRONT / 2.0)
 	return foot
+
+
+## One raised from its dead (EnemyAbilities): it goes when the castle falls, at
+## once when that has happened meanwhile.
+func add_raised(creature: Creature) -> void:
+	if _fallen:
+		creature.take_damage(creature.hp, true)
+		return
+	_raised[creature] = creature.serial
 
 
 ## Whether the castle has fallen.
@@ -290,7 +308,9 @@ func wake() -> void:
 
 ## The Hero is back in a later Week: the weakest defenders give way, unseen, to
 ## as many of this Week's, and the Week's growth joins them (refresh, by
-## difficulty). Those slain stay dead. now: whatever the Week (console).
+## difficulty). Those slain stay dead. The castle's Gold grows by the Week's
+## growth and by what those who gave way counted for, so no place pays twice.
+## now: whatever the Week (console).
 func refresh(now := false) -> void:
 	if not _awake or _fallen or (Calendar.week <= _filled_week and not now):
 		return
@@ -304,24 +324,30 @@ func refresh(now := false) -> void:
 	weakest.sort_custom(func(a: Creature, b: Creature) -> bool:
 		return a.level < b.level if a.level != b.level else a.serial < b.serial)
 	weakest.resize(roundi(weakest.size() * float(rule["swap"])))
+	var growth := roundi(grown * float(rule["grow"]))
+	var paid := growth
 	for creature: Creature in weakest:
-		guarded_value -= _values.get(creature, 0.0)
+		if creature_value(creature) > 0.0:
+			paid += 1
+		guarded_value -= creature_value(creature)
 		creature.vanish()
 	_prune()
-	_fill(mini(weakest.size() + roundi(grown * float(rule["grow"])), _filled_size - _members.size()))
+	_fill(mini(weakest.size() + growth, _filled_size - _members.size()), paid)
 
 
 # That many more at their posts: one of each level it may field, the highest
-# first, then any.
-func _fill(count: int) -> void:
+# first, then any. Only the first paid of them count for the castle's Gold.
+func _fill(count: int, paid := 1 << 30) -> void:
 	var top := top_level()
 	for i in count:
 		var creature := _add(null, maxi(top - i, 0))
 		if creature == null and i < top:
 			# No such level in this Town's roster: any other instead.
 			creature = _add(null)
-		if creature != null:
+		if creature != null and i < paid:
 			guarded_value += creature_value(creature)
+		elif creature != null:
+			_values[creature] = 0.0
 
 
 ## What a slain defender leaves of the Experience it is worth (xp_soft_cap): all
@@ -363,7 +389,7 @@ func clear() -> void:
 
 # While the Hero is near: wakes the garrison the first time, then sends out
 # defenders (from the dwellings, or the keep's trickle) and shoots the towers.
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	_prune()
 	if _fallen:
 		_guard_taken(GameClock.now())
@@ -387,7 +413,16 @@ func _process(_delta: float) -> void:
 		_next_trickle = now + trickle_gap()
 		if _members.size() < full_size() and not (keep != null and keep.at_keep()):
 			_send()
+	if Tactics.frozen():
+		_hold_towers(delta)
 	_shoot_towers(now)
+
+
+# The towers' reloads wait while Tactics holds them, or all would shoot at once
+# as it ends.
+func _hold_towers(seconds: float) -> void:
+	for tower in _towers:
+		tower["next"] += seconds
 
 
 # The creature levels whose dwelling stands and sends out defenders this Week.

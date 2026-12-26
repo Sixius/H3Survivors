@@ -593,8 +593,12 @@ func sicken(damage_mult: float, defense_loss: float, duration: float) -> void:
 ## Only the bottom of the damage range for a while.
 ## cut: a fraction taken off that bottom too. Ultimate Curse: should it die
 ## cursed, pass_on(other: Creature) -> bool is asked for the nearest others
-## within reach until jumps of them have taken the curse.
+## within reach until jumps of them have taken the curse. A stronger one still on
+## it (a bigger cut, or as big with more jumps) stays.
 func curse(duration: float, cut := 0.0, jumps := 0, reach := 0.0, pass_on := Callable()) -> void:
+	if _has(CURSED) and (float(_effects[CURSED]["cut"]) > cut
+			or (float(_effects[CURSED]["cut"]) == cut and int(_effects[CURSED]["jumps"]) > jumps)):
+		return
 	_effects[CURSED] = {"until": GameClock.now() + duration, "cut": cut, "jumps": jumps, "reach": reach,
 			"pass_on": pass_on}
 
@@ -622,10 +626,13 @@ func _pass_curse() -> void:
 
 
 ## Blows do cut (a fraction) less for a while. light (Ultimate Weakness): it
-## doesn't slow the Hero as it presses meanwhile.
+## doesn't slow the Hero as it presses meanwhile. A stronger one still on it stays.
 func weaken(cut: float, duration: float, light := false) -> void:
 	# Never more than all of its damage, however strong a specialty makes it.
-	_effects[WEAK] = {"until": GameClock.now() + duration, "cut": clampf(cut, 0.0, 1.0), "light": light}
+	cut = clampf(cut, 0.0, 1.0)
+	if _has(WEAK) and float(_effects[WEAK]["cut"]) > cut:
+		return
+	_effects[WEAK] = {"until": GameClock.now() + duration, "cut": cut, "light": light}
 
 
 ## Whether it slows the Hero as it presses on them: not while Ultimate Weakness is on it.
@@ -986,6 +993,8 @@ func tick(delta: float) -> void:
 	# Stopped by a stack's Defend, it shows HoMM3's defending pose.
 	# So does one sliding back from a throw, and one stuck in Quicksand.
 	sprite.brace(behavior != null and not frozen and (held_by_allies() or is_thrown() or (affected and is_stuck())))
+	if frozen and Tactics.frozen() and "ranged" in flags:
+		behavior.hold_reload(delta)
 	if behavior != null and not frozen and is_thrown():
 		_slide(delta)
 	elif behavior != null and not frozen:

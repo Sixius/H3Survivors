@@ -366,16 +366,20 @@ static func escort_creatures(raw: Dictionary) -> Array:
 
 # The boss's escort: red stacks of its Town's low creatures, as many as the
 # Week's red stacks hold, round where it comes in. Their blows are their own
-# creature's as a red stack's (not tied to the Week's creature).
+# creature's as a red stack's (not tied to the Week's creature), by the
+# difficulty as the waves', and they grow with Pandora's Box as the horde's stacks.
 func _send_escort(raw: Dictionary, at: Vector2) -> void:
 	var count := escort_count(Calendar.curve_month())
 	var kin := escort_creatures(raw)
 	if count <= 0 or kin.is_empty():
 		return
 	var spread := float(JsonFile.cached_field(BALANCE_PATH, "enemies")["boss"]["escort"].get("spread", 60.0))
-	var size := _spawner.stack_count("red")
+	var size := roundi(_spawner.stack_count("red") * _spawner.horde_growth("size"))
 	for i in count:
 		var creature: Dictionary = kin[Rng.randi_range(0, kin.size() - 1)]
 		var stats := EnemyFactory.create_stack(creature, "red", size, creature)
 		if not stats.is_empty():
+			stats["damage"] *= _spawner.horde_growth("damage")
+			stats["min_damage"] *= _spawner.horde_growth("damage")
+			EnemyFactory.join_crowd(stats)
 			_spawn.call(stats, at + Vector2.from_angle(TAU * i / count) * spread)

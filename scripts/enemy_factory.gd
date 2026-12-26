@@ -14,8 +14,9 @@ const BALANCE_PATH := "res://data/balance.json"
 
 
 ## Makes stats a creature of the waves: its blows and shots by the difficulty's
-## crowd_blows and crowd_shots. For what the waves send and what is raised from
-## their dead; not for bosses, banks' guards or a castle's garrison.
+## crowd_blows and crowd_shots. For what the waves send, what is raised from
+## their dead, a boss's escort and a mine's ambush; not for bosses, banks'
+## guards or a castle's garrison.
 static func join_crowd(stats: Dictionary) -> void:
 	var blows := Settings.crowd_blows()
 	stats["damage"] *= blows
