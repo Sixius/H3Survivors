@@ -450,7 +450,7 @@ func effects_idle() -> int:
 func clear() -> void:
 	for id: String in _spells.keys():
 		remove(id)
-	_from_artifacts.clear()
+	_own_levels.clear()
 	_artifacts_seen = -1
 	for entry in _scroll_spells:
 		(entry["spell"] as SpellBase).clear()
