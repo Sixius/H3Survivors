@@ -97,7 +97,9 @@ func test_fixed_keys_stay() -> void:
 		assert_ne(InputBindings.refusal("dig", InputBindings.KEYS, name), "", name)
 	assert_ne(InputBindings.refusal("hero_screen", InputBindings.PAD, str(JOY_BUTTON_B)), "")
 	assert_ne(InputBindings.refusal("level_up_reroll", InputBindings.KEYS, "Space"), "")
-	assert_eq(InputBindings.refusal("hero_screen", InputBindings.KEYS, "Space"), "")
+	for action: String in ["hero_screen", "spell_book"]:
+		assert_ne(InputBindings.refusal(action, InputBindings.KEYS, "Space"), "", "%s: Space chooses in its window" % action)
+	assert_eq(InputBindings.refusal("dig", InputBindings.KEYS, "Space"), "")
 	InputBindings.bind("pause", InputBindings.KEYS, "O")
 	assert_true(_key(KEY_ESCAPE).is_action_pressed("pause"))
 	assert_true(_key(KEY_O).is_action_pressed("pause"))

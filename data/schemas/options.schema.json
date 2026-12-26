@@ -58,7 +58,8 @@
               "properties": {
                 "action": { "type": "string", "description": "An action of the Input Map (project.godot)." },
                 "title": { "type": "string", "description": "The row's words." },
-                "where": { "type": "array", "minItems": 1, "items": { "enum": ["run", "windows", "level_up", "town"] }, "description": "Where the action is used: riding in a run, in windows, on a level-up, in a Town. Two used in one place can't share a key; only one used in run alone may be on Space." },
+                "where": { "type": "array", "minItems": 1, "items": { "enum": ["run", "windows", "level_up", "town"] }, "description": "Where the action is used: riding in a run, in windows, on a level-up, in a Town. Two used in one place can't share a key; only one used in run alone, without closes_window, may be on Space." },
+                "closes_window": { "type": "boolean", "description": "The key also closes the window it opens, one with things to choose in: Space, which chooses there, is refused." },
                 "pad_fixed": { "type": "string", "description": "The gamepad button's number, or stick, when it can't be changed." },
                 "needs": { "type": "string", "description": "A setting: the row is drawn only while the window shows it." }
               }

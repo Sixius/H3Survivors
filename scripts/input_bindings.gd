@@ -18,7 +18,8 @@ const FIXED_PAD: Array[JoyButton] = [JOY_BUTTON_A, JOY_BUTTON_B, JOY_BUTTON_DPAD
 const RESERVED: Array[String] = ["debug_overlay", "debug_console"]
 ## Menus are walked with the riding keys, so these change with them.
 const FOLLOWS := {"move_up": "ui_up", "move_down": "ui_down", "move_left": "ui_left", "move_right": "ui_right"}
-## Where only riding goes on: Space chooses in every window, so only actions used nowhere else may have it.
+## Where only riding goes on: Space chooses in every window, so only actions used nowhere else may have it,
+## and none that closes a window with things to choose in (closes_window).
 const RIDING := "run"
 const STICK := "stick"
 ## Shown for an action with no key or button.
@@ -110,7 +111,7 @@ static func refusal(action: String, kind: String, name: String) -> String:
 		return _events(id).any(func(event: InputEvent) -> bool: return name_of(event) == name))
 	if reserved:
 		return UIText.t("%s can't be used.") % key_name(name)
-	if code == KEY_SPACE and entry(action).get("where", []) != [RIDING]:
+	if code == KEY_SPACE and (entry(action).get("where", []) != [RIDING] or entry(action).get("closes_window", false)):
 		return UIText.t("%s chooses in windows.") % key_name(name)
 	return ""
 

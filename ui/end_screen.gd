@@ -78,6 +78,9 @@ var _towns := HommButton.new("Towns")
 var towns_glow: Tween
 var back_button := HommButton.new("Back")
 
+## The tabs over the damage, Hero and mine pages, from the left.
+var _tabs: Array[HommButton] = []
+
 
 # The results with the tabs (damage, Hero, mine bonus) beside them, the
 # resources and the buttons.
@@ -389,7 +392,7 @@ func _glow(button: HommButton) -> void:
 	towns_glow.parallel().tween_property(halo, "modulate:a", 0.0, half).set_trans(Tween.TRANS_SINE)
 
 
-# Left and right step along the row; up and down stay put.
+# Left and right step along the row; up goes to the tabs, if there are any.
 func _link_buttons() -> void:
 	var row: Array[HommButton] = [_new_game, statistics_button, _towns, _main_menu]
 	if review:
@@ -401,6 +404,22 @@ func _link_buttons() -> void:
 		button.focus_neighbor_right = button.get_path_to(row[mini(i + 1, row.size() - 1)])
 		button.focus_neighbor_top = NodePath(".")
 		button.focus_neighbor_bottom = NodePath(".")
+	for i in _tabs.size():
+		var tab := _tabs[i]
+		tab.focus_neighbor_left = tab.get_path_to(_tabs[maxi(i - 1, 0)])
+		tab.focus_neighbor_right = tab.get_path_to(_tabs[mini(i + 1, _tabs.size() - 1)])
+		tab.focus_neighbor_top = NodePath(".")
+		tab.focus_neighbor_bottom = tab.get_path_to(row[0])
+	_link_shown_tab()
+
+
+# Up from the buttons goes to the tab whose page shows.
+func _link_shown_tab() -> void:
+	for tab in _tabs:
+		if tab.button_pressed:
+			for button: HommButton in [_new_game, statistics_button, _towns, _main_menu, back_button]:
+				if button.is_inside_tree():
+					button.focus_neighbor_top = button.get_path_to(tab)
 
 
 ## "Slayer 2500/2500, +1,200 Gold (x1.25)", "Slayer 640/2500"; the tick or
@@ -500,6 +519,7 @@ func _picture(art: String, row_height: float) -> TextureRect:
 ## with a tab for each above them when more than one has something to show (the "pages" meta lists them then). Null
 ## when neither does.
 func damage_tabs() -> Control:
+	_tabs.clear()
 	var pages: Array[Control] = []
 	var titles: Array[String] = []
 	for page: Array in [[damage_table(), UIText.t("Damage dealt")], [taken_table(), UIText.t("Damage taken/prevented")],
@@ -521,13 +541,14 @@ func damage_tabs() -> Control:
 		tab.toggle_mode = true
 		tab.custom_minimum_size.x = TAB_WIDTH
 		tab.button_group = group
-		tab.focus_mode = Control.FOCUS_NONE
 		tab.set_pressed_no_signal(i == 0)
 		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tab.pressed.connect(func() -> void:
 			for page: Control in pages:
-				page.visible = page == pages[i])
+				page.visible = page == pages[i]
+			_link_shown_tab())
 		row.add_child(tab)
+		_tabs.append(tab)
 		pages[i].size_flags_vertical = Control.SIZE_EXPAND_FILL
 		column.add_child(pages[i])
 	column.set_meta("pages", pages)
