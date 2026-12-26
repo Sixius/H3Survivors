@@ -114,7 +114,7 @@ func has_target() -> bool:
 			return not _heals() or hero.hp < hero.max_hp() \
 					or (stat("dispel") > 0.0 and EnemyAbilities.afflicted(hero))
 		"allies":
-			var stacks := _eligible()
+			var stacks := _choices()
 			return _sacrifice_gain(stacks) > 0 if _sacrifices() else not stacks.is_empty()
 	return not _enemies().is_empty()
 
@@ -245,7 +245,7 @@ func _ring_on_hero(feel: Dictionary) -> void:
 
 # Gives the spell's values to one stack or all that can take it.
 func _on_stacks() -> bool:
-	var stacks := _eligible()
+	var stacks := _choices()
 	if stacks.is_empty():
 		return false
 	if _sacrifices():
@@ -679,6 +679,19 @@ func _eligible() -> Array[Ally]:
 		if (roles.is_empty() or ally.role in roles) and not (walkers_only and ally.is_flying()):
 			result.append(ally)
 	return result
+
+
+# Those a cast now chooses from: one for only some of the stacks passes by a stack
+# given up whole (Sacrifice), unless it raises the fallen.
+func _choices() -> Array[Ally]:
+	var stacks := _eligible()
+	if stat("all") > 0.0 or stat("raise") > 0.0 or _sacrifices():
+		return stacks
+	var standing: Array[Ally] = []
+	for ally in stacks:
+		if ally.count() > 0:
+			standing.append(ally)
+	return standing
 
 
 # random_stacks of them, or all when there are fewer.

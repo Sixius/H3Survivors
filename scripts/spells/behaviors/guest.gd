@@ -129,13 +129,14 @@ func _enemy() -> Creature:
 	return best
 
 
-# The Hero's stack of the highest tier the spell can copy; null for none.
+# The Hero's stack of the highest tier the spell can copy, none given up whole
+# (Sacrifice); null for none.
 func _stack() -> Ally:
 	if manager.allies == null:
 		return null
 	var best: Ally = null
 	for ally in manager.allies.all():
-		if int(ally.raw["level"]) <= int(stat("effect")):
+		if int(ally.raw["level"]) <= int(stat("effect")) and ally.count() > 0:
 			best = ally
 	return best
 
