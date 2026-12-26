@@ -10,10 +10,10 @@ var ok_button: HommButton
 var _previous_focus: Control
 
 
-## stats and ally as CreatureCard's.
-func _init(town_id: String, creature_id: String, stats: StatBlock = null, ally: Ally = null) -> void:
+## stats, ally and growth as CreatureCard's.
+func _init(town_id: String, creature_id: String, stats: StatBlock = null, ally: Ally = null, growth := -1.0) -> void:
 	var center := UIKit.center_window(self)
-	card = CreatureCard.new(town_id, creature_id, stats, ally)
+	card = CreatureCard.new(town_id, creature_id, stats, ally, growth)
 	center.add_child(card)
 	ok_button = card.add_ok(UIText.t("Close this window"))
 	ok_button.pressed.connect(close)

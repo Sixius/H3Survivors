@@ -283,6 +283,8 @@ class TradeSlider extends Control:
 		elif UIKit.steps(event, "ui_right") and value < max_value:
 			set_value(value + 1)
 			accept_event()
+		elif UIKit.rests(event) and value > 0 and value < max_value:
+			accept_event()
 
 	# The knob along the track (greyed with nothing to trade), framed with the keyboard.
 	func _draw() -> void:

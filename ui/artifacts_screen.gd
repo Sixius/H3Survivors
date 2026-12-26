@@ -171,7 +171,8 @@ func _input(event: InputEvent) -> void:
 		return
 	var step := -1 if wheel.button_index == MOUSE_BUTTON_WHEEL_UP else 1
 	var grid := Rect2(_window.global_position + GRID_AT, Vector2(GRID_COLUMNS, GRID_ROWS) * GRID_STEP)
-	if forge_window == null and grid.has_point(wheel.global_position):
+	# Not under the question whether to forge.
+	if forge_window == null and get_node_or_null("ask_forge") == null and grid.has_point(wheel.global_position):
 		get_viewport().set_input_as_handled()
 		turn_page(step)
 
@@ -312,6 +313,7 @@ func ask_forge(artifact_id: String) -> HommDialog:
 	var parts: Array = data["parts"].map(func(part: String) -> String: return ArtifactManager.find(part)["name"])
 	var dialog := HommDialog.new("", UIText.t("Forge the %s from the %s? One copy of each is destroyed.")
 			% [data["name"], ", ".join(parts)])
+	dialog.name = "ask_forge"
 	dialog.confirmed.connect(forge.bind(artifact_id))
 	add_child(dialog)
 	return dialog

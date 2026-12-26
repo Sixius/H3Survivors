@@ -43,6 +43,8 @@ func _gui_input(event: InputEvent) -> void:
 	elif UIKit.steps(event, "ui_right"):
 		accept_event()
 		step(1)
+	elif UIKit.rests(event):
+		accept_event()
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		picked.emit(clampf(int(event.position.x / (size.x / BARS)) * STEP, 0.0, 100.0))
 

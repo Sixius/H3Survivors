@@ -147,6 +147,12 @@ static func steps(event: InputEvent, action: StringName) -> bool:
 	return event.is_action_pressed(action, true)
 
 
+## Whether an event is a stick still held to a side after its step: the bar takes
+## it too, or the focus would move off the bar.
+static func rests(event: InputEvent) -> bool:
+	return event is InputEventJoypadMotion and (event.is_action("ui_left") or event.is_action("ui_right"))
+
+
 ## After an action that turned off, hid or removed what had the keyboard: the
 ## first of `to` that can take it gets it (nulls are passed over). Nothing while
 ## something on the screen still has it.

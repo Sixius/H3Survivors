@@ -168,7 +168,7 @@ func _process(delta: float) -> void:
 			_launch_rocket()
 		_rain_coins(delta)
 		_twinkle(delta)
-	_spread = move_toward(_spread, _cells - 1.0, delta * float(_feel["cell_slide"]))
+	_spread = move_toward(_spread, maxf(_cells - 1.0, 0.0), delta * float(_feel["cell_slide"]))
 	_effects = _effects.filter(func(effect: Dictionary) -> bool: return effect["end"] > _alive)
 	_move_particles(delta)
 	_move_rider(delta)

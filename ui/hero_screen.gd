@@ -622,7 +622,8 @@ func _army_count(portrait: Rect2, text: String) -> void:
 
 ## The creature's window, over the hero screen.
 func open_creature(creature_id: String) -> CREATURE_WINDOW:
-	var window := CREATURE_WINDOW.new(_hero.town, creature_id, _hero.stats, _army_ally(creature_id))
+	var window := CREATURE_WINDOW.new(_hero.town, creature_id, _hero.stats, _army_ally(creature_id),
+			_allies.growth_of(creature_id) if _allies != null else -1.0)
 	_show_morale_luck(window.card, creature_id)
 	add_child(window)
 	return window

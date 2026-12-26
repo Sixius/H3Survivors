@@ -243,7 +243,7 @@ func _cards(save: Node, rules: Script) -> void:
 	root.add_child(role)
 	role.position = Vector2(40, 40)
 	var growth: Control = load("res://ui/components/creature_card.gd").growth_card("castle",
-			load("res://ui/components/creature_card.gd").find("castle", "griffin"))
+			load("res://ui/components/creature_card.gd").find("castle", "griffin"), AllyGrowth.weekly("castle", 3))
 	growth.theme = role.theme
 	root.add_child(growth)
 	growth.position = Vector2(40, 240)

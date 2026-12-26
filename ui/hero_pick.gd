@@ -99,8 +99,7 @@ static func hero_card(hero_id: String) -> HommWindow:
 	var spell: Variant = hero["starting_spell"]
 	if spell != null:
 		starts.append(["spell/%s" % spell, "Spell\n" + String(SpellData.find(spell).get("name", String(spell).capitalize()))])
-	var starting: Variant = hero["starting_skills"]
-	for skill: Dictionary in starting if starting != null else []:
+	for skill: Dictionary in SecondaryHero.combined(hero, {})["starting_skills"]:
 		var level := int(skill["level"])
 		starts.append(["skill/" + skill["id"] + LevelUpPool.SKILL_ICON_SUFFIXES[level - 1], "%s\n%s" % [
 				LevelUpPool.LEVEL_NAMES[level - 1],
@@ -286,8 +285,12 @@ func _build() -> void:
 	choose_button.pressed.connect(func() -> void:
 		if not chosen_id.is_empty():
 			hero_chosen.emit(chosen_id))
-	back_button = HommButton.new("Back", UIText.t("Return to the main menu") if HeroData.is_town_unlocked(town_id)
-			else UIText.t("Choose another Town"))
+	# As Main takes Back: to the Town pick, New Game or the main menu.
+	var back := UIText.t("Choose another Town")
+	if HeroData.is_town_unlocked(town_id):
+		var others := HeroData.unlocked().any(func(hero: Dictionary) -> bool: return HeroData.is_town_unlocked(hero["town"]))
+		back = UIText.t("Return to New Game") if others else UIText.t("Return to the main menu")
+	back_button = HommButton.new("Back", back)
 	back_button.pressed.connect(func() -> void: closed.emit())
 	buttons.add_child(choose_button)
 	buttons.add_child(back_button)
