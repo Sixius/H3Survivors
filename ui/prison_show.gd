@@ -119,7 +119,8 @@ func _ready() -> void:
 	ok_button.pressed.connect(_finish)
 	add_child(ok_button)
 
-	length = AudioDB.play_jingle(_request.get("music", ""), true)
+	# The music stays silent until OK.
+	length = AudioDB.play_jingle(_request.get("music", ""), true, true)
 	if length <= 0.0:
 		length = _feel["fallback_seconds"]
 	_reveal_at = length * _feel["reveal"]
@@ -134,7 +135,7 @@ func skip() -> void:
 	_finish()
 
 
-# The jingle never plays on after the show.
+# The jingle never plays on after the show, and the music comes back.
 func _exit_tree() -> void:
 	AudioDB.stop_jingle()
 

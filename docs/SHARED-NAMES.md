@@ -95,7 +95,7 @@ Names only. Parameters, types and behaviour are in the code: grep the script bef
 - High score field `review` (`SaveData.add_high_score`'s `review`, `Run.high_score_review`, its keys `end` and `town`, both missing in older ones), `SaveData.whole_numbers`; `ui/high_scores.gd`: `row_spots`, `open_review`, `review`; end screen `hero_page`; New Game `goal_question`
 - `Ally`: `holds_for_shots`; `Blink`: `fuzz` (balance.json `blink.fuzz`)
 - `Ballista`: `side`, `aim_tilt`; balance.json `skills.ballista.side_delay`, `aim`
-- `FeelEffects.stat_changed`; `Ally.shoot_range`; `AllyManager.shots_at`; `FieldCatapult.ballista`; `MoraleLuck.UNCAPPED`; `ArtifactDrops.spawn`, `spawn_piles` (optional `toward`, `shine`: `feel.json` `reward_shine`); `AudioDB.play_jingle` (optional `on_effects`); balance.json `allies.shot_at_penalty`, `skills.ballista` `rolling_speed`, `flip_speed`, `aim.rolling_share`, `aim.turn_margin`, `skills.field_catapult.keep_apart`; feel.json `stat_change`
+- `FeelEffects.stat_changed`; `Ally.shoot_range`; `AllyManager.shots_at`; `FieldCatapult.ballista`; `MoraleLuck.UNCAPPED`; `ArtifactDrops.spawn`, `spawn_piles` (optional `toward`, `shine`: `feel.json` `reward_shine`); `AudioDB.play_jingle` (optional `on_effects`, `hold`); balance.json `allies.shot_at_penalty`, `skills.ballista` `rolling_speed`, `flip_speed`, `aim.rolling_share`, `aim.turn_margin`, `skills.field_catapult.keep_apart`; feel.json `stat_change`
 
 **Spells, skills and level-ups**
 

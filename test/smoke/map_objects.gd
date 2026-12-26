@@ -695,7 +695,13 @@ func _test_prison(run: Node2D, places: Node, clock: Node, save: Node, laid: Arra
 		show._time = show.length
 		await _frames(3)
 		_check(run.prison_show() == show and show.ok_button.visible, "after the jingle the show waits on its OK")
+		var audio := _node("AudioDB")
+		if audio.jingle_playing():
+			audio._jingle.stop()
+			audio._jingle.finished.emit()
+			_check(audio._waiting, "and the music stays silent until then")
 		show.ok_button.pressed.emit()
+		_check(not audio._waiting, "OK brings the music back")
 	await _frames(2)
 	_check(run.prison_show() == null and not clock.is_paused(), "the show ends and the game goes on")
 	_check(not is_instance_valid(prison) or not prison in places.sites, "and the Prison is gone from the map")

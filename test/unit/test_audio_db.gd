@@ -46,6 +46,23 @@ func test_the_same_track_goes_on_after_a_jingle() -> void:
 	assert_eq(AudioDB._music_id, id)
 
 
+func test_the_music_stays_silent_after_a_jingle_that_holds_it() -> void:
+	AudioDB.play_playlist(["music/test_a", "music/test_b"], 1.0, 1)
+	var id := AudioDB._music_id
+	AudioDB.play_jingle("music/test_c", true, true)
+	AudioDB._jingle.stop()
+	AudioDB._jingle.finished.emit()
+	AudioDB._process(0.01)
+	assert_true(AudioDB._music.stream_paused, "silent until stop_jingle")
+	assert_eq(AudioDB._music_id, id, "no next track meanwhile")
+	AudioDB.stop_jingle()
+	assert_false(AudioDB._music.stream_paused, "then the music goes on")
+	assert_eq(AudioDB._music_id, id)
+	AudioDB.play_jingle("music/test_c")
+	AudioDB._jingle.finished.emit()
+	assert_false(AudioDB._music.stream_paused, "the next jingle holds nothing")
+
+
 func test_a_jingle_over_the_music_leaves_it_playing() -> void:
 	AudioDB.play_playlist(["music/test_a"], 1.0, 1)
 	AudioDB.play_jingle_over("music/test_c", -12.0, 0.5)

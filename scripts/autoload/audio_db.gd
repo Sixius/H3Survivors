@@ -72,6 +72,8 @@ var _jingle := AudioStreamPlayer.new()
 ## The music is paused for a jingle, until stop_jingle. Not asked of _jingle: it
 ## stops a moment before it says so, with the music still paused.
 var _waiting := false
+## It waits on after the jingle's end too, until stop_jingle (play_jingle's hold).
+var _held := false
 ## How far the music is turned down now, 0 to 1 of _duck_db, and where it is going.
 var _duck := 0.0
 var _duck_target := 0.0
@@ -134,7 +136,7 @@ func _ready() -> void:
 	add_child(_layer)
 	_ride.bus = EFFECTS_BUS
 	add_child(_ride)
-	_jingle.finished.connect(stop_jingle)
+	_jingle.finished.connect(_on_jingle_finished)
 	Settings.changed.connect(apply_volumes)
 	apply_volumes()
 	# Safety net: whatever still adds up is held below full scale instead of clipping.
@@ -381,13 +383,15 @@ func music_layer() -> String:
 ## Plays a music id once while the music waits, then the music goes on.
 ## Returns its length in seconds, or 0 when there is no such file. With
 ## on_effects it plays at the effects' volume, not the music's: the Prison's
-## jingle, part of its show.
-func play_jingle(id: String, on_effects := false) -> float:
+## jingle, part of its show. With hold the music stays
+## silent after the jingle too, until stop_jingle.
+func play_jingle(id: String, on_effects := false, hold := false) -> float:
 	var stream := _copy(_request(id), false)
 	if stream == null:
 		return 0.0
 	_jingle.bus = EFFECTS_BUS if on_effects else MUSIC_BUS
 	_waiting = true
+	_held = hold
 	_duck_target = 0.0
 	_music.stream_paused = true
 	_music_out.stream_paused = true
@@ -409,6 +413,7 @@ func play_jingle_over(id: String, dip_db: float, fade_seconds: float) -> float:
 	_layer.stream_paused = false
 	_jingle.bus = MUSIC_BUS
 	_waiting = false
+	_held = false
 	_duck_db = dip_db
 	_duck_seconds = fade_seconds
 	_duck_target = 1.0
@@ -424,7 +429,14 @@ func stop_jingle() -> void:
 	_music_out.stream_paused = false
 	_layer.stream_paused = false
 	_waiting = false
+	_held = false
 	_duck_target = 0.0
+
+
+# A jingle has played to its end: the music goes on, unless it is held.
+func _on_jingle_finished() -> void:
+	if not _held:
+		stop_jingle()
 
 
 ## How far the music is turned down now, in decibels (0 when it isn't).
