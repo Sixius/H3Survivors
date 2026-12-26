@@ -90,6 +90,20 @@ func test_its_stone_flies_and_hurts_where_it_lands() -> void:
 			catapult.damage_to(enemy, int(rules["damage_max"])) + 0.01)
 
 
+func test_its_stone_does_not_follow_a_body_the_pool_gave_to_another() -> void:
+	_give(3)
+	var enemy := _enemy(catapult.position + Vector2(120, 0))
+	enemy.hp = 100000.0
+	assert_true(catapult.fire())
+	GameClock._elapsed += float(rules["release"]) + 0.01
+	catapult._process(0.0)
+	enemy.serial += 1
+	enemy.move_to(catapult.position + Vector2(120, float(rules["splash_radius"]) + 500.0))
+	catapult._fly(float(rules["stone_seconds"]) + 0.01)
+	assert_eq(catapult.stones_flying(), 0, "it landed where its enemy was last seen")
+	assert_eq(enemy.hp, 100000.0)
+
+
 func test_a_war_machine_hops_back_as_it_shoots_and_settles() -> void:
 	var hop := {"seconds": 0.4, "back": 8.0, "height": 5.0, "tilt_degrees": 10.0}
 	assert_eq(Ballista.hop_pose(hop, -0.1, false), [Vector2.ZERO, 0.0], "not before the shot")

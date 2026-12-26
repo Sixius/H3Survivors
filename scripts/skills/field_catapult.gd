@@ -27,6 +27,8 @@ var _throwing := false
 var _release_at := 0.0
 var _released_at := -INF
 var _target: Creature
+## Its serial then: a pooled creature may come back as another.
+var _target_serial := 0
 var _spot_seen := Vector2.ZERO
 var _still_until := 0.0
 ## Of {"sprite", "from", "to", "age", "target", "damage"}: stones in the air.
@@ -111,6 +113,7 @@ func fire() -> bool:
 	_target = strongest()
 	if _target == null:
 		return false
+	_target_serial = _target.serial
 	_throwing = true
 	_spot_seen = _target.position
 	_face(_target.position.x < position.x)
@@ -161,7 +164,7 @@ func _process(delta: float) -> void:
 		_next_throw = now + float(_rules["interval"])
 		fire()
 	if _throwing:
-		if _alive(_target):
+		if AllyTargeting.same(_target, _target_serial):
 			_spot_seen = _target.position
 		if now >= _release_at:
 			_release()
@@ -204,7 +207,8 @@ func _release() -> void:
 	sprite.global_position = from
 	var low := int(_rules["damage_min"])
 	var roll := low + floori(_chance("roll") * (int(_rules["damage_max"]) - low + 1))
-	_stones.append({"sprite": sprite, "from": from, "to": _spot_seen, "age": 0.0, "target": _target, "roll": roll})
+	_stones.append({"sprite": sprite, "from": from, "to": _spot_seen, "age": 0.0, "target": _target,
+			"serial": _target_serial, "roll": roll})
 	_target = null
 
 
@@ -217,7 +221,7 @@ func _fly(delta: float) -> void:
 		stone["age"] += delta
 		# It follows its enemy down, so a walking one is still struck.
 		var target: Variant = stone["target"]
-		if _alive(target):
+		if AllyTargeting.same(target, stone["serial"]):
 			stone["to"] = (target as Creature).position
 		var t := minf(float(stone["age"]) / seconds, 1.0)
 		var lift := sin(t * PI) * float(_rules["stone_height"])
@@ -234,7 +238,7 @@ func _land(stone: Dictionary) -> void:
 	var roll: int = stone["roll"]
 	var struck: Array[Creature] = []
 	var target: Variant = stone["target"]
-	if _alive(target):
+	if AllyTargeting.same(target, stone["serial"]):
 		struck.append(target as Creature)
 	var splash := float(_rules["splash_radius"])
 	if splash > 0.0:
@@ -267,12 +271,6 @@ func _burst(delta: float) -> void:
 		if burst["left"] <= 0.0:
 			(burst["sprite"] as Node).queue_free()
 			_bursts.erase(burst)
-
-
-# Whether an enemy (which may have been freed) is still on the field and alive.
-func _alive(creature: Variant) -> bool:
-	return creature != null and is_instance_valid(creature) and (creature as Creature).is_inside_tree() \
-			and (creature as Creature).is_alive()
 
 
 # The picture throws to the right; mirrored about its foot to throw left.
