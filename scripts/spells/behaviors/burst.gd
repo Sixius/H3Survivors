@@ -29,7 +29,7 @@ static func needs(_data: Dictionary) -> Array[String]:
 # A creature within range to drop it on, or within what a blast from the Hero reaches.
 func has_target() -> bool:
 	var reach := spread_reach() if stat("from_hero") > 0.0 else stat("range")
-	return not SpatialGrid.in_radius(hero.position, reach).is_empty()
+	return SpatialGrid.in_radius(hero.position, reach).any(func(creature: Creature) -> bool: return not ignores(creature))
 
 
 ## How far a blast from the Hero spreads.
@@ -43,7 +43,10 @@ func fire() -> bool:
 	if stat("from_hero") > 0.0:
 		_start_spreading()
 		return true
-	var targets := SpatialGrid.in_radius(hero.position, stat("range"))
+	var targets: Array[Creature] = []
+	for creature in SpatialGrid.in_radius(hero.position, stat("range")):
+		if not ignores(creature):
+			targets.append(creature)
 	for i in int(stat("count")):
 		var spot: Vector2
 		if targets.is_empty():

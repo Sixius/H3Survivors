@@ -175,6 +175,57 @@ func test_force_field_stands_on_both_sides_from_expert() -> void:
 	assert_eq(spots.filter(func(spot: Vector2) -> bool: return spot.x < hero.position.x).size(), 3)
 
 
+func test_a_force_field_and_quicksand_wait_for_enemies_on_foot() -> void:
+	var enemy := _enemy(Vector2(140, 0))
+	enemy.airborne = true
+	assert_false(_learn("force_field", 1).has_target())
+	assert_false(_learn("quicksand", 1).has_target())
+	enemy.airborne = false
+	assert_true(hero.spellbook.get_spell("force_field").has_target())
+	assert_true(hero.spellbook.get_spell("quicksand").has_target())
+
+
+func test_ice_bolt_and_fireball_aim_past_the_immune() -> void:
+	var ice := _learn("ice_bolt", 1)
+	var fire := _learn("fireball", 1)
+	_enemy(Vector2(60, 0), "black_dragon")
+	assert_false(ice.has_target())
+	assert_false(fire.has_target())
+	var pikeman := _enemy(Vector2(120, 0))
+	assert_eq(ice._target(), pikeman)
+	assert_true(fire.has_target())
+
+
+func test_fire_shield_waits_for_an_enemy_it_can_hurt() -> void:
+	var spell := _learn("fire_shield", 1)
+	_enemy(Vector2(60, 0), "black_dragon")
+	assert_false(spell.has_target())
+	_enemy(Vector2(-60, 0))
+	assert_true(spell.has_target())
+
+
+func test_an_artifacts_spell_is_filled_with_the_rest() -> void:
+	hero.artifacts.equip("titans_thunder")
+	hero.spellbook.fill_mana()
+	var bolt := hero.spellbook.get_spell("titans_lightning_bolt")
+	assert_not_null(bolt, "there before the first frame")
+	assert_almost_eq(bolt.mana, bolt.mana_cost(), 0.001)
+
+
+func test_ultimate_haste_grows_with_its_specialist() -> void:
+	hero.skills.set_specialty({"spell": "haste", "per_level": 0.03})
+	hero.skills.set_hero_level(1)
+	assert_eq(allies.add("skeleton"), "")
+	var stack := allies.army_ally("skeleton")
+	stack.set_process(false)
+	var spell := _learn("haste")
+	assert_true(spell.fire())
+	var before := stack.buff("speed")
+	hero.skills.set_hero_level(20)
+	spell.update(FRAME)
+	assert_gt(stack.buff("speed"), before)
+
+
 func test_ultimate_force_field_throws_back_in_a_slide() -> void:
 	var spell := _learn("force_field")
 	var enemy := _enemy(Vector2(140, 0))
@@ -728,6 +779,18 @@ func test_sacrifice_gives_up_no_stack_for_nothing() -> void:
 	assert_true(spell.has_target())
 	assert_true(spell.fire())
 	assert_eq(low.count(), 0)
+
+
+func test_a_spell_on_one_stack_passes_by_one_given_up_whole() -> void:
+	hero.town = "castle"
+	assert_eq(allies.add("pikeman"), "")
+	var stack := allies.army_ally("pikeman")
+	var spell := _learn("counterstrike", 1)
+	assert_true(spell.has_target())
+	stack.add_buff("spell_sacrifice", {"raised": -float(stack.own_count())}, 10.0)
+	assert_eq(stack.count(), 0)
+	assert_false(spell.has_target(), "nobody is left to strike back")
+	assert_false(spell.fire(), "so no mana goes on it")
 
 
 func test_an_upgraded_stacks_count_stands_under_its_new_ring() -> void:

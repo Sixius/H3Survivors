@@ -463,8 +463,10 @@ func _keep_artifact_spells() -> void:
 	for id: String in cast:
 		if not _spells.has(id) and acquire(id):
 			_from_artifacts.append(id)
-			for i in cast[id] - _spells[id].level:
-				_spells[id].level_up()
+			# The artifact's level, then Wisdom's on top, whichever came first.
+			_spells[id].level = mini(cast[id], SpellBase.top_level(_spells[id].data))
+			_bonus_given.erase(id)
+			give_level_bonus()
 
 
 # Each frame: the artifacts' spells, Wisdom's bonus, each spell's update, the scroll spells' time,

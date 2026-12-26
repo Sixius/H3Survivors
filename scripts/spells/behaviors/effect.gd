@@ -613,7 +613,7 @@ func _affect(creature: Creature) -> void:
 		"sorrow":
 			creature.change_morale(-roundi(effect), stat("duration"), stat("freeze"))
 		"berserk":
-			creature.go_berserk(stat("duration"), stat("seek"), stat("spreads") > 0.0, _resist_cut())
+			creature.go_berserk(stat("duration"), stat("seek"), stat("spreads") > 0.0, _resist_cut(), _can_take)
 
 
 # Ultimate Curse: a cursed creature that fell hands the curse to this one, if
@@ -624,6 +624,11 @@ func _pass_curse(creature: Creature) -> bool:
 	_affect(creature)
 	manager.impact(art("hit"), creature.position, creature)
 	return true
+
+
+# Ultimate Berserk asks before it spreads: not to a creature the spell can't touch.
+func _can_take(creature: Creature) -> bool:
+	return not ignores(creature)
 
 
 # The share of a bordered creature's resistance the Hero's Spell Power takes off.

@@ -98,7 +98,18 @@ func fire() -> bool:
 
 # The nearest creature within the shots' reach (speed x lifetime).
 func _target() -> Creature:
-	return SpatialGrid.nearest(hero.position, stat("speed") * stat("lifetime"))
+	var reach := stat("speed") * stat("lifetime")
+	var nearest := SpatialGrid.nearest(hero.position, reach)
+	if nearest == null or not ignores(nearest):
+		return nearest
+	var best: Creature = null
+	var closest := INF
+	for creature in SpatialGrid.in_radius(hero.position, reach):
+		var distance := hero.position.distance_squared_to(creature.position)
+		if distance < closest and not ignores(creature):
+			closest = distance
+			best = creature
+	return best
 
 
 # The nearest creature, or with crowd_aim the one whose line from the Hero, as

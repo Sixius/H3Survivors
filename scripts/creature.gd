@@ -29,6 +29,8 @@ const BOOSTED := &"boosted"
 const GUARDED := &"guarded"
 const STUNNED := &"stunned"
 const SLOW_BLOWS := &"slow_blows"
+## The speed effect a caster's Haste gives.
+const HASTED := "ability_haste"
 
 var creature_id := ""
 ## Which creature of the run this is, counted from 0 as they arrive. Stands in
@@ -732,20 +734,23 @@ func morale_roll() -> int:
 
 
 ## Turns on the other creatures for a while (Berserk): it goes for the nearest
-## one within seek, and leaves the Hero alone. resist_cut as for blind().
-func go_berserk(duration: float, seek: float, spreads := false, resist_cut := 0.0) -> void:
+## one within seek, and leaves the Hero alone. resist_cut as for blind(). takes:
+## func(creature: Creature) -> bool, whether one it struck can catch it.
+func go_berserk(duration: float, seek: float, spreads := false, resist_cut := 0.0, takes := Callable()) -> void:
 	if is_alive():
 		_effects[BERSERK] = {"until": GameClock.now() + duration * (1.0 - control_resist * (1.0 - resist_cut)),
-				"seek": seek, "spreads": spreads}
+				"seek": seek, "spreads": spreads, "takes": takes}
 		_tint()
 
 
 ## Passes its Berserk on to a creature it struck, for as long as its own lasts
-## (Ultimate Berserk). Bosses are left out, as the spell leaves none it can't touch.
+## (Ultimate Berserk). Bosses are left out, and those the spell can't touch.
 func spread_berserk(victim: Creature) -> void:
 	if is_berserk() and _effects[BERSERK]["spreads"] and victim.is_alive() and not victim.is_berserk() \
 			and not victim.is_boss:
-		victim.go_berserk(effect_left(BERSERK), berserk_seek(), true)
+		var takes: Callable = _effects[BERSERK]["takes"]
+		if not takes.is_valid() or takes.call(victim):
+			victim.go_berserk(effect_left(BERSERK), berserk_seek(), true, 0.0, takes)
 
 
 ## True while Berserk lasts.
@@ -801,7 +806,8 @@ func dispel() -> bool:
 	var had := is_boosted() or _has(GUARDED)
 	_effects.erase(BOOSTED)
 	_effects.erase(GUARDED)
-	return had
+	# Haste is kept with the slows.
+	return _speed_effects.erase(HASTED) or had
 
 
 ## A Protection spell on it for a while: the Hero's spells of school do only

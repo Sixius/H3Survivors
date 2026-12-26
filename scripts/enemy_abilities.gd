@@ -720,7 +720,7 @@ static func _benefit(friend: Creature, data: Dictionary, pick: int, duration: fl
 			friend.boost(float(data["damage_mult"]), 0.0, duration)
 			_show(hero, "bless", friend)
 		1:
-			friend.apply_speed_effect("ability_haste", float(data["speed"]), duration)
+			friend.apply_speed_effect(Creature.HASTED, float(data["speed"]), duration)
 			_show(hero, "haste", friend)
 		_:
 			friend.boost(1.0, float(data["defense"]), duration)

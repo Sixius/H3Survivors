@@ -176,12 +176,17 @@ func _kind() -> String:
 	return "wall"
 
 
-# The nearest creature within range the spell can hurt; null for none. away_from:
+# The nearest creature within range the spell can hurt (no flyer, where flyers
+# cross it unharmed); null for none. away_from:
 # a way from the Hero; only creatures on their other side from it count.
 func _nearest(away_from := Vector2.ZERO) -> Creature:
 	var best: Creature = null
 	var closest := INF
+	var kind := _kind()
+	var walkers_only := kind == "field" or kind == "sand" and stat("flyers") <= 0.0
 	for creature in SpatialGrid.in_radius(hero.position, stat("range")):
+		if walkers_only and creature.airborne:
+			continue
 		if ignores(creature) or (creature.position - hero.position).dot(away_from) > 0.0:
 			continue
 		var distance := hero.position.distance_squared_to(creature.position)

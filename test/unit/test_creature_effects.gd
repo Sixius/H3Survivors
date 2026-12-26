@@ -265,3 +265,23 @@ func test_every_tier_of_stack_has_an_outline() -> void:
 	var lines: Dictionary = JsonFile.feel("outlines")["elites"]
 	for tier: String in ["blue", "red"]:
 		assert_true(lines.has(tier), tier)
+
+
+func test_dispel_ends_a_casters_haste() -> void:
+	var enemy := _enemy()
+	enemy.apply_speed_effect(Creature.HASTED, 0.3, 6.0)
+	assert_true(enemy.dispel())
+	assert_false(enemy.dispel(), "nothing left on it")
+
+
+func test_berserk_spreads_only_to_those_it_can_touch() -> void:
+	var enemy := _enemy()
+	var immune := _enemy()
+	var other := _enemy()
+	enemy.go_berserk(10.0, 90.0, true, 0.0, func(creature: Creature) -> bool: return creature != immune)
+	enemy.spread_berserk(immune)
+	enemy.spread_berserk(other)
+	assert_false(immune.is_berserk())
+	assert_true(other.is_berserk())
+	other.spread_berserk(immune)
+	assert_false(immune.is_berserk(), "nor from one that caught it")
