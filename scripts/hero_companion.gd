@@ -42,6 +42,10 @@ func _process(delta: float) -> void:
 		sprite.face(hero.facing.x)
 		return
 	var speed := hero.stats.get_stat("move_speed") * float(_rules["catch_up"])
+	# As fast on a road as the Hero, or it would fall behind.
+	if hero.map != null:
+		speed *= maxf(hero.map.speed_factor(hero.position, hero.stats.get_stat("scenery_cut"),
+				hero.stats.get_stat("road_bonus_mult")), 1.0)
 	position += gap.normalized() * minf(speed * delta, gap.length())
 	sprite.update_motion(gap.normalized() * speed)
 

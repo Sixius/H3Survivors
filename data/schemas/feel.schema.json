@@ -945,7 +945,7 @@
       "properties": {
         "follow_distance": {"type": "number", "minimum": 0, "description": "Pixels the Secondary Hero rides to the Hero's side, across the way the Hero faces (above when riding sideways, to the right when riding up or down)."},
         "alpha": {"type": "number", "minimum": 0.1, "maximum": 1, "description": "How solid the Secondary Hero is drawn (1 solid), so it isn't taken for the Hero."},
-        "catch_up": {"type": "number", "minimum": 0.1, "description": "The Secondary Hero's speed while catching up, times the Hero's move_speed."},
+        "catch_up": {"type": "number", "minimum": 0.1, "description": "The Secondary Hero's speed while catching up, times the Hero's move_speed and the road's bonus."},
         "snap_distance": {"type": "number", "minimum": 1, "description": "Further than this many pixels from the Hero, the Secondary Hero is set down behind them at once."}
       }
     },
