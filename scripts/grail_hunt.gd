@@ -45,6 +45,7 @@ const MISS_USED_UP := "You find no treasure here. You have already dug for the G
 const FOUND := "You take up the Grail!\nLost on Defeat"
 const FOUND_OUT := "You dig up the Grail!"
 const CARRIED := "You already carry the Grail."
+const LIES_OUT := "The Grail lies on the ground. Pick it up."
 const FOUND_ARTIFACTS := "You dig up a hoard of artifacts!"
 const HOARD_TAKEN := "You have already dug up this land's artifacts."
 
@@ -247,8 +248,10 @@ func _refusal(ignore_day := false) -> String:
 func _grail_refusal(ignore_day := false) -> String:
 	if not _hunt:
 		return UIText.t(NO_HUNT)
-	if carried or grail_out:
+	if carried:
 		return UIText.t(CARRIED)
+	if grail_out:
+		return UIText.t(LIES_OUT)
 	if hoard_found:
 		return UIText.t(HOARD_TAKEN)
 	if not ignore_day and dug_on_day == Calendar.day:

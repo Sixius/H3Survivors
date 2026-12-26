@@ -122,10 +122,11 @@ func sweep(view: Rect2, seconds: float) -> int:
 	return swept
 
 
-## How far a point is from a pile's picture: 0 on it.
+## How far a point is from a pile's picture: 0 on it. The picture may stand above
+## its place (its offset), as what springs out of a hole does.
 static func reach_of(node: Sprite2D, at: Vector2) -> float:
 	var half := node.texture.get_size() / 2.0 if node.texture != null else Vector2.ZERO
-	return ((at - node.position).abs() - half).max(Vector2.ZERO).length()
+	return ((at - node.position - node.offset).abs() - half).max(Vector2.ZERO).length()
 
 
 # Rolled from the run's seed and the pile's number, so the creatures' random

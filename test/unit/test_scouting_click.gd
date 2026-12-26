@@ -97,3 +97,12 @@ func test_a_clicked_pile_is_taken_wherever_the_hero_is() -> void:
 	assert_true(piles.take_at(Vector2(402, 3), SLACK))
 	assert_eq(piles.piles().size(), 0)
 	assert_eq(piles.collected["ore"], 2)
+
+
+func test_a_picture_standing_above_its_place_is_reached_on_the_picture() -> void:
+	var find: Sprite2D = autofree(Sprite2D.new())
+	find.texture = PlaceholderTexture2D.new()
+	(find.texture as PlaceholderTexture2D).size = Vector2(44, 44)
+	find.offset = Vector2(0, -22)
+	assert_eq(ResourceManager.reach_of(find, Vector2(0, -44)), 0.0, "its top")
+	assert_eq(ResourceManager.reach_of(find, Vector2(0, 10)), 10.0, "below its foot")

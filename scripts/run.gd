@@ -809,7 +809,7 @@ func dig() -> void:
 # The HUD's dig button and the Grail carried.
 func _show_grail() -> void:
 	if _hud != null:
-		_hud.show_grail(grail_hunt.has_hunt(), grail_hunt.can_dig_today(), grail_hunt.carried,
+		_hud.show_grail(grail_hunt.buried_spot() != WorldMap.NO_SPOT, grail_hunt.can_dig_today(), grail_hunt.carried,
 				not map_objects.dig_quests().is_empty())
 
 
