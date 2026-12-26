@@ -50,6 +50,10 @@ const HEALED_BAR := Color(0.35, 0.75, 0.35)
 const PREVENTED_BAR := Color(0.45, 0.6, 0.8)
 ## The Damage taken table's names for how a creature's hits came (HurtTally.HOWS).
 const HOW_NAMES := {"contact": "Blows", "shot": "Shots", "collision": "Pressing", "ability": "Abilities"}
+## The same for one hit, and what a creature was, in the last hits.
+const HIT_NAMES := {"contact": "Blow", "shot": "Shot", "ability": "Ability"}
+const KIND_NAMES := {"blue": "Warband", "red": "Warhost", "boss": "Boss", "mini_boss": "Mini boss",
+		"guard": "Guard", "garrison": "Garrison"}
 
 ## The tick or cross in front of the Tavern's goal: the Town Hall's marks.
 const GOAL_MARKS := {true: "ui/town/mark_built", false: "ui/town/mark_locked"}
@@ -656,7 +660,8 @@ func _hero_section(column: VBoxContainer, entries: Array) -> void:
 ## like), most first: picture, name (its blows, shots and the rest as a
 ## tooltip), a bar for its share, the damage, its share, its hits and what was blocked
 ## (HurtTally's blocked and prevented together); a Total row; then what blocked it, one row per
-## cause, and the Hit Points healed, one row per source. Scrolls past DAMAGE_ROWS rows. Null when nothing was taken, stopped
+## cause, and the Hit Points healed, one row per source. Above them all, the run's
+## last seconds and last hits (_last_rows). Scrolls past DAMAGE_ROWS rows. Null when nothing was taken, stopped
 ## or healed.
 func taken_table() -> PanelContainer:
 	var rows: Dictionary = stats.get("damage_taken", {})
@@ -680,9 +685,9 @@ func taken_table() -> PanelContainer:
 	table.add_theme_constant_override("h_separation", UIKit.size("separation"))
 	table.add_theme_constant_override("v_separation", UIKit.size("separation"))
 	var row_height := UIKit.size("separation") * 3
-	var count := 0
+	var count := _last_rows(table, row_height)
 	if not sources.is_empty():
-		_taken_heading(table, row_height, ["", UIText.t("Taken"), "", UIText.t("Hits"), UIText.t("Prevented")], ["", "", "",
+		_taken_heading(table, row_height, [UIText.t("Whole run") if count > 0 else "", UIText.t("Taken"), "", UIText.t("Hits"), UIText.t("Prevented")], ["", "", "",
 				UIText.t("Blows, shots and the like that took Hit Points; enemies pressing on the Hero are not counted"),
 				UIText.t("Damage the Hero did not take: cut by Defense, Armorer, artifacts and spells, or whole hits stopped by Resistance, Shield, Air Shield or the Sanctuary. Right-click a number to see by what")])
 		var all_by := {}
@@ -723,6 +728,89 @@ func taken_table() -> PanelContainer:
 	column.add_child(title)
 	column.add_child(scroll)
 	return _panel(column)
+
+
+# What every source took in the run's last RunLog.LAST_SECONDS, most first, with a
+# Total; then the last RunLog.LAST_LISTED hits, the latest first, each with what it
+# was and what it took. From the run log's last_hits; nothing for a run without
+# them (a high score's review keeps no log). Returns the rows added.
+func _last_rows(table: GridContainer, row_height: float) -> int:
+	var log: Dictionary = stats.get("log", {})
+	var count := 0
+	var recent := last_seconds(log)
+	if not recent.is_empty():
+		var whole := 0.0
+		var landed := 0
+		for row: String in recent:
+			whole += float(recent[row]["taken"])
+			landed += int(recent[row]["hits"])
+		var order := recent.keys()
+		order.sort_custom(func(a: String, b: String) -> bool: return float(recent[a]["taken"]) > float(recent[b]["taken"]))
+		_taken_heading(table, row_height, [UIText.t("Last %d seconds") % roundi(RunLog.LAST_SECONDS), UIText.t("Taken"), "",
+				UIText.t("Hits"), ""], [])
+		for row: String in order:
+			_taken_row(table, row_height, row, float(recent[row]["taken"]), whole, TAKEN_BAR, [int(recent[row]["hits"])], hit_name(row))
+		_taken_row(table, row_height, "", whole, 0.0, TAKEN_BAR, [landed], UIText.t("Total"))
+		count += order.size() + 2
+	var latest: Array = log.get("last_hits", []).filter(RunLog.is_listed).slice(-RunLog.LAST_LISTED)
+	if not latest.is_empty():
+		latest.reverse()
+		_taken_heading(table, row_height, [UIText.t("Last %d hits") % RunLog.LAST_LISTED, UIText.t("Taken"), "", "", ""], [])
+		for hit: Dictionary in latest:
+			var source := String(hit["source"])
+			_taken_row(table, row_height, HurtTally.row_of(source), float(hit["damage"]), 0.0, TAKEN_BAR, [])
+			_say_how(table, hit_text(source))
+		count += latest.size() + 1
+	return count
+
+
+# Writes how the last row's hit came where its bar would be.
+func _say_how(table: GridContainer, text: String) -> void:
+	var track: Control = table.get_child(table.get_child_count() - table.columns + 2)
+	var label := Label.new()
+	label.text = text
+	label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	track.add_child(label)
+	track.custom_minimum_size.x = maxf(track.custom_minimum_size.x, label.get_combined_minimum_size().x)
+
+
+## What each source took in the last RunLog.LAST_SECONDS of a run, from its log:
+## HurtTally's row -> {taken, hits}; enemies pressing on the Hero aren't hits. A
+## fallen Hero's seconds go back from the last hit, as the fall itself takes a while.
+static func last_seconds(log: Dictionary) -> Dictionary:
+	var result := {}
+	var hits: Array = log.get("last_hits", [])
+	if hits.is_empty():
+		return result
+	var last: Dictionary = hits.back()
+	var end := float(last["seconds"]) if float(last.get("hit_points_left", 1.0)) <= 0.0 \
+			else float(log.get("seconds", last["seconds"]))
+	for hit: Dictionary in hits:
+		if float(hit["seconds"]) < end - RunLog.LAST_SECONDS:
+			continue
+		var source := String(hit["source"])
+		var row: Dictionary = result.get_or_add(HurtTally.row_of(source), {"taken": 0.0, "hits": 0})
+		row["taken"] += float(hit["damage"])
+		row["hits"] += int(RunLog.is_listed(hit))
+	return result
+
+
+## A source's name in the last seconds: "" for its row's own name, "Pressing crowd"
+## for several kinds of creatures pressing at once.
+static func hit_name(source: String) -> String:
+	return UIText.t("Pressing crowd") if source == "collision" else ""
+
+
+## What one of the last hits was: "Warhost, blow", "Shot"; "" for a
+## moat, a mine and the like, which say it by name.
+static func hit_text(source: String) -> String:
+	var parts := source.split("/")
+	if not HIT_NAMES.has(parts[0]):
+		return ""
+	var how := UIText.t(HIT_NAMES[parts[0]])
+	var kind := String(KIND_NAMES.get(parts[2], "")) if parts.size() > 2 else ""
+	return how if kind.is_empty() else "%s, %s" % [UIText.t(kind), how.to_lower()]
 
 
 # Adds what blocked and what prevented a row's damage to by, cause -> damage.

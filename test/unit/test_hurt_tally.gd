@@ -169,6 +169,60 @@ func test_the_end_screen_has_a_tab_for_each_and_keeps_its_size() -> void:
 	assert_true(first != null)
 
 
+func test_the_last_hits_and_seconds_stand_above_the_whole_run() -> void:
+	var hits := []
+	for hit: Array in [[90.0, "contact/imp", 9.0], [94.9, "contact/imp", 8.0], [96.0, "shot/archer/blue", 7.0],
+			[97.0, "collision", 2.0], [98.0, "contact/pikeman/red", 20.0], [99.0, "moat", 3.0], [100.0, "contact/pikeman/red", 30.0]]:
+		hits.append({"seconds": hit[0], "source": hit[1], "damage": hit[2], "hit_points_left": 0.0 if hit[0] == 100.0 else 50.0})
+	var log := {"seconds": 102.5, "last_hits": hits}
+	var end_screen: GDScript = load("res://ui/end_screen.gd")
+	assert_eq(end_screen.last_seconds(log), {"creature/archer": {"taken": 7.0, "hits": 1}, "collision": {"taken": 2.0, "hits": 0},
+			"creature/pikeman": {"taken": 50.0, "hits": 2}, "moat": {"taken": 3.0, "hits": 1}}, "back from the blow that felled")
+	hits.back()["hit_points_left"] = 5.0
+	assert_eq(end_screen.last_seconds(log).keys(), ["creature/pikeman", "moat"], "back from the end of a run survived")
+	assert_eq(end_screen.last_seconds({}), {})
+	assert_eq(end_screen.hit_text("contact/pikeman/red"), "Warhost, blow")
+	assert_eq(end_screen.hit_text("shot/archer"), "Shot")
+	assert_eq(end_screen.hit_text("moat"), "")
+	hits.back()["hit_points_left"] = 0.0
+	var screen: Control = VICTORY.instantiate()
+	screen.stats = {"days": 3, "level": 5, "log": log, "damage_taken": {
+			"creature/pikeman": {"taken": 90.0, "blocked": 0.0, "prevented": 0.0, "hits": 9}}}
+	add_child_autofree(screen)
+	var table: Control = autofree(screen.taken_table())
+	var texts := table.find_children("*", "Label", true, false).map(func(label: Label) -> String: return label.text) \
+			.filter(func(text: String) -> bool: return not text.is_empty())
+	var parts := [texts.find("Last 5 seconds"), texts.find("Last 5 hits"), texts.find("Whole run")]
+	assert_true(0 < parts[0] and parts[0] < parts[1] and parts[1] < parts[2], "in that order: %s" % [parts])
+	assert_eq(texts.slice(parts[0] + 1, parts[1]), ["Taken", "Hits", "Pikeman", "50", "81%", "2", "Archer", "7", "11%", "1",
+			"Moat", "3", "5%", "1", "Pressing crowd", "2", "3%", "Total", "62", "4"], "most first")
+	assert_eq(texts.slice(parts[1] + 1, parts[2]), ["Taken", "Pikeman", "Warhost, blow", "30", "Moat", "3", "Pikeman", "Warhost, blow",
+			"20", "Archer", "Warband, shot", "7", "Imp", "Blow", "8"], "the latest first, without the pressing")
+
+
+func test_the_run_log_keeps_every_hit_of_the_last_seconds() -> void:
+	var log: RunLog = autofree(RunLog.new())
+	var run: Run = autofree(Run.new())
+	run.hero = hero
+	log._run = run
+	var start := GameClock.now()
+	for i in 40:
+		log._last_hits.append({"seconds": start - 10.0 + i * 0.25, "source": "contact/imp", "damage": 1.0, "hit_points_left": 9.0})
+	log._on_hero_hurt(1.0, "contact/imp")
+	assert_eq(log._last_hits.size(), 21, "those of the last 5 seconds, and this one")
+	log._last_hits = log._last_hits.slice(0, 1) as Array[Dictionary]
+	for i in 15:
+		log._last_hits.append({"seconds": start - 60.0 + i, "source": "contact/imp", "damage": 1.0, "hit_points_left": 9.0})
+	log._last_hits.pop_front()
+	log._on_hero_hurt(1.0, "contact/imp")
+	assert_eq(log._last_hits.size(), RunLog.LAST_HITS, "else the last twelve")
+	for i in 60:
+		GameClock._elapsed += 0.5
+		log._on_hero_hurt(1.0, "collision/imp")
+	assert_eq(log._last_hits.filter(RunLog.is_listed).size(), RunLog.LAST_LISTED, "a pressing crowd doesn't push the last five hits out")
+	assert_lt(log._last_hits.size(), 20, "nor fill the log")
+
+
 func test_a_causes_card_names_each_cause_most_first() -> void:
 	var card: HommWindow = autofree(load("res://ui/end_screen.gd").causes_card("Prevented: Pikeman",
 			{"defense": 9.0, "skill_armorer": 3.0, "spell_shield": 6.0, "map_object/sanctuary": 2.0, "artifacts": 0.1}))

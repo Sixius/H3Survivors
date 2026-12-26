@@ -37,8 +37,12 @@ const DAYS_ALL_LAST := Calendar.DAYS_PER_WEEK * Calendar.WEEKS_PER_MONTH
 const SAMPLE_SECONDS := 0.5
 ## Below this share of speed taken the Hero doesn't count as slowed.
 const SLOW_FLOOR := 0.01
-## The last hits on the Hero kept, to see what a Defeat came from.
+## The last hits on the Hero kept, to see what a Defeat came from: this many, every
+## one of the last LAST_SECONDS before the latest, and the last LAST_LISTED that
+## were more than enemies pressing on the Hero.
 const LAST_HITS := 12
+const LAST_SECONDS := 5.0
+const LAST_LISTED := 5
 const TIERS := 7
 ## Settings that change how a run plays.
 const SETTINGS: Array[String] = ["difficulty", "impossible_plus", "grail_hunt",
@@ -732,8 +736,28 @@ func _on_hero_hurt(amount: float, source: String) -> void:
 		return
 	_last_hits.append({"seconds": seconds, "day": Calendar.day, "source": from,
 			"damage": snappedf(amount, 0.1), "hit_points_left": snappedf(_run.hero.hp, 0.1)})
-	if _last_hits.size() > LAST_HITS:
-		_last_hits.pop_front()
+	_forget_hits(seconds - LAST_SECONDS)
+
+
+# Drops the oldest of the last hits, those from before a second that needn't be kept.
+func _forget_hits(before: float) -> void:
+	if _last_hits.size() <= LAST_HITS:
+		return
+	var listed := _last_hits.filter(is_listed).size()
+	var i := 0
+	while _last_hits.size() > LAST_HITS and i < _last_hits.size() and float(_last_hits[i]["seconds"]) < before:
+		if not is_listed(_last_hits[i]):
+			_last_hits.remove_at(i)
+		elif listed > LAST_LISTED:
+			_last_hits.remove_at(i)
+			listed -= 1
+		else:
+			i += 1
+
+
+## Whether one of the last hits is more than enemies pressing on the Hero.
+static func is_listed(hit: Dictionary) -> bool:
+	return not String(hit["source"]).begins_with("collision")
 
 
 # Records a level-up pick with what was offered and passed over.

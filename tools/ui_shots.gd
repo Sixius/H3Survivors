@@ -714,6 +714,11 @@ func _set_end() -> void:
 				tab.pressed.emit()
 				await _frames(4)
 				_save(_view(), "%s_tab_%d" % [length, i])
+				if i == 1:
+					for scroll: ScrollContainer in screen.find_children("Scroll", "ScrollContainer", true, false):
+						scroll.scroll_vertical = 224
+					await _frames(4)
+					_save(_view(), "%s_tab_1_down" % length)
 		screen.show_statistics()
 		await _shot(length + "_statistics")
 		await _free(screen)
@@ -755,6 +760,12 @@ func _end_stats(stats: Dictionary, short: bool) -> Dictionary:
 				"blocked_by": {"defense": 8.0, "skill_armorer": 4.0}, "prevented_by": {"map_object/sanctuary": 22.0}},
 		"creature/imp": {"taken": 0.3, "hits": 1, "blocked": 0.0, "prevented": 0.0, "blocked_by": {}, "prevented_by": {}}}
 	stats["healed"] = {"creature/vampire": 140.0, "first_aid_tent": 74.0, "first_aid": 61.0, "necromancy": 0.4}
+	var hits: Array[Dictionary] = []
+	for hit: Array in [[88.1, "shot/archer/blue", 4.1], [91.2, "contact/imp", 0.3], [92.4, "collision", 1.6], [93.0, "contact/black_dragon/boss", 35.0],
+			[93.4, "shot/archer/blue", 6.2], [93.9, "collision", 2.2], [94.6, "contact/dendroid_soldier/red", 21.4]]:
+		hits.append({"seconds": hit[0], "day": 24, "source": hit[1], "damage": hit[2], "hit_points_left": 0.0 if hit[0] == 94.6 else 20.0})
+	if stats.has("log"):
+		stats["log"]["last_hits"] = hits
 	var history: Array[Dictionary] = []
 	for day in range(1, 25):
 		history.append({"day": day, "creatures": int(pow(day, 2.3)), "level": 1 + day / 2,
