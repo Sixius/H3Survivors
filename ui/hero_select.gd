@@ -246,7 +246,8 @@ var _heroes: Array = []
 var _locked: Array = []
 ## Ids of the Towns with Heroes that are not unlocked yet.
 var _locked_towns: Array = []
-## Ids of the Towns unlocked whose first Hero is still to be picked.
+## Ids of the Towns unlocked whose first Hero is still to be picked. One whose
+## Heroes all left by Town Portal is closed until one belongs to it again.
 var new_towns: Array = []
 var _towns: Array = []
 ## {class id: [{id, name}]}, as the game lists its Heroes; {} without an import.
@@ -277,7 +278,7 @@ func _ready() -> void:
 		elif not HeroData.is_unlocked(hero):
 			_locked.append(hero["id"])
 	new_towns = SaveData.towns_unlocked().filter(func(id: String) -> bool:
-		return id in HeroData.starting_towns() and _playable_of(id).is_empty())
+		return id in HeroData.starting_towns() and _playable_of(id).is_empty() and not HeroData.was_left(id))
 	_towns = ContentFilter.towns()
 	_roster = AssetDB.get_texts("text/heroes")
 	_layout = JsonFile.feel("new_game")

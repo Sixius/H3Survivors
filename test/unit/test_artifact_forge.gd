@@ -207,6 +207,19 @@ func test_a_part_as_many_presets_wear_as_there_are_copies_stays_off_the_anvil() 
 	assert_true(window.can_add(AXE))
 
 
+func test_the_question_names_the_presets_that_wear_a_part() -> void:
+	const PARTS: Array[String] = ["armor_of_wonder", "sword_of_judgement"]
+	for part in PARTS:
+		SaveData.add_artifact(TOWN, part)
+	SaveData.set_artifact_preset(TOWN, 0, [PARTS[1]])
+	var window := ForgeWindow.new()
+	window.town_id = TOWN
+	add_child_autofree(window)
+	assert_eq(window._worn_parts(PARTS), "Sword of Judgement (Preset 1)")
+	SaveData.add_artifact(TOWN, PARTS[1])
+	assert_eq(window._worn_parts(PARTS), "", "one to spare: nothing to say")
+
+
 func test_a_forge_open_for_combinations_only_says_nothing_of_the_anvil() -> void:
 	for town in TOWNS:
 		SaveData.reset_town(town)

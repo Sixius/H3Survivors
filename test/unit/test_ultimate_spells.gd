@@ -223,7 +223,7 @@ func test_ultimate_bloodlust_adds_the_heros_own_attack() -> void:
 	hero.spellbook.level_up("bloodlust")
 	var own := float(hero.stats.primary_skills()["attack"])
 	assert_gt(own, 0.0)
-	assert_eq(spell._stack_values()["attack"], at_expert["attack"] + own)
+	assert_eq(_given(spell)["attack"], at_expert["attack"] + own)
 
 
 func test_ultimate_prayer_adds_attack_and_defense() -> void:
@@ -231,9 +231,27 @@ func test_ultimate_prayer_adds_attack_and_defense() -> void:
 	var at_expert: Dictionary = spell._stack_values()
 	hero.spellbook.level_up("prayer")
 	var primary := hero.stats.primary_skills()
-	assert_eq(spell._stack_values()["attack"], at_expert["attack"] + float(primary["attack"]))
-	assert_eq(spell._stack_values()["defense"], at_expert["defense"] + float(primary["defense"]))
-	assert_eq(spell._stack_values()["speed"], at_expert["speed"])
+	assert_eq(_given(spell)["attack"], at_expert["attack"] + float(primary["attack"]))
+	assert_eq(_given(spell)["defense"], at_expert["defense"] + float(primary["defense"]))
+	assert_eq(_given(spell)["speed"], at_expert["speed"])
+
+
+func test_a_specialty_leaves_the_heros_own_skill_alone() -> void:
+	hero.skills.set_specialty({"spell": "bloodlust", "per_level": 0.03})
+	hero.skills.set_hero_level(10)
+	var spell := _learn("bloodlust", 4)
+	var own := float(hero.stats.primary_skills()["attack"])
+	var plain: float = spell._stack_values()["attack"]
+	var mult := hero.skills.spell_mult("bloodlust", 1)
+	assert_gt(mult, 1.0)
+	assert_almost_eq(float(_given(spell)["attack"]), plain * mult + own, 0.0001, "only the spell's part grows")
+
+
+# What a stack of level 1 creatures is given by the spell.
+func _given(spell: SpellBase) -> Dictionary:
+	var stack: Ally = autofree(Ally.new())
+	stack.raw = {"level": 1}
+	return spell._for_stack(spell._stack_values(), stack)
 
 
 func test_ultimate_slayer_names_every_level_7_creature_and_adds_damage() -> void:
@@ -282,6 +300,18 @@ func test_every_ultimate_level_has_its_text() -> void:
 			continue
 		assert_true(spell["levels"].has("ultimate"), spell["id"])
 		assert_eq(SpellData.level_texts(spell).size(), 4, spell["id"])
+
+
+func test_a_town_its_heroes_left_is_no_new_one() -> void:
+	var freed := SaveData.free_hero("sandro")
+	assert_false(HeroData.was_left("necropolis"))
+	SaveData.set_hero_town("sandro", "castle")
+	assert_true(HeroData.was_left("necropolis"))
+	assert_false(HeroData.was_left("castle"))
+	SaveData.set_hero_town("sandro", "")
+	assert_false(HeroData.was_left("necropolis"))
+	if freed:
+		SaveData._heroes_freed.erase("sandro")
 
 
 func test_a_moved_hero_is_listed_under_the_new_town_only() -> void:

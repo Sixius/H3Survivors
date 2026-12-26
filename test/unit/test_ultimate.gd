@@ -49,6 +49,15 @@ func test_the_scrolls_to_read_lie_in_a_row_and_the_log_lies_strewn() -> void:
 	assert_eq(turned.size(), 3, "each lies a little turned")
 
 
+func test_every_unlocks_scroll_has_its_own_place() -> void:
+	var spots: Array = Ultimate.scroll_look()["spots"]
+	assert_gte(spots.size(), TownRules.town_ids().size(), "one for each Town's Grail building")
+	for i in spots.size():
+		for j in i:
+			assert_gt(Vector2(spots[i]["x"], spots[i]["y"]).distance_to(Vector2(spots[j]["x"], spots[j]["y"])), 60.0,
+					"%d doesn't cover %d" % [i, j])
+
+
 func test_the_parchment_is_paler_behind_the_words() -> void:
 	for to_read: bool in [true, false]:
 		var sheet := UltimateScrolls.scroll({"id": "a", "scroll": "ONE"}, to_read)

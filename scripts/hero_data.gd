@@ -55,6 +55,12 @@ static func is_town_unlocked(town_id: String) -> bool:
 	return town_id in SaveData.towns_unlocked()
 
 
+## Whether an unlocked Hero of the Town belongs to another now (the Ultimate Town
+## Portal): without a Hero left, it is no new Town whose first one is picked.
+static func was_left(town_id: String) -> bool:
+	return unlocked().any(func(hero: Dictionary) -> bool: return hero["town"] != town_id and home_town(hero) == town_id)
+
+
 ## The Town's Heroes still locked: what a Prison can free.
 static func locked_of_town(town_id: String) -> Array:
 	return all().filter(func(hero: Dictionary) -> bool: return hero["town"] == town_id and not is_unlocked(hero))

@@ -121,6 +121,8 @@ func show_choice(town_id: String, hero_id: String) -> void:
 			spot.hint = (UIText.t("%s: locked. Take its castle in a run") if id in TownUnlocks.siegable()
 					else UIText.t("%s: unlocked later")) % title
 			_add_lock(spot)
+		elif not open and HeroData.was_left(id):
+			spot.hint = UIText.t("%s: its Heroes have left. One must return by Town Portal") % title
 		spot.set_chosen(id == town_id)
 		if open:
 			spot.pressed.connect(func() -> void: town_chosen.emit(id))

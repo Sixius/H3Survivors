@@ -554,12 +554,24 @@ func _recipe_icon(id: String, have: bool, frame: Color) -> TextureRect:
 func ask_combination(artifact_id: String) -> HommDialog:
 	var data := ArtifactManager.find(artifact_id)
 	var parts: Array = data["parts"].map(func(part: String) -> String: return ArtifactManager.find(part)["name"])
-	question = HommDialog.new("", UIText.t("Forge the %s from the %s? One copy of each is destroyed.")
-			% [data["name"], ", ".join(parts)])
+	var text := UIText.t("Forge the %s from the %s? One copy of each is destroyed.") % [data["name"], ", ".join(parts)]
+	var worn := _worn_parts(data["parts"])
+	if not worn.is_empty():
+		text += "\n\n" + UIText.t("Your presets wear: %s.") % worn
+	question = HommDialog.new("", text)
 	question.confirmed.connect(forge_combination.bind(artifact_id))
 	question.tree_exited.connect(func() -> void: question = null)
 	add_child(question)
 	return question
+
+
+# The parts whose last free copy a preset wears, each with its presets: "Ring of
+# Life (Preset 1 and 2), ..."; "" when forging takes none of those worn.
+func _worn_parts(parts: Array) -> String:
+	var held := parts.filter(is_held_by_preset)
+	return ", ".join(held.map(func(part: String) -> String:
+		return UIText.t("%s (Preset %s)") % [ArtifactManager.find(part)["name"], " and ".join(worn_in(part).map(
+				func(preset: int) -> String: return str(preset)))]))
 
 
 ## Forges a combination artifact from one copy of each part.
