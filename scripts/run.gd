@@ -868,9 +868,18 @@ func _on_day_started(day: int) -> void:
 		# A goal in place of surviving that wasn't met: the time ran out.
 		if victory_goal.replaces_survival() and not victory_goal.is_met:
 			# After the Day's income, as on Victory, so the end screen counts it.
-			_end_run.call_deferred("defeat")
+			_run_out_of_time.call_deferred()
 		else:
 			_win()
+
+
+# The goal wasn't met in time: Defeat, unless it was met in that very frame or
+# the run is ending already.
+func _run_out_of_time() -> void:
+	if victory_goal.is_met:
+		_win()
+	elif not _dying and not _winning:
+		_end_run("defeat")
 
 
 # One entry per Day; a later one for the same Day replaces it. Days past the
