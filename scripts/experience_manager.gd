@@ -30,6 +30,8 @@ var _dropped := 0
 ## The growth past the table that experience was last counted against (0 before
 ## the first look), so a change (Ultimate Learning) keeps the share of the level done.
 var _growth_seen := 0.0
+## Whether the view shows other land than the Hero's (the minimap's look around).
+var looking_away := Callable()
 
 
 ## Pickups appear in world.
@@ -226,7 +228,9 @@ func _process(delta: float) -> void:
 	if _hero == null or not _hero.is_alive():
 		return
 	_keep_progress()
-	drag_along(view_rect())
+	# Not while the minimap shows other land: its Experience stays where it is.
+	if not (looking_away.is_valid() and looking_away.call()):
+		drag_along(view_rect())
 	var radius := _hero.stats.get_stat("pickup_radius")
 	var collected := 0
 	var from_stone := 0

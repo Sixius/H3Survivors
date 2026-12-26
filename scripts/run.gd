@@ -437,6 +437,7 @@ func _start_hud(data: Dictionary, ballista_refund: Dictionary) -> void:
 	_hud.show_map(map, hero.get_node("Camera2D") as Camera2D, chests.positions, func() -> Array: return map_objects.sites)
 	_shroud.setup(map, int(JsonFile.feel("ground")["outside_tiles"]))
 	_hud.minimap.shroud = _shroud
+	experience.looking_away = _hud.minimap.is_peeking
 	_hud.minimap.areas = func() -> Array:
 		var shown: Array = JsonFile.feel("grail_puzzle")["seer_size"]
 		return map_objects.seer_areas(Vector2(float(shown[0]), float(shown[1])))
@@ -447,7 +448,8 @@ func _start_hud(data: Dictionary, ballista_refund: Dictionary) -> void:
 # The music, the Town's start bonuses, the run log and the first Day's sample.
 func _start_first_day(hero_id: String) -> void:
 	music.play_once_shown()
-	if MageGuild.has(hero.town, "full_start"):
+	# The Wizard's Well: no signal is sent for the first Day.
+	if MageGuild.has(hero.town, "full_start") or hero.artifacts.has_special("full_mana_each_day"):
 		hero.spellbook.fill_mana()
 	_start_town_specials()
 	# Full Hit Points once every start bonus is on: artifacts, buildings and
@@ -861,7 +863,8 @@ func _on_day_started(day: int) -> void:
 	if day > victory_days and hero != null and hero.is_alive():
 		# A goal in place of surviving that wasn't met: the time ran out.
 		if victory_goal.replaces_survival() and not victory_goal.is_met:
-			_end_run("defeat")
+			# After the Day's income, as on Victory, so the end screen counts it.
+			_end_run.call_deferred("defeat")
 		else:
 			_win()
 

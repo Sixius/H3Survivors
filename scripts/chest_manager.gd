@@ -101,7 +101,9 @@ func _process(_delta: float) -> void:
 		_next_at += _rules["interval"]
 		var direction := Vector2.from_angle(_roll(_placed, "direction") * TAU)
 		_placed += 1
-		drop(ResourceManager.off_screen(get_viewport(), _hero, direction, _rules["margin"]), direction)
+		var at := ResourceManager.off_screen(get_viewport(), _hero, direction, _rules["margin"])
+		# Near the map's edge that is on the Hero's other side.
+		drop(at, at - _hero.position)
 	var radius := _hero.stats.get_stat("pickup_radius")
 	for i in range(_chests.size() - 1, -1, -1):
 		if _chests[i].position.distance_to(_hero.position) <= radius:

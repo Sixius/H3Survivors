@@ -113,3 +113,13 @@ func test_ultimate_learning_lowers_the_growth_past_the_table_and_keeps_the_level
 	assert_eq(manager.level, before, "no sudden level-ups")
 	var share := (manager.experience - manager.threshold(before)) / (manager.threshold(before + 1) - manager.threshold(before))
 	assert_almost_eq(share, 0.25, 0.001, "the share of the level done is kept")
+
+
+func test_experience_stays_put_while_the_minimap_shows_other_land() -> void:
+	manager.drop(5, Vector2(-20000, 150))
+	manager.looking_away = func() -> bool: return true
+	manager._process(0.0)
+	assert_eq(manager.pickup_positions()[0], Vector2(-20000, 150))
+	manager.looking_away = func() -> bool: return false
+	manager._process(0.0)
+	assert_gt(manager.pickup_positions()[0].x, -20000.0, "dragged along again")
