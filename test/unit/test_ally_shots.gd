@@ -242,3 +242,74 @@ func test_a_master_gremlin_shoots_faster_than_the_other_shooters() -> void:
 	assert_eq(gremlin.sprite.current_group(), "shoot")
 	var seconds := gremlin.sprite.group_seconds(gremlin.sprite.current_animation()) / gremlin.sprite._pace
 	assert_lt(seconds, gremlin.attack_interval() + 0.001)
+
+
+func _pick(shooter: Ally, enemies: Array[Creature]) -> Creature:
+	return AllyTargeting.pick(shooter, enemies, shooter.position, shooter.shoot_range(), true)
+
+
+func test_an_arch_mage_picks_the_line_with_more_enemies() -> void:
+	var mage := _guest("arch_mage")
+	mage.position = hero.position
+	var alone := _enemy(Vector2(140, 0))
+	var first := _enemy(Vector2(0, 150))
+	for i in 3:
+		_enemy(Vector2(0, 180.0 + 20.0 * i))
+	var both: Array[Creature] = [alone, first]
+	assert_eq(_pick(mage, both), first)
+	assert_eq(AllyTargeting.pick(mage, both, mage.position, mage.shoot_range()), alone, "not when it only walks")
+	assert_eq(_pick(_guest("mage"), both), alone, "a Mage takes the nearer")
+
+
+func test_an_enemy_at_the_hero_comes_before_a_better_line() -> void:
+	var mage := _guest("arch_mage")
+	mage.position = hero.position + Vector2(0, -60)
+	var at_hero := _enemy(Vector2(-50, 0))
+	var first := _enemy(Vector2(130, -60))
+	for i in 12:
+		_enemy(Vector2(150.0 + 10.0 * i, -60))
+	assert_eq(_pick(mage, [first, at_hero] as Array[Creature]), at_hero)
+	var pulls: Dictionary = AllyManager.rules()["beam_aim"]
+	var most := maxf(float(pulls["line_pull"]) * int(pulls["line_most"]), float(pulls["waste_pull"]))
+	assert_lt(most, float(AllyManager.rules()["defend"]["held_first"]), "a stopped enemy comes first too")
+	assert_lt(most, float(AllyManager.rules()["bank_pull"]["pull"]))
+
+
+func test_an_arch_mage_picks_anew_for_every_shot() -> void:
+	var mage := _guest("arch_mage")
+	mage.position = hero.position
+	var alone := _enemy(Vector2(140, 0))
+	var first := _enemy(Vector2(0, 150))
+	for i in 3:
+		_enemy(Vector2(0, 180.0 + 20.0 * i))
+	mage.target = alone
+	mage._fight()
+	assert_eq(mage.target, first)
+
+
+func test_an_evil_eye_prefers_an_enemy_that_can_take_the_shot() -> void:
+	var eye := _guest("evil_eye")
+	eye.position = hero.position
+	var weak := _enemy(Vector2(150, 0))
+	var strong := _enemy(Vector2(-150, 0))
+	weak.hp = eye.expected_blow(weak) * 0.2
+	assert_eq(_pick(eye, [weak, strong] as Array[Creature]), strong)
+	assert_eq(_pick(eye, [strong, weak] as Array[Creature]), strong, "whichever comes first")
+
+
+func test_an_evil_eye_finishes_what_it_shot_at() -> void:
+	var eye := _guest("evil_eye")
+	eye.position = hero.position
+	var hurt := _enemy(Vector2(150, 0))
+	var whole := _enemy(Vector2(-150, 0))
+	hurt.hp = eye.expected_blow(hurt) * 0.2
+	hurt.serial = 1
+	whole.serial = 2
+	eye.target = hurt
+	eye._shot_serial = hurt.serial
+	eye._fight()
+	assert_eq(eye.target, hurt, "though another could take the whole shot")
+	eye._shot_serial = 0
+	eye._next_attack = 0.0
+	eye._fight()
+	assert_eq(eye.target, whole, "one it has not shot at yet it may leave")

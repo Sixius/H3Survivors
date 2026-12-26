@@ -66,6 +66,8 @@ var _follow_ups: Array[Dictionary] = []
 ## enemy's, "aim": where the enemy was last seen alive, "damage", "roll"}: each leaves at its shooting
 ## animation's climax frame (UnitSprite.climax_reached).
 var _pending_shots: Array[Dictionary] = []
+## The serial of the enemy a shooter shot at last.
+var _shot_serial := 0
 ## A melee blow begun and not yet landed, as {"enemy": Creature, "serial",
 ## "damage", "roll", "hexes", "lucky"}, or empty: it lands at the middle frame of the
 ## attack animation (UnitSprite.climax_reached).
@@ -626,12 +628,18 @@ func _fight() -> void:
 	var reach: float = shoot_range() if shooter else radius + rules["melee_reach"]
 	var near := SpatialGrid.in_radius(position, reach) if shooter else SpatialGrid.overlap_circle(position, reach)
 	# One the shots already flying at it will fell is left to them (allies.overkill).
-	enemy = target if target in near and not _manager.doomed(target) else AllyTargeting.pick(self, near, position, reach)
+	# A ray looks for the best line every time, another beam only until it has
+	# shot at its target once, so it finishes what it began.
+	var keeps := target in near and not _manager.doomed(target)
+	if keeps and AllyTargeting.aims_beam(self):
+		keeps = target.serial == _shot_serial and not AllyTargeting.aims_line(self)
+	enemy = target if keeps else AllyTargeting.pick(self, near, position, reach, true)
 	if enemy == null:
 		return
 	# The one a shooter shoots at is its target, so the others see it taken.
 	if shooter:
 		target = enemy
+		_shot_serial = enemy.serial
 	var interval := attack_interval()
 	_next_attack = GameClock.now() + interval
 	_attack(enemy, true)

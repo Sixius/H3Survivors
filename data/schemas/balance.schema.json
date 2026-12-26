@@ -2042,6 +2042,7 @@
         "shoot_interval",
         "melee_reach",
         "shoot_intervals",
+        "beam_aim",
         "beam_shooters",
         "shot_speed",
         "shot_height",
@@ -2204,6 +2205,18 @@
           "minimum": 0
         },
         "shoot_intervals": { "type": "object", "additionalProperties": { "type": "number", "minimum": 0.1 }, "description": "Creature id -> seconds between its shots, in place of shoot_interval." },
+        "beam_aim": {
+          "type": "object",
+          "description": "How a creature in beam_shooters picks whom to shoot at, on top of the other pulls: pixels an enemy counts nearer by. One whose beam is a ray (abilities.json ray) picks anew for every shot; the others stay on their enemy until it falls.",
+          "additionalProperties": false,
+          "required": ["candidates", "line_pull", "line_most", "waste_pull"],
+          "properties": {
+            "candidates": { "type": "integer", "minimum": 1, "description": "How many of the best enemies by the other pulls are looked at." },
+            "line_pull": { "type": "number", "minimum": 0, "description": "A ray: for each other enemy it would strike on its way." },
+            "line_most": { "type": "integer", "minimum": 0, "description": "The most of those that count. line_pull times this is best kept under defend.held_first." },
+            "waste_pull": { "type": "number", "minimum": 0, "description": "Another beam: for an enemy with the Hit Points to take the whole shot; its share of that for a weaker one." }
+          }
+        },
         "beam_shooters": { "type": "array", "items": { "type": "string" }, "description": "The Hero's creatures whose shots are beams (feel.json shots.beam) that strike at once, whatever shot_speed says." },
         "shot_speed": { "type": "array", "minItems": 7, "maxItems": 7, "items": { "type": "number", "minimum": 0 } },
         "shot_height": {

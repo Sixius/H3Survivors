@@ -84,8 +84,10 @@ static func taken(ally: Ally) -> Array[Creature]:
 ## others by their share of its Hit Points (attackers go for
 ## the stronger enemies first). A flyer goes first for one it can strike from
 ## where it stands, then for one a slide away, others on it or not, and only then
-## flies to one further off (at_hand_pull).
-static func pick(ally: Ally, candidates: Array[Creature], from: Vector2, penalty: float) -> Creature:
+## flies to one further off (at_hand_pull). for_shot: it is
+## picked for a shot about to leave, so a beam shooter also weighs what its beam
+## would do (_best_aim).
+static func pick(ally: Ally, candidates: Array[Creature], from: Vector2, penalty: float, for_shot := false) -> Creature:
 	# None or one: nothing to weigh up.
 	if candidates.size() <= 1:
 		return candidates[0] if not candidates.is_empty() else null
@@ -108,6 +110,8 @@ static func pick(ally: Ally, candidates: Array[Creature], from: Vector2, penalty
 	if ally.role == "attacker":
 		for creature in candidates:
 			top = maxf(top, creature.max_hp)
+	var aims := for_shot and aims_beam(ally)
+	var scores: Array[float] = []
 	var best: Creature = null
 	var best_score := INF
 	for creature in candidates:
@@ -136,10 +140,53 @@ static func pick(ally: Ally, candidates: Array[Creature], from: Vector2, penalty
 				var gap := creature.position.distance_to(other.position)
 				if gap < within:
 					score += float(apart["penalty"]) * (1.0 - gap / within)
+		if aims:
+			scores.append(score)
 		if score < best_score:
 			best = creature
 			best_score = score
+	return _best_aim(ally, candidates, scores, from) if aims else best
+
+
+## Whether a shooter weighs up what its beam would do (allies.beam_shooters, and rays).
+static func aims_beam(ally: Ally) -> bool:
+	return aims_line(ally) or ally.creature_id in AllyManager.rules()["beam_shooters"]
+
+
+## Whether a shooter's shot strikes all on its way (the Arch Mage's ray): it then
+## picks its enemy anew for every shot, for the best line.
+static func aims_line(ally: Ally) -> bool:
+	return "ray" in AllyAbilities.of(ally.creature_id)
+
+
+# Of the best few candidates by their scores (allies.beam_aim.candidates), the one
+# with the lowest score once aim_pull is taken off. The first of them wins a tie.
+static func _best_aim(ally: Ally, candidates: Array[Creature], scores: Array[float], from: Vector2) -> Creature:
+	var order := range(candidates.size())
+	order.sort_custom(func(a: int, b: int) -> bool: return scores[a] < scores[b] or (scores[a] == scores[b] and a < b))
+	var best: Creature = null
+	var best_score := INF
+	for i: int in order.slice(0, int(AllyManager.rules()["beam_aim"]["candidates"])):
+		var score := scores[i] - aim_pull(ally, candidates[i], from)
+		if score < best_score:
+			best = candidates[i]
+			best_score = score
 	return best
+
+
+## How much nearer an enemy counts to a beam shooter about to shoot from there
+## (allies.beam_aim). A ray: line_pull for each other enemy it would strike on its
+## way, line_most of them at most. Another beam: waste_pull when the enemy has the
+## Hit Points to take the whole shot, and its share of that when it has fewer.
+static func aim_pull(ally: Ally, enemy: Creature, from: Vector2) -> float:
+	var rules: Dictionary = AllyManager.rules()["beam_aim"]
+	if not aims_line(ally):
+		return float(rules["waste_pull"]) * clampf(enemy.hp / maxf(ally.expected_blow(enemy), 0.001), 0.0, 1.0)
+	var to := from + from.direction_to(enemy.position) * ally.shoot_range()
+	var struck := 0
+	for other in SpatialGrid.along_line(from, to, float(AllyAbilities.entry("ray")["width"]) * 2.0):
+		struck += int(other != enemy and other.is_alive())
+	return float(rules["line_pull"]) * mini(struck, int(rules["line_most"]))
 
 
 ## How much nearer an enemy counts to an attacker or shooter choosing whom to
