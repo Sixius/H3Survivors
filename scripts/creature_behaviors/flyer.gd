@@ -41,6 +41,18 @@ func _speed(creature: Creature) -> float:
 	return 0.0 if _waiting else super(creature)
 
 
+# Fleeing and berserk it waits for no room to land.
+func flee(creature: Creature, delta: float) -> void:
+	_waiting = false
+	super(creature, delta)
+
+
+# As when fleeing: it goes for its victim at once.
+func rampage(creature: Creature, delta: float) -> void:
+	_waiting = false
+	super(creature, delta)
+
+
 # It can't bite until it is down.
 func _attack_by_contact(creature: Creature) -> void:
 	if not creature.airborne:

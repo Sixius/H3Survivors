@@ -961,9 +961,10 @@ func shoot_range() -> float:
 	return AllyManager.by_level("shoot_range", int(raw["level"])) * _hero.stats.get_stat("ally_range_mult")
 
 
-# The Vial of Dragon Blood's Attack and Defense, for Dragons only.
+# The Vial of Dragon Blood's Attack and Defense, for Dragons only (a Dragon Fly
+# is none).
 func _dragon_bonus() -> float:
-	return _hero.stats.get_stat("dragon_bonus") if "dragon" in creature_id else 0.0
+	return _hero.stats.get_stat("dragon_bonus") if creature_id.ends_with("_dragon") else 0.0
 
 
 # The creature's Speed with the artifacts' points and a creature specialty's,
