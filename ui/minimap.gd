@@ -282,6 +282,14 @@ func _peek_at(at: Vector2) -> void:
 	queue_redraw()
 
 
+## Puts the view back on the Hero at once, if the player is looking around.
+func stop_looking() -> void:
+	if _peeking:
+		_end_peek()
+		if is_instance_valid(_camera):
+			_camera.reset_smoothing()
+
+
 # The view back on the Hero, the game going again.
 func _end_peek() -> void:
 	if not _peeking:

@@ -195,3 +195,6 @@ func _close() -> void:
 		run.places.show_next()
 	else:
 		show_next()
+		# None is shown once the run is won: the winning moment must go on.
+		if _level_screen == null:
+			GameClock.resume(LEVEL_SOURCE)

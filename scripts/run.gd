@@ -326,6 +326,7 @@ func _start_map(data: Dictionary) -> void:
 	places.draw_puzzle(map)
 	_siege.setup(map, _units, hero)
 	_siege.catapults.announce = announce
+	_siege.catapults.banished = banished
 	_siege.keep.announce = announce
 	_siege.garrison.spawn = spawn_creature
 	_siege.garrison.allies = allies
@@ -357,6 +358,7 @@ func _start_followers(secondary: Dictionary) -> void:
 func _start_places() -> void:
 	map_objects.spawn = spawn_creature
 	map_objects.give_artifact = give_artifact
+	map_objects.banished = banished
 	map_objects.spell_upgraded = effects.spell_upgraded
 	map_objects.stat_changed = effects.stat_changed
 	map_objects.reveal_map = reveal_map
@@ -861,6 +863,8 @@ func _on_day_started(day: int) -> void:
 		hero.spellbook.fill_mana()
 	_start_tome_casts(day)
 	if day > victory_days and hero != null and hero.is_alive():
+		# Met since the last look, in the last frame of the last Day.
+		_check_victory_goal()
 		# A goal in place of surviving that wasn't met: the time ran out.
 		if victory_goal.replaces_survival() and not victory_goal.is_met:
 			# After the Day's income, as on Victory, so the end screen counts it.
@@ -887,6 +891,7 @@ func _sample(day: int) -> void:
 func _on_hero_defeated() -> void:
 	if _dying or _winning or _end_screen != null:
 		return
+	_look_at_hero()
 	var scene: Dictionary = JsonFile.feel("hero_death")
 	if float(scene["seconds"]) <= 0.0 or DisplayServer.get_name() == "headless":
 		_end_run("defeat")
@@ -920,6 +925,7 @@ func _on_hero_defeated() -> void:
 func _win() -> void:
 	if _winning or _dying or _end_screen != null or hero == null:
 		return
+	_look_at_hero()
 	var scene: Dictionary = JsonFile.feel("hero_victory")
 	# Gold, resources and artifacts on the screen are taken and fly in; the screen as it is now, before the view closes in.
 	_sweep_view = _screen_rect().grow(float(scene.get("sweep_margin", 0.0)))
@@ -946,6 +952,13 @@ func _win() -> void:
 	tween.tween_property(camera, "position", camera.position / closer, length - hold).set_delay(hold)
 	tween.tween_property(hero.sprite, "modulate", Color(tint[0], tint[1], tint[2]), length)
 	tween.chain().tween_callback(_end_run.bind("victory"))
+
+
+# The view back on the Hero when the minimap shows other land (with
+# Settings.minimap_look_pauses off the run can end meanwhile).
+func _look_at_hero() -> void:
+	if _hud != null:
+		_hud.minimap.stop_looking()
 
 
 # The winning moment's sweep: what lies in _sweep_view now, counted at once,
@@ -1110,7 +1123,13 @@ func _ride_through_portal(town_id: String) -> void:
 	else:
 		announce(UIText.t("You Town Portal home."))
 	# After the spells' turn this frame.
-	_end_run.call_deferred("retreat")
+	_retreat.call_deferred()
+
+
+# Unless the goal was met in the same frame: then the run is won.
+func _retreat() -> void:
+	if not _dying and not _winning:
+		_end_run("retreat")
 
 
 ## What a high score keeps of a run's stats to show its end screen again: all
@@ -1420,6 +1439,9 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and Settings.pause_on_focus_loss and hero != null \
 			and not _is_window_open():
 		open_system_options()
+	# The game closed during the last moments: the run has ended, and counts.
+	elif what == NOTIFICATION_WM_CLOSE_REQUEST and (_winning or _dying):
+		_end_run("victory" if _winning else "defeat")
 
 
 # Leaving the run, however it ends: normal speed and music again, every pause
