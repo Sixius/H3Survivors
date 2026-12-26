@@ -747,3 +747,20 @@ func test_ultimate_clones_stay_longer_with_a_longer_spell_duration() -> void:
 	var copy: Ally = allies.spell_guests().front()
 	assert_almost_eq(float(allies._spell_guests[copy][0]) - GameClock.now(),
 			spell.stat("days") * Calendar.day_seconds() * 1.5, 0.01, "3 Days and half as long again")
+
+
+func test_a_bless_specialty_adds_damage_from_basic_on() -> void:
+	hero.town = "castle"
+	assert_eq(allies.add("pikeman"), "")
+	var spell := _learn("bless", 1)
+	assert_true(spell.fire())
+	assert_eq(allies.army_ally("pikeman").buff("damage_bonus"), 0.0, "none without the specialty")
+	hero.skills.set_specialty({"spell": "bless", "per_level": 0.1})
+	var bonus: float = spell.stat("specialty_bonus")
+	assert_gt(bonus, 0.0)
+	assert_true(spell.fire())
+	assert_almost_eq(allies.army_ally("pikeman").buff("damage_bonus"),
+			bonus * (hero.skills.spell_mult("bless", 1) - 1.0), 0.0001)
+	assert_eq(allies.add("angel"), "")
+	assert_true(spell.fire())
+	assert_gt(allies.army_ally("angel").buff("damage_bonus"), 0.0, "so it no longer passes by the Angels")

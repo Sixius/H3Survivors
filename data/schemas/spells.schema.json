@@ -112,6 +112,7 @@
         "defense": {"type": "number"},
         "max_damage": {"type": "number", "description": "Above 0: the stack always rolls the top of its damage range (Bless)."},
         "damage_bonus": {"type": "number"},
+        "specialty_bonus": {"type": "number", "minimum": 0, "description": "effect spells on stacks: at levels without damage_bonus, a Hero with this spell as specialty gives this much damage_bonus times what the specialty adds to the spell (Bless)."},
         "slow_bonus": {"type": "number"},
         "flyer_slow": {"type": "number"},
         "heal": {"type": "number", "description": "Hit Points healed on top of per_power x Spell Power (Cure)."},
