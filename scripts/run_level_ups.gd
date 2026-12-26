@@ -161,6 +161,7 @@ func _redraw(which: Array, effect: String) -> void:
 	_offers = LevelUpPool.redraw(run.hero, _level_shown, _offers, which, _redraws, run.banished, _rejected)
 	if _offers.is_empty():
 		# The last card was banished with nothing to take its place.
+		run.log.none_taken()
 		_close()
 	else:
 		run.log.offered(_offers)

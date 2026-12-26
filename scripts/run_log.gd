@@ -369,6 +369,12 @@ func offered(offers: Array) -> void:
 	_offered = offers.map(func(offer: Dictionary) -> String: return "%s/%s" % [offer["kind"], offer["id"]])
 
 
+## A level-up closed with nothing taken (its last card banished).
+func none_taken() -> void:
+	_offered = []
+	_passed = []
+
+
 ## An artifact came to the Hero or their Town's collection.
 func artifact_found(id: String) -> void:
 	_artifacts.append({"day": Calendar.day, "seconds": snappedf(GameClock.now(), 0.1), "id": id})
@@ -704,6 +710,10 @@ func _on_hero_hurt(amount: float, source: String) -> void:
 	entry["hits"] += 1
 	_hurt_total += amount
 	_hurt_unseen += amount
+	# The blow that fells takes only what was left: the rest is no healing.
+	if _run.hero.hp <= 0.0:
+		_hp_seen = 0.0
+		_hurt_unseen = 0.0
 	_day_hp_low = minf(_day_hp_low, _run.hero.hp)
 	var week := _week()
 	week["hurt"] += amount

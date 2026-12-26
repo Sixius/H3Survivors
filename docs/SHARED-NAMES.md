@@ -41,7 +41,7 @@ Names only. Parameters, types and behaviour are in the code: grep the script bef
 - `ChestManager`: `blocked`
 - `AssetDB.TURN_GROUP` (a creature sheet's `turn`); feel.json `turning.turn_seconds`, `turning.landed`
 - `PileSprite` (`scripts/pile_sprite.gd`): `show_art`
-- `RunLog` (`scripts/run_log.gd`): `FORMAT`, `setup`, `offered`, `chest_chosen`, `artifact_found`, `finish`
+- `RunLog` (`scripts/run_log.gd`): `FORMAT`, `setup`, `offered`, `none_taken`, `chest_chosen`, `artifact_found`, `finish`
 - `RunExport` (`scripts/run_export.gd`): `FORMAT`, `player_id`, `data` (optional `since`), `write` (optional `every_run`), `runs_since`, `written_runs`, `folder_override`, `PLAYER_FILE`, `SINCE_FILE` (`last-export.txt`), `EARLIEST`; export key `since` (format 4); debug `export_runs [all]`; `RunLog` log format 14 (`DAYS_ALL_FIRST`, `DAYS_ALL_LAST`, `_kept_days`, read by `test/unit/test_run_log_days.gd`; log key `mini_bosses`, read by `tools/run_report.py`)
 - Smoke groups (`test/smoke/smoke_group.gd`): `last_check` (named by `test/smoke.gd` when a run doesn't finish); `_skipped` (summed by `test/smoke.gd` into the summary line), counted by _skip_without_art, which the groups call
 - `WarMachines.shot_damage` (Ballista and Field Catapult)
