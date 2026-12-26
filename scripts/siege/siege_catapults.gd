@@ -70,11 +70,23 @@ func setup(castle: SiegeCastle, map: WorldMap, hero: Hero, units: Node2D, rules:
 ## Catapults the Hero's Ballistics gives this run, or the Blacksmith's Catapult
 ## if that gives more.
 func allowed() -> int:
-	var per_level: Array = _rules["per_level"]
-	var count := int(per_level[clampi(_level(), 0, per_level.size() - 1)])
-	if _hero != null and "catapult" in _hero.war_machines:
-		count = maxi(count, int(_rules.get("bought", 0)) * _hero.war_machines.count("catapult"))
-	return count
+	return _count(_rules, _level(), _hero.war_machines.count("catapult") if _hero != null else 0)
+
+
+## Whether one more Catapult bought would let the Hero set up more than now.
+static func more_would_help(hero: Hero) -> bool:
+	var rules: Variant = JsonFile.cached_field(SiegeRules.PATH, "catapult")
+	if not rules is Dictionary or hero.skills == null:
+		return true
+	var level := hero.skills.level("ballistics")
+	var have := hero.war_machines.count("catapult")
+	return _count(rules, level, have + 1) > _count(rules, level, have)
+
+
+# Catapults to set up at that level of Ballistics with that many bought.
+static func _count(rules: Dictionary, level: int, bought: int) -> int:
+	var per_level: Array = rules["per_level"]
+	return maxi(int(per_level[clampi(level, 0, per_level.size() - 1)]), int(rules.get("bought", 0)) * bought)
 
 
 ## Catapults set up so far.

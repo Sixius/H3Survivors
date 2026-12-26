@@ -363,6 +363,21 @@ func test_the_grail_is_buried_until_dug_up() -> void:
 	assert_eq(hunt.buried_spot(), WorldMap.NO_SPOT, "the hoard dug up")
 
 
+func test_the_weaponsmith_sells_no_catapult_that_adds_none() -> void:
+	var hero := _hero("sandro")
+	_set_owned("gold", 100000)
+	WarMachines.equip(hero, [])
+	assert_eq(WarMachines.status("catapult", hero, 2), "available", "without Ballistics")
+	hero.skills.acquire("ballistics")
+	assert_eq(WarMachines.status("catapult", hero, 2), "no_use", "Basic gives one already")
+	assert_false(WarMachines.buy("catapult", hero, 2))
+	assert_eq(WarMachines.status("catapult", hero), "available", "a Blacksmith's stays on sale")
+	WarMachines.equip(hero, ["catapult"])
+	assert_eq(WarMachines.status("catapult", hero, 2), "available", "with one along, a second makes two")
+	hero.skills.level_up("ballistics")
+	assert_eq(WarMachines.status("catapult", hero, 2), "no_use", "Advanced gives two")
+
+
 func test_the_weaponsmiths_ballista_rides_beside_artillerys() -> void:
 	var hero := _hero("sandro")
 	_set_owned("gold", 100000)

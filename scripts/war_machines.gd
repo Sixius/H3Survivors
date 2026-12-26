@@ -9,7 +9,8 @@ extends RefCounted
 ## The Weaponsmith on the map sells a second of each in a
 ## run (most 2), always, into the second slot (a Blacksmith
 ## still sells the first beside it; Hero.second_war_machines): a second Tent or Cart adds its stats again, a second Ballista
-## rides on the Hero's other side, a second Catapult sets up one more.
+## rides on the Hero's other side, a second Catapult sets up one more. It is not
+## sold while the Hero's Ballistics gives as many without it.
 ## Every buy can be undone for all it cost. Two tick boxes
 ## per war machine, both off at first: bought again each time New Game opens, and
 ## shown on New Game with a tick or cross for bought (OPTIONS).
@@ -60,12 +61,15 @@ static func opens_shop(town_id: String, building_id: String) -> bool:
 ## "bought" (waiting for the next run; with a run's Hero, riding with them
 ## now: a Blacksmith's slot, most 1, filled by one not bought at a Weaponsmith,
 ## Artillery's Ballista counted; a Weaponsmith's, most 2, by one bought there or
-## two of them), "available" or "unaffordable".
+## two of them), "no_use" (a Weaponsmith's Catapult that would add none),
+## "available" or "unaffordable".
 static func status(id: String, hero: Hero = null, most := 1) -> String:
 	var have := owned(id, hero) if hero != null else SaveData.war_machines().count(id)
 	var second := hero.second_war_machines.count(id) if hero != null else 0
 	if (have >= most or second > 0) if most > 1 else have - second >= most:
 		return "bought"
+	if most > 1 and id == "catapult" and hero != null and not SiegeCatapults.more_would_help(hero):
+		return "no_use"
 	return "unaffordable" if not TownRules.missing_resources(find(id).get("cost", {})).is_empty() else "available"
 
 

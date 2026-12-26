@@ -206,8 +206,9 @@ func _update() -> void:
 	var short := theme.get_color("town_unaffordable", "UIKit")
 	for id in _prices:
 		var status := WarMachines.status(id, _hero, _most)
-		_prices[id].text = "Bought" if status == "bought" else _price_text(WarMachines.find(id)["cost"])
-		_gold_icons[id].visible = status != "bought" and WarMachines.find(id)["cost"].has("gold")
+		_prices[id].text = "Bought" if status == "bought" else UIText.t("Not sold") if status == "no_use" \
+				else _price_text(WarMachines.find(id)["cost"])
+		_gold_icons[id].visible = not status in ["bought", "no_use"] and WarMachines.find(id)["cost"].has("gold")
 		if status == "unaffordable":
 			_prices[id].add_theme_color_override("font_color", short)
 		else:
@@ -225,6 +226,8 @@ func _update() -> void:
 			state_text = UIText.t("%s: rides with you in %s only.") % [entry["name"], when]
 			if owned > 0:
 				state_text = UIText.t("%s: one rides with you. A second rides with you in %s only.") % [entry["name"], when]
+		"no_use":
+			state_text = UIText.t("%s: your Ballistics already gives you as many.") % entry["name"]
 		"unaffordable":
 			state_text = UIText.t("%s: not enough resources.") % entry["name"]
 		_:
