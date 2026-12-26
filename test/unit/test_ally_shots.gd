@@ -228,3 +228,17 @@ func test_a_blow_without_lightning_strikes_one() -> void:
 func test_a_roc_calls_no_lightning() -> void:
 	assert_false(AllyAbilities.calls_lightning("roc", func(_ability: String) -> float: return 0.0))
 	assert_true(AllyAbilities.calls_lightning("thunderbird", func(_ability: String) -> float: return 0.0))
+
+
+func test_a_master_gremlin_shoots_faster_than_the_other_shooters() -> void:
+	var rules := AllyManager.rules()
+	var gremlin := _guest("master_gremlin")
+	assert_eq(gremlin.attack_interval(), float(rules["shoot_intervals"]["master_gremlin"]))
+	assert_lt(gremlin.attack_interval(), float(rules["shoot_interval"]))
+	assert_eq(_guest("mage").attack_interval(), float(rules["shoot_interval"]))
+	assert_eq(_guest("pikeman").attack_interval(), float(rules["attack_interval"]))
+	# Its shooting is over before the next one starts.
+	gremlin._attack(_enemy(Vector2(100, 0)), false)
+	assert_eq(gremlin.sprite.current_group(), "shoot")
+	var seconds := gremlin.sprite.group_seconds(gremlin.sprite.current_animation()) / gremlin.sprite._pace
+	assert_lt(seconds, gremlin.attack_interval() + 0.001)

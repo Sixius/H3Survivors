@@ -632,7 +632,7 @@ func _fight() -> void:
 	# The one a shooter shoots at is its target, so the others see it taken.
 	if shooter:
 		target = enemy
-	var interval: float = rules["shoot_interval" if shooter else "attack_interval"] / attack_pace()
+	var interval := attack_interval()
 	_next_attack = GameClock.now() + interval
 	_attack(enemy, true)
 	# Good morale: a second strike at the same enemy right after (HoMM3's extra
@@ -650,6 +650,16 @@ func _fight() -> void:
 		-1:
 			_next_attack += interval
 			_manager.show_effect("bad_morale", self)
+
+
+## Seconds from one attack to the next: a shooter's own (allies.shoot_intervals)
+## or every shooter's, a melee stack's, less with a spell that speeds it up.
+func attack_interval() -> float:
+	var rules := AllyManager.rules()
+	var seconds := float(rules["attack_interval"])
+	if role == "support":
+		seconds = float((rules["shoot_intervals"] as Dictionary).get(creature_id, rules["shoot_interval"]))
+	return seconds / attack_pace()
 
 
 # One strike or shot at an enemy, with its own damage and luck rolls. double:
@@ -671,7 +681,7 @@ func _attack(enemy: Creature, double: bool) -> void:
 	if shooter:
 		# A shot still waiting on the last animation goes now, as that is cut short.
 		_release_shots()
-		sprite.shoot_at(enemy.position - position, attack_pace())
+		sprite.shoot_at(enemy.position - position, attack_interval(), attack_pace())
 		_pending_shots.append({"enemy": enemy, "serial": enemy.serial, "aim": enemy.position, "damage": damage,
 				"roll": rolled, "splash": buff("luck_splash") if lucky > 1.0 else 0.0})
 		_add_arrows(enemy)
@@ -679,8 +689,7 @@ func _attack(enemy: Creature, double: bool) -> void:
 		# So does a blow still waiting.
 		_land_blow()
 		# An attack longer than the time between blows plays faster, to be seen whole.
-		sprite.attack_at(enemy.position - position, float(AllyManager.rules()["attack_interval"]) / attack_pace(),
-				attack_pace())
+		sprite.attack_at(enemy.position - position, attack_interval(), attack_pace())
 		_pending_blow = {"enemy": enemy, "serial": enemy.serial, "damage": damage, "roll": rolled, "hexes": hexes,
 				"lucky": lucky, "lightning": AllyAbilities.calls_lightning(creature_id, _chance)}
 	AudioDB.play_sfx("sfx/creature/%s/%s" % [creature_id, "shoot" if shooter else "attack"])

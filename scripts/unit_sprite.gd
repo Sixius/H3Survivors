@@ -445,10 +445,10 @@ func attack_at(direction: Vector2, within := 0.0, faster := 1.0) -> void:
 
 ## Plays the shooting animation for a shot toward direction: HoMM3's shooting up
 ## or down where the art has it, else the straight one. The unit should face
-## that way first (face()). The shot leaves once climax_reached(). faster: times
-## its usual pace.
-func shoot_at(direction: Vector2, faster := 1.0) -> void:
-	_play("shoot", aim_of(direction), 0.0, faster)
+## that way first (face()). The shot leaves once climax_reached(). within and
+## faster as in attack_at().
+func shoot_at(direction: Vector2, within := 0.0, faster := 1.0) -> void:
+	_play("shoot", aim_of(direction), within, faster)
 
 
 ## Plays HoMM3's casting toward direction (up or down where the art has them)
