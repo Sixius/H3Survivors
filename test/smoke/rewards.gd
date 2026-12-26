@@ -375,6 +375,39 @@ func _test_goal_instead() -> void:
 	_fresh_save()
 
 
+# A run won by beating the Dragon Utopia's guards brings home what it holds,
+# with the Hero still far from it.
+func _test_goal_bank() -> void:
+	_fresh_save()
+	var save := _node("SaveData")
+	var settings := _node("Settings")
+	settings.difficulty = "impossible"
+	save.set_tavern_goal("clear_utopia", "instead")
+	var run := _start("sandro")
+	var utopia: Node2D = run.map_objects.sites.filter(func(site: Node2D) -> bool: return site.entry["id"] == "dragon_utopia")[0]
+	run.hero.position = utopia.position + utopia.position.direction_to(run.map.bounds.get_center()) * 2000.0
+	var bank: RefCounted = run.map_objects.behavior_of(utopia)
+	bank.spawn_guard(utopia)
+	var gold := int(run.resources.collected.get("gold", 0))
+	for guard: Node2D in utopia.state["guards"].duplicate():
+		_check(run._end_screen == null, "not won while a Dragon stands")
+		_slay(guard)
+	await _frames(1)
+	_check(run._end_screen != null and run._end_screen.stats["goal"]["won"], "the Dragons beaten are a Victory")
+	var level: Dictionary = utopia.entry["effect"]["levels"][utopia.state["level"]]
+	var held := 0
+	for count: float in level["artifacts"].values():
+		held += int(count)
+	var brought := 0
+	for count: int in save.artifacts("necropolis").values():
+		brought += count
+	_check(brought == held, "with every artifact of the Utopia: %d of %d" % [brought, held])
+	_check(int(run._end_screen.stats["resources"]["gold"]) - gold >= run.resources.worth("gold", int(level["resources"]["gold"])),
+			"and its Gold: %s" % run._end_screen.stats["resources"]["gold"])
+	await _leave(run)
+	_fresh_save()
+
+
 # Waits for the loading screen to make way for the run; returns the screen then.
 func _loaded(main: Node) -> Node:
 	for frame in 1200:

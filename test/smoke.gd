@@ -82,6 +82,7 @@ const TESTS := [
 	["rewards", "_test_victory"],
 	["rewards", "_test_impossible_plus"],
 	["rewards", "_test_goal_instead"],
+	["rewards", "_test_goal_bank"],
 	["rewards", "_test_main"],
 	["info", "_test_info"],
 	["menus", "_test_messages"],

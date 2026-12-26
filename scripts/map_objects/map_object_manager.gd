@@ -780,6 +780,15 @@ func banks_beaten(id := "") -> int:
 		return site.state.get("beaten", false) and id in ["", site.entry["id"]]).size()
 
 
+## Takes what the banks beaten and not yet visited hold (of that bank's id, when
+## given), with no window: the run was won by beating them. The artifacts hop out
+## by the bank, or by the Hero where it stands outside view.
+func take_bank_rewards(id: String, view: Rect2) -> void:
+	for site in sites:
+		if site.state.get("beaten", false) and not site.used and id in ["", site.entry["id"]]:
+			_behaviors["creature_bank"].take_reward(site, site.position if view.has_point(site.position) else hero.position)
+
+
 ## How many Seers' treasures were dug up this run.
 func treasures_dug() -> int:
 	return sites.filter(func(site: MapSite) -> bool:

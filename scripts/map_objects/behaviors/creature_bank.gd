@@ -313,7 +313,6 @@ func visit(site: MapSite) -> Dictionary:
 		return {}
 	state_defaults(site)
 	var level: Dictionary = effect["levels"][site.state["level"]]
-	site.use_up()
 	var request := message(site, effect["text"])
 	var count := int(level.get("reward", 0))
 	var raw := _creature(effect.get("reward_creature", ""))
@@ -326,6 +325,19 @@ func visit(site: MapSite) -> Dictionary:
 		var name: String = raw["name"] if count == 1 else effect.get("reward_plural", raw["name"])
 		request["icon"] = "ui/creature_small/" + raw["id"]
 		request["caption"] = "%d %s" % [count, name]
+	var rewards := take_reward(site, site.position)
+	if not rewards.is_empty():
+		request["rewards"] = rewards
+	return request
+
+
+## Uses the bank up and gives its level's resources and artifacts, which hop out
+## at `at`; a class with none that work gives none. Returns the resources gained,
+## as a window's rewards.
+func take_reward(site: MapSite, at: Vector2) -> Array[Dictionary]:
+	state_defaults(site)
+	var level: Dictionary = site.entry["effect"]["levels"][site.state["level"]]
+	site.use_up()
 	var rewards: Array[Dictionary] = []
 	for resource: String in level.get("resources", {}):
 		var amount := int(level["resources"][resource])
@@ -333,14 +345,11 @@ func visit(site: MapSite) -> Dictionary:
 			amount = manager.resources.worth(resource, amount)
 			manager.resources.gain(resource, int(level["resources"][resource]))
 		rewards.append({"icon": "ui/resource/" + resource, "caption": str(amount)})
-	if not rewards.is_empty():
-		request["rewards"] = rewards
-	# They hop out and lie by the bank; a class with none that work gives none.
 	for artifact_class: String in level.get("artifacts", {}):
 		for i in int(level["artifacts"][artifact_class]):
 			if manager.give_artifact.is_valid():
-				manager.give_artifact.call(artifact_class, site.position, site.entry["id"])
-	return request
+				manager.give_artifact.call(artifact_class, at, site.entry["id"])
+	return rewards
 
 
 # A guard fell: the next stack becomes the guard, or with none left the bank is

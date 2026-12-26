@@ -971,6 +971,10 @@ func _win() -> void:
 	var scene: Dictionary = JsonFile.feel("hero_victory")
 	# Gold, resources and artifacts on the screen are taken and fly in; the screen as it is now, before the view closes in.
 	_sweep_view = _screen_rect().grow(float(scene.get("sweep_margin", 0.0)))
+	# Won by beating creature banks: what they hold is taken too, as the Hero has
+	# no time left to ride there.
+	if victory_goal.replaces_survival() and victory_goal.goal["kind"] == "clear_bank":
+		map_objects.take_bank_rewards(victory_goal.goal.get("bank", ""), _sweep_view)
 	var swept := _sweep()
 	if float(scene["seconds"]) <= 0.0 or DisplayServer.get_name() == "headless":
 		_end_run("victory")
