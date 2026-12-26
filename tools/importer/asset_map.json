@@ -4,7 +4,7 @@
     "version": "Raise it after editing, so the game offers to import again.",
     "player_color": "Art with \"player_color\": 0 is in the first player's colour (red). The importer also makes it for players 1 to 7 (blue, tan, green, orange, purple, teal, pink) as <id>_player<n>, which the game shows for Settings.player_color. Another number (the lobby's blue frame) is made in that colour only. The Hero's crest has a frame per player, listed by hand."
   },
-  "version": 153,
+  "version": 154,
 
   "install": {
     "candidates": [
@@ -1262,6 +1262,8 @@
       "type": "sprites",
       "items": {
         "ui/siege/castle/bridge": "sgcsdrw2.pcx",
+        "ui/siege/castle/bridge_half": "sgcsdrw1.pcx",
+        "ui/siege/castle/chain": "sgcsdrwc.pcx",
         "ui/siege/castle/top_wall": "sgcstpwl.pcx",
         "ui/siege/castle/south_wall": "sgcstpwl.pcx",
         "ui/siege/castle/top_tower": "sgcstw21.pcx",
@@ -1315,7 +1317,7 @@
     },
 
     {"type": "image", "id": "ui/siege/rampart/background", "source": "sgrmback.pcx"},
-    {"type": "sprites", "items": {"ui/siege/rampart/bridge": "sgrmdrw2.pcx", "ui/siege/rampart/top_wall": "sgrmtpw1.pcx", "ui/siege/rampart/south_wall": "sgrmtpw1.pcx", "ui/siege/rampart/top_tower": "sgrmtw21.pcx", "ui/siege/rampart/top_tower_roof": "sgrmtw2c.pcx", "ui/siege/rampart/bottom_tower_roof": "sgrmtw1c.pcx", "ui/siege/rampart/upper_wall": "sgrmwa61.pcx", "ui/siege/rampart/upper_static_wall": "sgrmwa5.pcx", "ui/siege/rampart/upper_gate_wall": "sgrmwa41.pcx", "ui/siege/rampart/arch": "sgrmarch.pcx", "ui/siege/rampart/lower_gate_wall": "sgrmwa31.pcx", "ui/siege/rampart/keep": "sgrmman1.pcx", "ui/siege/rampart/keep_roof": "sgrmmanc.pcx", "ui/siege/rampart/lower_static_wall": "sgrmwa2.pcx", "ui/siege/rampart/upper_wall_damaged": "sgrmwa62.pcx", "ui/siege/rampart/upper_wall_destroyed": "sgrmwa63.pcx", "ui/siege/rampart/upper_gate_wall_damaged": "sgrmwa42.pcx", "ui/siege/rampart/upper_gate_wall_destroyed": "sgrmwa43.pcx", "ui/siege/rampart/lower_gate_wall_damaged": "sgrmwa32.pcx", "ui/siege/rampart/lower_gate_wall_destroyed": "sgrmwa33.pcx", "ui/siege/rampart/gate_destroyed": "sgrmdrw3.pcx", "ui/siege/rampart/bottom_wall_destroyed": "sgrmwa13.pcx"}},
+    {"type": "sprites", "items": {"ui/siege/rampart/bridge": "sgrmdrw2.pcx", "ui/siege/rampart/bridge_half": "sgrmdrw1.pcx", "ui/siege/rampart/chain": "sgrmdrwc.pcx", "ui/siege/rampart/top_wall": "sgrmtpw1.pcx", "ui/siege/rampart/south_wall": "sgrmtpw1.pcx", "ui/siege/rampart/top_tower": "sgrmtw21.pcx", "ui/siege/rampart/top_tower_roof": "sgrmtw2c.pcx", "ui/siege/rampart/bottom_tower_roof": "sgrmtw1c.pcx", "ui/siege/rampart/upper_wall": "sgrmwa61.pcx", "ui/siege/rampart/upper_static_wall": "sgrmwa5.pcx", "ui/siege/rampart/upper_gate_wall": "sgrmwa41.pcx", "ui/siege/rampart/arch": "sgrmarch.pcx", "ui/siege/rampart/lower_gate_wall": "sgrmwa31.pcx", "ui/siege/rampart/keep": "sgrmman1.pcx", "ui/siege/rampart/keep_roof": "sgrmmanc.pcx", "ui/siege/rampart/lower_static_wall": "sgrmwa2.pcx", "ui/siege/rampart/upper_wall_damaged": "sgrmwa62.pcx", "ui/siege/rampart/upper_wall_destroyed": "sgrmwa63.pcx", "ui/siege/rampart/upper_gate_wall_damaged": "sgrmwa42.pcx", "ui/siege/rampart/upper_gate_wall_destroyed": "sgrmwa43.pcx", "ui/siege/rampart/lower_gate_wall_damaged": "sgrmwa32.pcx", "ui/siege/rampart/lower_gate_wall_destroyed": "sgrmwa33.pcx", "ui/siege/rampart/gate_destroyed": "sgrmdrw3.pcx", "ui/siege/rampart/bottom_wall_destroyed": "sgrmwa13.pcx"}},
     {"type": "kitbash", "about": "Rampart's bottom corners, by the method in docs/SIEGE-PLAN.md (Kitbashing missing art). The corner tower's body is the clean round body under the top tower's battlement front (sgrmtw2c rows 36-63, already lit as a cylinder), stacked under the bottom tower's cap (sgrmtw11) at its battle spot down to the ground. The bottom wall runs on to the tower's foot by its last 20 rows, three times, 11 across and 20 down each (the slope of its rails); the rows above them hold the wooden side of the gate's building, which must not repeat, and what lies right of and below the tower is erased. The closing wall is the straight top wall (sgrmtpw1) as it is. The boxes go with the tower's spot in data/siege.json. The moat and its bank are bent round the corner and along the closing wall (moat_bend.py), all four pictures by the settings under shared.", "shared": {"moat": {"layers": [["sgrmmoat.pcx", [410, 77]], ["sgrmmlip.pcx", [410, 97]]], "rows": [90, 555], "join": 508, "from": [[125, 330], [350, 550]], "outside": 16, "width": 70, "bottom": 646, "bend": 60, "seam_x": 660, "fill_from": 28, "fill": [10, 20, 30, 40, 50], "mirror_x": 800}}, "items": {"ui/siege/rampart/moat": {"size": [250, 587], "steps": [{"do": "bend", "shared": "moat", "layer": 0, "corner": [410, 77], "part": "side"}]},
         "ui/siege/rampart/bottom_moat": {"size": [280, 88], "steps": [{"do": "bend", "shared": "moat", "layer": 0, "corner": [660, 576], "part": "bottom"}]}, "ui/siege/rampart/bank": {"size": [250, 567], "steps": [{"do": "bend", "shared": "moat", "layer": 1, "corner": [410, 97], "part": "side"}]},
  "ui/siege/rampart/bottom_bank": {"size": [280, 88], "steps": [{"do": "bend", "shared": "moat", "layer": 1, "corner": [660, 576], "part": "bottom"}]}, "ui/siege/rampart/corner_tower": {"size": [56, 92], "steps": [{"do": "stack", "source": "sgrmtw2c.pcx", "boxes": [[7, 36, 42, 28], [7, 38, 42, 24]], "at": [7, 40]}, {"do": "round_foot", "columns": [7, 48], "sag": 5}, {"do": "paste", "source": "sgrmtw11.pcx", "box": [0, 0, 56, 42], "at": [0, 0]}]}, "ui/siege/rampart/bottom_wall": {"base": "sgrmwa11.pcx", "size": [108, 169], "steps": [{"do": "paste", "source": "sgrmwa11.pcx", "box": [0, 85, 73, 20], "at": [11, 105]}, {"do": "paste", "source": "sgrmwa11.pcx", "box": [0, 85, 73, 20], "at": [22, 125]}, {"do": "paste", "source": "sgrmwa11.pcx", "box": [0, 85, 73, 20], "at": [33, 145]}, {"do": "erase", "boxes": [[97, 0, 11, 169], [52, 152, 56, 17]]}]}, "ui/siege/rampart/bottom_wall_damaged": {"base": "sgrmwa12.pcx", "size": [108, 169], "steps": [{"do": "paste", "source": "sgrmwa12.pcx", "box": [0, 85, 73, 20], "at": [11, 105]}, {"do": "paste", "source": "sgrmwa12.pcx", "box": [0, 85, 73, 20], "at": [22, 125]}, {"do": "paste", "source": "sgrmwa12.pcx", "box": [0, 85, 73, 20], "at": [33, 145]}, {"do": "erase", "boxes": [[97, 0, 11, 169], [52, 152, 56, 17]]}]}}},
@@ -1324,6 +1326,8 @@
       "type": "sprites",
       "items": {
         "ui/siege/necropolis/bridge": "sgncdrw2.pcx",
+        "ui/siege/necropolis/bridge_half": "sgncdrw1.pcx",
+        "ui/siege/necropolis/chain": "sgncdrwc.pcx",
         "ui/siege/necropolis/top_wall": "sgnctpw1.pcx",
         "ui/siege/necropolis/south_wall": "sgnctpw1.pcx",
         "ui/siege/necropolis/top_tower": "sgnctw21.pcx",
@@ -1379,6 +1383,8 @@
       "type": "sprites",
       "items": {
         "ui/siege/tower/bridge": "sgtwdrw2.pcx",
+        "ui/siege/tower/bridge_half": "sgtwdrw1.pcx",
+        "ui/siege/tower/chain": "sgtwdrwc.pcx",
         "ui/siege/tower/top_wall": "sgtwtpwl.pcx",
         "ui/siege/tower/south_wall": "sgtwtpwl.pcx",
         "ui/siege/tower/top_tower": "sgtwtw21.pcx",
@@ -1431,6 +1437,8 @@
       "type": "sprites",
       "items": {
         "ui/siege/inferno/bridge": "sgindrw2.pcx",
+        "ui/siege/inferno/bridge_half": "sgindrw1.pcx",
+        "ui/siege/inferno/chain": "sgindrwc.pcx",
         "ui/siege/inferno/top_wall": "sgintpwl.pcx",
         "ui/siege/inferno/top_tower": "sgintw21.pcx",
         "ui/siege/inferno/top_tower_roof": "sgintw2c.pcx",
@@ -1481,6 +1489,8 @@
       "type": "sprites",
       "items": {
         "ui/siege/dungeon/bridge": "sgdndrw2.pcx",
+        "ui/siege/dungeon/bridge_half": "sgdndrw1.pcx",
+        "ui/siege/dungeon/chain": "sgdndrwc.pcx",
         "ui/siege/dungeon/top_wall": "sgdntpw1.pcx",
         "ui/siege/dungeon/top_tower": "sgdntw21.pcx",
         "ui/siege/dungeon/top_tower_roof": "sgdntw2c.pcx",
@@ -1535,6 +1545,8 @@
       "type": "sprites",
       "items": {
         "ui/siege/stronghold/bridge": "sgstdrw2.pcx",
+        "ui/siege/stronghold/bridge_half": "sgstdrw1.pcx",
+        "ui/siege/stronghold/chain": "sgstdrwc.pcx",
         "ui/siege/stronghold/top_wall": "sgsttpw1.pcx",
         "ui/siege/stronghold/top_tower": "sgsttw21.pcx",
         "ui/siege/stronghold/top_tower_roof": "sgsttw2c.pcx",
@@ -1587,6 +1599,8 @@
       "type": "sprites",
       "items": {
         "ui/siege/fortress/bridge": "sgfrdrw2.pcx",
+        "ui/siege/fortress/bridge_half": "sgfrdrw1.pcx",
+        "ui/siege/fortress/chain": "sgfrdrwc.pcx",
         "ui/siege/fortress/top_wall": "sgfrtpwl.pcx",
         "ui/siege/fortress/top_tower": "sgfrtw21.pcx",
         "ui/siege/fortress/top_tower_roof": "sgfrtw2c.pcx",
@@ -1637,6 +1651,8 @@
       "type": "sprites",
       "items": {
         "ui/siege/conflux/bridge": "sgeldrw2.pcx",
+        "ui/siege/conflux/bridge_half": "sgeldrw1.pcx",
+        "ui/siege/conflux/chain": "sgeldrwc.pcx",
         "ui/siege/conflux/top_wall": "sgeltpwl.pcx",
         "ui/siege/conflux/top_tower": "sgeltw21.pcx",
         "ui/siege/conflux/top_tower_roof": "sgeltw2c.pcx",
@@ -1804,6 +1820,7 @@
         "sfx/dialog": "sysmsg",
         "sfx/prison/snap": "drawbrg",
         "sfx/siege/wall_hit": "wallhit",
+        "sfx/siege/drawbridge": "drawbrg",
         "sfx/siege/land_mine": "landmine",
         "sfx/siege/wall_miss": "wallmiss",
         "sfx/prison/free": "goodluck",

@@ -9,7 +9,7 @@ extends "res://tools/ui_shots.gd"
 ## --walks also lists all that is reached in each window.
 
 ## Pictures of the map or of cards only: nothing to press.
-const NO_WINDOWS := ["skills", "spells", "creatures", "ground", "arrows", "siege_won", "siege_walls", "shroud"]
+const NO_WINDOWS := ["skills", "spells", "creatures", "ground", "arrows", "siege_won", "siege_walls", "siege_gates", "shroud"]
 
 var _found: Dictionary[String, String] = {}
 var _windows_seen := 0

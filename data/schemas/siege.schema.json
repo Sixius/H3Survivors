@@ -26,6 +26,16 @@
     "ragged_frequency": {"type": "number", "minimum": 0, "description": "Noise frequency of the ragged edge, per tile."},
     "site_clear": {"type": "integer", "minimum": 0, "description": "Tiles kept between the cleared patch and a region's middle, where roads begin."},
     "road": {"enum": ["dirt", "gravel", "cobble"], "description": "The roads to the gates."},
+    "bridges": {
+      "type": "object",
+      "description": "How a gate's drawbridge comes down or goes up. Left out: at once, without a sound.",
+      "required": ["seconds", "sound"],
+      "additionalProperties": false,
+      "properties": {
+        "seconds": {"type": "number", "minimum": 0, "description": "How long the half raised bridge (a bridge piece's swing) shows on the way. The ground opens or shuts at once."},
+        "sound": {"type": "string", "description": "AudioDB sound of the bridge moving, once when both gates' move together."}
+      }
+    },
     "patch_terrain": {"type": "string", "description": "The ground of the cleared patch round the castle, a terrain id such as grass or snow. Grass when left out."},
     "mines": {
       "type": "object",
@@ -431,6 +441,8 @@
           "static": {"type": "boolean", "description": "An unbreakable wall that gives way where a broken section overlaps it. Other unbreakable pieces never give way."},
           "moat": {"type": "boolean", "description": "The moat's water."},
           "bridge": {"type": "string", "description": "A gate's drawbridge: drawn, and keeping the moat under it dry, only while that gate is open."},
+          "swing": {"type": "string", "pattern": "^ui/siege/", "description": "A bridge's picture half raised, shown while it comes down or goes up."},
+          "chain": {"type": "string", "pattern": "^ui/siege/", "description": "A bridge's front chain, at the bridge's own spot, drawn over whoever stands on it while the gate is open and unbroken."},
           "damaged": {"type": "string", "pattern": "^ui/siege/", "description": "A section's picture once hit but still standing."},
           "destroyed": {"type": "string", "pattern": "^ui/siege/", "description": "A section's picture once broken; on a bridge, the broken gate's."}
         }

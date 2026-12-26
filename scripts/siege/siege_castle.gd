@@ -26,6 +26,10 @@ extends Node2D
 ## foot, so a unit can stand in front of one end of a slanted wall and behind the
 ## other. Where the strips of two pieces overlap, the one drawn later in the
 ## battle stays in front.
+##
+## A gate opening or shutting shows its drawbridge half raised for a moment
+## (siege.json, bridges); the ground opens at once. Over an open one hangs its
+## front chain, in front of whoever stands on it.
 
 const PATH := "res://data/siege.json"
 ## How far a strip is pushed below one it must cover, in battlefield pixels. Half
@@ -74,6 +78,12 @@ var _keep_group := -1
 var _section_boxes: Dictionary[String, Rect2] = {}
 var _strip_width := 8
 var _rules: Dictionary = {}
+## Gates whose drawbridge is on its way, with the time it gets there.
+var _swinging: Dictionary[String, float] = {}
+## Each gate's chain, shown while its bridge is down.
+var _chains: Dictionary[String, Sprite2D] = {}
+## When a drawbridge was last heard, so two moving together sound once.
+var _bridge_heard := -INF
 ## The ground inside the walls, over the frame, drawn while
 ## Settings.castle_courtyard is on; null without its art.
 var _courtyard: Texture2D
@@ -139,6 +149,7 @@ func setup(map: WorldMap, units: Node2D, hero: Hero = null) -> void:
 		_group_sprites.append([])
 		_group_laid.append([])
 		_recut(index)
+	_hang_chains()
 	if hero != null:
 		add_child(catapults)
 		catapults.setup(self, map, hero, units, rules["catapult"])
@@ -325,13 +336,72 @@ func strip_count() -> int:
 
 
 ## Opens or shuts a gate, or opens or closes a section's ground, by its name in
-## SiegeGround, without changing how it looks (see set_state).
+## SiegeGround, without changing how it looks (see set_state). A gate's
+## drawbridge swings.
 func set_open(section: String, open: bool) -> void:
 	if _map == null or _map.siege_ground == null:
 		return
+	if _chains.has(section) and _map.siege_ground.is_open(section) != open and not is_destroyed(section):
+		_swing(section)
 	_map.siege_ground.set_open(section, open)
+	_show_chains()
 	queue_redraw()
 	_cells_view.queue_redraw()
+
+
+# Hangs each bridge's front chain where the picture has it, hidden. It sorts by
+# the bridge's front edge: over whoever stands on the bridge, under whoever
+# stands before it.
+func _hang_chains() -> void:
+	for piece in _flat:
+		if not piece.has("chain"):
+			continue
+		var chain := Sprite2D.new()
+		chain.texture = AssetDB.get_texture(piece["chain"])
+		chain.flip_h = piece["mirrored"]
+		chain.centered = false
+		chain.scale = Vector2.ONE * _scale
+		var bridge := AssetDB.get_texture(piece["art"]).get_image()
+		var foot := _rows(bridge, 0, bridge.get_width())[2] + 1
+		chain.position = _map.siege_point(piece["at"] + Vector2(0.0, foot))
+		chain.offset = Vector2(0.0, -foot)
+		chain.visible = false
+		add_upright(chain)
+		_chains[_gate_of(piece)] = chain
+
+
+# The gate a bridge belongs to: "gate_west" or "gate_east".
+func _gate_of(piece: Dictionary) -> String:
+	return piece["bridge"] + ("_east" if piece["mirrored"] else "_west")
+
+
+# Shows a gate's bridge half raised for a moment.
+func _swing(gate: String) -> void:
+	var settings: Dictionary = _rules.get("bridges", {})
+	if settings.is_empty():
+		return
+	var now := GameClock.now()
+	_swinging[gate] = now + float(settings["seconds"])
+	set_process(true)
+	if _bridge_heard != now:
+		_bridge_heard = now
+		AudioDB.play_sfx(settings["sound"])
+
+
+# Only while a drawbridge is on its way.
+func _process(_delta: float) -> void:
+	for gate: String in _swinging.keys():
+		if GameClock.now() >= _swinging[gate]:
+			_swinging.erase(gate)
+			queue_redraw()
+	_show_chains()
+	if _swinging.is_empty():
+		set_process(false)
+
+
+func _show_chains() -> void:
+	for gate in _chains:
+		_chains[gate].visible = _map.siege_ground.is_open(gate) and not is_destroyed(gate) and not _swinging.has(gate)
 
 
 ## A gate's or section's look: INTACT, DAMAGED or DESTROYED.
@@ -412,7 +482,7 @@ func cells_shown() -> bool:
 
 
 # The courtyard (when shown) and the flat pieces: the moat, and each bridge
-# while its gate is open (its broken picture once destroyed).
+# while its gate is open (its broken picture once destroyed, half raised on its way).
 func _draw() -> void:
 	var ground := _map.siege_ground if _map != null else null
 	if _courtyard != null and Settings.castle_courtyard:
@@ -422,9 +492,11 @@ func _draw() -> void:
 	for piece in _flat:
 		var art_id: String = piece["art"]
 		if piece.has("bridge"):
-			var gate: String = piece["bridge"] + ("_east" if piece["mirrored"] else "_west")
+			var gate := _gate_of(piece)
 			if is_destroyed(gate) and piece.has("destroyed"):
 				art_id = piece["destroyed"]
+			elif _swinging.has(gate) and piece.has("swing"):
+				art_id = piece["swing"]
 			elif ground == null or not ground.is_open(gate):
 				continue
 		var art := AssetDB.get_texture(art_id)
@@ -450,8 +522,8 @@ func _draw_cells() -> void:
 
 
 # The pieces that have art, each as {"art", "intact", "at": Vector2, "flat",
-# "group", "mirrored"} plus any "section", "static", "moat", "bridge", "damaged"
-# and "destroyed", each followed by its mirror image across the line at mirror_x
+# "group", "mirrored"} plus any "section", "static", "moat", "bridge", "damaged",
+# "destroyed", "swing" and "chain", each followed by its mirror image across the line at mirror_x
 # unless it is "whole".
 func _with_mirrored(listed: Array, mirror_x: float) -> Array[Dictionary]:
 	var pieces: Array[Dictionary] = []
@@ -462,7 +534,7 @@ func _with_mirrored(listed: Array, mirror_x: float) -> Array[Dictionary]:
 			for key: String in ["section", "static", "moat", "bridge", "whole"]:
 				if piece.has(key):
 					copy[key] = piece[key]
-			for key: String in ["damaged", "destroyed"]:
+			for key: String in ["damaged", "destroyed", "swing", "chain"]:
 				if piece.has(key) and AssetDB.has_texture(piece[key]):
 					copy[key] = piece[key]
 			pieces.append(copy)
@@ -552,6 +624,7 @@ func _set_points(section: String, points: int) -> void:
 			_map.siege_ground.set_open(section, true)
 		elif before == DESTROYED:
 			_map.siege_ground.set_open(section, false)
+		_show_chains()
 	queue_redraw()
 	_cells_view.queue_redraw()
 

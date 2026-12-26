@@ -54,6 +54,7 @@ func test_each_towns_castle_is_sealed_and_each_section_opens_it() -> void:
 		_check_behind_the_keep(town, ground, map, rules)
 		_check_keep_sorts_by_its_foot(town, castle)
 		_check_room_beside_the_keep(town, castle, ground, map, rules)
+		_check_bridges(town, castle)
 		if rules["pieces"].any(func(piece: Dictionary) -> bool: return piece.get("moat", false)):
 			var bridged := 0
 			var wet := 0
@@ -127,3 +128,23 @@ func _check_behind_the_keep(town: String, ground: SiegeGround, map: WorldMap, ru
 			if ground.is_blocked(map.siege_point(Vector2(x, y))):
 				blocked += 1
 	assert_eq(blocked, 0, town + ": the ground behind the keep's tower is open")
+
+
+# Each gate's bridge swings for a moment, then its chain hangs over it; a shut
+# or broken gate has none.
+func _check_bridges(town: String, castle: SiegeCastle) -> void:
+	assert_eq(castle._chains.size(), 2, town + ": a chain at each gate")
+	for gate: String in castle._chains:
+		var chain: Sprite2D = castle._chains[gate]
+		assert_false(chain.visible, "%s: %s shut" % [town, gate])
+		castle.set_open(gate, true)
+		assert_true(castle._swinging.has(gate), "%s: %s on its way" % [town, gate])
+		assert_false(chain.visible)
+		GameClock._elapsed += 1.0
+		castle._process(0.0)
+		assert_false(castle._swinging.has(gate))
+		assert_true(chain.visible, "%s: %s down" % [town, gate])
+		castle.set_state(gate, SiegeCastle.DESTROYED)
+		assert_false(chain.visible, "%s: %s broken" % [town, gate])
+		castle.set_state(gate, SiegeCastle.INTACT)
+		assert_false(chain.visible, "%s: %s mended and shut" % [town, gate])

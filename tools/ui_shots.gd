@@ -5,14 +5,14 @@ extends "res://tools/window_shots.gd"
 ## on two versions (tools\ui-shots.ps1) and lay the pictures side by side
 ## (tools/compare_shots.py). Not run by the checks.
 ##     godot --path . --script tools/ui_shots.gd -- <out folder> [--seed=7] [set ...]
-## Sets: hud level_up hero end new_game town places spell_book skills spells artifacts options creatures browsers chances scores menu ground arrows siege_won siege_walls shroud; none named is
+## Sets: hud level_up hero end new_game town places spell_book skills spells artifacts options creatures browsers chances scores menu ground arrows siege_won siege_walls siege_gates shroud; none named is
 ## all of them. A picture is named <set>_<what>.png. Needs a window (not
 ## --headless). With --seed the map under the windows is the same every time,
 ## so two versions differ only where the change is. Uses window_shots' own save
 ## and settings files, removed at the end. The mouse is never moved: a hover is
 ## an input event of the script's own.
 
-const SETS := ["hud", "level_up", "hero", "end", "new_game", "town", "places", "spell_book", "skills", "spells", "artifacts", "options", "creatures", "browsers", "chances", "scores", "menu", "ground", "arrows", "siege_won", "siege_walls", "shroud"]
+const SETS := ["hud", "level_up", "hero", "end", "new_game", "town", "places", "spell_book", "skills", "spells", "artifacts", "options", "creatures", "browsers", "chances", "scores", "menu", "ground", "arrows", "siege_won", "siege_walls", "siege_gates", "shroud"]
 const VIEW := Rect2i(0, 0, 1280, 720)
 ## How wide the HUD's panel is, cut out and doubled as <name>_panel.png.
 const PANEL_WIDTH := 198
@@ -133,6 +133,33 @@ func _set_siege_walls() -> void:
 			run.hero.position = run.map.siege_point(Vector2(700, 400))
 			await _frames(SETTLE_FRAMES)
 			await _shot("%s_%s" % [town, look[0]])
+		await _free(run)
+	rules.town_choice = ""
+
+
+# Each Town's gates with their drawbridges half raised, then down with the Hero on
+# the west one and before the east one, for the chain in front.
+func _set_siege_gates() -> void:
+	var rules: GDScript = load("res://scripts/siege/siege_rules.gd")
+	for town: String in rules.towns():
+		rules.town_choice = town
+		var run := await _run()
+		var castle: Node = run.siege_castle()
+		_do("garrison clear")
+		var bridge: Dictionary = rules.read()["pieces"].filter(func(piece: Dictionary) -> bool: return piece.has("bridge"))[0]
+		var at := Vector2(bridge["at"][0], bridge["at"][1])
+		run.hero.position = run.map.siege_point(at + Vector2(52, 78))
+		castle.set_open("gate_west", true)
+		castle.set_open("gate_east", true)
+		var swinging: Dictionary = castle.get("_swinging") if "_swinging" in castle else {}
+		for gate: String in swinging:
+			swinging[gate] = INF
+		await _frames(SETTLE_FRAMES)
+		await _shot("%s_half" % town)
+		for gate: String in swinging:
+			swinging[gate] = 0.0
+		await _frames(SETTLE_FRAMES)
+		await _shot("%s_open" % town)
 		await _free(run)
 	rules.town_choice = ""
 
