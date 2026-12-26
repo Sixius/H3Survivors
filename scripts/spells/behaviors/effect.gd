@@ -646,9 +646,10 @@ func _eligible() -> Array[Ally]:
 	# A raising spell passes by a stack it would add nothing to.
 	var points := _raise_points() if stat("raise") > 0.0 else 0.0
 	# So does Bless below Expert, by one whose damage is always the same (Angels),
-	# unless a specialty in it adds damage.
+	# unless a specialty in it adds damage and there are others to take it too: on
+	# one stack the top of its range is worth more.
 	var highest_only := stat("max_damage") > 0.0 and stat("damage_bonus") <= 0.0 \
-			and (stat("specialty_bonus") <= 0.0 or hero.skills.spell_mult(id, 1) <= 1.0)
+			and (stat("all") <= 0.0 or stat("specialty_bonus") <= 0.0 or hero.skills.spell_mult(id, 1) <= 1.0)
 	for ally in manager.allies.all():
 		if morale and ally.ignores_morale():
 			continue

@@ -763,4 +763,7 @@ func test_a_bless_specialty_adds_damage_from_basic_on() -> void:
 			bonus * (hero.skills.spell_mult("bless", 1) - 1.0), 0.0001)
 	assert_eq(allies.add("angel"), "")
 	assert_true(spell.fire())
-	assert_gt(allies.army_ally("angel").buff("damage_bonus"), 0.0, "so it no longer passes by the Angels")
+	assert_eq(allies.army_ally("angel").buff("damage_bonus"), 0.0, "on one stack, not the Angels: their damage is always the same")
+	assert_true(hero.spellbook.level_up("bless"))
+	assert_true(spell.fire())
+	assert_gt(allies.army_ally("angel").buff("damage_bonus"), 0.0, "on all, the Angels too")
