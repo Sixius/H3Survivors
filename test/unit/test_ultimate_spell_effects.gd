@@ -47,6 +47,14 @@ func _learn(id: String, level := 4) -> SpellBase:
 	return hero.spellbook.get_spell(id)
 
 
+func test_only_a_summoned_elemental_holds_back_another_kind() -> void:
+	var spell := _learn("water_elemental", 1)
+	var guest := allies.add_spell_guest(EnemyAbilities.raw_of("fire_elemental"), hero.position, 60.0, 1.0)
+	assert_true(spell.has_target(), "one cloned or hypnotized doesn't count")
+	guest.summoned = true
+	assert_false(spell.has_target())
+
+
 # A tough creature standing that far from the Hero.
 func _enemy(away: Vector2, id := "pikeman") -> Creature:
 	var enemy: Creature = add_child_autofree(CREATURE.instantiate())

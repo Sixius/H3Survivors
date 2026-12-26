@@ -42,6 +42,8 @@ var guest := false
 ## How many creatures a guest stands for (Clone's copy of a stack). Set before
 ## setup().
 var guest_count := 1
+## Whether a Summon Elemental spell brought it.
+var summoned := false
 
 ## While leaving, when it is gone; negative otherwise.
 var _gone_at := -1.0

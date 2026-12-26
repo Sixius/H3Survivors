@@ -72,6 +72,7 @@ func fire() -> bool:
 		var at := hero.position + Vector2.from_angle(Rng.randf() * TAU) * stat("range")
 		var number := floori(stat("effect") * hero.stats.get_stat("spell_power", filter()))
 		guest = manager.allies.add_spell_guest(creature, at, seconds, stat("leave"), maxi(number, 1))
+		guest.summoned = true
 		manager.impact(art("hit"), guest.position, guest)
 	else:
 		var stack := _stack()
@@ -105,16 +106,11 @@ func summoned() -> Dictionary:
 
 
 # Whether another spell's summoned creatures still fight: HoMM3 lets only one
-# kind be summoned at a time.
+# kind be summoned at a time. One cloned or hypnotized is not summoned.
 func _others_summoned() -> bool:
 	var own: Array = [data.get("summons", ""), data.get("summons_upgraded", "")]
-	var others := {}
-	for spell: Dictionary in SpellData.all():
-		if spell.get("guest_source") == "summon" and spell["id"] != id:
-			others[spell.get("summons", "")] = true
-			others[spell.get("summons_upgraded", "")] = true
 	for ally in manager.allies.spell_guests():
-		if others.has(ally.creature_id) and not ally.creature_id in own:
+		if ally.summoned and not ally.creature_id in own:
 			return true
 	return false
 
