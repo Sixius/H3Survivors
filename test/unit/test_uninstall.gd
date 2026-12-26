@@ -129,8 +129,9 @@ func test_a_replaced_game_left_behind_is_the_games_own() -> void:
 
 func test_the_script_gets_the_folder_and_the_user_data_only_when_not_kept() -> void:
 	var folder := _fake_install("Game")
-	var kept := Uninstall.arguments("C:/Temp/x.ps1", folder, true)
-	var gone := Uninstall.arguments("C:/Temp/x.ps1", folder, false)
+	var places: Array[String] = [folder]
+	var kept := Uninstall.arguments("C:/Temp/x.ps1", folder, true, places)
+	var gone := Uninstall.arguments("C:/Temp/x.ps1", folder, false, places)
 	assert_eq(kept[kept.find("-Folder") + 1], folder.replace("/", "\\"), "the install folder, with backslashes")
 	assert_eq(kept.find("-UserData"), -1, "kept: the user folder stays")
 	assert_eq(gone[gone.find("-UserData") + 1], Uninstall.user_data().replace("/", "\\"), "not kept: it goes too")
@@ -140,17 +141,10 @@ func test_the_script_gets_the_folder_and_the_user_data_only_when_not_kept() -> v
 func test_a_save_another_install_uses_stays() -> void:
 	var folder := _fake_install("Game")
 	var other := _fake_install("Other", true)
-	var last := FileAccess.get_file_as_string(GameFolder.last_install_file())
-	GameFolder.set_last_value("folder", other)
-	assert_true(Uninstall.user_data_shared(folder))
-	assert_eq(Uninstall.arguments("C:/Temp/x.ps1", folder, false).find("-UserData"), -1, "the other game's save stays")
-	assert_false(Uninstall.user_data_shared(other), "its own")
-	GameFolder.set_last_value("folder", folder)
-	assert_false(Uninstall.user_data_shared(other), "saves inside: it uses none out there")
-	if last.is_empty():
-		DirAccess.remove_absolute(GameFolder.last_install_file())
-	else:
-		_write(GameFolder.last_install_file(), last)
+	var places: Array[String] = [folder, other]
+	assert_true(Uninstall.user_data_shared(folder, places))
+	assert_eq(Uninstall.arguments("C:/Temp/x.ps1", folder, false, places).find("-UserData"), -1, "the other game's save stays")
+	assert_false(Uninstall.user_data_shared(other, places), "its own, and the first keeps its save inside")
 
 
 func test_only_the_games_own_files_are_sent_away() -> void:

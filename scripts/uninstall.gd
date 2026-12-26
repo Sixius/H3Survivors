@@ -155,12 +155,14 @@ static func user_data() -> String:
 
 
 ## Whether another install on this computer keeps its saves in the user folder:
-## then that folder stays, also when this game's saves aren't kept.
-static func user_data_shared(folder: String) -> bool:
-	var places: Array[String] = [GameFolder.last_install(), GameFolder.default_folder()]
-	var homm := GameFolder.find_homm()
-	if not homm.is_empty():
-		places.append(GameFolder.in_homm(homm))
+## then that folder stays, also when this game's saves aren't kept. places: where
+## to look; none given, the last install and the folders an install offers.
+static func user_data_shared(folder: String, places: Array[String] = []) -> bool:
+	if places.is_empty():
+		places = [GameFolder.last_install(), GameFolder.default_folder()]
+		var homm := GameFolder.find_homm()
+		if not homm.is_empty():
+			places.append(GameFolder.in_homm(homm))
 	return places.any(func(place: String) -> bool:
 		return GameFolder.is_install(place) and GameFolder.clean(place).to_lower() != GameFolder.clean(folder).to_lower() \
 				and GameFolder.keeps_saves_outside(place))
@@ -218,13 +220,14 @@ static func list_text(folder: String) -> String:
 
 
 ## The script's arguments for the install folder; -UserData only when the saves
-## aren't kept (PowerShell refuses an empty one) and no other install uses them.
-static func arguments(script: String, folder: String, keep: bool) -> PackedStringArray:
+## aren't kept (PowerShell refuses an empty one) and no other install (looked for
+## in places, as user_data_shared does) uses them.
+static func arguments(script: String, folder: String, keep: bool, places: Array[String] = []) -> PackedStringArray:
 	var args := PackedStringArray(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden",
 			"-File", script.replace("/", "\\"), "-Wait", str(OS.get_process_id()),
 			"-Folder", GameFolder.clean(folder).replace("/", "\\"),
 			"-List", script.get_base_dir().path_join(LIST_NAME).replace("/", "\\")])
-	if not keep and not user_data_shared(folder):
+	if not keep and not user_data_shared(folder, places):
 		args.append_array(["-UserData", user_data().replace("/", "\\")])
 	return args
 

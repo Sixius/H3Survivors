@@ -120,8 +120,8 @@ func _shown(folder: String) -> String:
 # What to say when no Python could be started. Import tries again.
 func _no_python_text() -> String:
 	if FileAccess.file_exists(ImporterRunner.BUNDLED_PYTHON):
-		return UIText.t("The game's own Python could not be started (in %s). Antivirus may be holding it back: press Import to try again.") % ProjectSettings.globalize_path(
-						GameFolder.path(ImporterRunner.USER_PYTHON)).replace("/", "\\")
+		var folder := ProjectSettings.globalize_path(GameFolder.path(ImporterRunner.USER_PYTHON)).replace("/", "\\")
+		return UIText.t("The game's own Python could not be started (in %s). Antivirus may be holding it back: press Import to try again.") % folder
 	return UIText.t("Python 3.8 or newer was not found. Install it, then press Import, or skip.")
 
 
