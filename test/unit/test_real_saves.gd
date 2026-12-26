@@ -75,7 +75,7 @@ func _clear() -> void:
 
 
 # What a real save written before a field existed is given for it, from that
-# save's own data: the field's entry in save_data.gd's head and _migrate's
+# save's own data: the field's entry in save_data.gd's head and SaveMigrations'
 # comment. A field added later needs its line here.
 func _given(field: String, data: Dictionary) -> Variant:
 	match field:

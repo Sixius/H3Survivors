@@ -30,7 +30,7 @@ extends Node
 ## Heroes); 19 the difficulties opened (balance.json's locked ones start shut);
 ## 22 the highest Impossible+ tier each Hero has won on; 23 lets a high score
 ## keep its run's end screen ("review"), which older ones lack.
-## Older saves are carried over (see _migrate).
+## Older saves are carried over (SaveMigrations).
 const VERSION := 23
 const MIGRATES_FROM := 4
 ## How many artifact presets each Town has.
@@ -42,19 +42,14 @@ const SAVE_FILE := "save-0.4.json"
 ## looked for, so the main menu can say it is left behind (old_save_left).
 const OLD_SAVE_FILE := "save.json"
 ## Added to a save or settings file's path for the copy of what a write replaced.
-const BACKUP := ".bak"
+const BACKUP := SaveFiles.BACKUP
 ## Added for the copy of a file that couldn't be used and was reset.
 const RESET_BACKUP := ".reset.bak"
 ## Added, with the count taken, for the copy of the save kept just before an
 ## Ultimate Prestige; never shown in the game, never replaced or removed.
 const PRESTIGE_BACKUP := ".prestige-%d.bak"
-## Ends the name of a file being written, before it replaces the real one; the
-## process id comes before it, so each process writes its own.
-const TEMP := ".tmp"
-## How many times a write or a swap is tried before the file is left as it was.
-const WRITE_ATTEMPTS := 5
-## How long to wait between those tries.
-const WRITE_RETRY_MSEC := 20
+## Ends the name of a file being written (SaveFiles).
+const TEMP := SaveFiles.TEMP
 ## In each save folder while a copy of the game uses it: the process id and when
 ## it last said it was alive. Another copy finding it held writes nothing there.
 const LOCK_FILE := "game.lock"
@@ -273,7 +268,7 @@ func _newer_save(files: Array[String]) -> int:
 	for file_path in files:
 		if not FileAccess.file_exists(file_path):
 			continue
-		var data: Variant = _read_json(file_path)
+		var data: Variant = SaveFiles.read_json(file_path)
 		if data is Dictionary and data.get("version") is float:
 			return int(data["version"]) if int(data["version"]) > VERSION else 0
 	return 0
@@ -383,7 +378,7 @@ func load_save() -> void:
 	# What was read replaces anything still waiting to be saved.
 	_held_since = -1
 	for file_path: String in [path, path + BACKUP, settings_path, settings_path + BACKUP]:
-		_remove_stale_temps(file_path)
+		SaveFiles.remove_stale_temps(file_path, process_running)
 	_high_scores = []
 	_recent_runs = []
 	_resources = {}
@@ -396,7 +391,7 @@ func load_save() -> void:
 	_preset = {}
 	_war_machines = []
 	_war_machine_options = {}
-	_tavern = _empty_tavern()
+	_tavern = SaveMigrations.empty_tavern()
 	_difficulties_won = []
 	_difficulties_unlocked = []
 	_plus_won = {}
@@ -459,7 +454,7 @@ func load_save() -> void:
 ## Reads the save at file_path into SaveData. Returns "" or why it can't be used,
 ## and then nothing is changed.
 func _read_save(file_path: String) -> String:
-	var data: Variant = _read_json(file_path)
+	var data: Variant = SaveFiles.read_json(file_path)
 	if not _is_valid(data):
 		return UIText.t("it is corrupt")
 	if int(data["version"]) >= MIGRATES_FROM and int(data["version"]) < VERSION:
@@ -480,7 +475,7 @@ func _read_save(file_path: String) -> String:
 	var machines: Variant = data.get("war_machines", [])
 	var machine_options: Variant = data.get("war_machine_options", {})
 	# Saves before the Tavern have none.
-	var tavern: Variant = data.get("tavern", _empty_tavern())
+	var tavern: Variant = data.get("tavern", SaveMigrations.empty_tavern())
 	# Saves written before it have won on none.
 	var won_on: Variant = data.get("difficulties_won", [])
 	var opened: Variant = data.get("difficulties_unlocked", [])
@@ -585,144 +580,9 @@ func _read_save(file_path: String) -> String:
 	return ""
 
 
-# Step by step to VERSION. A version 4 save has no artifacts: it starts with none,
-# and empty presets. A version 5 save has no Towns unlocked: one that has played
-# keeps the Towns and Heroes it could start with, and one that never has chooses
-# them on New Game. A version 6 save has no war machines bought and no Tavern:
-# nothing chosen, offers drawn when it is first opened. A version 7 save has one
-# artifact collection for every Town: it goes to the starting Town. A version 8
-# save has no game length chosen at the Tavern: the usual one. A version 9 save
-# has won on no difficulty, so Impossible+ starts locked. A version 10 save has
-# no recent runs kept. A version 11 save has no Mage Guild research. A version 12
-# save has no last siege Town and has seen no notices, except Impossible+'s when
-# it is unlocked already; for a while two kinds of save were written as version
-# 12, so what one of them holds already is kept. A version 13 save has never
-# seen Ultimate: its Grail buildings are unbuilt (a Grail held and not yet built
-# stays), and grails_crumbled says so until the player has been told. A version
-# 18 save keeps every difficulty open: only new saves start with some locked.
-# A version 19 save has no war machine ticked to be bought each run or shown on
-# New Game. A version 20 save has seen no spell or skill at its Ultimate level.
+# The save carried over to VERSION (SaveMigrations).
 func _migrate(data: Dictionary) -> Dictionary:
-	var result := data.duplicate(true)
-	if int(result["version"]) == 4:
-		result["artifacts"] = {}
-		result["artifact_presets"] = _empty_presets()
-		result["artifact_preset"] = 0.0
-		result["version"] = 5.0
-	if int(result["version"]) == 5:
-		var played: bool = result.get("high_scores") is Array and not result["high_scores"].is_empty()
-		# Only the Towns of the Heroes it could pick: Tower came later.
-		var first_towns := HeroData.first_free().map(func(id: String) -> String: return HeroData.find(id)["town"])
-		result["towns_unlocked"] = HeroData.starting_towns().filter(
-				func(id: String) -> bool: return id in first_towns) if played else []
-		if played and result.get("heroes_freed") is Array:
-			for id: String in HeroData.first_free():
-				if not id in result["heroes_freed"]:
-					result["heroes_freed"].append(id)
-		result["version"] = 6.0
-	if int(result["version"]) == 6:
-		result["war_machines"] = []
-		result["tavern"] = _empty_tavern()
-		result["version"] = 7.0
-	if int(result["version"]) == 7:
-		var home := _starting_town(result)
-		var artifacts: Variant = result.get("artifacts")
-		var presets: Variant = result.get("artifact_presets")
-		var preset: Variant = result.get("artifact_preset")
-		result["artifacts"] = {}
-		result["artifact_presets"] = {}
-		result["artifact_preset"] = {}
-		if not home.is_empty():
-			if artifacts is Dictionary and not artifacts.is_empty():
-				result["artifacts"][home] = artifacts
-			if presets is Array:
-				result["artifact_presets"][home] = presets
-			if preset is float:
-				result["artifact_preset"][home] = preset
-		result["version"] = 8.0
-	if int(result["version"]) == 8:
-		if result.get("tavern") is Dictionary:
-			result["tavern"]["months"] = 0.0
-		result["version"] = 9.0
-	if int(result["version"]) == 9:
-		result["difficulties_won"] = []
-		result["version"] = 10.0
-	if int(result["version"]) == 10:
-		result["recent_runs"] = []
-		result["version"] = 11.0
-	if int(result["version"]) == 11:
-		result["research"] = {}
-		result["favored_skills"] = {}
-		result["version"] = 12.0
-	if int(result["version"]) == 12:
-		if not result.has("research"):
-			result["research"] = {}
-		if not result.has("favored_skills"):
-			result["favored_skills"] = {}
-		if not result.has("last_siege_town"):
-			result["last_siege_town"] = ""
-		if not result.has("notices_seen"):
-			var won: Variant = result.get("difficulties_won")
-			result["notices_seen"] = ["impossible_plus"] if won is Array and "impossible" in won else []
-		result["version"] = 13.0
-	if int(result["version"]) == 13:
-		var crumbled := false
-		var towns: Variant = result.get("towns")
-		if towns is Dictionary:
-			for town_id: Variant in towns:
-				if towns[town_id] is Array and TownRules.GRAIL in towns[town_id]:
-					towns[town_id].erase(TownRules.GRAIL)
-					crumbled = true
-		result["grails_crumbled"] = crumbled
-		result["version"] = 14.0
-	if int(result["version"]) == 14:
-		# The Towns screen's last Town and the Town of the floating Grail scroll.
-		result["last_town"] = ""
-		result["grail_scroll_town"] = ""
-		result["version"] = 15.0
-	if int(result["version"]) == 15:
-		# Saves written before the Ultimate Prestige have taken none.
-		result["prestige"] = 0.0
-		result["version"] = 16.0
-	if int(result["version"]) == 16:
-		# What is in the collections already counts as seen.
-		var seen := {}
-		var held: Variant = result.get("artifacts")
-		if held is Dictionary:
-			for town_id: Variant in held:
-				if held[town_id] is Dictionary:
-					seen[town_id] = (held[town_id] as Dictionary).keys()
-		result["artifacts_seen"] = seen
-		result["version"] = 17.0
-	if int(result["version"]) == 17:
-		# Saves written before Ultimate Heroes have no Secondary Heroes chosen.
-		result["secondary_heroes"] = {}
-		result["secondary_hero_joins"] = false
-		result["version"] = 18.0
-	if int(result["version"]) == 18:
-		# Saves written before the difficulty lock keep every difficulty open.
-		result["difficulties_unlocked"] = Settings.difficulty_ids()
-		result["version"] = 19.0
-	if int(result["version"]) == 19:
-		result["war_machine_options"] = {}
-		result["version"] = 20.0
-	if int(result["version"]) == 20:
-		result["ultimate_seen"] = {}
-		result["version"] = 21.0
-	if int(result["version"]) == 21:
-		# Which Hero won on Impossible before isn't known: Impossible+ opens
-		# from tier 0 again, as after a Victory on Impossible.
-		result["plus_won"] = {}
-		result["version"] = 22.0
-	if int(result["version"]) == 22:
-		# Older high scores keep no review: their rows open nothing.
-		result["version"] = 23.0
-	return result
-
-
-# The Tavern as a new save has it: nothing offered, no goal, the usual length.
-func _empty_tavern() -> Dictionary:
-	return {"offers": [], "goal": "", "mode": "instead", "months": 0}
+	return SaveMigrations.migrate(data)
 
 
 # Whether data has the shape of the save's "tavern" block.
@@ -731,25 +591,6 @@ func _is_tavern(data: Variant) -> bool:
 			and data["offers"].all(func(v: Variant) -> bool: return v is String) \
 			and data.get("goal") is String and data.get("mode") is String \
 			and (data.get("months") is float or data.get("months") is int) and int(data["months"]) >= 0
-
-
-# The first Town unlocked, or else the first Hero's; empty if neither is known.
-func _starting_town(data: Dictionary) -> String:
-	var unlocked: Variant = data.get("towns_unlocked")
-	if unlocked is Array and not unlocked.is_empty() and unlocked[0] is String:
-		return unlocked[0]
-	var freed: Variant = data.get("heroes_freed")
-	if freed is Array and not freed.is_empty() and freed[0] is String:
-		return String(HeroData.find(freed[0]).get("town", ""))
-	return ""
-
-
-# ARTIFACT_PRESETS empty presets.
-func _empty_presets() -> Array:
-	var result := []
-	for i in ARTIFACT_PRESETS:
-		result.append([])
-	return result
 
 
 ## Writes the whole save (not the settings) to `path`, safely: see _write_json.
@@ -795,7 +636,7 @@ func _held_data() -> Dictionary:
 
 # On a worker thread: the text of data (_held_data), then its writing.
 func _store_data(file_path: String, data: Dictionary) -> void:
-	_store_json(file_path, JSON.stringify(data, "	"))
+	SaveFiles.store_text(file_path, JSON.stringify(data, "	"))
 
 
 # Waits until the held save being written on a worker thread is on disk.
@@ -837,7 +678,7 @@ func save_settings() -> void:
 func _load_settings() -> void:
 	_settings_newer = false
 	if FileAccess.file_exists(settings_path):
-		var data: Variant = _read_json(settings_path)
+		var data: Variant = SaveFiles.read_json(settings_path)
 		if _is_settings(data):
 			_apply_settings(data["settings"], int(data["version"]))
 			return
@@ -848,7 +689,7 @@ func _load_settings() -> void:
 			return
 		if _may_write(settings_path):
 			_back_up(settings_path, UIText.t("it is corrupt or of another version"))
-		var copy: Variant = _read_json(settings_path + BACKUP) if FileAccess.file_exists(settings_path + BACKUP) else null
+		var copy: Variant = SaveFiles.read_json(settings_path + BACKUP) if FileAccess.file_exists(settings_path + BACKUP) else null
 		if _is_settings(copy):
 			push_warning("SaveData: %s was read from %s%s instead." % [settings_path, settings_path, BACKUP])
 			_apply_settings(copy["settings"], int(copy["version"]))
@@ -856,7 +697,7 @@ func _load_settings() -> void:
 		return
 	# Lost between the old file going and the new one taking its place, as a save can be.
 	if FileAccess.file_exists(settings_path + BACKUP):
-		var left: Variant = _read_json(settings_path + BACKUP)
+		var left: Variant = SaveFiles.read_json(settings_path + BACKUP)
 		if _is_settings(left):
 			push_warning("SaveData: %s is missing; it was read from %s%s instead." % [settings_path, settings_path, BACKUP])
 			_apply_settings(left["settings"], int(left["version"]))
@@ -867,7 +708,7 @@ func _load_settings() -> void:
 			_settings_newer = true
 			return
 	# Saves before game version 0.2 held the settings; take them over once.
-	var old: Variant = _read_json(path) if FileAccess.file_exists(path) else null
+	var old: Variant = SaveFiles.read_json(path) if FileAccess.file_exists(path) else null
 	if old is Dictionary and old.get("settings") is Dictionary:
 		_apply_settings(old["settings"], 1)
 		save_settings()
@@ -914,21 +755,6 @@ func _keep_backup() -> void:
 		DirAccess.remove_absolute(old)
 
 
-## The parsed file, or null if it isn't JSON. One another program holds for a
-## moment is tried again, so it isn't taken for a broken one.
-func _read_json(file_path: String) -> Variant:
-	var text := FileAccess.get_file_as_string(file_path)
-	for attempt in WRITE_ATTEMPTS - 1:
-		if FileAccess.get_open_error() == OK or not FileAccess.file_exists(file_path):
-			break
-		OS.delay_msec(WRITE_RETRY_MSEC)
-		text = FileAccess.get_file_as_string(file_path)
-	var json := JSON.new()
-	if json.parse(text) != OK:
-		return null
-	return json.data
-
-
 ## Whether a save of game 0.3 or before lies beside the save while this
 ## version's hasn't been written yet: a player coming from 0.3 starts afresh.
 func old_save_left() -> bool:
@@ -968,13 +794,12 @@ func files_text() -> String:
 
 
 # The safe write behind save() and save_settings(): nothing is written while
-# another copy holds the folder or the files are a newer game's; otherwise the
-# text goes to a temp file, is read back, the old file is kept as .bak, and
-# only then does the temp file take the real one's place.
+# another copy holds the folder or the files are a newer game's (_ready_to_write);
+# how it is written is SaveFiles.store_text.
 func _write_json(file_path: String, data: Dictionary) -> void:
 	_finish_writing()
 	if _ready_to_write(file_path):
-		_store_json(file_path, JSON.stringify(data, "	"))
+		SaveFiles.store_text(file_path, JSON.stringify(data, "	"))
 
 
 # Whether file_path may be written now; its folder is then there.
@@ -988,85 +813,6 @@ func _ready_to_write(file_path: String) -> bool:
 		return false
 	DirAccess.make_dir_recursive_absolute(file_path.get_base_dir())
 	return true
-
-
-# The disk part of _write_json. It touches nothing of SaveData's own, so it may
-# run on a worker thread (_save_in_background).
-func _store_json(file_path: String, text: String) -> void:
-	# Written beside the real file first, so a crash can't leave it half written.
-	# The temp file is this process's own: a second copy of the game (or a test
-	# run) writing the same folder can't change it between the write and the check.
-	var temp := _temp_path(file_path)
-	var whole := false
-	for attempt in WRITE_ATTEMPTS:
-		if _write_whole(temp, text):
-			whole = true
-			break
-		OS.delay_msec(WRITE_RETRY_MSEC)
-	# Cut short (the disk full, say): the file there now stays as it is.
-	if not whole:
-		push_error("SaveData: %s was not written whole; %s is kept as it was" % [temp, file_path])
-		DirAccess.remove_absolute(temp)
-		return
-	# What is there now is kept, a copy one write back; the old one goes. Copied
-	# whole first, then swapped in, so the copy is never half a file either.
-	if FileAccess.file_exists(file_path):
-		var copy_temp := _temp_path(file_path + BACKUP)
-		var copied := DirAccess.copy_absolute(file_path, copy_temp)
-		if copied != OK or not _replace(copy_temp, file_path + BACKUP):
-			push_error("SaveData: cannot keep a copy of %s (%s)" % [file_path, error_string(copied)])
-			DirAccess.remove_absolute(copy_temp)
-	if not _replace(temp, file_path):
-		# Godot's rename on Windows takes the old file away first: if the new one
-		# didn't follow, it is copied in instead (the temp file was read back whole).
-		if not FileAccess.file_exists(file_path) and DirAccess.copy_absolute(temp, file_path) == OK:
-			push_warning("SaveData: %s was copied in, as it could not be moved" % file_path)
-		else:
-			push_error("SaveData: cannot replace %s; the next start falls back to %s%s if it is gone" % [
-					file_path, file_path, BACKUP])
-		DirAccess.remove_absolute(temp)
-
-
-# Writes text to file_path and reads it back; true if what is there is whole.
-func _write_whole(file_path: String, text: String) -> bool:
-	var file := FileAccess.open(file_path, FileAccess.WRITE)
-	if file == null:
-		return false
-	file.store_string(text)
-	var written := file.get_error()
-	file.close()
-	return written == OK and FileAccess.get_file_as_string(file_path) == text
-
-
-# Moves from over to, trying again a few times: on Windows a virus scanner or
-# another process reading the file can hold it for a moment.
-func _replace(from: String, to: String) -> bool:
-	for attempt in WRITE_ATTEMPTS:
-		if DirAccess.rename_absolute(from, to) == OK:
-			return true
-		OS.delay_msec(WRITE_RETRY_MSEC)
-	return false
-
-
-# This process's temp file for file_path.
-func _temp_path(file_path: String) -> String:
-	return "%s.%d%s" % [file_path, OS.get_process_id(), TEMP]
-
-
-# Removes temp files beside file_path left by a process that is gone (a crash
-# between the write and the swap); the real file was never touched by them.
-func _remove_stale_temps(file_path: String) -> void:
-	var folder := file_path.get_base_dir()
-	if not DirAccess.dir_exists_absolute(folder):
-		return
-	var prefix := file_path.get_file() + "."
-	for file in DirAccess.get_files_at(folder):
-		if not (file.begins_with(prefix) and file.ends_with(TEMP)):
-			continue
-		var middle := file.trim_prefix(prefix).trim_suffix(TEMP)
-		var pid := middle.get_slice(".", middle.get_slice_count(".") - 1)
-		if not pid.is_valid_int() or not process_running(int(pid)):
-			DirAccess.remove_absolute(folder.path_join(file))
 
 
 ## The most of one resource that can be held (balance.json's resource_cap).
@@ -1231,7 +977,7 @@ func add_artifact(town_id: String, artifact_id: String) -> void:
 func artifact_preset(town_id: String, index: int) -> Array:
 	if index < 0 or index >= ARTIFACT_PRESETS:
 		return []
-	return _presets.get(town_id, _empty_presets())[index].duplicate()
+	return _presets.get(town_id, SaveMigrations.empty_presets())[index].duplicate()
 
 
 ## Sets what one of a Town's presets wears. Only artifacts in its collection are kept.
@@ -1240,7 +986,7 @@ func set_artifact_preset(town_id: String, index: int, artifact_ids: Array) -> vo
 		return
 	var owned := artifacts(town_id)
 	if not _presets.has(town_id):
-		_presets[town_id] = _empty_presets()
+		_presets[town_id] = SaveMigrations.empty_presets()
 	_presets[town_id][index] = artifact_ids.filter(func(id: String) -> bool: return owned.has(id))
 	save()
 
@@ -1404,7 +1150,7 @@ func reset_progress(keep_prestige := false) -> void:
 	_secondary_heroes = {}
 	_secondary_hero_joins = false
 	_war_machines = []
-	_tavern = _empty_tavern()
+	_tavern = SaveMigrations.empty_tavern()
 	if not keep_prestige:
 		_prestige = 0
 	save()

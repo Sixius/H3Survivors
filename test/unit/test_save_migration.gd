@@ -105,7 +105,7 @@ func test_a_version_21_save_has_won_on_no_impossible_plus_tier() -> void:
 # later step too, so each test looks at what its own step is the last to touch.
 
 # Each step's own fields, by the version it starts from (the list in
-# save_data.gd's head, and _migrate's comment).
+# save_data.gd's head, and the comments in save_migrations.gd).
 const ADDED := {
 	4: ["artifacts", "artifact_presets", "artifact_preset"],
 	5: ["towns_unlocked"],
