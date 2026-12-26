@@ -75,7 +75,7 @@ var _duck := 0.0
 var _duck_target := 0.0
 var _duck_db := 0.0
 var _duck_seconds := 0.0
-## A looping track played over the music, which goes on under it (the siege
+## A track played over the music, which goes on under it (the siege
 ## theme over the combat playlist), fading in and out on its own.
 var _layer := AudioStreamPlayer.new()
 ## Ambient loops now playing: sound id -> its player (set_ambient).
@@ -205,7 +205,7 @@ func set_ambient(levels: Dictionary) -> void:
 		if level <= 0.0:
 			continue
 		if not _ambient.has(id):
-			var stream := _looping(_request(id))
+			var stream := _copy(_request(id), true)
 			if stream == null:
 				continue
 			var player := AudioStreamPlayer.new()
@@ -241,7 +241,7 @@ func set_ride(id: String, volume := 0.0, fade_seconds := 0.0) -> void:
 	if _ride.playing:
 		beat = fmod(_ride.get_playback_position() / _ride.stream.get_length(), 1.0)
 	_ride_id = id
-	_ride.stream = _looping(_request(id))
+	_ride.stream = _copy(_request(id), true)
 	if _ride.stream != null and _ride_level > 0.0:
 		_ride.play(beat * _ride.stream.get_length())
 
@@ -266,21 +266,21 @@ func _follow_ride(delta: float) -> void:
 		_ride.play()
 
 
-# A copy of the sound that loops end to end, leaving the one play_sfx uses alone.
-static func _looping(stream: AudioStream) -> AudioStream:
+# A copy of the sound that loops end to end or plays once, whatever kind of file
+# it is, leaving the one kept in _streams alone. null for none.
+static func _copy(stream: AudioStream, loops: bool) -> AudioStream:
 	if stream == null:
 		return null
 	var copy: AudioStream = stream.duplicate()
 	if copy is AudioStreamWAV:
 		var wav := copy as AudioStreamWAV
-		var width := 2 if wav.format == AudioStreamWAV.FORMAT_16_BITS else 1
-		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD if loops else AudioStreamWAV.LOOP_DISABLED
 		wav.loop_begin = 0
-		wav.loop_end = wav.data.size() / (width * (2 if wav.stereo else 1))
+		wav.loop_end = roundi(wav.get_length() * wav.mix_rate)
 	elif copy is AudioStreamOggVorbis:
-		(copy as AudioStreamOggVorbis).loop = true
+		(copy as AudioStreamOggVorbis).loop = loops
 	elif copy is AudioStreamMP3:
-		(copy as AudioStreamMP3).loop = true
+		(copy as AudioStreamMP3).loop = loops
 	return copy
 
 
@@ -296,8 +296,7 @@ func play_music(id: String, fade_seconds := 0.0) -> void:
 	if stream == null:
 		_music.stop()
 		return
-	if stream is AudioStreamOggVorbis or stream is AudioStreamMP3:
-		stream.loop = true
+	stream = _copy(stream, true)
 	if fading:
 		_swap_in(stream, fade_seconds)
 	else:
@@ -331,17 +330,15 @@ func play_playlist(ids: Array, fade_seconds: float, seed: int, fade_in := 0.0) -
 	_next_track(fade_in if fading else 0.0)
 
 
-## Plays a looping music id over the music, which plays on under it, fading in
-## over fade_seconds. Asking for the one already playing brings it back up.
-func play_music_layer(id: String, fade_seconds := 0.0) -> void:
+## Plays a music id over the music, which plays on under it, fading in over
+## fade_seconds: again and again, or with loops off once. Asking for the one
+## already playing brings it back up.
+func play_music_layer(id: String, fade_seconds := 0.0, loops := true) -> void:
 	if id != _layer_id or not _layer.playing:
-		var stream := _request(id)
+		var stream := _copy(_request(id), loops)
 		if stream == null:
 			stop_music_layer()
 			return
-		if stream is AudioStreamOggVorbis or stream is AudioStreamMP3:
-			stream = stream.duplicate()
-			stream.loop = true
 		_layer_id = id
 		_layer.stream = stream
 		_layer_level = 0.0 if fade_seconds > 0.0 else 1.0
@@ -371,7 +368,7 @@ func music_layer() -> String:
 ## on_effects it plays at the effects' volume, not the music's: the Prison's
 ## jingle, part of its show.
 func play_jingle(id: String, on_effects := false) -> float:
-	var stream := _once(id)
+	var stream := _copy(_request(id), false)
 	if stream == null:
 		return 0.0
 	_jingle.bus = EFFECTS_BUS if on_effects else MUSIC_BUS
@@ -389,7 +386,7 @@ func play_jingle(id: String, on_effects := false) -> float:
 ## (eased over fade_seconds each way) and comes back up when it ends. Returns
 ## its length in seconds, or 0 when there is no such file.
 func play_jingle_over(id: String, dip_db: float, fade_seconds: float) -> float:
-	var stream := _once(id)
+	var stream := _copy(_request(id), false)
 	if stream == null:
 		return 0.0
 	_music.stream_paused = false
@@ -550,15 +547,6 @@ func _swap_in(stream: AudioStream, fade_seconds: float) -> void:
 		_set_fade(1.0)
 
 
-# A music id's stream set to play once; null without a file.
-func _once(id: String) -> AudioStream:
-	var stream := _request(id)
-	if stream is AudioStreamOggVorbis or stream is AudioStreamMP3:
-		stream = stream.duplicate()
-		stream.loop = false
-	return stream
-
-
 # Moves to the next track of the playlist, reshuffling at the end of a round.
 func _next_track(fade_seconds: float) -> void:
 	# Tracks with no file are skipped; with none at all there is silence.
@@ -568,12 +556,9 @@ func _next_track(fade_seconds: float) -> void:
 			_shuffle_round(_playlist.back())
 			_playlist_index = 0
 		var id := _playlist[_playlist_index]
-		var stream := _request(id)
+		var stream := _copy(_request(id), false)
 		if stream == null:
 			continue
-		if stream is AudioStreamOggVorbis or stream is AudioStreamMP3:
-			stream = stream.duplicate()
-			stream.loop = false
 		_music_id = id
 		_swap_in(stream, fade_seconds)
 		return

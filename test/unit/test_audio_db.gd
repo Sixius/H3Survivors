@@ -60,3 +60,14 @@ func test_sound_keeps_real_time_while_the_game_is_slowed() -> void:
 	# A frame of 0.1 s is told as 0.02 s.
 	AudioDB._process(0.02)
 	assert_almost_eq(AudioDB._time - before, 0.1, 0.0001)
+
+
+func test_a_layer_loops_or_plays_once_as_asked() -> void:
+	AudioDB.play_music_layer("music/test_a")
+	var looped := AudioDB._layer.stream as AudioStreamWAV
+	assert_eq(looped.loop_mode, AudioStreamWAV.LOOP_FORWARD)
+	assert_eq(looped.loop_end, int(SECONDS) * 8000, "from end to end")
+	AudioDB.play_music_layer("music/test_b", 0.0, false)
+	assert_eq((AudioDB._layer.stream as AudioStreamWAV).loop_mode, AudioStreamWAV.LOOP_DISABLED, "the boss tune")
+	assert_eq((AudioDB._streams["music/test_a"] as AudioStreamWAV).loop_mode, AudioStreamWAV.LOOP_DISABLED,
+			"the kept sound is left alone")

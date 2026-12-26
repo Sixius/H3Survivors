@@ -147,7 +147,7 @@ func follow_boss_music() -> void:
 		return
 	_boss_music = wanted
 	if wanted:
-		AudioDB.play_music_layer(music["boss"], float(music.get("boss_fade", 0.0)))
+		AudioDB.play_music_layer(music["boss"], float(music.get("boss_fade", 0.0)), false)
 
 
 ## Everything of the run's falls silent, a jingle and a crossfade under way too:
