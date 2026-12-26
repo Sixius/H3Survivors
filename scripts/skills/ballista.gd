@@ -571,14 +571,19 @@ func _fly(delta: float) -> void:
 		# Ultimate Artillery: the bolt flies on through every enemy, striking each once.
 		var pierces := _hero.stats.get_stat("bolt_pierce") > 0.0
 		var hit := _first_hit(from, node.global_position, bolt["struck"])
-		if hit != null:
+		var stops := hit != null and not pierces
+		# Piercing, it may meet several in one frame.
+		while hit != null:
 			var low := int(_rules["damage_min"])
 			var roll := low + floori(_roll_of(bolt["number"]) * (int(_rules["damage_max"]) - low + 1))
 			var damage := damage_against(hit.defense_now(), roll)
 			DamageTally.add("ballista", hit, damage)
 			hit.take_damage(damage)
 			bolt["struck"].append(hit)
-		if (hit != null and not pierces) or bolt["left"] <= 0.0:
+			if not pierces:
+				break
+			hit = _first_hit(from, node.global_position, bolt["struck"])
+		if stops or bolt["left"] <= 0.0:
 			node.visible = false
 			_idle_bolts.append(node)
 			_bolts.remove_at(i)

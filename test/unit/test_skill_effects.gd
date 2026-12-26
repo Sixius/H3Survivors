@@ -347,6 +347,29 @@ func test_the_ballista_fires_straight_waves_by_level() -> void:
 	assert_eq(bolt["way"], way)
 
 
+func test_a_piercing_bolt_strikes_all_it_passes_in_one_frame() -> void:
+	var ballista: Ballista = add_child_autofree(Ballista.new())
+	ballista.setup(hero)
+	ballista.set_process(false)
+	_give("artillery", 1)
+	hero.stats.add_modifier("test", "bolt_pierce", "flat", 1.0)
+	var row: Array[Creature] = []
+	for i in 3:
+		var enemy: Creature = add_child_autofree(CREATURE.instantiate())
+		enemy.launch(EnemyFactory.create(ContentFilter.creatures("castle")[0], "boss"), hero, null)
+		enemy.set_process(false)
+		enemy.max_hp = 100000.0
+		enemy.hp = 100000.0
+		enemy.move_to(ballista.position + Vector2(120 + 40 * i, 0))
+		row.append(enemy)
+	assert_true(ballista.fire())
+	GameClock._elapsed += 5.0
+	ballista._process(0.0)
+	ballista._fly(1.0)
+	for enemy in row:
+		assert_lt(enemy.hp, 100000.0)
+
+
 func test_a_shooter_run_into_strikes_by_contact() -> void:
 	var archer: Creature = add_child_autofree(CREATURE.instantiate())
 	var raw: Dictionary = ContentFilter.creatures("castle").filter(
