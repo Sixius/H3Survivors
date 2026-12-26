@@ -471,7 +471,8 @@ func _push_out(group: Dictionary) -> void:
 			var to := edge + direction * throw
 			if hero.map != null and hero.map.siege_ground != null:
 				to = hero.map.siege_ground.up_to_wall(creature.position, to)
-			if throw > 0.0:
+			# With a wall right behind it, it isn't thrown on the spot over and over.
+			if throw > 0.0 and to.distance_to(creature.position) > 1.0:
 				creature.throw_to(to, stat("throw_seconds"))
 			else:
 				creature.move_to(to)
