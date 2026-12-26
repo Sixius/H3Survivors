@@ -56,12 +56,20 @@ def _code_stamp(path: Path) -> str:
     return kept[1]
 
 
+def imported() -> list:
+    """The jobs of the last import, by their fingerprints: the art the game draws with."""
+    try:
+        return sorted(read(REPO / "assets" / "imported" / "import_report.json").get("jobs", {}))
+    except (OSError, ValueError):
+        return []
+
+
 def source(script: str, data, shows=lambda path: True, art=None) -> str:
     """A fingerprint of what a picture is drawn from: data, the game's code and
     the script that draws it (its path in the checkout), by what the files say
     and not by their dates. shows(path) tells whether a file of the game's code
     can change the picture; art is the part of the list of the art that can, all
-    of it by default."""
+    of it, as last imported, by default."""
     code = []
     for folder in CODE:
         for part in sorted((REPO / folder).rglob("*")):
@@ -69,7 +77,7 @@ def source(script: str, data, shows=lambda path: True, art=None) -> str:
             if part.suffix in CODE_TYPES and shows(name):
                 code.append([name, _code_stamp(part)])
     code.append([script, _code_stamp(REPO / script)])
-    return stamp([data, code, _code_stamp(REPO / ART) if art is None else art])
+    return stamp([data, code, [_code_stamp(REPO / ART), imported()] if art is None else art])
 
 
 class Shelf:

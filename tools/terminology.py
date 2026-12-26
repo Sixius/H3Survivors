@@ -78,7 +78,7 @@ def file(path: str):
         drew.append(_draw())
         return drew[-1]
 
-    folder = SHELF.get([kept_pictures.stamp([ids, about])], draw, again=name == "again")
+    folder = SHELF.get([kept_pictures.stamp([ids, about, kept_pictures.imported()])], draw, again=name == "again")
     if name in ("draw", "again"):
         # Asked for anew, the old ones still kept aren't an answer.
         done = folder and (name == "draw" or any(drew))

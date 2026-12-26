@@ -40,6 +40,9 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
 DEFAULT_OUT = REPO / "assets" / "imported"
 REPORT = "import_report.json"
+# Lies in the output folder while an import runs: files newer than it, when it is
+# still there at the next, are from one cut short.
+STARTED = "import_started"
 # Failures that spoil one asset but not the whole import. A cut-short file gives
 # struct.error, a table with fewer rows than the map asks for IndexError.
 ASSET_ERRORS = (ArchiveError, ImageError, AudioError, KeyError, ValueError, IndexError, struct.error, zlib.error, OSError)
@@ -434,18 +437,26 @@ def fingerprint(job, stamp):
     return hashlib.sha1(text.encode("utf-8")).hexdigest()
 
 
-def reusable_jobs(previous, prints, folder, elsewhere=frozenset()):
+def reusable_jobs(previous, prints, folder, elsewhere=frozenset(), cut_short=None):
     """Job numbers whose output from the last import can stay: the same
     fingerprint, nothing missing (a failure is tried again: a file may have been
     held for a moment, or been added since), and every file it made is still there,
     in the folder or kept elsewhere (the names in elsewhere, as the game's art pack
-    holds them)."""
+    holds them). cut_short is when an import that never finished began: a file
+    written since is that one's, perhaps from another map or install."""
     done = previous.get("jobs", {}) if isinstance(previous.get("jobs"), dict) else {}
     reuse = set()
+
+    def stands(name):
+        file = folder / name
+        if not file.is_file():
+            return name in elsewhere
+        return cut_short is None or file.stat().st_mtime_ns < cut_short
+
     for number, key in prints.items():
         entry = done.get(key)
         if isinstance(entry, dict) and not entry.get("missing") and all(
-                isinstance(f, str) and (f in elsewhere or (folder / f).is_file()) for f in entry.get("files", [])):
+                isinstance(f, str) and stands(f) for f in entry.get("files", [])):
             reuse.add(number)
     return reuse
 
@@ -571,7 +582,11 @@ def run_import(args, asset_map, progress):
     stamp = code_stamp() + "\n" + install_stamp(folder, asset_map)
     prints = {number: fingerprint(job, stamp) for number, job in jobs}
     # --only and --full redo their jobs whatever the last import made.
-    reuse = set() if args.only or args.full else reusable_jobs(previous, prints, target, elsewhere)
+    started = target / STARTED
+    cut_short = started.stat().st_mtime_ns if started.is_file() else None
+    reuse = set() if args.only or args.full else reusable_jobs(previous, prints, target, elsewhere, cut_short)
+    if cut_short is None:
+        started.touch()
     indexes = [i for i in range(len(tasks)) if owners[i] not in reuse]
     workers = args.workers or worker_count(len(indexes))
     results = run_tasks(tasks, indexes, output, progress, workers,
@@ -618,6 +633,9 @@ def run_import(args, asset_map, progress):
     # Written last, so a report means the import ran to the end.
     output.files = []
     output.write_json(REPORT, report)
+    # Unless --only left what an earlier one cut short may have written.
+    if cut_short is None or not args.only:
+        started.unlink(missing_ok=True)
     progress.update(finished=True, imported=report["imported"], missing=len(missing))
     print(f"Imported {report['imported']} assets to {target} ({len(indexes)} redone); "
           f"{len(missing)} missing.")

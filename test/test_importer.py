@@ -3,6 +3,7 @@
     python -B -m unittest discover test
 """
 import json
+import os
 import struct
 import sys
 import tempfile
@@ -987,6 +988,17 @@ class Map(unittest.TestCase):
                                  prints[1]: {"files": ["b.png"]},  # its file was deleted
                                  import_assets.fingerprint(jobs[2], "other"): {"files": []}}}
             self.assertEqual(import_assets.reusable_jobs(previous, prints, folder), {0})
+
+    def test_files_of_an_import_cut_short_are_made_again(self):
+        with tempfile.TemporaryDirectory() as temp:
+            folder = Path(temp).resolve()
+            for number, name in enumerate(("a.png", "b.png")):
+                (folder / name).write_bytes(b"x")
+                os.utime(folder / name, ns=(number * 100000, number * 100000))
+            previous = {"jobs": {"a": {"files": ["a.png"]}, "b": {"files": ["b.png"]}, "c": {"files": ["c.png"]}}}
+            prints = {0: "a", 1: "b", 2: "c"}
+            self.assertEqual(import_assets.reusable_jobs(previous, prints, folder, {"b.png", "c.png"}, 50000), {0, 2},
+                             "b.png was written since, though the pack has one")
 
     def test_a_job_with_something_missing_is_tried_again(self):
         with tempfile.TemporaryDirectory() as temp:
