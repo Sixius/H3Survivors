@@ -31,6 +31,15 @@ func refresh_hint() -> void:
 		_show_hint()
 
 
+# ui_accept with quick_buy (Ctrl) held presses it too: the engine matches the
+# modifiers as well, so Ctrl+Enter would do nothing.
+func _gui_input(event: InputEvent) -> void:
+	if not disabled and Input.is_action_pressed("quick_buy") \
+			and event.is_action_pressed("ui_accept") and not event.is_action("ui_accept", true):
+		accept_event()
+		pressed.emit()
+
+
 # Puts the button's hint on every status bar, or in the hover box when no bar shows.
 func _show_hint() -> void:
 	if is_inside_tree():

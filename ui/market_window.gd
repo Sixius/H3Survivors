@@ -277,10 +277,10 @@ class TradeSlider extends Control:
 			# The mouse wheel moves the knob one lot at a time.
 			set_value(value + WHEEL_STEPS[event.button_index])
 			accept_event()
-		elif event.is_action_pressed("ui_left", true) and value > 0:
+		elif UIKit.steps(event, "ui_left") and value > 0:
 			set_value(value - 1)
 			accept_event()
-		elif event.is_action_pressed("ui_right", true) and value < max_value:
+		elif UIKit.steps(event, "ui_right") and value < max_value:
 			set_value(value + 1)
 			accept_event()
 

@@ -29,11 +29,16 @@ func _ready() -> void:
 	ok_button.grab_focus()
 
 
-# Escape (or the pause key) closes it, as OK does.
+# Escape (or the pause key) closes it, as OK does. The Hero screen's key does
+# nothing: the screen under this window stays.
 func _input(event: InputEvent) -> void:
-	if event is not InputEventMouse and (event.is_action_pressed("ui_cancel") or event.is_action_pressed("pause")):
+	if event is InputEventMouse:
+		return
+	if event.is_action_pressed("ui_cancel") or event.is_action_pressed("pause"):
 		get_viewport().set_input_as_handled()
 		close()
+	elif event.is_action_pressed("hero_screen"):
+		get_viewport().set_input_as_handled()
 
 
 ## Closes the window and gives the focus back.

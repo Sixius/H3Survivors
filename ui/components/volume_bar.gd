@@ -37,10 +37,10 @@ static func stepped(from: float, direction: int) -> float:
 
 # Left and right step the volume; a click picks the place under the mouse.
 func _gui_input(event: InputEvent) -> void:
-	if event.is_action_pressed("ui_left", true):
+	if UIKit.steps(event, "ui_left"):
 		accept_event()
 		step(-1)
-	elif event.is_action_pressed("ui_right", true):
+	elif UIKit.steps(event, "ui_right"):
 		accept_event()
 		step(1)
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:

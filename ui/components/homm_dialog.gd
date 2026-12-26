@@ -114,10 +114,15 @@ func _trap_focus() -> void:
 func _answer(answer: Signal) -> void:
 	if is_queued_for_deletion():
 		return
+	dismiss()
+	answer.emit()
+
+
+## Closes the dialog without an answer and gives the focus back.
+func dismiss() -> void:
 	queue_free()
 	if is_instance_valid(_previous_focus) and _previous_focus.is_inside_tree():
 		_previous_focus.grab_focus()
-	answer.emit()
 
 
 func _notification(what: int) -> void:

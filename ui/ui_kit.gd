@@ -138,6 +138,15 @@ static func center_window(screen: Control, while_paused := true) -> CenterContai
 	return center
 
 
+## Whether an event steps a bar or slider by one that way (ui_left, ui_right):
+## a key or the D-pad again while held, a stick once each push, not at every
+## bit it moves.
+static func steps(event: InputEvent, action: StringName) -> bool:
+	if event is InputEventJoypadMotion:
+		return Input.is_action_just_pressed_by_event(action, event)
+	return event.is_action_pressed(action, true)
+
+
 ## After an action that turned off, hid or removed what had the keyboard: the
 ## first of `to` that can take it gets it (nulls are passed over). Nothing while
 ## something on the screen still has it.

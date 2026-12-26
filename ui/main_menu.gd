@@ -296,10 +296,10 @@ func _download_update(check: UpdateCheck, version: String, url: String, finish: 
 	show_progress.call()
 	dialog.cancelled.connect(check.cancel_download)
 	check.download_failed.connect(func(failed: String) -> void:
-		dialog.queue_free()
+		dialog.dismiss()
 		_tell_update_failed(failed, url), CONNECT_ONE_SHOT)
 	check.downloaded.connect(func(file: String) -> void:
-		dialog.queue_free()
+		dialog.dismiss()
 		var started: String = finish.call(file)
 		if started.is_empty():
 			get_tree().quit()
