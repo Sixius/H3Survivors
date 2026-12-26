@@ -103,15 +103,15 @@ function notes(b) {
   const out = [];
   if ('description' in b) out.push(b.description);
   else if (fixedSentence(b)) out.push(T(fixedSentence(b)));
-  if ('mana_regen' in b) out.push(fmt(T('{+%s Spell Points} / second.'), b.mana_regen));
-  if ('gold_per_day' in b) out.push(fmt(T("Earns your kingdom {%d Gold each Day} of a run with this Town's Hero."), gold(b.gold_per_day)));
+  if (b.mana_regen !== undefined) out.push(fmt(T('{+%s Spell Points} / second.'), b.mana_regen));
+  if (b.gold_per_day !== undefined) out.push(fmt(T("Earns your kingdom {%d Gold each Day} of a run with this Town's Hero."), gold(b.gold_per_day)));
   if ('income_per_week' in b) out.push(fmt(T("Provides {%s each Week} of a run with this Town's Hero."),
     RESOURCES.filter(r => r in b.income_per_week).map(r => `+${b.income_per_week[r]} ${capitalized(r)}`).join(' and ')));
   return out;
 }
 function heroes3(b) { return (D.heroes3[town.id] || {})[b.id] || ''; }
 function nowSays(b) {
-  const replaced = 'gold_per_day' in b || hasGrowth(b) || fixedSentence(b);
+  const replaced = b.gold_per_day !== undefined || hasGrowth(b) || fixedSentence(b);
   return [replaced ? '' : heroes3(b), fixedSentence(b)].filter(Boolean).join('\n');
 }
 function words(text, cls = '') {
@@ -128,7 +128,7 @@ function card() {
   icon.onerror = () => icon.remove();
   kids.push(icon);
   // In InfoCards.building's order: HoMM3's words (where this game does as they say), growth, the creature, the notes.
-  const replaced = 'gold_per_day' in b || hasGrowth(b) || fixedSentence(b) || 'description' in b;
+  const replaced = b.gold_per_day !== undefined || hasGrowth(b) || fixedSentence(b) || 'description' in b;
   if (!replaced && heroes3(b)) kids.push(words(heroes3(b)));
   // As the card: each line looked up as the game does (UIText.t).
   if (hasGrowth(b)) kids.push(words(T(T(GROWTH_KEYWORDS) + ':')), words('(the rows the game works out)'));
@@ -180,8 +180,8 @@ function number(b, field, opts = {}) {
 // Gold a Day as written, with what the game makes of it below.
 function goldBox(b) {
   const box = number(b, 'gold_per_day');
-  const note = el('div', {className: 'id', style: 'color:#8fd08f', textContent: 'gold_per_day' in b ? '= ' + gold(b.gold_per_day) : ''});
-  box.addEventListener('input', () => { note.textContent = 'gold_per_day' in b ? '= ' + gold(b.gold_per_day) : ''; });
+  const note = el('div', {className: 'id', style: 'color:#8fd08f', textContent: b.gold_per_day !== undefined ? '= ' + gold(b.gold_per_day) : ''});
+  box.addEventListener('input', () => { note.textContent = b.gold_per_day !== undefined ? '= ' + gold(b.gold_per_day) : ''; });
   return el('span', {}, box, note);
 }
 function rows() {

@@ -57,20 +57,25 @@ const Page = (() => {
   // Nothing can be typed or undone meanwhile: the page then shows the file as saved,
   // and what came in between would be lost.
   async function save() {
-    if (!unsaved || document.body.inert) return;
+    if (document.body.inert) return;
+    // Boxes that take their value when left (onchange) take it now: Ctrl+S
+    // doesn't leave them.
+    const at = document.activeElement;
+    if (at && at !== document.body && at.blur) at.blur();
+    const focusBack = () => { if (at && at !== document.body && at.isConnected) at.focus({preventScroll: true}); };
+    if (!unsaved) { focusBack(); return; }
     const outdated = Undo.outdated();
-    if (outdated) { notes([outdated]); mark(true, outdated); said(false, [outdated]); return; }
+    if (outdated) { focusBack(); notes([outdated]); mark(true, outdated); said(false, [outdated]); return; }
     // A box marked bad holds what the file wouldn't get.
     const bad = document.querySelectorAll('.f-bad')[0];
     if (bad) {
       const why = 'Not saved: "' + bad.value + '" in the marked box is not a number that fits there.';
       notes([why]); mark(true, why); said(false, [why]); bad.focus(); return;
     }
-    const at = document.activeElement;
     document.body.inert = true;
     try { await send(); } finally {
       document.body.inert = false;
-      if (at && at !== document.body && at.isConnected) at.focus({preventScroll: true});
+      focusBack();
     }
   }
   async function send() {

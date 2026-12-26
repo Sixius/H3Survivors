@@ -166,11 +166,14 @@ const Form = (() => {
     // Texts with commas or line breaks of their own: a box each.
     if (t === 'string' && (key === 'level_descriptions' || arr.some(v => /[,\n]/.test(v)))) return textList(arr);
     if (scalar(t)) {
-      // A list of plain values is one line: "a, b, c".
+      // A list of plain values is one line: "a, b, c". A mixed one with no kind
+      // of its own ([5, "several"]) keeps each place's kind.
+      const number = t === 'integer' || t === 'number';
+      const kinds = item.type || !arr.length ? [number ? 'number' : 'string'] : arr.map(v => typeof v);
       const box = el('input', {type: 'text', value: arr.join(', '), title: (item.enum ? 'One of: ' + item.enum.join(', ') : '') + ' (separated by commas)'});
       box.oninput = () => {
         const parts = box.value.split(',').map(p => p.trim()).filter(p => p !== '');
-        const values = t === 'integer' || t === 'number' ? parts.map(Number) : parts;
+        const values = parts.map((p, i) => (kinds[i] ?? kinds[0]) === 'number' ? Number(p) : p);
         const ok = values.every(v => typeof v !== 'number' || Number.isFinite(v));
         box.classList.toggle('f-bad', !ok);
         if (ok) { arr.splice(0, arr.length, ...values); api.changed(); }

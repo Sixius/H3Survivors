@@ -357,6 +357,31 @@ class WritersChangeOnlyWhatWasEdited(unittest.TestCase):
         self.assertEqual(page_server.write_changes(path, json.loads(after)), [])
         self.assertEqual(path.read_bytes(), after, "nothing changed, nothing written")
 
+    def test_one_changed_number_changes_one_line(self):
+        for name, path_to in (("balance.json", ("difficulties", "impossible", "heads")),
+                              ("map_objects.json", ("rules", "bank", "show"))):
+            path = self.copy(name)
+            before = path.read_bytes().decode("utf-8").splitlines()
+            data = json.loads("\n".join(before))
+            place = data
+            for key in path_to[:-1]:
+                place = place[key]
+            place[path_to[-1]] += 1
+            self.assertEqual(page_server.write_changes(path, data), [])
+            after = path.read_bytes().decode("utf-8").splitlines()
+            self.assertEqual(len(before), len(after), name)
+            self.assertEqual(sum(a != b for a, b in zip(before, after)), 1, name)
+
+    def test_a_deleted_spell_leaves_the_others_numbers(self):
+        path = self.copy("spells.json")
+        before = path.read_bytes().decode("utf-8").splitlines()
+        # As the browser sends it: 1.0 comes back as 1.
+        data = json.loads("\n".join(before), parse_float=lambda s: int(float(s)) if float(s).is_integer() else float(s))
+        del data["spells"][3]
+        self.assertEqual(page_server.write_changes(path, data), [])
+        after = path.read_bytes().decode("utf-8").splitlines()
+        self.assertEqual([line for line in after if line not in set(before)], [])
+
     def test_a_file_written_back_unchanged_keeps_its_bytes(self):
         for name in ("buildings.json", "tavern.json", "ultimate.json", "options.json"):
             path = self.copy(name)

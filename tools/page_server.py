@@ -215,12 +215,25 @@ def write_changes(path: Path, new: dict, schema: Optional[dict] = None) -> list:
     def joined(start: int, end: int, first: int, last_end: int, sep: str, parts: list) -> str:
         return text[start:first] + sep.join(parts) + text[last_end:end]
 
+    def kept(start: int, end: int, children: list, pairs: list) -> str:
+        """A dict or list with the same keys or places: only the children that
+        changed are written anew, with all text between them as it was."""
+        out, at = [], start
+        for child, (x, y) in zip(children, pairs):
+            out += [text[at:spans[child][0]], render(x, y, child)]
+            at = spans[child][1]
+        return "".join(out) + text[at:end]
+
     def render(a, b, exact: tuple) -> str:
         """The new text for the value at exact."""
         start, end = spans[exact]
         if same(a, b):
             return text[start:end]
         one_line = "\n" not in text[start:end]
+        if isinstance(a, dict) and isinstance(b, dict) and a and list(a) == list(b):
+            return kept(start, end, [exact + (key,) for key in a], list(zip(a.values(), b.values())))
+        if isinstance(a, list) and isinstance(b, list) and a and len(a) == len(b):
+            return kept(start, end, [exact + (i,) for i in range(len(a))], list(zip(a, b)))
         if isinstance(a, dict) and isinstance(b, dict) and a and b:
             order = list(a)
             first = keys[exact + (order[0],)]
@@ -244,30 +257,27 @@ def write_changes(path: Path, new: dict, schema: Optional[dict] = None) -> list:
                 sep = text[spans[exact + (0,)][1]:spans[exact + (1,)][0]]
             else:
                 sep = ", " if one_line else "," + nl + indent_at(first)
-            if len(a) == len(b):
-                parts = [render(x, y, exact + (i,)) for i, (x, y) in enumerate(zip(a, b))]
-            else:
-                # Items kept as they were keep their text, items with the same
-                # id keep the text of what didn't change in them, the rest are new.
-                unused = list(range(len(a)))
-                pairs: list = [None] * len(b)
-                for n, value in enumerate(b):
-                    match = next((i for i in unused if same(a[i], value)), None)
+            # Items kept as they were keep their text, items with the same
+            # id keep the text of what didn't change in them, the rest are new.
+            unused = list(range(len(a)))
+            pairs: list = [None] * len(b)
+            for n, value in enumerate(b):
+                match = next((i for i in unused if same(a[i], value)), None)
+                if match is not None:
+                    unused.remove(match)
+                    pairs[n] = match
+            for n, value in enumerate(b):
+                if pairs[n] is None and isinstance(value, dict) and "id" in value:
+                    match = next((i for i in unused if isinstance(a[i], dict) and a[i].get("id") == value["id"]), None)
                     if match is not None:
                         unused.remove(match)
                         pairs[n] = match
-                for n, value in enumerate(b):
-                    if pairs[n] is None and isinstance(value, dict) and "id" in value:
-                        match = next((i for i in unused if isinstance(a[i], dict) and a[i].get("id") == value["id"]), None)
-                        if match is not None:
-                            unused.remove(match)
-                            pairs[n] = match
-                parts = []
-                for n, value in enumerate(b):
-                    if pairs[n] is None:
-                        parts.append(fresh(value, exact + (0,), "\n" not in sep))
-                    else:
-                        parts.append(render(a[pairs[n]], value, exact + (pairs[n],)))
+            parts = []
+            for n, value in enumerate(b):
+                if pairs[n] is None:
+                    parts.append(fresh(value, exact + (0,), "\n" not in sep))
+                else:
+                    parts.append(render(a[pairs[n]], value, exact + (pairs[n],)))
             return joined(start, end, first, last_end, sep, parts)
         return fresh(b, exact, one_line)
 
@@ -279,10 +289,15 @@ def write_changes(path: Path, new: dict, schema: Optional[dict] = None) -> list:
 
 
 def keep_number_forms(new, old):
-    """A page's JSON can't tell 1.0 from 1: where the file had 1.0, keep it."""
+    """A page's JSON can't tell 1.0 from 1: where the file had 1.0, keep it.
+    Entries with an id are looked up by it, so one added or deleted before them
+    changes nothing."""
     if isinstance(new, dict) and isinstance(old, dict):
         return {key: keep_number_forms(value, old.get(key)) for key, value in new.items()}
     if isinstance(new, list) and isinstance(old, list):
+        ids = {value["id"]: value for value in old if isinstance(value, dict) and isinstance(value.get("id"), str)}
+        if old and len(ids) == len(old):
+            return [keep_number_forms(value, ids.get(value.get("id")) if isinstance(value, dict) else None) for value in new]
         return [keep_number_forms(value, old[i] if i < len(old) else None) for i, value in enumerate(new)]
     if isinstance(new, int) and not isinstance(new, bool) and isinstance(old, float) and new == old:
         return old
