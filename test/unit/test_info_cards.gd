@@ -50,7 +50,7 @@ func test_defense_lists_damage_taken_and_slowing() -> void:
 	assert_eq(_row(rows, "Each point under it"), "+%s%% damage, to x%s"
 			% [InfoCards.short_number(float(rule["below"]) * 100.0), InfoCards.short_number(Hero.for_difficulty(rule, "most_mult", 1.0))])
 	assert_eq(_row(rows, "Armorer and the like"), "(no row)", "nothing else cuts damage here")
-	assert_ne(_row(rows, "Crowds drag you"), "(no row)")
+	assert_string_starts_with(_row(rows, "Crowds drag you"), "up to -", "the most it can be, for a crowd of little weight")
 	assert_eq(_row(rows, "Your creatures' Defense"), "+5")
 	assert_eq(_row(rows, "Their Hold"), "%+d%%" % roundi(5.0 * float(AllyManager.rules()["defend"]["per_defense"]) * 100.0))
 	var slow := 5.0 * float(AllyManager.rules()["slow_per_defense"])

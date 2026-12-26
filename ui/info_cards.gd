@@ -823,7 +823,7 @@ static func primary_totals(id: String, stats: StatBlock, town_points := 0) -> Ar
 	var behavior: Variant = JsonFile.cached_field(StatBlock.BALANCE_PATH, "enemy_behavior")
 	if behavior is Dictionary and behavior.get("shove") is Dictionary and points > 0.0:
 		var heavier := 1.0 + float(behavior["shove"]["per_defense"]) * points
-		rows.append([UIText.t("Crowds drag you"), "-%d%%" % roundi((1.0 - 1.0 / heavier) * 100.0)])
+		rows.append([UIText.t("Crowds drag you"), UIText.t("up to %+d%%") % -roundi((1.0 - 1.0 / heavier) * 100.0)])
 	rows.append([UIText.t("Your creatures' Defense"), "%+d" % roundi(points)])
 	var rules := AllyManager.rules()
 	rows.append([UIText.t("Their Hold"), "%+d%%" % roundi(points * float(rules["defend"]["per_defense"]) * 100.0)])
