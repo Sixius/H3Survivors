@@ -93,8 +93,12 @@ static func all() -> Array:
 
 
 ## Whether the chosen difficulty's maps can hold what the goal asks (its
-## difficulties); none has Obelisks or a Grail while the Grail hunt is off.
-static func is_offered(goal: Dictionary) -> bool:
+## difficulties); none has Obelisks or a Grail while the Grail hunt is off, and
+## none a Prison for a Town with no Hero left to free. town_id: the Town the
+## next run's Hero is of, "" where it isn't known (no Prison is ruled out then).
+static func is_offered(goal: Dictionary, town_id := "") -> bool:
+	if goal.get("kind", "") == "free_prison" and not town_id.is_empty() and HeroData.locked_of_town(town_id).is_empty():
+		return false
 	if not Settings.grail_hunt and goal.get("kind", "") in ["find_grail", "solve_puzzle"]:
 		return false
 	return Settings.difficulty in goal.get("difficulties", [Settings.difficulty])
@@ -171,23 +175,23 @@ static func can_afford_reroll() -> bool:
 
 
 ## Goal ids on offer now; drawn and saved on first asking. One gone from
-## tavern.json or not offered on the chosen difficulty makes way for another.
-static func offers() -> Array:
+## tavern.json or not offered (is_offered) makes way for another.
+static func offers(town_id := "") -> Array:
 	var before := SaveData.tavern_offers()
 	var saved := before.filter(func(id: String) -> bool:
 		var goal := find(id)
-		return not goal.is_empty() and is_offered(goal))
+		return not goal.is_empty() and is_offered(goal, town_id))
 	if saved.is_empty() or saved.size() < before.size():
-		var others := draw(before + [SaveData.tavern_goal().get("goal", "")])
+		var others := draw(before + [SaveData.tavern_goal().get("goal", "")], town_id)
 		saved.append_array(others.slice(0, int(rules().get("offers", 3)) - saved.size()))
 		SaveData.set_tavern_offers(saved)
 	return saved
 
 
 ## A new set of goal ids, none of those left out where enough others exist.
-static func draw(leave_out: Array) -> Array:
+static func draw(leave_out: Array, town_id := "") -> Array:
 	var count := int(rules().get("offers", 3))
-	var pool := all().filter(is_offered).map(func(goal: Dictionary) -> String: return goal["id"])
+	var pool := all().filter(is_offered.bind(town_id)).map(func(goal: Dictionary) -> String: return goal["id"])
 	var fresh := pool.filter(func(id: String) -> bool: return not id in leave_out)
 	var result := []
 	while result.size() < count and not pool.is_empty():
@@ -200,30 +204,30 @@ static func draw(leave_out: Array) -> Array:
 
 
 ## Pays and draws new offers. False when it can't be paid.
-static func reroll() -> bool:
+static func reroll(town_id := "") -> bool:
 	if not can_afford_reroll():
 		return false
 	var cost := reroll_cost()
 	for resource: String in cost:
 		SaveData.add_resource(resource, -int(cost[resource]))
-	SaveData.set_tavern_offers(draw(offers() + [SaveData.tavern_goal().get("goal", "")]))
+	SaveData.set_tavern_offers(draw(offers(town_id) + [SaveData.tavern_goal().get("goal", "")], town_id))
 	return true
 
 
 ## Picks an offered goal for the next run. False when it isn't on offer.
-static func choose(goal_id: String, mode: String) -> bool:
-	if not goal_id in offers() or not mode in MODES:
+static func choose(goal_id: String, mode: String, town_id := "") -> bool:
+	if not goal_id in offers(town_id) or not mode in MODES:
 		return false
 	SaveData.set_tavern_goal(goal_id, mode)
 	return true
 
 
 ## The goal the next run plays, with "mode"; {} when none is chosen, or the chosen
-## difficulty can't have it.
-static func chosen() -> Dictionary:
+## difficulty or the Town can't have it (is_offered).
+static func chosen(town_id := "") -> Dictionary:
 	var saved := SaveData.tavern_goal()
 	var goal := find(saved.get("goal", ""))
-	if goal.is_empty() or not is_offered(goal):
+	if goal.is_empty() or not is_offered(goal, town_id):
 		return {}
 	goal = goal.duplicate()
 	goal["mode"] = saved.get("mode", INSTEAD) if saved.get("mode", "") in MODES else INSTEAD
@@ -231,19 +235,20 @@ static func chosen() -> Dictionary:
 
 
 ## After a run: the chosen goal is used up, and new offers leave out the old
-## ones and the one just played. One the run's difficulty couldn't have wasn't
-## played: it stays chosen, and the offers with it.
-static func finish_run() -> void:
-	if chosen().is_empty() and not find(SaveData.tavern_goal().get("goal", "")).is_empty():
+## ones and the one just played. One the run's difficulty couldn't have, or that
+## was dropped as its map had nothing to meet it with, wasn't played: it stays
+## chosen, and the offers with it.
+static func finish_run(dropped := false) -> void:
+	if (dropped or chosen().is_empty()) and not find(SaveData.tavern_goal().get("goal", "")).is_empty():
 		return
 	var played: String = SaveData.tavern_goal().get("goal", "")
 	SaveData.set_tavern_offers(draw(SaveData.tavern_offers() + [played]))
 	SaveData.set_tavern_goal("", INSTEAD)
 
 
-## New Game's Victory Condition line; artifact_hunt as for_hunt's.
-static func condition_text(survive: String, artifact_hunt := false) -> String:
-	var goal := for_hunt(chosen(), artifact_hunt)
+## New Game's Victory Condition line; artifact_hunt as for_hunt's, town_id as is_offered's.
+static func condition_text(survive: String, artifact_hunt := false, town_id := "") -> String:
+	var goal := for_hunt(chosen(town_id), artifact_hunt)
 	if goal.is_empty():
 		return survive
 	if goal["mode"] == INSTEAD:

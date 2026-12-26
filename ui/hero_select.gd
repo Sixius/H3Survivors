@@ -958,7 +958,7 @@ func _show_goal() -> void:
 	var month := days / (Calendar.DAYS_PER_WEEK * Calendar.WEEKS_PER_MONTH) + 1
 	var town_id := _town_of(selected_id)
 	_victory_text.text = TavernGoals.condition_text(UIText.t("Survive until Month %d") % month,
-			not town_id.is_empty() and REVEAL_PUZZLE.hunt_kind(town_id) == REVEAL_PUZZLE.ARTIFACT_HUNT)
+			not town_id.is_empty() and REVEAL_PUZZLE.hunt_kind(town_id) == REVEAL_PUZZLE.ARTIFACT_HUNT, town_id)
 
 
 # The chess pieces are painted on the picture.
@@ -1197,7 +1197,7 @@ func _begin() -> void:
 	if goal_question != null:
 		return
 	var town_id := _town_of(selected_id)
-	if town_id.is_empty() or not TownRules.is_built(town_id, TavernGoals.BUILDING) or not TavernGoals.chosen().is_empty():
+	if town_id.is_empty() or not TownRules.is_built(town_id, TavernGoals.BUILDING) or not TavernGoals.chosen(town_id).is_empty():
 		_start()
 		return
 	goal_question = HommDialog.new("", UIText.t(NO_GOAL_QUESTION))

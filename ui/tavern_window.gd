@@ -28,7 +28,8 @@ var reroll_button: HommButton
 var exit_button: HommButton
 var selected := ""
 ## The Town whose Tavern this is: with its Grail building, Find the Grail is
-## worded for the Artifact hunt its Heroes' runs go on. Set before adding.
+## worded for the Artifact hunt its Heroes' runs go on, and with no Hero left to
+## free, no Prison goal is offered. Set before adding.
 var town_id := ""
 ## As well as surviving unless another is picked.
 var mode := TavernGoals.ALSO
@@ -69,7 +70,7 @@ func _ready() -> void:
 		_window.add_content(_wrapped(UIText.t(MONTHS_HINT)))
 	_window.add_content(_button_row())
 
-	var chosen := TavernGoals.chosen()
+	var chosen := TavernGoals.chosen(town_id)
 	if not chosen.is_empty():
 		mode = chosen["mode"]
 	_fill_cards(chosen.get("id", ""))
@@ -148,7 +149,7 @@ func pick_months(count: int) -> bool:
 
 ## Saves the selected goal and mode for the next run. False when none is selected.
 func choose() -> bool:
-	if not TavernGoals.choose(selected, mode):
+	if not TavernGoals.choose(selected, mode, town_id):
 		return false
 	AudioDB.play_sfx("sfx/build")
 	_update()
@@ -158,7 +159,7 @@ func choose() -> bool:
 
 ## Pays for new offers. False when it can't be paid.
 func reroll() -> bool:
-	if not TavernGoals.reroll():
+	if not TavernGoals.reroll(town_id):
 		return false
 	AudioDB.play_sfx("sfx/build")
 	_fill_cards("")
@@ -222,8 +223,8 @@ func _worded(goal: Dictionary) -> Dictionary:
 
 ## The goals on offer, lowest reward first; equals keep
 ## the order they were drawn in.
-static func sorted_offers() -> Array:
-	var offers := TavernGoals.offers().duplicate()
+func sorted_offers() -> Array:
+	var offers := TavernGoals.offers(town_id).duplicate()
 	var drawn := offers.duplicate()
 	offers.sort_custom(func(a: String, b: String) -> bool:
 		var first := float(TavernGoals.find(a).get("reward_mult", 1.0))
@@ -245,7 +246,7 @@ func _update() -> void:
 	_mode_text.text = TavernGoals.mode_text(mode)
 	for count: int in month_buttons:
 		month_buttons[count].set_pressed_no_signal(count == TavernGoals.months())
-	var chosen := _worded(TavernGoals.chosen())
+	var chosen := _worded(TavernGoals.chosen(town_id))
 	if chosen.is_empty():
 		_chosen_text.text = UIText.t("Next run: survive, as always.")
 	else:

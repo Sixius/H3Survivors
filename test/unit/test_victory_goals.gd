@@ -105,6 +105,33 @@ func test_a_chosen_goal_waits_for_a_difficulty_that_has_it() -> void:
 	SaveData.set_tavern_goal(kept.get("goal", ""), kept.get("mode", TavernGoals.ALSO))
 
 
+func test_the_prison_goal_needs_a_locked_hero_of_the_town() -> void:
+	var prison := TavernGoals.find("free_prison")
+	var kept := [SaveData.tavern_goal(), SaveData.tavern_offers(), SaveData._heroes_freed.duplicate()]
+	assert_false(HeroData.locked_of_town("castle").is_empty(), "Castle has a Hero to free at first")
+	assert_true(TavernGoals.is_offered(prison, "castle"))
+	for hero: Dictionary in HeroData.locked_of_town("castle"):
+		SaveData._heroes_freed.append(hero["id"])
+	assert_true(HeroData.locked_of_town("castle").is_empty())
+	assert_false(TavernGoals.is_offered(prison, "castle"), "no Prison is laid with all of them free")
+	assert_true(TavernGoals.is_offered(prison), "nor ruled out for an unknown Town")
+	for i in 30:
+		assert_false("free_prison" in TavernGoals.draw([], "castle"), "never drawn for it")
+	SaveData.set_tavern_offers(["free_prison", "hero_level", "defeat_creatures"])
+	SaveData.set_tavern_goal("free_prison", TavernGoals.ALSO)
+	assert_eq(TavernGoals.chosen("castle"), {}, "one chosen for another Town isn't played")
+	TavernGoals.finish_run(true)
+	assert_eq(TavernGoals.chosen().get("id", ""), "free_prison", "and dropped by a run, it stays chosen")
+	var offers := TavernGoals.offers("castle")
+	assert_eq(offers.size(), 3)
+	assert_eq(offers.slice(0, 2), ["hero_level", "defeat_creatures"], "another takes its place")
+	TavernGoals.finish_run()
+	assert_eq(TavernGoals.chosen(), {}, "a goal played is used up")
+	SaveData._heroes_freed = kept[2]
+	SaveData.set_tavern_goal(kept[0].get("goal", ""), kept[0].get("mode", TavernGoals.ALSO))
+	SaveData.set_tavern_offers(kept[1])
+
+
 func test_the_utopias_difficulties_are_those_it_is_laid_on() -> void:
 	for place: Dictionary in JsonFile.load_field("res://data/map_objects.json", "objects"):
 		if place["id"] == "dragon_utopia":

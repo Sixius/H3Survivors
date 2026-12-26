@@ -1269,7 +1269,7 @@ func _end_run(result: String) -> void:
 			victory_goal.goal.get("name", ""), score, retreat, hero.secondary_id, difficulty_name, high_score_review(kept))
 	# Kept for the High Scores' Recent Runs, graphs and all.
 	SaveData.add_recent_run(kept)
-	TavernGoals.finish_run()
+	TavernGoals.finish_run(not victory_goal.dropped.is_empty())
 	Events.run_ended.emit(result, stats)
 	_end_screen = (VICTORY if won else DEFEAT).instantiate()
 	_end_screen.stats = stats
