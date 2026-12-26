@@ -1,0 +1,149 @@
+extends GutTest
+## The shots of the Hero's creatures that strike more than one enemy: the Arch
+## Mage's ray, the Titan's jumping lightning and the Cyclops King's bursting
+## boulder.
+
+const HERO := preload("res://scenes/hero.tscn")
+const CREATURE := preload("res://scenes/creature.tscn")
+const LIFE := 1000000.0
+const ROLL := 10
+const FRAME := 1.0 / 60.0
+
+var hero: Hero
+var allies: AllyManager
+var _elapsed := 0.0
+
+
+func before_each() -> void:
+	_elapsed = GameClock._elapsed
+	GameClock._elapsed = 100.0
+	Rng.seed_run(7)
+	AllyAbilities.reset()
+	hero = add_child_autofree(HERO.instantiate())
+	hero.setup(HeroData.find("orrin"))
+	hero.set_process(false)
+	hero.spellbook.set_process(false)
+	allies = add_child_autofree(AllyManager.new())
+	allies.setup(hero, add_child_autofree(Node2D.new()))
+	allies.set_process(false)
+	hero.spellbook.allies = allies
+	for ally in allies.all():
+		allies.remove(ally.creature_id)
+
+
+func after_each() -> void:
+	GameClock._elapsed = _elapsed
+	AllyAbilities.reset()
+
+
+func _guest(id: String) -> Ally:
+	var ally := allies.add_guest(EnemyAbilities.raw_of(id), hero.position)
+	ally.set_process(false)
+	return ally
+
+
+# An enemy too tough to fall, at a place measured from the Hero.
+func _enemy(at: Vector2) -> Creature:
+	var enemy: Creature = add_child_autofree(CREATURE.instantiate())
+	enemy.setup("pikeman", LIFE, 10.0)
+	enemy.set_process(false)
+	enemy.move_to(hero.position + at)
+	return enemy
+
+
+# Shoots at target and lets every shot land. hit is what the target is struck for.
+func _shoot(shooter: Ally, target: Creature, frames := 400) -> void:
+	allies.shoot(hero.position, target, _whole(shooter, target), shooter, ROLL)
+	for i in frames:
+		allies._process(FRAME)
+
+
+func _whole(shooter: Ally, enemy: Creature) -> float:
+	return shooter.damage_against(enemy.defense_now(), ROLL, enemy)
+
+
+func _lost(enemy: Creature) -> float:
+	return LIFE - enemy.hp
+
+
+func test_an_arch_mages_ray_strikes_all_on_its_way_for_its_share() -> void:
+	var mage := _guest("arch_mage")
+	var target := _enemy(Vector2(100, 0))
+	var before := _enemy(Vector2(50, 0))
+	var behind := _enemy(Vector2(mage.shoot_range() - 10.0, 0))
+	var aside := _enemy(Vector2(150, 60))
+	var too_far := _enemy(Vector2(mage.shoot_range() + 60.0, 0))
+	_shoot(mage, target)
+	var share := float(AllyAbilities.entry("ray")["share"])
+	assert_almost_eq(_lost(target), _whole(mage, target), 0.01, "the whole shot, once")
+	assert_almost_eq(_lost(before), _whole(mage, before) * share, 0.01)
+	assert_almost_eq(_lost(behind), _whole(mage, behind) * share, 0.01)
+	assert_eq(_lost(aside), 0.0, "off its way")
+	assert_eq(_lost(too_far), 0.0, "past its range")
+
+
+func test_ultimate_precision_gives_a_ray_its_whole_damage_once() -> void:
+	var mage := _guest("arch_mage")
+	mage.add_buff("spell_precision", {"pierce_shots": 1.0}, 1000.0)
+	var target := _enemy(Vector2(100, 0))
+	var behind := _enemy(Vector2(160, 0))
+	_shoot(mage, target)
+	assert_almost_eq(_lost(target), _whole(mage, target), 0.01)
+	assert_almost_eq(_lost(behind), _whole(mage, behind), 0.01, "whole, and not a second time")
+
+
+func test_a_mages_bolt_strikes_only_its_target() -> void:
+	var mage := _guest("mage")
+	var target := _enemy(Vector2(100, 0))
+	var behind := _enemy(Vector2(150, 0))
+	_shoot(mage, target, 1)
+	assert_eq(_lost(target), 0.0, "it flies")
+	_shoot(mage, target)
+	assert_gt(_lost(target), 0.0)
+	assert_eq(_lost(behind), 0.0)
+
+
+func test_a_titans_lightning_jumps_to_the_nearest_others_once_each() -> void:
+	var titan := _guest("titan")
+	var data := AllyAbilities.entry("chain_shot")
+	var step := float(data["radius"]) * 0.5
+	var enemies: Array[Creature] = []
+	for i in int(data["most"]) + 2:
+		enemies.append(_enemy(Vector2(100.0 + step * i, 0)))
+	_shoot(titan, enemies[0])
+	assert_almost_eq(_lost(enemies[0]), _whole(titan, enemies[0]), 0.01, "never back to the first")
+	for i in range(1, int(data["most"]) + 1):
+		assert_almost_eq(_lost(enemies[i]), _whole(titan, enemies[i]) * float(data["share"]), 0.01, "jump %d, once" % i)
+	assert_eq(_lost(enemies[-1]), 0.0, "no more than its most")
+
+
+func test_a_titans_lightning_jumps_no_farther_than_its_radius() -> void:
+	var titan := _guest("titan")
+	var target := _enemy(Vector2(100, 0))
+	var far := _enemy(Vector2(100.0 + float(AllyAbilities.entry("chain_shot")["radius"]) + 40.0, 0))
+	_shoot(titan, target)
+	assert_gt(_lost(target), 0.0)
+	assert_eq(_lost(far), 0.0)
+
+
+func test_a_cyclops_kings_boulder_bursts_and_a_cyclops_does_not() -> void:
+	var data := AllyAbilities.entry("boulder_burst")
+	var target := _enemy(Vector2(120, 0))
+	var near := _enemy(Vector2(120, float(data["radius"]) * 0.75))
+	var far := _enemy(Vector2(120, float(data["radius"]) + 50.0))
+	_shoot(_guest("cyclops"), target)
+	assert_gt(_lost(target), 0.0)
+	assert_eq(_lost(near), 0.0, "a plain boulder")
+	target.hp = LIFE
+	var king := _guest("cyclops_king")
+	_shoot(king, target)
+	assert_almost_eq(_lost(target), _whole(king, target), 0.01)
+	assert_almost_eq(_lost(near), _whole(king, near) * float(data["share"]), 0.01)
+	assert_eq(_lost(far), 0.0)
+
+
+func test_the_enemys_own_shooters_have_none_of_it() -> void:
+	for id: String in ["arch_mage", "titan", "cyclops_king"]:
+		for ability: String in ["ray", "chain_shot", "boulder_burst"]:
+			assert_does_not_have(EnemyAbilities.of(id), ability, id)
+	assert_true(EnemyAbilities.entry("ray").is_empty())

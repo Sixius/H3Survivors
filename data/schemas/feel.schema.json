@@ -1115,7 +1115,7 @@
       "description": "How shooters' missiles are drawn: size, tumbling and spinning, arcs, rays and impacts.",
       "type": "object",
       "required": [
-        "width", "creatures", "tumbling", "tumble_fps", "rays", "ray_length", "ray_width", "frame_angles"
+        "width", "creatures", "tumbling", "tumble_fps", "rays", "ray_length", "ray_width", "frame_angles", "jump"
       ],
       "additionalProperties": false,
       "properties": {
@@ -1129,7 +1129,7 @@
         "spin": {"type": "object", "additionalProperties": {"type": "number"}, "description": "Projectile set -> turns a second the shot spins as it flies, rolling the way it flies."},
         "impacts": {
           "type": "object",
-          "description": "Projectile set, or a creature's own id (which comes first) -> the animation (art, played once) and sound where its shot lands; alpha how see-through it is drawn (1 solid), scale its size against the art's.",
+          "description": "Projectile set, a creature's own id (which comes before it) or the ability that makes the shot burst (before both; the Hero's creatures only) -> the animation (art, played once) and sound where its shot lands; alpha how see-through it is drawn (1 solid), scale its size against the art's.",
           "additionalProperties": {
             "type": "object",
             "required": ["art"],
@@ -1143,6 +1143,18 @@
           }
         },
         "rays": {"type": "object", "additionalProperties": {"type": "array", "items": {"type": "string"}, "minItems": 2, "maxItems": 2}},
+        "jump": {
+          "type": "object", "required": ["outer", "core", "width", "jag", "flicker", "seconds"], "additionalProperties": false,
+          "description": "The lightning from one creature to the next as a shot jumps on (chain_shot in abilities.json).",
+          "properties": {
+            "outer": {"type": "string", "description": "The glow, RRGGBB."},
+            "core": {"type": "string", "description": "The bright middle, RRGGBB."},
+            "width": {"type": "number", "minimum": 0.1, "description": "The middle's width in pixels."},
+            "jag": {"type": "number", "minimum": 0, "description": "How far its kinks reach to either side, in pixels."},
+            "flicker": {"type": "number", "minimum": 0.01, "description": "Seconds between two shapes."},
+            "seconds": {"type": "number", "minimum": 0.01, "description": "How long it takes to fade."}
+          }
+        },
         "arc": {
           "type": "object",
           "description": "By shot set: lobbed in a small arc when shot mostly sideways, up to height pixels higher in the middle of a level shot, none when less than flat (0 to 1) of its way is sideways.",

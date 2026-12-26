@@ -149,12 +149,13 @@ static func _levelness(rules: Dictionary, direction: Vector2) -> float:
 ## Hero's spell book (SpellManager.impact, so only so many show at once), and
 ## its sound. Nothing for shots without one. An impact listed under the
 ## creature's own id comes before its projectile set's (the Magog's fireball
-## bursts, the Gog's doesn't).
-static func land(spells: SpellManager, creature_id: String, at: Vector2) -> void:
+## bursts, the Gog's doesn't), and one under ability, what makes the shot burst,
+## before both (the Hero's Cyclops King's boulder; an enemy's only lands).
+static func land(spells: SpellManager, creature_id: String, at: Vector2, ability := "") -> void:
 	var feel: Dictionary = JsonFile.feel("shots")
 	var set_name: String = feel["creatures"].get(creature_id, "")
 	var impacts: Dictionary = feel.get("impacts", {})
-	var impact: Dictionary = impacts.get(creature_id, impacts.get(set_name, {}))
+	var impact: Dictionary = impacts.get(ability, impacts.get(creature_id, impacts.get(set_name, {})))
 	if impact.is_empty() or spells == null:
 		return
 	var node := spells.impact(impact["art"], at)

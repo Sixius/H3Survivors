@@ -33,6 +33,7 @@ var _world: Node
 var _allies: Dictionary[int, Ally] = {}
 var _shot_pool := NodePool.new(SHOT)
 var _shots: Array[Dictionary] = []
+var _beams := ShotBeams.new(SHOT)
 ## Ultimate Archery's rolls so far (_chain).
 var _chain_rolls := 0
 ## Tier -> the base creature an upgrade until the Week's end stands in for.
@@ -641,6 +642,7 @@ func shots_at(enemy: Creature, shooter: Ally) -> int:
 # the target is gone), and lands with its damage, impact and any cloud.
 func _process(delta: float) -> void:
 	_send_off_spell_guests()
+	_beams.update()
 	for i in range(_shots.size() - 1, -1, -1):
 		var shot := _shots[i]
 		var node: SpellEffect = shot["node"]
@@ -675,14 +677,17 @@ func _process(delta: float) -> void:
 			var shooter: Variant = shot["shooter"]
 			var chained: bool = shot.get("chained", false)
 			if not chained or _cloud_ability(shot["creature"]).is_empty():
-				ShotArt.land(_hero.spellbook, shot["creature"], at)
+				ShotArt.land(_hero.spellbook, shot["creature"], at, _cloud_ability(shot["creature"]))
 			if is_instance_valid(shooter) and not chained:
+				# Those on its way first, while the creature aimed at still stands.
+				var ray := _strike_ray(shot, at)
 				if alive:
 					(shooter as Ally).splash(target, shot["damage"], float(shot.get("splash", 0.0)))
 					(shooter as Ally).strike(target, shot["damage"])
 					_chain(shot, at)
+					_jump(shot, at)
 				_cloud(shooter as Ally, target, at, shot["roll"])
-				if alive and shot["pierces"]:
+				if alive and shot["pierces"] and not ray:
 					_fly_on(shot)
 					continue
 			elif alive:
@@ -746,13 +751,7 @@ func _chain(shot: Dictionary, at: Vector2) -> void:
 	_chain_rolls += 1
 	if posmod(hash([Rng.current_seed, "shot_chain", _chain_rolls]), 1000000) / 1000000.0 >= chance:
 		return
-	var next: Creature = null
-	var nearest := float(rules()["shot_chain_range"])
-	for creature in SpatialGrid.in_radius(at, nearest):
-		var gap := at.distance_to(creature.position)
-		if creature != shot["target"] and creature.is_alive() and gap <= nearest:
-			nearest = gap
-			next = creature
+	var next := _nearest_other(at, float(rules()["shot_chain_range"]), [shot["target"]] as Array[Creature])
 	if next == null:
 		return
 	var shooter: Ally = shot["shooter"]
@@ -761,25 +760,87 @@ func _chain(shot: Dictionary, at: Vector2) -> void:
 	_shots[-1]["chained"] = true
 
 
+# Where a ray ends: at the end of the shooter's range.
+func _ray_end(shot: Dictionary, at: Vector2) -> Vector2:
+	var from: Vector2 = shot["from"]
+	return from + from.direction_to(at) * maxf(float(shot["range"]), from.distance_to(at))
+
+
+# The Arch Mage's ray also strikes everyone else on its way, for the ability's
+# share of the damage, or all of it with Ultimate Precision, which would let the
+# shot fly on. True when the shot was a ray.
+func _strike_ray(shot: Dictionary, at: Vector2) -> bool:
+	if not "ray" in AllyAbilities.of(shot["creature"]):
+		return false
+	var data := AllyAbilities.entry("ray")
+	for enemy in SpatialGrid.along_line(shot["from"], _ray_end(shot, at), float(data["width"]) * 2.0):
+		if enemy.is_alive() and (enemy != shot["target"] or shot["lost"]):
+			_also_strike(shot["shooter"], enemy, shot["roll"], 1.0 if shot["pierces"] else float(data["share"]))
+	return true
+
+
+# A Titan's lightning jumps on from the creature it struck, each time to the
+# nearest not struck yet.
+func _jump(shot: Dictionary, at: Vector2) -> void:
+	if not "chain_shot" in AllyAbilities.of(shot["creature"]):
+		return
+	var data := AllyAbilities.entry("chain_shot")
+	var struck: Array[Creature] = [shot["target"]]
+	var from := at
+	var lift := float(shot["end_lift"])
+	for i in int(data["most"]):
+		var next := _nearest_other(from, float(data["radius"]), struck)
+		if next == null:
+			return
+		struck.append(next)
+		var end_lift := ShotArt.middle_height(next, lift)
+		_beams.jump(_world, from, lift, next.position, end_lift)
+		from = next.position
+		lift = end_lift
+		_also_strike(shot["shooter"], next, shot["roll"], float(data["share"]))
+
+
+# The nearest living creature within reach pixels that is none of struck; null for none.
+func _nearest_other(at: Vector2, reach: float, struck: Array[Creature]) -> Creature:
+	var next: Creature = null
+	var nearest := reach
+	for creature in SpatialGrid.in_radius(at, reach):
+		var gap := at.distance_to(creature.position)
+		if not creature in struck and creature.is_alive() and gap <= nearest:
+			nearest = gap
+			next = creature
+	return next
+
+
+# A shot's damage to a creature it wasn't aimed at: share of its roll against
+# that one's own Defense.
+func _also_strike(shooter: Ally, creature: Creature, roll: int, share: float) -> void:
+	var damage := shooter.damage_against(
+			creature.defense_now() * AllyAbilities.defense_left(shooter.creature_id), roll, creature) * share
+	DamageTally.add("creature/" + shooter.creature_id, creature, damage)
+	creature.take_damage(damage)
+	if not creature.is_alive():
+		felled.emit(shooter, creature)
+
+
 # The ability that makes a creature's shot burst where it lands, "" for none.
 static func _cloud_ability(creature_id: String) -> String:
 	var own := AllyAbilities.of(creature_id)
-	return "death_cloud" if "death_cloud" in own else "fireball" if "fireball" in own else ""
+	for ability: String in ["death_cloud", "fireball", "boulder_burst"]:
+		if ability in own:
+			return ability
+	return ""
 
 
 # A Lich's death cloud also hurts the living around where its shot lands, a
-# Magog's fireball everything there.
+# Magog's fireball or a Cyclops King's boulder everything there.
 func _cloud(shooter: Ally, target: Creature, at: Vector2, roll: int) -> void:
 	var ability := _cloud_ability(shooter.creature_id)
 	if ability.is_empty():
 		return
 	for creature in SpatialGrid.overlap_circle(at, AllyAbilities.entry(ability)["radius"]):
 		if creature != target and not (ability == "death_cloud" and "undead" in creature.flags):
-			var damage := shooter.damage_against(creature.defense_now(), roll, creature)
-			DamageTally.add("creature/" + shooter.creature_id, creature, damage)
-			creature.take_damage(damage)
-			if not creature.is_alive():
-				felled.emit(shooter, creature)
+			_also_strike(shooter, creature, roll, float(AllyAbilities.entry(ability).get("share", 1.0)))
 
 
 # A spell's guests whose time is up walk off.
@@ -800,6 +861,7 @@ func _send_off_spell_guests() -> void:
 # The pool's waiting shots are not in the tree, so they are freed here.
 func _exit_tree() -> void:
 	_shot_pool.clear()
+	_beams.clear()
 
 
 # Numbers the army's stacks from the lowest tier, for their places round the Hero.
