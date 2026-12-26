@@ -7,14 +7,16 @@
 #   tools\autoplay-repeat.ps1 -Seeds 1,2,3 -Months 3
 #   tools\autoplay-repeat.ps1 -Every 0.01          # a trace line each frame (default 0.5 s)
 #   tools\autoplay-repeat.ps1 -Difficulty hard -Town built -Extra '--hero=orrin'   # as autoplay-seeds.ps1
+#   tools\autoplay-repeat.ps1 -Minutes 30         # how long a run may take (20) before it is stopped
 #
 # With H3_GODOT_SLOTS set, no more Godots than that at once (tools\godot-pool.ps1).
-# Exits with 1 when any seed's runs differ. Godot is found by tools\find-godot.ps1.
+# Exits with 1 when any seed's runs differ, did not end or had script errors. Godot is found by tools\find-godot.ps1.
 
 param(
     [string[]]$Seeds = @('1'),
     [int]$Months = 1,
     [double]$Every = 0.5,
+    [int]$Minutes = 20,
     [string]$Difficulty,
     [string]$Town,
     [string[]]$Extra = @(),
@@ -40,13 +42,16 @@ $Jobs = foreach ($Seed in $Seeds) {
         @{ Name = "$Seed-$Try"; Arguments = $Arguments }
     }
 }
-$null = Invoke-GodotPool $Godot $Root $Logs @($Jobs) -Unshared:(-not $env:H3_GODOT_SLOTS)
+$null = Invoke-GodotPool $Godot $Root $Logs @($Jobs) -Minutes $Minutes -Unshared:(-not $env:H3_GODOT_SLOTS)
 
 $Differ = @()
 foreach ($Seed in $Seeds) {
     $A = @(Get-Content "$Logs\$Seed-1.out" | Where-Object { $_ -like 'trace *' -or $_ -like 'think *' })
     $B = @(Get-Content "$Logs\$Seed-2.out" | Where-Object { $_ -like 'trace *' -or $_ -like 'think *' })
     $Ends = @(1, 2 | ForEach-Object { "$(Get-Content "$Logs\$Seed-$_.out" | Where-Object { $_ -like 'Ended:*' } | Select-Object -First 1)" })
+    # Two runs broken alike are no proof: each must end, without a script error.
+    $Errors = @(Get-Content "$Logs\$Seed-1.out", "$Logs\$Seed-1.err", "$Logs\$Seed-2.out", "$Logs\$Seed-2.err" -ErrorAction SilentlyContinue |
+        Where-Object { $_ -match '^SCRIPT ERROR' } | Select-Object -Unique)
     $First = -1
     for ($k = 0; $k -lt [Math]::Max($A.Count, $B.Count); $k++) {
         if ($k -ge $A.Count -or $k -ge $B.Count -or $A[$k] -ne $B[$k]) { $First = $k; break }
@@ -55,6 +60,10 @@ foreach ($Seed in $Seeds) {
         $Differ += $Seed
         "seed ${Seed}: no trace (the run failed); its last lines:"
         Get-Content "$Logs\$Seed-1.out", "$Logs\$Seed-1.err" -ErrorAction SilentlyContinue | Select-Object -Last 10
+    } elseif ($First -lt 0 -and ($Errors -or -not $Ends[0] -or -not $Ends[1])) {
+        $Differ += $Seed
+        "seed ${Seed}: the same traces ($($A.Count) lines), but a run did not end or had script errors:"
+        $Errors | Select-Object -First 5 | ForEach-Object { "    $_" }
     } elseif ($First -lt 0) {
         "seed ${Seed}: the same game twice ($($A.Count) lines). $($Ends[0])"
     } else {

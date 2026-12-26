@@ -157,7 +157,10 @@ def upgrades():
 
 
 def plus_of(run):
-    """The run's Impossible+ tier, 0 when plain."""
+    """The run's Impossible+ tier, 0 when plain. The log keeps the setting as it is,
+    also through a run on another difficulty."""
+    if difficulty_id(run) != "impossible":
+        return 0
     plus = ((run.get("log") or {}).get("settings") or {}).get("impossible_plus")
     if plus is None:
         tail = str(run.get("difficulty", "")).partition("+")[2].strip()

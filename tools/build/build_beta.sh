@@ -37,9 +37,11 @@ fi
 sort_versions() { sort -t. -k1,1n -k2,2n -k3,3n -k4,4n; }
 build_versions() { { ls builds/H3Survivors-$KIND-*.exe 2>/dev/null || true; } | sed "s/.*H3Survivors-$KIND-\(.*\)\.exe$/\1/" | sort_versions; }
 
-# Everything committed, so the tag names exactly what was built.
-if [ -n "$(git status --porcelain --untracked-files=no -- . ':!project.godot')" ]; then
-	echo "Commit the changes first (git status); only project.godot's version may differ." >&2
+# Everything committed, so the tag names exactly what was built. New files count
+# too: the export takes them along.
+if [ -n "$(git status --porcelain -- . ':!project.godot')" ] \
+		|| git diff HEAD -U0 -- project.godot | grep '^[-+][^-+]' | grep -qv '^.config/version='; then
+	echo "Commit or remove the changes first (git status, git diff project.godot); only project.godot's version may differ." >&2
 	exit 1
 fi
 NEWEST="$(build_versions | tail -1)"

@@ -166,6 +166,11 @@ class Format9AndTargets(unittest.TestCase):
         self.assertIn("1 Impossible+N run(s) left out", text)
         self.assertRegex(text, r"bot, built Town +1 runs")
 
+    def test_a_tier_left_set_does_not_make_a_hard_run_impossible_plus(self):
+        run = self.bot_run("Hard", 0.5)
+        run["log"]["settings"]["impossible_plus"] = 3
+        self.assertEqual(0, run_report.plus_of(run))
+
     def test_a_gap_without_won_runs_is_not_suggested(self):
         good = run_report.balance()["targets"]["good_players"][0]
         player, bot = self.bot_run("Hard", 0.5), self.bot_run("Hard", 0.5)
