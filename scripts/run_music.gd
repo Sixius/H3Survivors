@@ -1,7 +1,7 @@
 class_name RunMusic
 extends Node
 ## The run's music: the combat playlist or the terrain's track, the castle's
-## siege music and the boss tune over it, and the Victory tune. A child of the
+## siege music and the boss tune over it, and the Victory and Defeat music. A child of the
 ## Run, which calls it each frame; it keeps no clock of its own.
 
 var run: Run
@@ -157,10 +157,13 @@ func stop() -> void:
 	AudioDB.play_music("")
 
 
-## The battle music stops and HoMM3's Win Scenario plays once.
-func play_victory() -> void:
+## The battle music stops and HoMM3's own for how the run went plays once:
+## combat_music.victory or .defeat. A Tactical retreat ("retreat") is neither and
+## has none: the battle music plays on.
+func play_ending(result: String) -> void:
+	var music := JsonFile.feel("combat_music")
+	if not music.has(result):
+		return
 	AudioDB.stop_jingle()
 	AudioDB.play_music("")
-	var music := JsonFile.feel("combat_music")
-	if music.has("victory"):
-		AudioDB.play_jingle(music["victory"])
+	AudioDB.play_jingle(music[result])

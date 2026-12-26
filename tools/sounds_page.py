@@ -136,7 +136,8 @@ EVENTS = {
     "scripts/run_music.gd:follow_siege_music": ("Music", "A siege: the castle's theme over the battle music",
                                               ["data/siege.json:music.siege"]),
     "scripts/run.gd:_on_castle_taken": ("Music", "An enemy castle is taken", ["data/siege.json:music.won"]),
-    "scripts/run_music.gd:play_victory": ("Music", "Victory", ["data/feel.json:combat_music.victory"]),
+    "scripts/run_music.gd:play_ending": ("Music", "Victory or Defeat",
+                                         ["data/feel.json:combat_music.victory", "data/feel.json:combat_music.defeat"]),
     "ui/prison_show.gd:_ready": ("Music", "Prison: the show's jingle",
                                  ["data/map_objects.json:objects.*.effect.jingles.*.music"]),
 }

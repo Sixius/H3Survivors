@@ -1203,8 +1203,7 @@ func _end_run(result: String) -> void:
 	_end_screen.main_menu_requested.connect(func() -> void: exit_requested.emit())
 	_end_screen.towns_requested.connect(func() -> void: towns_requested.emit())
 	_ui.add_child(_end_screen)
-	if won:
-		music.play_victory()
+	music.play_ending(result)
 
 
 ## The Days lasted as the score counts them: those since Pandora's Box was
