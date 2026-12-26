@@ -370,3 +370,14 @@ func test_a_devil_in_fear_beside_the_hero_jumps_away() -> void:
 			devil.sprite._sprite.stop()
 			devil.sprite._on_animation_finished()
 	assert_gt(devil.position.distance_to(hero.position), was + 20.0)
+
+
+func test_a_garrison_shooter_never_fires_farther_than_its_shot_flies() -> void:
+	var garrison: SiegeGarrison = autofree(SiegeGarrison.new())
+	garrison.rules = SiegeRules.read("castle")["garrison"].duplicate()
+	var behavior := GarrisonBehavior.new(garrison, ["ranged"], Vector2.ZERO)
+	for level in range(1, 8):
+		var flight := CreatureBehavior.by_level("shot_speed", level) * float(CreatureBehavior.rules()["shot_lifetime"])
+		assert_lte(behavior.shot_reach(level), flight, "level %d" % level)
+	garrison.rules["shooter_reach"] = 0.0
+	assert_almost_eq(behavior.shot_reach(1), CreatureBehavior.by_level("shoot_distance", 1), 0.001, "a short reach stays")

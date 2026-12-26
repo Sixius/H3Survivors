@@ -85,6 +85,12 @@ func at_post(creature: Creature) -> bool:
 	return creature.position.distance_to(post) <= creature.radius + float(garrison.rules["home_slack"])
 
 
+## How far a garrison shooter of that level fires: never farther than its shot flies.
+func shot_reach(level: int) -> float:
+	return minf(by_level("shoot_distance", level) + float(garrison.rules["shooter_reach"]),
+			by_level("shot_speed", level) * float(rules()["shot_lifetime"]))
+
+
 # At its post it fires at the Hero in reach, over the walls; anywhere else it
 # walks back first.
 func _hold_and_shoot(creature: Creature, delta: float) -> void:
@@ -103,7 +109,7 @@ func _hold_and_shoot(creature: Creature, delta: float) -> void:
 		return
 	if creature.sprite.current_group() == "shoot" or creature.shots == null or creature.shot_mult() <= 0.0:
 		return
-	var reach := by_level("shoot_distance", creature.level) + float(garrison.rules["shooter_reach"])
+	var reach := shot_reach(creature.level)
 	if creature.position.distance_to(creature.target.position) > reach or holds_first_shot(creature) \
 			or GameClock.now() < _next_attack:
 		return

@@ -351,7 +351,7 @@
           }
         },
         "unbreached_xp": {"type": "number", "minimum": 0, "maximum": 1, "description": "The share of its Experience a defender sent out by the trickle before the walls are breached gives."},
-        "shooter_reach": {"type": "number", "minimum": 0, "description": "Added to a garrison shooter's own shooting distance, to reach over the walls."},
+        "shooter_reach": {"type": "number", "minimum": 0, "description": "Added to a garrison shooter's own shooting distance, to reach over the walls; it never fires farther than its shot flies (balance.json shot_speed x shot_lifetime)."},
         "shooter_wall_cells": {"type": "integer", "minimum": 0, "description": "Shooters' posts lie within this many ground cells of a wall."},
         "home_slack": {"type": "number", "minimum": 0, "description": "How near its post, beyond its own radius, a defender counts as there."},
         "door": {"$ref": "#/$defs/point", "description": "Where the trickle leaves the keep, on the battlefield (the nearest open ground)."},
