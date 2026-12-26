@@ -358,7 +358,9 @@ static func problem(folder: String) -> String:
 		return UIText.t("The stable game is installed there. The playtest goes into a folder of its own, such as %s.") % playtest_in(folder)
 	# Only the newer game goes over a newer install: an older one couldn't read its save.
 	var this: String = ProjectSettings.get_setting("application/config/version", "")
-	if version_newer(install_version(folder), this):
+	# A playtest of this version or an earlier one isn't newer (0.7.0.5 before 0.7.0).
+	var ended := not playtest and is_playtest_install(folder) and PlaytestHandover.ends(this, install_version(folder))
+	if not ended and version_newer(install_version(folder), this):
 		return UIText.t("H3 Survivors %s is installed there, newer than this version (%s). Start that one instead.") % [
 				install_version(folder), this]
 	if DirAccess.dir_exists_absolute(folder) and not FileAccess.file_exists(folder.path_join(MARKER)):

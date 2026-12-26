@@ -7,6 +7,8 @@ extends Control
 
 signal new_game_requested
 signal import_requested
+## A screen the menu had open (Towns, Options, High Scores) has closed.
+signal overlay_closed
 ## Towns' RUN: the New Game screen with that Town's Hero picked.
 signal run_requested(hero_id: String)
 ## Towns' RUN in a Town with no Hero yet: the choice of its first Hero.
@@ -664,6 +666,11 @@ func _check_towns() -> void:
 	_link_focus()
 
 
+## Whether a screen is open in place of the buttons.
+func is_overlay_shown() -> bool:
+	return not _menu.visible
+
+
 # A screen shown over the backdrop in place of the buttons, until it closes.
 func _show_overlay(scene: PackedScene, button_id: String) -> void:
 	var screen := scene.instantiate()
@@ -678,7 +685,8 @@ func _show_overlay(scene: PackedScene, button_id: String) -> void:
 		var back := button_id
 		if _buttons[back].disabled:
 			back = "quit" if _buttons["new_game"].disabled else "new_game"
-		_buttons[back].grab_focus())
+		_buttons[back].grab_focus()
+		overlay_closed.emit())
 	if screen.has_signal("run_requested"):
 		screen.run_requested.connect(func(hero_id: String) -> void: run_requested.emit(hero_id))
 	if screen.has_signal("playtest_progress_requested"):

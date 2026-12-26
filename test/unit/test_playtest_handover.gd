@@ -411,3 +411,9 @@ func test_towns_opens_with_the_save_taken_over() -> void:
 	assert_eq(towns.hint, "")
 	assert_eq(towns.get_node(towns.focus_neighbor_top), menu._buttons["new_game"], "and the keyboard reaches it")
 	SaveData.reset_progress()
+
+
+func test_the_stable_game_goes_over_the_playtest_it_ends() -> void:
+	var this: String = ProjectSettings.get_setting("application/config/version")
+	assert_eq(GameFolder.problem(_fake_install("Ended", this + ".5", true)), "")
+	assert_ne(GameFolder.problem(_fake_install("Newer", this + ".5")), "", "not over a newer stable game")

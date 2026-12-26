@@ -243,8 +243,10 @@ static func start(keep: bool) -> String:
 		return UIText.t("Windows didn't let the game write its uninstall step.")
 	list.store_string(list_text(folder))
 	list.close()
-	# Forgotten, so the kept user folder never names the removed install.
-	GameFolder.set_last_value("folder", "")
+	# Forgotten, so the kept user folder never names the removed install. Another
+	# install, made last, stays known.
+	if GameFolder.clean(str(GameFolder.last_value("folder", ""))) == folder:
+		GameFolder.set_last_value("folder", "")
 	if OS.create_process("powershell", arguments(script_path, folder, keep)) <= 0:
 		return UIText.t("Windows didn't let the game start its uninstall step.")
 	return ""

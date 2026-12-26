@@ -187,9 +187,13 @@ static func progress_to_take(places: Array[String] = []) -> String:
 
 ## Whether a finished playtest's folder may go to the Recycle Bin: a playtest
 ## install that isn't this game's own folder or holds it, whose game isn't running.
+## Nor while this game's .exe runs from it, as one downloaded by the playtest does
+## until its next start.
 static func can_remove(playtest: String) -> bool:
 	var folder := GameFolder.clean(playtest)
 	var own := GameFolder.clean(GameFolder.root())
+	if GameFolder.clean(OS.get_executable_path()).begins_with(folder + "/"):
+		return false
 	return GameFolder.is_playtest_install(folder) and folder != own and not own.begins_with(folder + "/") \
 			and not GameFolder.exe_in_use(folder)
 

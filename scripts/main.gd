@@ -139,15 +139,21 @@ func _on_import_finished() -> void:
 		return
 	if _screen.has_method("import_finished") and not _screen.needs_import:
 		_screen.import_finished()
+	elif _screen.is_overlay_shown():
+		# Towns or Options stays; the menu is made anew once it closes.
+		_screen.overlay_closed.connect(_on_import_finished, CONNECT_ONE_SHOT)
 	else:
 		_show_main_menu()
 
 
 # The import window says what went wrong and offers to try again; over any other
-# screen than the main menu it waits for the next one.
+# screen than the main menu, or one the menu has open, it waits for the next menu.
 func _on_import_failed(error: String) -> void:
 	var message := UIText.t("Import failed: %s") % error
-	if _is_menu_shown():
+	if _is_menu_shown() and _screen.is_overlay_shown():
+		_import_error = message
+		_screen.overlay_closed.connect(_show_main_menu, CONNECT_ONE_SHOT)
+	elif _is_menu_shown():
 		_show_first_run(message)
 	elif _screen == null or not _screen is FIRST_RUN_SCRIPT:
 		_import_error = message

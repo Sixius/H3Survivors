@@ -157,6 +157,8 @@ static func _unpack_python() -> String:
 		if OS.execute(exe, ["-c", "import sys"]) == 0:
 			return exe
 		OS.delay_msec(PYTHON_RETRY_MSEC)
+	# Unpacked anew at the next try, should a file of it be broken.
+	DirAccess.remove_absolute(marker)
 	return ""
 
 
@@ -175,7 +177,10 @@ static func _unzip(zip_path: String, target: String) -> bool:
 		if out == null:
 			zip.close()
 			return false
-		out.store_buffer(zip.read_file(file))
+		# False on a full disk: a half file must not count as unpacked.
+		if not out.store_buffer(zip.read_file(file)):
+			zip.close()
+			return false
 	zip.close()
 	return true
 
