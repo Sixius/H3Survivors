@@ -817,6 +817,7 @@ func _ask(message: String, action: Callable, with_cancel := true) -> void:
 	dialog.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 
+# The Credits, over the whole screen.
 func _show_credits() -> void:
 	# Over everything, since a CenterContainer would shrink them.
 	var credits := CREDITS.new()

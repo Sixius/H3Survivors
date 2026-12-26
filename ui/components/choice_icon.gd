@@ -9,6 +9,8 @@ const RAISED_PADDING := 5.0
 var _frame := ReferenceRect.new()
 
 
+# The picture is never enlarged, and the button's own look is taken away: only the
+# golden frame shows, once it is chosen.
 func _init(picture: Texture2D, box: Vector2, hint_line := "") -> void:
 	super("", hint_line)
 	custom_minimum_size = box

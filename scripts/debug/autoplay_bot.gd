@@ -670,6 +670,7 @@ func _tile_weight(cell: Vector2i) -> float:
 	return slow * ROUTE_BEST_SPEED / maxf(map.speed_factor(at), 0.05)
 
 
+# Every tile of an area, row by row.
 func _route_cells(area: Rect2i) -> Array[Vector2i]:
 	var cells: Array[Vector2i] = []
 	for y in range(area.position.y, area.end.y):

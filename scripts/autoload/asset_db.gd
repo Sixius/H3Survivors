@@ -537,10 +537,12 @@ func clear_cache() -> void:
 	_sheet_folders.clear()
 
 
+# Whether the id is a forged Ultimate Artifact's, whose picture is made from its parts'.
 func _is_forged(id: String) -> bool:
 	return id.begins_with(ArtifactForge.ART) and ArtifactForge.is_forged(id.trim_prefix(ArtifactForge.ART))
 
 
+# The first of the roots with a readable font of that id; null for none.
 func _load_font(id: String) -> Font:
 	for root in _roots:
 		var path := root + id + ".fnt"
@@ -556,6 +558,8 @@ func _load_font(id: String) -> Font:
 	return null
 
 
+# The imported picture in the player's colour where it has one, else the plain one,
+# else what stands in for it.
 func _load_texture(id: String) -> Texture2D:
 	# An Ultimate Artifact's picture is cut from its parts'.
 	if _is_forged(id):
@@ -645,6 +649,7 @@ func _still_frames(texture: Texture2D) -> SpriteFrames:
 	return frames
 
 
+# Every animation group with no frames in it yet, the looping ones set to loop.
 func _empty_frames() -> SpriteFrames:
 	var frames := SpriteFrames.new()
 	frames.remove_animation("default")
@@ -753,6 +758,7 @@ func _directional_groups() -> Array[String]:
 	return result
 
 
+# A sheet's meta.json; {} and an error when it is missing or broken.
 func _load_meta(path: String) -> Dictionary:
 	if not FileAccess.file_exists(path):
 		push_error("AssetDB: %s is missing" % path)

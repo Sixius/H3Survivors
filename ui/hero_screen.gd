@@ -324,10 +324,13 @@ func _specialty_parts(entry: Dictionary, noted := true) -> Array:
 	return parts
 
 
+# Whether the specialty gets stronger as the Hero levels.
 func _grows_with_level(entry: Dictionary) -> bool:
 	return entry.has("per_level") or entry.has("creature")
 
 
+# A specialty as [picture, title, lines], with the numbers of the Hero's level now;
+# [] for one whose subject isn't in the game.
 func _specialty_told(entry: Dictionary) -> Array:
 	var mult := roundi((_hero.skills.specialty_mult_of(entry) - 1.0) * 100.0)
 	if entry.has("spell"):

@@ -565,6 +565,7 @@ static func _share_out(own_card: Variant, into: Variant) -> void:
 		column.add_child(more_worn_card(left_over))
 
 
+# An empty column for the cards shown to compare with.
 static func _compared_column() -> VBoxContainer:
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", COMPARED_GAP)
@@ -743,6 +744,7 @@ static func minimap() -> HommWindow:
 			UIText.t("Hold the left button: look there."), UIText.t("The game waits meanwhile.")])
 
 
+## A primary skill: what it does, and with the Hero how its number comes about.
 static func primary(id: String, value: int, hero: Hero = null) -> HommWindow:
 	var lines: Array = [PRIMARY[id][1]]
 	var town_points := int(UltimateUpgrades.bonus(hero.town).get(id, 0)) if hero != null else 0

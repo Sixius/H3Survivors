@@ -129,6 +129,7 @@ func holds_back() -> bool:
 	return (target == "allies" or (target == "hero" and not _heals())) and is_busy()
 
 
+## Ends the spell where it still works, for an enemy's Dispel; false when it doesn't.
 func dispel() -> bool:
 	if not holds_back():
 		return false

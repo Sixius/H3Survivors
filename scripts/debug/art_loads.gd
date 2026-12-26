@@ -26,6 +26,7 @@ func _exit_tree() -> void:
 	DebugConsole.load_listener = Callable()
 
 
+# DebugConsole's listener: keeps one load, unless it fell in the first frame.
 func _note(id: String, msec: float) -> void:
 	var frame := Engine.get_process_frames() - _first_frame
 	if frame > 0:

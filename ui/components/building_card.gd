@@ -19,6 +19,8 @@ var building_id := ""
 var status := ""
 
 
+# The building's picture, its name on a strip and the mark of its status, as in
+# HoMM3's Town Hall.
 func _init(town_id: String, id: String) -> void:
 	building_id = id
 	status = "unused" if TownRules.building(town_id, id).is_empty() else TownRules.status(town_id, id)

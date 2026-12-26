@@ -107,6 +107,7 @@ func show_next() -> void:
 	_show_plain(request)
 
 
+# A Prison: the Hero freed, in a show of its own.
 func _show_prison(request: Dictionary) -> void:
 	_prison_show = PrisonShow.new()
 	_prison_show.setup(request)
@@ -135,6 +136,7 @@ func _show_shop(shop_window: Control) -> void:
 	run._ui.add_child(_place_shop)
 
 
+# A University or a School: the skills taught there.
 func _show_university(request: Dictionary) -> void:
 	var university: Control = UNIVERSITY_WINDOW.new()
 	university.setup(request)
@@ -150,6 +152,7 @@ func _show_obelisk_puzzle(request: Dictionary) -> void:
 	run._show_obelisks()
 
 
+# A Seer's Hut: the piece of map with the cross where the treasure lies.
 func _show_seer_map(seer: Dictionary) -> void:
 	var picture := _seer_picture(seer["spot"])
 	seer["picture"] = picture.get_texture()
@@ -162,6 +165,7 @@ func _show_seer_map(seer: Dictionary) -> void:
 	run._ui.add_child(_seer_window)
 
 
+# Every other place: the window with a text and choices.
 func _show_plain(request: Dictionary) -> void:
 	_place_window = MapObjectWindow.new()
 	_place_window.setup(request)

@@ -1,6 +1,6 @@
 class_name SiegeGarrison
 extends Node
-## The enemy castle's defenders and towers: stage 4 of docs/SIEGE-PLAN.md.
+## The enemy castle's defenders and towers: stage 4 of the siege plan.
 ##
 ## The garrison wakes the first time the Hero comes near the castle: as many
 ## creatures of the castle's town as the run's Week gives (stronger and more of

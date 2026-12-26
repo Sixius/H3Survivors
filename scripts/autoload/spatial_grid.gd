@@ -232,12 +232,14 @@ func _cell(pos: Vector2) -> Vector2i:
 	return Vector2i((pos / _cell_size).floor())
 
 
+# Puts a creature in a cell's list, made when it is the first there.
 func _insert(creature: Creature, cell: Vector2i) -> void:
 	if not _cells.has(cell):
 		_cells[cell] = []
 	_cells[cell].append(creature)
 
 
+# Takes a creature out of its cell's list; an empty cell goes, so none pile up.
 func _remove(creature: Creature, cell: Vector2i) -> void:
 	assert(_cells.has(cell) and creature in _cells[cell], "SpatialGrid: %s is not in its cell" % creature.name)
 	_cells[cell].erase(creature)

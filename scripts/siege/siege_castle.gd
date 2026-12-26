@@ -1,7 +1,7 @@
 class_name SiegeCastle
 extends Node2D
 ## The enemy castle on the map, from data/siege.json. Stages 2 and 3 of
-## docs/SIEGE-PLAN.md: walls block, the moat slows, and catapults (SiegeCatapults)
+## the siege plan: walls block, the moat slows, and catapults (SiegeCatapults)
 ## break the gates and sections. Stage 4: the garrison and the towers'
 ## arrows (SiegeGarrison). Stage 5: the flag on the keep (SiegeKeep); once it is
 ## up the castle is taken, the garrison falls and the catapults stop.

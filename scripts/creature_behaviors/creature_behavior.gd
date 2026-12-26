@@ -398,6 +398,7 @@ func drop_begun(creature: Creature) -> void:
 	_show_again(creature)
 
 
+# Breaks off a jump begun (Devils): one fading out comes back where it stands.
 func _show_again(creature: Creature) -> void:
 	if _blink == null or not _blink.busy():
 		return

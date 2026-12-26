@@ -111,6 +111,7 @@ func _flatten(button: HommButton) -> void:
 		button.add_theme_stylebox_override(state, box)
 
 
+# A line of words at its place on the page.
 func _label(rect: Rect2, text: String, variation := &"", centered := false) -> void:
 	var line := Label.new()
 	line.text = text

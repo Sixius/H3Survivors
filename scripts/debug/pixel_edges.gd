@@ -18,6 +18,8 @@ static func find(root: Node) -> Array[String]:
 	return found
 
 
+# Adds the node's line to found when an edge of its picture is on a pixel's centre,
+# then goes on to its children. Hidden nodes are left out with all under them.
 static func _walk(node: Node, found: Array[String]) -> void:
 	var item := node as CanvasItem
 	if item != null and not item.is_visible_in_tree():

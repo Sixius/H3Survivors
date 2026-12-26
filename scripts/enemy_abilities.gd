@@ -129,6 +129,7 @@ static func overrides() -> Dictionary:
 	return _overrides.duplicate(true)
 
 
+## Puts every ability back as the data has it: ends override() and switch_all().
 static func clear_overrides() -> void:
 	_overrides.clear()
 	_entries.clear()
@@ -529,6 +530,7 @@ static func on_died(dead: Creature) -> void:
 			return
 
 
+# Brings what was raised onto the field, marked so that it is not raised again.
 static func _raise(stats: Dictionary, at: Vector2) -> void:
 	if stats.is_empty() or not spawn.is_valid():
 		return
@@ -793,6 +795,7 @@ static func _count_once(creature: Creature, key: String, ability: String) -> voi
 		count(ability)
 
 
+# Whether one of these creatures is in the Hero's army (Hatred, Jousting).
 static func _army_holds(hero: Hero, ids: Array) -> bool:
 	if ids.is_empty() or hero == null or hero.spellbook == null or hero.spellbook.allies == null:
 		return false

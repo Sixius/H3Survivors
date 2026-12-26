@@ -1,6 +1,6 @@
 class_name SiegeCatapults
 extends Node2D
-## The catapults outside the enemy castle: stage 3 of docs/SIEGE-PLAN.md.
+## The catapults outside the enemy castle: stage 3 of the siege plan.
 ##
 ## Each side has its sites (WorldMap.catapult_sites). The Hero sets up a catapult
 ## by riding onto an empty one, as long as Ballistics leaves one to set up: its

@@ -17,6 +17,8 @@ var _window: HommWindow
 var _row := HBoxContainer.new()
 
 
+# The window with its message and OK, and Cancel beside it unless there is nothing
+# to turn down.
 func _init(title_text := "", message := "", with_cancel := true) -> void:
 	var center := UIKit.center_window(self)
 

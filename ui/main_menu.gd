@@ -235,6 +235,7 @@ func _new_check_now(options: Control) -> UpdateCheck:
 	return check
 
 
+# What Options' Check Now found, when there is nothing to install.
 func _tell_checked(text: String) -> void:
 	var dialog := HommDialog.new("", text, false)
 	dialog.name = "update_checked"
@@ -384,6 +385,7 @@ func _install_stable(check: UpdateCheck, version: String, url: String, older: St
 	_download_update(check, version, url, finish)
 
 
+# Why the stable game could not be fetched from the finished playtest.
 func _tell_handover_failed(text: String) -> void:
 	var dialog := HommDialog.new("", text, false)
 	dialog.name = "handover_failed"
@@ -408,6 +410,8 @@ func _offer_playtest_handover() -> bool:
 	return _offer_shortcut_fix(playtest) or _offer_playtest_removal(playtest)
 
 
+# Which save to go on with after a playtest. It counts as asked at once, so closing
+# the game here doesn't bring the question back.
 func _offer_playtest_save(playtest: String) -> void:
 	var file := PlaytestHandover.save_of(playtest)
 	GameFolder.set_last_value(PlaytestHandover.SAVE_ASKED_KEY, PlaytestHandover.asked_value(file))

@@ -42,6 +42,8 @@ func _ready() -> void:
 	center.add_child(window)
 
 
+# One step at a time: wait for the old game to close, copy, start the new one, and
+# wait until that has come up.
 func _process(delta: float) -> void:
 	if _failed:
 		return
@@ -120,6 +122,7 @@ func _await_start() -> void:
 		_offer_way_back()
 
 
+# The updated game closed too soon: asks whether to put the old version back.
 func _offer_way_back() -> void:
 	_failed = true
 	var data: Variant = JSON.parse_string(_marker)
@@ -133,6 +136,7 @@ func _offer_way_back() -> void:
 	add_child(dialog)
 
 
+# Puts the old version and its save back and starts it.
 func _go_back() -> void:
 	var why := GameFolder.go_back(folder, _marker)
 	if why.is_empty():
@@ -147,6 +151,7 @@ func _go_back() -> void:
 	add_child(dialog)
 
 
+# Says what went wrong; OK starts the game that is there.
 func _fail(why: String) -> void:
 	_failed = true
 	var again := UIText.t("OK starts the version you had.")

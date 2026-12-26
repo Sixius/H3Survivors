@@ -1,7 +1,7 @@
 class_name GarrisonBehavior
 extends CreatureBehavior
 ## One of the enemy castle's defenders (SiegeGarrison): stage 4 of
-## docs/SIEGE-PLAN.md.
+## the siege plan.
 ##
 ## Each has a post inside the walls. Shooters stand at theirs and fire over the
 ## walls at the Hero in reach. Flyers sally out over the walls while the Hero is

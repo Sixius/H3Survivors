@@ -64,6 +64,7 @@ func _place() -> Vector2:
 	return _at
 
 
+# Moves the pointer, never off the window.
 func _move(by: Vector2) -> void:
 	var root := get_tree().root
 	var from := _place()
@@ -76,6 +77,7 @@ func _move(by: Vector2) -> void:
 	_send(motion)
 
 
+# Presses or lets go a mouse button where the pointer is, and keeps which are held.
 func _click(button: MouseButton, pressed: bool) -> void:
 	var mask: int = MASKS[button]
 	_held = ((_held | mask) if pressed else (_held & ~mask)) as MouseButtonMask

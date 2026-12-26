@@ -319,6 +319,7 @@ func _let_choose(spot: ChoiceIcon) -> void:
 	spot.focus_exited.connect(spot.set_chosen.bind(false))
 
 
+# Words in the middle of a box on the board, which the mouse passes through.
 func _add_words(box: Rect2, text: String, variation: StringName) -> Label:
 	var words := Label.new()
 	words.theme_type_variation = variation
@@ -448,6 +449,7 @@ func point_at_town(town_id: String) -> void:
 	_frame.queue_redraw()
 
 
+# A cell's sunken box, lighter when pointed at.
 func _draw_slot(box: Rect2, pointed: bool) -> void:
 	_board.draw_style_box(_slot, box)
 	if pointed:
@@ -517,6 +519,7 @@ func _on_board_input(event: InputEvent) -> void:
 	_point(Vector2i(-1, -1))
 
 
+# Points at a cell (column, row), or at none with -1: its hint shows in the bar.
 func _point(cell: Vector2i) -> void:
 	if cell.x >= 0:
 		_bar.show_hint(cell_hint(cell.y, cell.x), self)
@@ -579,6 +582,7 @@ func _footer() -> Control:
 	return footer
 
 
+# A button of the size asked for, not the usual one.
 func _small_button(text: String, hint: String, extent: Vector2) -> HommButton:
 	var button := HommButton.new(text, hint)
 	button.custom_minimum_size = extent

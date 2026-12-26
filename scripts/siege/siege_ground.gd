@@ -1,6 +1,6 @@
 class_name SiegeGround
 extends RefCounted
-## What the enemy castle does to movement: stage 2 of docs/SIEGE-PLAN.md.
+## What the enemy castle does to movement: stage 2 of the siege plan.
 ##
 ## The ground around the castle is a grid of small cells. A cell is blocked where
 ## a wall, tower or the keep is drawn solid over it, so nobody stands where the

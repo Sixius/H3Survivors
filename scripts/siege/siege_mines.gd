@@ -1,7 +1,7 @@
 class_name SiegeMines
 extends Node2D
 ## Land mines in front of a castle's walls, for towns that have them instead of
-## a moat (Tower; "mines" in data/siege.json, docs/SIEGE-PLAN.md).
+## a moat (Tower; "mines" in data/siege.json).
 ##
 ## The mines are shown, scattered over a strip outside each side's walls: near to
 ## far from the walls' foot, kept apart by spacing and away from the roads' ends

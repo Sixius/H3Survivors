@@ -95,6 +95,8 @@ var _layer_target := 0.0
 var _layer_seconds := 0.0
 
 
+# Reads the rules, then makes the buses and every player: the voices that play the
+# effects, and those for music, jingles, a layer over the music and the hoofbeats.
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var rules: Variant = JsonFile.load_field(BALANCE_PATH, "audio")
@@ -673,6 +675,7 @@ func _rapid_fade_db(id: String) -> float:
 	return linear_to_db(rapid_fade_level())
 
 
+# Whether the fade in a crowd covers the sound: listed by id, or by how its id begins.
 func _fades(id: String) -> bool:
 	if id in (_fade_rules.get("ids", []) as Array):
 		return true

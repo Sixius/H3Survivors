@@ -52,6 +52,7 @@ func _take_shot(at: Vector2, size: Vector2, angle: float) -> SpellEffect:
 	return node
 
 
+# How wide the art's first frame is, 0 without the art.
 static func _drawn_width(art_id: String) -> float:
 	return AssetDB.get_frames(art_id).get_frame_texture("idle", 0).get_size().x
 

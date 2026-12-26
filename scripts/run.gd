@@ -151,6 +151,8 @@ var _portal_asks_after := 0.0
 var _input_guard := PopupInputGuard.new()
 
 
+# Makes the run's parts and ties them together. The order they are added in is the
+# order they update in, and z_index says what lies over what on the ground.
 func _ready() -> void:
 	places = RunPlaces.new(self)
 	level_ups = RunLevelUps.new(self)
@@ -647,6 +649,8 @@ func _take_dug_artifact(id: String) -> void:
 	_announce_artifact(id)
 
 
+# Tells the player of an artifact found, and whether they wear it or it went to the
+# collection; notes it for the run log and the victory goal.
 func _announce_artifact(id: String) -> void:
 	log.artifact_found(id)
 	victory_goal.on_artifact_found(id)
@@ -667,6 +671,8 @@ func _on_boss_died(creature: Creature) -> void:
 		give_artifact(classes[clampi(creature.came_in_month, 1, classes.size()) - 1], creature.position)
 
 
+# An artifact hops out at once; with none left to find, the chest holds something
+# else. What needs a choice waits for its window.
 func _on_chest_opened(outcome: Dictionary) -> void:
 	if outcome.has("artifact"):
 		if give_artifact(JsonFile.cached_field(ArtifactManager.PATH, "chest_class")):

@@ -24,6 +24,8 @@ var _drawn_source := Vector2i.ZERO
 var _drawn_scaling := ""
 
 
+# Makes the viewport that draws the game's picture on the window, and takes the
+# picture off the window itself. Does nothing where it stays off (active).
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	# Last, so the picture it draws is the one the frame ended with.

@@ -24,6 +24,8 @@ var _installer := BackgroundInstall.new()
 var _import_error := ""
 
 
+# Starts the bot, an update's installation, or the game. The order matters: nothing
+# may read or write the save before this copy has claimed it.
 func _ready() -> void:
 	if OS.is_debug_build():
 		var validator := DataValidator.new()

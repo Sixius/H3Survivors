@@ -23,6 +23,7 @@ var _runs: Array = []
 var _previous_focus: Control
 
 
+# The list of runs, newest first, each a button to its end screen.
 func _init() -> void:
 	_runs = SaveData.recent_runs()
 	var center := UIKit.center_window(self)

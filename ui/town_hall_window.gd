@@ -25,6 +25,7 @@ var cards: Array[BuildingCard] = []
 var exit_button: HommButton
 
 
+# The Town's buildings in HoMM3's rows, each row centred.
 func _init(town_id: String) -> void:
 	super("town/%s/hall_bg" % town_id, SIZE)
 	# As in the game: the hall standing now, Village Hall to Capitol.

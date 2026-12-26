@@ -44,6 +44,7 @@ static func _register_session() -> void:
 		return "%d files loaded this session, kept in %s" % [AssetUse.count(), AssetUse.path])
 
 
+# Sounds: what is asked for, reading them afresh, playing one, the fade in a crowd.
 static func _register_sound() -> void:
 	DebugConsole.register_command("audio_log", func() -> String:
 		AudioDB.log_requests = not AudioDB.log_requests
@@ -74,6 +75,7 @@ static func _switch(property: String, text: String) -> String:
 	return "%s %s" % [text, "on" if Settings.get(property) else "off"]
 
 
+# The Options window's settings: which are hidden or off, and changing that.
 static func _register_options() -> void:
 	# data/options.json's states: listed, or one changed for this session only.
 	DebugConsole.register_command("option_states", func() -> String:
@@ -97,6 +99,7 @@ static func _register_options() -> void:
 		return "options only for debugging %s (reopen Options to see it)" % ("shown" if Settings.debug_options else "hidden"))
 
 
+# Settings to change from the console: spell bans, the pointer's size, keys and more.
 static func _register_settings() -> void:
 	DebugConsole.register_command("spell_bans", _spell_bans_command, 1)
 	DebugConsole.register_command("cursor_size", func(size: String) -> String:
@@ -209,6 +212,7 @@ static func _prestige_command(count: String = "") -> String:
 			else "Its button shows once every Town has its Grail building (grail_buildings 9)."]
 
 
+# Towns in the save: starting over, Mage Guild research, the Grail.
 static func _register_towns() -> void:
 	DebugConsole.register_command("reset_town", func(town_id: String) -> String:
 		if not town_id in TownRules.town_ids():
@@ -245,6 +249,7 @@ static func _register_towns() -> void:
 		return "held-back buildings: %s\n%s" % ["on" if TownRules.use_held_back else "off", ", ".join(names)])
 
 
+# The Ultimate parts: what is unlocked, and unlocking by Grail buildings.
 static func _register_ultimate() -> void:
 	DebugConsole.register_command("ultimate", func() -> String:
 		var lines: Array[String] = ["Grail buildings: %d" % Ultimate.grail_buildings()]

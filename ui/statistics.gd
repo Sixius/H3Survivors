@@ -20,6 +20,7 @@ var _samples: Array = []
 var _previous_focus: Control
 
 
+# A button for each measure over the graph of the run's samples.
 func _init(samples: Array) -> void:
 	_samples = samples
 	center = UIKit.center_window(self)

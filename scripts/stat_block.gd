@@ -43,6 +43,7 @@ func set_primary_bonus(bonus: Dictionary) -> void:
 	_apply_primary()
 
 
+# Works out afresh what the primary skills, with what is worn, add to every stat.
 func _apply_primary() -> void:
 	var skills := primary_skills()
 	_erase(PRIMARY_SOURCE)

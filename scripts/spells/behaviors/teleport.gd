@@ -25,6 +25,7 @@ static func needs(_data: Dictionary) -> Array[String]:
 	return ["range", "danger", "hurt_danger", "hurt_seconds", "crowd", "tries"]
 
 
+## Whether it would jump now: a crowd round the Hero, or as Dimension Door a click.
 func has_target() -> bool:
 	if is_door():
 		return _clicked != Vector2.INF

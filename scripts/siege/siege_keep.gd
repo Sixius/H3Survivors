@@ -1,6 +1,6 @@
 class_name SiegeKeep
 extends Node2D
-## The flag on the enemy castle's keep: stage 5 of docs/SIEGE-PLAN.md.
+## The flag on the enemy castle's keep: stage 5 of the siege plan.
 ##
 ## While the Hero stands inside the walls in the oval round the keep, a
 ## flag in the Hero's colour climbs a pole on the keep's top; away from it, it

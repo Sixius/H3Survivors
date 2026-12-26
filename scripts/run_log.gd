@@ -293,6 +293,7 @@ func _see_siege() -> void:
 	_siege["hurt_seen"] = _hurt_total
 
 
+# Closes the siege's entry: how long it took and on which Day.
 func _on_castle_taken() -> void:
 	_see_siege()
 	if _siege.is_empty():
@@ -770,6 +771,7 @@ static func _abilities_off() -> Array:
 	return (abilities as Dictionary).keys().filter(func(id: String) -> bool: return not EnemyAbilities.is_on(id))
 
 
+# A copy with every fraction to one decimal, in the dictionaries inside it too.
 static func _rounded(values: Dictionary) -> Dictionary:
 	var result := {}
 	for key: Variant in values:

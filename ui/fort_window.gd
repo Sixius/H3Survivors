@@ -43,6 +43,7 @@ var boxes: Array[ChoiceIcon] = []
 var exit_button: HommButton
 
 
+# A box for each of the Town's dwellings, with its creature, stats and growth.
 func _init(town_id: String) -> void:
 	super("ui/town/overview_bg", SIZE)
 	# As in the game: the keep standing now, Fort to Castle.

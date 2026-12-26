@@ -117,6 +117,7 @@ static func primary_loss(skill: String, points: float) -> Array:
 	return rows
 
 
+# Puts an effect's changes on the Hero's stats, in place of those it had.
 func _set_stats(id: String, entry: Dictionary) -> void:
 	var stats := _hero.stats
 	stats.remove_modifiers(SOURCE + id)

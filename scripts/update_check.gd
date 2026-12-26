@@ -265,10 +265,12 @@ func cancel_download() -> void:
 	_file = ""
 
 
+# The download's name until it has proved whole.
 func _part() -> String:
 	return _file + ".part"
 
 
+# Drops the connection, if there is one. What came so far stays on the disk.
 func _stop_fetch() -> void:
 	if _fetch != null:
 		_fetch.cancel_request()
@@ -323,6 +325,7 @@ func _watch_for_stall(delta: float) -> void:
 		_fail("the connection was lost")
 
 
+# Removes what came of the download and says why it failed.
 func _fail(why: String) -> void:
 	DirAccess.remove_absolute(_part())
 	_file = ""

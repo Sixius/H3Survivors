@@ -281,6 +281,7 @@ func _type(kind: String, item: StringName) -> StringName:
 	return variation if call("has_theme_" + kind, item, variation) else &"Label"
 
 
+# The term under a point, its index, or -1 for none.
 func _term_at(point: Vector2) -> int:
 	for spot in _spots:
 		if (spot["rect"] as Rect2).grow(REACH).has_point(point):

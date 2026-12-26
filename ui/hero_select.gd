@@ -1201,6 +1201,7 @@ func _begin() -> void:
 	add_child(goal_question)
 
 
+# Begins the run, and keeps the choice for the next New Game.
 func _start() -> void:
 	Settings.last_hero = selected_id
 	Settings.last_hero_random = random_hero

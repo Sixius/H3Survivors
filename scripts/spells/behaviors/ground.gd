@@ -256,6 +256,7 @@ func _art_size(part: String) -> Vector2:
 	return Vector2(_patch_width() * (width / made if made > 0.0 and width > 0.0 else 1.0), 0.0)
 
 
+# How wide the art's first frame is, 0 without the art.
 static func _drawn_width(art_id: String) -> float:
 	if not AssetDB.has_texture(art_id):
 		return 0.0
