@@ -1095,7 +1095,7 @@ static func plus_lines(tier := Settings.plus_tier(), short := false) -> Array[St
 		lines.append(UIText.t("Slowest: +%d Speed   All: +%d base Hit Points") % [
 				roundi(Settings.plus_value("faster_speed")), roundi(Settings.plus_value("more_hp"))])
 	if Settings.plus_rule("ultimate_skills_from", tier) and Ultimate.is_unlocked("skills"):
-		lines.append(UIText.t("Ultimate skill levels from Hero level %d") % roundi(Settings.plus_value("ultimate_skills_level")))
+		lines.append(UIText.t("Ultimate skill levels delayed until Hero level %d") % roundi(Settings.plus_value("ultimate_skills_level")))
 	if Settings.plus_rule("no_level_gains_from", tier):
 		lines.append(UIText.t("Level-up: no Hit Points or Spell Points"))
 		lines.append(UIText.t("No safety moment after a hit"))
