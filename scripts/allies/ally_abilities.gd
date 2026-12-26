@@ -86,21 +86,20 @@ static func damage_mult(creature_id: String, roll: Callable, enemy_id := "", hex
 			if enemy_id in data["ids"]:
 				mult *= data["damage_mult"]
 		elif roll.call(ability) < data.get("chance", 1.0):
-			# Death blow, the Thunderbird's lightning.
+			# Death blow.
 			mult *= data["damage_mult"]
 	if "jousting" in own and not enemy_id in entry("jousting")["immune"]:
 		mult *= 1.0 + entry("jousting")["per_hex"] * hexes
 	return mult
 
 
-## Whether a hit calls lightning down (the Thunderbird's). The roll is the one
-## damage_mult() makes for the same hit, so both come together or not at all.
+## Whether a hit calls lightning down (the Thunderbird's).
 static func calls_lightning(creature_id: String, roll: Callable) -> bool:
 	return "lightning" in of(creature_id) and roll.call("lightning") < float(entry("lightning")["chance"])
 
 
-## The living enemies near the one struck that the lightning strikes too: the
-## nearest first, no more than its most.
+## The living enemies near the one struck that the lightning strikes in its
+## place: the nearest first, no more than its most.
 static func lightning_strikes(enemy: Creature) -> Array[Creature]:
 	var data := entry("lightning")
 	var at := enemy.position

@@ -828,7 +828,9 @@ func show_lightning(creature: Creature) -> void:
 		# In front of what it strikes, as Titan's Lightning Bolt.
 		bolt.z_index = 1
 		bolt.scale_by(float(look["scale"]))
-	_hero.spellbook.impact(look["hit"], creature.position, creature)
+	var sparks := _hero.spellbook.impact(look["hit"], creature.position, creature)
+	if sparks != null:
+		sparks.scale_by(float(look["hit_scale"]))
 	AudioDB.play_sfx(look["sound"])
 
 

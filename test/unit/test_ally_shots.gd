@@ -234,7 +234,7 @@ func _blow(bird: Ally, enemies: Array[Creature], lightning: bool) -> void:
 	bird._land_blow()
 
 
-func test_a_thunderbirds_lightning_also_strikes_the_nearest_other() -> void:
+func test_a_thunderbirds_lightning_strikes_the_nearest_other_and_not_its_target() -> void:
 	var bird := _guest("thunderbird")
 	var data := AllyAbilities.entry("lightning")
 	var enemies: Array[Creature] = [_enemy(Vector2(20, 0))]
@@ -242,12 +242,20 @@ func test_a_thunderbirds_lightning_also_strikes_the_nearest_other() -> void:
 		enemies.append(_enemy(Vector2(20.0 + float(data["radius"]) * (0.4 + 0.1 * i), 0)))
 	var far := _enemy(Vector2(20, float(data["radius"]) + 60.0))
 	_blow(bird, enemies, true)
-	var mult := float(data["damage_mult"])
-	assert_almost_eq(_lost(enemies[0]), _whole(bird, enemies[0]) * mult, 0.01, "77% more, as before")
+	assert_almost_eq(_lost(enemies[0]), _whole(bird, enemies[0]), 0.01, "a plain hit")
 	for i in range(1, int(data["most"]) + 1):
-		assert_almost_eq(_lost(enemies[i]), _whole(bird, enemies[i]) * (mult - 1.0), 0.01, "what it adds to a blow")
+		assert_almost_eq(_lost(enemies[i]), _whole(bird, enemies[i]) * float(data["share"]), 0.01, "the bolt")
 	assert_eq(_lost(enemies[-1]), 0.0, "no more than its most")
 	assert_eq(_lost(far), 0.0)
+
+
+func test_a_thunderbirds_lightning_strikes_a_lone_target() -> void:
+	var bird := _guest("thunderbird")
+	var data := AllyAbilities.entry("lightning")
+	var enemies: Array[Creature] = [_enemy(Vector2(20, 0)), _enemy(Vector2(20, float(data["radius"]) + 60.0))]
+	_blow(bird, enemies, true)
+	assert_almost_eq(_lost(enemies[0]), _whole(bird, enemies[0]) * (1.0 + float(data["share"])), 0.01)
+	assert_eq(_lost(enemies[1]), 0.0)
 
 
 func test_a_blow_without_lightning_strikes_one() -> void:

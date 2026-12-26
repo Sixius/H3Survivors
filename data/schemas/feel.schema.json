@@ -1155,14 +1155,15 @@
           }
         },
         "sky_bolt": {
-          "type": "object", "required": ["art", "hit", "sound", "fade", "scale"], "additionalProperties": false,
+          "type": "object", "required": ["art", "hit", "sound", "fade", "scale", "hit_scale"], "additionalProperties": false,
           "description": "The bolt from the sky on each enemy a Thunderbird's lightning strikes.",
           "properties": {
             "art": {"type": "string", "description": "The bolt, standing on the ground."},
             "hit": {"type": "string", "description": "The sparks where it strikes."},
             "sound": {"type": "string"},
             "fade": {"type": "number", "minimum": 0.01, "description": "Seconds it takes the bolt to fade."},
-            "scale": {"type": "number", "minimum": 0.01, "description": "The bolt's size against the art's."}
+            "scale": {"type": "number", "minimum": 0.01, "description": "The bolt's size against the art's."},
+            "hit_scale": {"type": "number", "minimum": 0.01, "description": "The sparks' size against the art's."}
           }
         },
         "jump": {

@@ -757,27 +757,34 @@ func _land_blow() -> void:
 		other.take_damage(hurt)
 		if not other.is_alive():
 			_manager.felled.emit(self, other)
+	var bolt := 0.0
 	if blow.get("lightning", false):
-		_call_lightning(enemy, blow["roll"], float(blow["lucky"]))
+		bolt = _call_lightning(enemy, blow["roll"], float(blow["lucky"]))
 	_show_ring()
 	if float(blow["lucky"]) > 1.0:
 		splash(enemy, damage, buff("luck_splash"))
+	damage += bolt
 	strike(enemy, damage)
 	_start_ram(enemy, blow)
 
 
-# Lightning from the sky on the enemy struck, whose share is already in the blow
-# (damage_mult), and on those near it, each for what it adds to a blow at them.
-func _call_lightning(enemy: Creature, roll: int, lucky: float) -> void:
-	_manager.show_lightning(enemy)
-	var added := float(AllyAbilities.entry("lightning")["damage_mult"]) - 1.0
-	for other in AllyAbilities.lightning_strikes(enemy):
+# Lightning from the sky on those near the enemy struck, each for the ability's
+# share of a blow at them. With nobody near it falls on that enemy, as HoMM3's
+# does: then this gives what it adds to the blow, otherwise 0.
+func _call_lightning(enemy: Creature, roll: int, lucky: float) -> float:
+	var share := float(AllyAbilities.entry("lightning")["share"])
+	var others := AllyAbilities.lightning_strikes(enemy)
+	if others.is_empty():
+		_manager.show_lightning(enemy)
+		return damage_against(enemy.defense_now(), roll, enemy) * share * lucky
+	for other in others:
 		_manager.show_lightning(other)
-		var hurt := damage_against(other.defense_now(), roll, other) * added * lucky
+		var hurt := damage_against(other.defense_now(), roll, other) * share * lucky
 		DamageTally.add("creature/" + creature_id, other, hurt)
 		other.take_damage(hurt)
 		if not other.is_alive():
 			_manager.felled.emit(self, other)
+	return 0.0
 
 
 # Jousting: a charge long enough carries on past the enemy struck
