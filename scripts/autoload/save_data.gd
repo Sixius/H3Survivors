@@ -82,9 +82,9 @@ const SAVED_SETTINGS: Array[String] = [
 	"scaling", "cursor_size", "player_color", "key_bindings",
 	"master_volume", "music_volume", "effects_volume", "muted",
 ]
-## In a run (hold_saves), resources picked up are saved at most this many
+## In a run (hold_saves), resources and artifacts picked up are saved at most this many
 ## seconds of real time after the first unsaved one, at each Day's start and when
-## the run ends, not each time: a whole save takes a few milliseconds.
+## the run ends, not each time: a whole save takes 100 ms with many recent runs.
 const HELD_SAVE_SECONDS := 5.0
 
 ## Changing either lets go of the lock of a folder neither is in any more.
@@ -193,7 +193,7 @@ func _ready() -> void:
 	# Only read: the game takes the save with claim_save() (scripts/main.gd).
 	_startup_lock = _lock_path(path)
 	load_save()
-	Events.day_started.connect(func(_day: int) -> void: flush_saves())
+	Events.day_started.connect(_on_day_started)
 
 
 ## The game's start: takes the save folder's lock, then moves saves of the old
@@ -614,6 +614,13 @@ func save_once(changes: Callable) -> void:
 	save()
 
 
+# Each Day saves what waits, in the background so the frame doesn't wait. With one
+# still being written, _process saves it in its turn.
+func _on_day_started(_day: int) -> void:
+	if _held_since >= 0 and _writing < 0:
+		_save_in_background()
+
+
 # A held save during a run (hold_saves): copied here, turned into text and
 # written to disk on a worker thread, so the frame waits for neither (the recent
 # runs make the text long). Any other write or read of the files waits for it first.
@@ -843,14 +850,19 @@ func resources() -> Dictionary:
 ## Adds (or with a negative amount takes) a resource, never below 0 or above the cap.
 func add_resource(resource: String, amount: int) -> void:
 	_resources[resource] = _capped(maxi(int(_resources.get(resource, 0)) + amount, 0))
+	_save_soon()
+
+
+# Saves a pickup: at once, or a little later while a run holds its saves.
+func _save_soon() -> void:
 	if not _holding:
 		save()
 	elif _held_since < 0:
 		_held_since = Time.get_ticks_msec()
 
 
-## During a run (on), add_resource leaves saving for a little later
-## (HELD_SAVE_SECONDS); off saves what waits. Every other change saves at once,
+## During a run (on), add_resource, add_artifact and set_artifact_preset leave
+## saving for a little later (HELD_SAVE_SECONDS); off saves what waits. Every other change saves at once,
 ## and saves what waits with it.
 func hold_saves(on: bool) -> void:
 	_holding = on
@@ -973,7 +985,7 @@ func add_artifact(town_id: String, artifact_id: String) -> void:
 	if not _artifacts.has(town_id):
 		_artifacts[town_id] = {}
 	_artifacts[town_id][artifact_id] = int(_artifacts[town_id].get(artifact_id, 0)) + 1
-	save()
+	_save_soon()
 
 
 ## The artifact ids one of a Town's presets wears.
@@ -991,7 +1003,7 @@ func set_artifact_preset(town_id: String, index: int, artifact_ids: Array) -> vo
 	if not _presets.has(town_id):
 		_presets[town_id] = SaveMigrations.empty_presets()
 	_presets[town_id][index] = artifact_ids.filter(func(id: String) -> bool: return owned.has(id))
-	save()
+	_save_soon()
 
 
 ## The war machines bought for the next run.

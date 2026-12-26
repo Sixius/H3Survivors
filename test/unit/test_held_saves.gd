@@ -1,5 +1,5 @@
 extends GutTest
-## SaveData.hold_saves: in a run, resources picked up are saved a little later,
+## SaveData.hold_saves: in a run, resources and artifacts picked up are saved a little later,
 ## not each time; anything else saves them at once.
 
 
@@ -22,6 +22,19 @@ func test_held_pickups_wait_until_let_go() -> void:
 	SaveData.hold_saves(false)
 	assert_false(SaveData.has_unsaved())
 	assert_eq(_gold_on_disk(), before + 5)
+
+
+func test_artifacts_wait_too() -> void:
+	SaveData.hold_saves(true)
+	SaveData.add_artifact("castle", "centaurs_axe")
+	SaveData.set_artifact_preset("castle", 0, ["centaurs_axe"])
+	assert_true(SaveData.has_unsaved(), "picked up in a run, they wait")
+	SaveData.hold_saves(false)
+	assert_false(SaveData.has_unsaved())
+	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(SaveData.path))
+	assert_has(data["artifacts"]["castle"], "centaurs_axe")
+	assert_eq(data["artifact_presets"]["castle"][0], ["centaurs_axe"])
+	SaveData.reset_artifacts()
 
 
 func test_a_day_saves_what_waits() -> void:
