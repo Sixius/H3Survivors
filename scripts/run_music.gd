@@ -40,8 +40,7 @@ func _init(for_run: Run) -> void:
 func play_once_shown() -> void:
 	await RenderingServer.frame_post_draw
 	if run.is_inside_tree() and run.hero != null and run.hero.is_alive():
-		var music: Variant = JsonFile.load_field("res://data/feel.json", "combat_music")
-		_music_rules = music if music is Dictionary else {}
+		_music_rules = JsonFile.feel("combat_music")
 		follow_run_music(true)
 
 
@@ -80,17 +79,15 @@ func follow_run_music(at_once := false) -> void:
 # seconds to crossfade from what plays now. The order is the same each time it
 # starts in a run; AudioDB shuffles it again each round.
 func _play_combat_music(fade_in := 0.0) -> void:
-	var music: Variant = JsonFile.load_field("res://data/feel.json", "combat_music")
-	if music is Dictionary:
-		var seed := hash([Rng.current_seed, "music"])
-		AudioDB.play_playlist(music.get("tracks", []), music.get("fade_seconds", 0.0), seed, fade_in)
+	AudioDB.play_playlist(_music_rules.get("tracks", []), float(_music_rules.get("fade_seconds", 0.0)),
+			hash([Rng.current_seed, "music"]), fade_in)
 
 
 ## The siege music while the garrison is near the Hero (until the castle is
-## taken), fading in over the combat playlist, which plays on, and out again. Riding in and out
-## quickly doesn't keep switching: the siege music lingers for music.linger
-## seconds after the Hero leaves, and once the combat music is back the siege
-## music waits music.again_after seconds before it starts again.
+## taken), fading in over the combat playlist, which plays on, and out again.
+## Riding in and out quickly doesn't keep switching: the siege music lingers for
+## music.linger seconds after the Hero leaves, and once the combat music is back
+## the siege music waits music.again_after seconds before it starts again.
 func follow_siege_music() -> void:
 	var siege := run.siege_castle()
 	var rules := siege.rules()
@@ -164,6 +161,6 @@ func stop() -> void:
 func play_victory() -> void:
 	AudioDB.stop_jingle()
 	AudioDB.play_music("")
-	var music: Variant = JsonFile.load_field("res://data/feel.json", "combat_music")
-	if music is Dictionary and music.has("victory"):
+	var music := JsonFile.feel("combat_music")
+	if music.has("victory"):
 		AudioDB.play_jingle(music["victory"])

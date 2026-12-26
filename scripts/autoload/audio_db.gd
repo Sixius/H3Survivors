@@ -58,6 +58,10 @@ var _playlist_index := -1
 var _fade_seconds := 0.0
 ## Seconds left of the crossfade under way, 0 when none.
 var _fade_left := 0.0
+## Seconds the crossfade under way takes in all.
+var _fade_total := 0.0
+## How far the crossfade has come, 0 to 1; 1 when none is under way.
+var _fade_t := 1.0
 ## The playlist's shuffles come from hashing these, not from Rng, so music,
 ## which follows real time, never shifts the run's dice.
 var _shuffle_seed := 0
@@ -65,10 +69,6 @@ var _shuffle_round_count := 0
 ## A short piece played once over the music, which waits for it, or plays on
 ## quieter while it does (_duck).
 var _jingle := AudioStreamPlayer.new()
-## Seconds the crossfade under way takes in all.
-var _fade_total := 0.0
-## How far the crossfade has come, 0 to 1; 1 when none is under way.
-var _fade_t := 1.0
 ## The music is paused for a jingle, until stop_jingle. Not asked of _jingle: it
 ## stops a moment before it says so, with the music still paused.
 var _waiting := false
@@ -80,9 +80,13 @@ var _duck_seconds := 0.0
 ## A track played over the music, which goes on under it (the siege
 ## theme over the combat playlist), fading in and out on its own.
 var _layer := AudioStreamPlayer.new()
+var _layer_id := ""
+## Its loudness, 0 to 1, where it is going, and the seconds a whole fade takes.
+var _layer_level := 0.0
+var _layer_target := 0.0
+var _layer_seconds := 0.0
 ## Ambient loops now playing: sound id -> its player (set_ambient).
 var _ambient: Dictionary[String, AudioStreamPlayer] = {}
-var _layer_id := ""
 ## The Hero's hoofbeats: one loop at a time, swapped as the ground changes
 ## (set_ride). Its id, its share of full volume, how far it has faded in (0 to
 ## 1), whether it is wanted now, and the seconds a whole fade takes.
@@ -92,10 +96,6 @@ var _ride_volume := 0.0
 var _ride_level := 0.0
 var _ride_wanted := false
 var _ride_seconds := 0.0
-## Its loudness, 0 to 1, where it is going, and the seconds a whole fade takes.
-var _layer_level := 0.0
-var _layer_target := 0.0
-var _layer_seconds := 0.0
 
 
 # Reads the rules, then makes the buses and every player: the voices that play the
@@ -450,7 +450,6 @@ func reset_rapid_fade() -> void:
 	_fade_last = -INF
 
 
-## Forget loaded files, so newly imported sounds are picked up.
 ## Looks for the player's import where AssetDB.imported_root() now says, as
 ## after GameFolder.begin_install() has moved it into the new install. keep_loaded
 ## keeps what is loaded and playing, for the same sounds in another place (as once packed).
@@ -461,8 +460,9 @@ func refresh_roots(keep_loaded := false) -> void:
 			clear_cache()
 
 
-## keep_playing: what plays goes on (the music, its playlist, a jingle), as
-## after an import; what plays next is read afresh.
+## Forgets the loaded files, so newly imported sounds are picked up, and stops the
+## music and loops. keep_playing: what plays goes on (the music, its playlist, a
+## jingle), as after an import; what plays next is read afresh.
 func clear_cache(keep_playing := false) -> void:
 	_streams.clear()
 	_last_started.clear()
@@ -473,6 +473,7 @@ func clear_cache(keep_playing := false) -> void:
 	_music_id = ""
 	stop_music_layer()
 	stop_jingle()
+	set_ambient({})
 	_ride.stop()
 	_ride_id = ""
 	_ride_level = 0.0
