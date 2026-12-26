@@ -468,7 +468,7 @@ func _test_siege_win(run: Node2D, save: Node) -> void:
 	_check(not run.music._siege_music and audio.music_layer().is_empty() and audio._music_id == battle_music,
 			"the siege music fades out over the battle music")
 	if audio._request("music/prison/win_battle") != null:
-		_check(audio._ducking and audio._jingle.stream != null and not audio._music.stream_paused,
+		_check(not audio._waiting and audio._jingle.stream != null and not audio._music.stream_paused,
 				"Win Battle plays over the music without pausing it")
 	audio.stop_jingle()
 

@@ -1,0 +1,54 @@
+extends GutTest
+## AudioDB's music: what a jingle, a crossfade and a slowed game do to it. The
+## tracks are silent ones of the test's own, so no imported music is needed.
+
+const SECONDS := 20.0
+const IDS: Array[String] = ["music/test_a", "music/test_b", "music/test_c"]
+
+
+func before_each() -> void:
+	for id in IDS:
+		AudioDB._streams[id] = _silence()
+
+
+func after_each() -> void:
+	Engine.time_scale = 1.0
+	AudioDB.stop_jingle()
+	AudioDB.stop_music_layer()
+	AudioDB.play_music("")
+	for id in IDS:
+		AudioDB._streams.erase(id)
+
+
+# A silent track, longer than any fade here.
+func _silence() -> AudioStreamWAV:
+	var data := PackedByteArray()
+	data.resize(int(SECONDS) * 8000 * 2)
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = 8000
+	wav.data = data
+	return wav
+
+
+func test_the_same_track_goes_on_after_a_jingle() -> void:
+	AudioDB.play_playlist(["music/test_a", "music/test_b"], 1.0, 1)
+	var id := AudioDB._music_id
+	AudioDB.play_jingle("music/test_c")
+	assert_true(AudioDB._music.stream_paused, "the music waits")
+	# It ends by itself: it no longer plays, a moment before it says so.
+	AudioDB._jingle.stop()
+	AudioDB._process(0.01)
+	assert_eq(AudioDB._music_id, id, "no next track meanwhile")
+	AudioDB._jingle.finished.emit()
+	AudioDB._process(0.01)
+	assert_true(AudioDB._music.playing, "the music goes on")
+	assert_eq(AudioDB._music_id, id)
+
+
+func test_a_jingle_over_the_music_leaves_it_playing() -> void:
+	AudioDB.play_playlist(["music/test_a"], 1.0, 1)
+	AudioDB.play_jingle_over("music/test_c", -12.0, 0.5)
+	assert_true(AudioDB._music.playing and AudioDB._jingle.playing)
+	AudioDB._process(0.5)
+	assert_almost_eq(AudioDB.music_dip_db(), -12.0, 0.01)

@@ -61,14 +61,15 @@ var _fade_left := 0.0
 var _shuffle_seed := 0
 var _shuffle_round_count := 0
 ## A short piece played once over the music, which waits for it, or plays on
-## quieter while it does (_ducking).
+## quieter while it does (_duck).
 var _jingle := AudioStreamPlayer.new()
 ## Seconds the crossfade under way takes in all.
 var _fade_total := 0.0
 ## How far the crossfade has come, 0 to 1; 1 when none is under way.
 var _fade_t := 1.0
-## The jingle playing lets the music play on, turned down by _duck_db.
-var _ducking := false
+## The music is paused for a jingle, until stop_jingle. Not asked of _jingle: it
+## stops a moment before it says so, with the music still paused.
+var _waiting := false
 ## How far the music is turned down now, 0 to 1 of _duck_db, and where it is going.
 var _duck := 0.0
 var _duck_target := 0.0
@@ -172,7 +173,7 @@ func _process(delta: float) -> void:
 	_follow_layer(delta)
 	_follow_ride(delta)
 	_rise_rapid_fade(delta)
-	if _jingle.playing and not _ducking:
+	if _waiting:
 		return
 	if _fade_left > 0.0:
 		_fade_left = maxf(_fade_left - delta, 0.0)
@@ -372,7 +373,7 @@ func play_jingle(id: String, on_effects := false) -> float:
 	if stream == null:
 		return 0.0
 	_jingle.bus = EFFECTS_BUS if on_effects else MUSIC_BUS
-	_ducking = false
+	_waiting = true
 	_duck_target = 0.0
 	_music.stream_paused = true
 	_music_out.stream_paused = true
@@ -393,7 +394,7 @@ func play_jingle_over(id: String, dip_db: float, fade_seconds: float) -> float:
 	_music_out.stream_paused = false
 	_layer.stream_paused = false
 	_jingle.bus = MUSIC_BUS
-	_ducking = true
+	_waiting = false
 	_duck_db = dip_db
 	_duck_seconds = fade_seconds
 	_duck_target = 1.0
@@ -408,7 +409,7 @@ func stop_jingle() -> void:
 	_music.stream_paused = false
 	_music_out.stream_paused = false
 	_layer.stream_paused = false
-	_ducking = false
+	_waiting = false
 	_duck_target = 0.0
 
 
