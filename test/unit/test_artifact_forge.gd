@@ -207,6 +207,24 @@ func test_a_part_as_many_presets_wear_as_there_are_copies_stays_off_the_anvil() 
 	assert_true(window.can_add(AXE))
 
 
+func test_a_forge_open_for_combinations_only_says_nothing_of_the_anvil() -> void:
+	for town in TOWNS:
+		SaveData.reset_town(town)
+	SaveData.add_artifact(TOWN, "angelic_alliance")
+	SaveData.set_artifact_preset(TOWN, 0, [AXE])
+	assert_false(ArtifactForge.is_open(ArtifactForge.TWIN))
+	assert_true(ForgeWindow.available(TOWN))
+	var window := ForgeWindow.new()
+	window.town_id = TOWN
+	add_child_autofree(window)
+	for id: String in [AXE, SHARD, "angelic_alliance"]:
+		var spot: ChoiceIcon = window.collection_spots[id]
+		assert_false(spot.hint.contains("forge"), spot.hint)
+		assert_eq(spot.modulate.a, 1.0, "nor is it dimmed")
+	assert_string_contains(window.collection_spots[AXE].hint, "Currently worn in Preset 1")
+	assert_true(window.worn_marks.is_empty())
+
+
 func test_with_fewer_copies_than_presets_the_last_not_chosen_loses_it() -> void:
 	for i in 2:
 		SaveData.add_artifact(TOWN, AXE)

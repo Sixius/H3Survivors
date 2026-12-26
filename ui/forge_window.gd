@@ -670,8 +670,10 @@ func _plain() -> Array[String]:
 
 
 # A page of the collection's boxes, each saying why it can or can't go on the
-# anvil, with the page line and its arrows.
+# anvil, with the page line and its arrows. Until Ultimate's Forge is unlocked
+# there is no anvil, and nothing here may hint at one.
 func _build_collection() -> void:
+	var anvil := ArtifactForge.is_open(kind)
 	var all := _plain()
 	var owned := SaveData.artifacts(town_id)
 	var per_page := GRID_COLUMNS * GRID_ROWS
@@ -696,6 +698,8 @@ func _build_collection() -> void:
 		elif can_add(id):
 			hint += UIText.t(": click to lay on the anvil")
 			action = add_part.bind(id)
+		elif not anvil:
+			pass
 		elif not (data.get("parts", []) as Array).is_empty():
 			hint += UIText.t(": a combination artifact; only plain artifacts can be forged together")
 		elif not ArtifactForge.can_be_part(id):
@@ -708,9 +712,9 @@ func _build_collection() -> void:
 			hint += UIText.t(". Currently worn in Preset %s") % " and ".join(worn_in(id).map(
 					func(number: int) -> String: return str(number)))
 		var spot := _spot(Rect2(at, HERO_SCREEN.SLOT), id, hint, action)
-		if id in chosen or not can_add(id):
+		if anvil and not can_add(id):
 			spot.modulate.a = 0.4
-		if is_held_by_preset(id):
+		if anvil and is_held_by_preset(id):
 			_mark_worn(Rect2(at, HERO_SCREEN.SLOT))
 		if number > 1:
 			_label(Rect2(at + COUNT.position, COUNT.size), str(number), HORIZONTAL_ALIGNMENT_RIGHT)
