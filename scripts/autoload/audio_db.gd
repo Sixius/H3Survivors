@@ -168,6 +168,8 @@ func _add_bus(bus_name: String) -> void:
 # the playlist on (crossfading, or starting the next track near a track's end).
 # While a jingle plays with the music paused, the music's fades wait for it.
 func _process(delta: float) -> void:
+	# Sound plays in real time, also while the game is slowed (the Hero's fall).
+	delta /= maxf(Engine.time_scale, 0.01)
 	_time += delta
 	_follow_duck(delta)
 	_follow_layer(delta)

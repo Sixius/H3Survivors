@@ -52,3 +52,11 @@ func test_a_jingle_over_the_music_leaves_it_playing() -> void:
 	assert_true(AudioDB._music.playing and AudioDB._jingle.playing)
 	AudioDB._process(0.5)
 	assert_almost_eq(AudioDB.music_dip_db(), -12.0, 0.01)
+
+
+func test_sound_keeps_real_time_while_the_game_is_slowed() -> void:
+	Engine.time_scale = 0.2
+	var before := AudioDB._time
+	# A frame of 0.1 s is told as 0.02 s.
+	AudioDB._process(0.02)
+	assert_almost_eq(AudioDB._time - before, 0.1, 0.0001)
