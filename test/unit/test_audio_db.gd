@@ -90,3 +90,16 @@ func test_a_layer_says_while_it_fades_out() -> void:
 	assert_true(AudioDB.music_layer_fading())
 	AudioDB._process(1.1)
 	assert_false(AudioDB.music_layer_fading(), "silent now")
+
+
+func test_the_places_loops_wait_while_the_game_is_paused() -> void:
+	AudioDB.set_ambient({"music/test_a": 0.5})
+	var player := AudioDB._ambient["music/test_a"]
+	assert_true(player.playing)
+	get_tree().paused = true
+	AudioDB._process(0.01)
+	assert_true(player.stream_paused, "quiet while paused")
+	get_tree().paused = false
+	AudioDB._process(0.01)
+	assert_true(player.playing, "and on again")
+	AudioDB.set_ambient({})

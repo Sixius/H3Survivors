@@ -176,6 +176,7 @@ func _process(delta: float) -> void:
 	_follow_duck(delta)
 	_follow_layer(delta)
 	_follow_ride(delta)
+	_hush_ambient(get_tree().paused)
 	_rise_rapid_fade(delta)
 	if _waiting:
 		return
@@ -196,7 +197,8 @@ func play_sfx(id: String) -> void:
 
 ## The ambient loops to play, as {sound id: share of full volume}, on the
 ## effects bus: each id loops on its own player, made the first time it is
-## asked for and stopped once it is left out. {} stops them all.
+## asked for and stopped once it is left out. {} stops them all. Quiet while the
+## game is paused.
 func set_ambient(levels: Dictionary) -> void:
 	for id: String in _ambient.keys():
 		if not levels.has(id) or float(levels[id]) <= 0.0:
@@ -218,6 +220,12 @@ func set_ambient(levels: Dictionary) -> void:
 			player.volume_db = linear_to_db(level)
 			player.play()
 		_ambient[id].volume_db = linear_to_db(level)
+
+
+# The ambient loops wait while the game is paused, and go on where they were.
+func _hush_ambient(paused: bool) -> void:
+	for player: AudioStreamPlayer in _ambient.values():
+		player.stream_paused = paused
 
 
 ## The ambient loops playing, as {sound id: share of full volume}.
