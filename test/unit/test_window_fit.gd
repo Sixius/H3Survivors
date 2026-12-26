@@ -118,3 +118,8 @@ func test_whole_numbers_read_back_from_a_file_show_without_decimals() -> void:
 	await wait_process_frames(2)
 	for label: Label in screen.find_children("*", "Label", true, false):
 		assert_false(label.text.ends_with(".0"), label.text)
+
+
+func test_a_number_a_hair_under_a_whole_one_is_that_one() -> void:
+	assert_eq(SaveData.whole_numbers(23.9999999), 24)
+	assert_eq(SaveData.whole_numbers(2.5), 2.5)

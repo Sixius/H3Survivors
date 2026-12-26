@@ -228,8 +228,11 @@ static func chosen() -> Dictionary:
 
 
 ## After a run: the chosen goal is used up, and new offers leave out the old
-## ones and the one just played.
+## ones and the one just played. One the run's difficulty couldn't have wasn't
+## played: it stays chosen, and the offers with it.
 static func finish_run() -> void:
+	if chosen().is_empty() and not find(SaveData.tavern_goal().get("goal", "")).is_empty():
+		return
 	var played: String = SaveData.tavern_goal().get("goal", "")
 	SaveData.set_tavern_offers(draw(SaveData.tavern_offers() + [played]))
 	SaveData.set_tavern_goal("", INSTEAD)

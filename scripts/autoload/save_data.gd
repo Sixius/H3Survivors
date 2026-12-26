@@ -694,6 +694,9 @@ func _load_settings() -> void:
 			push_warning("SaveData: %s was read from %s%s instead." % [settings_path, settings_path, BACKUP])
 			_apply_settings(copy["settings"], int(copy["version"]))
 			save_settings()
+		elif copy is Dictionary and copy.get("version") is float and int(copy["version"]) > SETTINGS_VERSION:
+			push_warning("SaveData: %s%s is from a newer game; the default settings are used" % [settings_path, BACKUP])
+			_settings_newer = true
 		return
 	# Lost between the old file going and the new one taking its place, as a save can be.
 	if FileAccess.file_exists(settings_path + BACKUP):
@@ -1571,7 +1574,7 @@ func add_recent_run(stats: Dictionary) -> void:
 ## had them, so the screens show "24", not "24.0".
 static func whole_numbers(value: Variant) -> Variant:
 	if value is float and is_equal_approx(value, roundf(value)) and absf(value) < 1e15:
-		return int(value)
+		return roundi(value)
 	if value is Dictionary:
 		var result := {}
 		for key: Variant in value:
