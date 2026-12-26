@@ -175,9 +175,35 @@ func test_a_black_market_sells_seven_artifacts_at_twice_their_cost_in_any_resour
 	assert_true(request["buy"].call(first, "gold"))
 	assert_eq(taken, [first], "at once, with nothing to pick up")
 	assert_eq(int(SaveData.resources()["gold"]), 0)
-	assert_eq(setup[0].visit(setup[1])["stock"].size(), 8, "sold once")
+	assert_eq(setup[0].visit(setup[1])["stock"], [""] + ids.slice(1), "sold once, and its square stays empty")
 	var window: Control = autofree(ARTIFACT_MARKET.new(setup[0].visit(setup[1])))
-	assert_eq(window.artifact_slots.size(), 8)
+	assert_eq(window.artifact_slots.size(), 9)
+	assert_eq(window._prices[0].text, window.days_text(Calendar.days_to_next_month()), "with the Days until new stock")
+	assert_eq(window.artifact_slots[0].hint, "", "and nothing to buy")
+	assert_eq(window.shines.keys(), [7, 8], "the two Relics shine")
+	var relic := String(window._stock[8])
+	_set_owned("gold", window.price(8, "gold"))
+	window.pick_wanted(8)
+	assert_true(window.buy())
+	assert_eq(window.shines.keys(), [7], "%s is sold, and its glints gone" % relic)
+
+
+func test_a_black_market_fills_every_square_again_next_month() -> void:
+	var was := [Calendar.day, Calendar.month]
+	var setup := _site("black_market")
+	setup[0].manager.hero = _hero("sandro")
+	Calendar.day = 28
+	assert_eq(Calendar.days_to_next_month(), 1)
+	assert_eq(ARTIFACT_MARKET.days_text(1), "1 Day")
+	var stock: Array = setup[0].visit(setup[1])["stock"]
+	setup[1].state["stock"] = stock.map(func(_id: String) -> String: return "")
+	assert_false(setup[0].visit(setup[1]).has("show"), "all sold: only the words")
+	Calendar.day = 29
+	Calendar.month = 2
+	assert_eq(Calendar.days_to_next_month(), 28)
+	assert_false("" in setup[0].visit(setup[1])["stock"], "new stock in every square")
+	Calendar.day = was[0]
+	Calendar.month = was[1]
 
 
 func test_the_trading_post_trades_as_five_marketplaces() -> void:

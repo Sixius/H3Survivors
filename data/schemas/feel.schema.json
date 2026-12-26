@@ -48,6 +48,7 @@
     "grail_dig",
     "grail_puzzle",
     "reward_shine",
+    "rare_shine",
     "treasure_arrows",
     "level_up",
     "prison_show",
@@ -690,6 +691,15 @@
         "pile_distance": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "number", "minimum": 0}},
         "pile_spread": {"type": "number", "minimum": 0},
         "hop_rest": {"type": "number", "minimum": 0, "description": "Seconds an artifact lies on the ground after its last bounce before it can be picked up (made up, 2026-12-02)."}
+      }
+    },
+    "rare_shine": {
+      "type": "object",
+      "description": "The glints on rare artifacts for sale at the Black Market; they look as reward_shine's.",
+      "required": ["classes"],
+      "additionalProperties": false,
+      "properties": {
+        "classes": {"type": "array", "items": {"type": "string", "enum": ["treasure", "minor", "major", "relic"]}, "description": "The artifact classes that have them."}
       }
     },
     "reward_shine": {

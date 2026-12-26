@@ -2,18 +2,19 @@ class_name Sparkle
 extends RefCounted
 ## Small glints that twinkle over a spot to catch the eye: a siege's empty
 ## catapult sites and a taken castle's treasure. Drawn by whoever owns the spot,
-## in its _draw; time is GameClock's, so they stop while paused.
+## in its _draw; time is GameClock's, so they stop while paused, unless given.
 
 
 ## Draws the glints over at, spread over an ellipse of radius. Each brightens and
 ## fades over its seconds, then shows at another spot; they are spread out in
 ## time. rules: {count, size, seconds, color: [r, g, b, a], rim (optional): a
-## colour drawn round each glint, for bright ground}.
-static func draw(on: CanvasItem, at: Vector2, radius: Vector2, rules: Dictionary) -> void:
+## colour drawn round each glint, for bright ground}. seconds_now: the time to show
+## them at, for a window that stays alive while the game is paused.
+static func draw(on: CanvasItem, at: Vector2, radius: Vector2, rules: Dictionary, seconds_now := GameClock.now()) -> void:
 	var parts: Array = rules["color"]
 	var count := int(rules["count"])
 	for k in count:
-		var time := GameClock.now() / float(rules["seconds"]) + float(k) / count + fmod(at.x * 0.013 + at.y * 0.007, 1.0)
+		var time := seconds_now / float(rules["seconds"]) + float(k) / count + fmod(at.x * 0.013 + at.y * 0.007, 1.0)
 		var cycle := floori(time)
 		var glow := sin((time - cycle) * PI)
 		var angle := _hashed([at, k, cycle, "angle"]) * TAU

@@ -5,14 +5,14 @@ extends "res://tools/window_shots.gd"
 ## on two versions (tools\ui-shots.ps1) and lay the pictures side by side
 ## (tools/compare_shots.py). Not run by the checks.
 ##     godot --path . --script tools/ui_shots.gd -- <out folder> [--seed=7] [set ...]
-## Sets: hud level_up hero end new_game town places spell_book skills spells artifacts options creatures browsers chances scores menu ground arrows siege_won siege_walls siege_gates shroud; none named is
+## Sets: hud level_up hero end new_game town places spell_book skills spells artifacts options creatures browsers chances scores menu ground arrows siege_won siege_walls siege_gates shroud market; none named is
 ## all of them. A picture is named <set>_<what>.png. Needs a window (not
 ## --headless). With --seed the map under the windows is the same every time,
 ## so two versions differ only where the change is. Uses window_shots' own save
 ## and settings files, removed at the end. The mouse is never moved: a hover is
 ## an input event of the script's own.
 
-const SETS := ["hud", "level_up", "hero", "end", "new_game", "town", "places", "spell_book", "skills", "spells", "artifacts", "options", "creatures", "browsers", "chances", "scores", "menu", "ground", "arrows", "siege_won", "siege_walls", "siege_gates", "shroud"]
+const SETS := ["hud", "level_up", "hero", "end", "new_game", "town", "places", "spell_book", "skills", "spells", "artifacts", "options", "creatures", "browsers", "chances", "scores", "menu", "ground", "arrows", "siege_won", "siege_walls", "siege_gates", "shroud", "market"]
 const VIEW := Rect2i(0, 0, 1280, 720)
 ## How wide the HUD's panel is, cut out and doubled as <name>_panel.png.
 const PANEL_WIDTH := 198
@@ -72,6 +72,28 @@ func _try_folder(folder: String, inside: String) -> void:
 			assets._has_art[id] = true
 	for name: String in DirAccess.get_directories_at(folder.path_join(inside)):
 		_try_folder(folder, inside.path_join(name))
+
+
+# The Black Market at three moments of its Relics' glints, with one of them
+# picked, and with that one and another sold.
+func _set_market() -> void:
+	root.get_node("SaveData").add_resource("gold", 999999)
+	var run := await _run()
+	run.map_objects.place(run.map_objects.find("black_market"), run.hero.position)
+	await _frames(SETTLE_FRAMES)
+	for moment: String in ["a", "b", "c"]:
+		await _shot(moment)
+		await _frames(30)
+	var market: Control = run.places.place_shop().get_child(1).get_child(0)
+	market.pick_wanted(7)
+	await _frames(3)
+	await _shot("picked")
+	market.buy()
+	market.pick_wanted(1)
+	market.buy()
+	await _frames(3)
+	await _shot("sold")
+	await _free(run)
 
 
 # Snowy ground as drawn, and with Less white snow.

@@ -700,7 +700,7 @@
         "open_text": "Pandora's Box is open! Each Day now counts {mult} times."}},
     {"id": "black_market", "name": "Black Market", "art": "ui/map_object/black_market", "placement": "map", "count": 0, "distance": [0.3, 0.8], "size": [3, 2], "sound": "sfx/black_market", "ambient": "sfx/ambient/mark",
       "effect": {"type": "sell_artifacts", "classes": ["treasure", "treasure", "treasure", "minor", "minor", "minor", "major", "relic", "relic"], "price_mult": 2,
-        "empty_text": "Everything is sold. New stock comes with the Month."}},
+        "empty_text": "Everything is sold. New stock comes next Month."}},
     {"id": "forest_of_knowledge", "name": "Forest of Knowledge", "art": "ui/map_object/tree_of_knowledge", "placement": "map", "count": 0, "distance": [0.3, 0.8], "size": [3, 2], "sound": "sfx/tree_of_knowledge",
       "effect": {"type": "buy_level", "costs": [{}], "gives_levels": 10, "card_name": "Ten levels", "free_word": "nothing",
         "text": "The forest will teach you ten levels of Experience for {price}.",

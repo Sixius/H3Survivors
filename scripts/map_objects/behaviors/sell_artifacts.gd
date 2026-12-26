@@ -6,8 +6,9 @@ extends MapObjectBehavior
 ## market value (MarketRules.price_in, HoMM3's artifact merchants' way). It
 ## opens HoMM3's Artifact Merchants window (show "black_market",
 ## ui/artifact_market_window.gd); several may be bought in one visit, each
-## going at once where found artifacts go (the manager's take_artifact).
-## "empty_text" once all is sold.
+## going at once where found artifacts go (the manager's take_artifact). One
+## sold leaves "" in its place in the stock, so its square stays empty until the
+## next Month. "empty_text" once all is sold.
 
 
 static func problems(effect: Dictionary) -> PackedStringArray:
@@ -23,7 +24,7 @@ static func problems(effect: Dictionary) -> PackedStringArray:
 # Opens the Artifact Merchants window on this Month's stock, or says all is sold.
 func visit(site: MapSite) -> Dictionary:
 	var stock := _stock(site)
-	if stock.is_empty():
+	if stock.all(func(id: String) -> bool: return id.is_empty()):
 		var empty := message(site, site.entry["effect"]["empty_text"])
 		empty["decline"] = "Leave"
 		return empty
@@ -39,7 +40,7 @@ func buy(artifact_id: String, resource: String, site: MapSite) -> bool:
 	if not artifact_id in stock or cost <= 0 or int(SaveData.resources().get(resource, 0)) < cost:
 		return false
 	SaveData.add_resource(resource, -cost)
-	stock.erase(artifact_id)
+	stock[stock.find(artifact_id)] = ""
 	if manager.take_artifact.is_valid():
 		manager.take_artifact.call(artifact_id)
 	elif manager.hero != null:
@@ -54,8 +55,8 @@ func price(artifact_id: String, resource: String, site: MapSite) -> int:
 	return MarketRules.price_in(gold, resource)
 
 
-# What is left for sale, new each Month: one of each class the Hero can still
-# find, none twice.
+# The Month's goods, new each Month: one of each class the Hero can still find,
+# none twice, and "" for one sold.
 func _stock(site: MapSite) -> Array:
 	if int(site.state.get("month", 0)) != Calendar.month:
 		site.state["month"] = Calendar.month

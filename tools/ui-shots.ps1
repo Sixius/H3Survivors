@@ -8,7 +8,7 @@
 #   tools\ui-shots.ps1 after
 #   python tools\compare_shots.py before after
 #
-# -Sets: some of hud level_up hero end new_game town places spell_book skills spells artifacts options creatures browsers chances scores menu ground arrows siege_won siege_walls siege_gates shroud (all
+# -Sets: some of hud level_up hero end new_game town places spell_book skills spells artifacts options creatures browsers chances scores menu ground arrows siege_won siege_walls siege_gates shroud market (all
 #        without it; places alone takes about three minutes).
 # -Checkout: the game to picture, another checkout of the project (main, for
 #        the "before"); this one without it. The shot script is always this

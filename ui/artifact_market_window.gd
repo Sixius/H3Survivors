@@ -4,9 +4,10 @@ extends ArtWindow
 ## each priced in the resource picked (red if it can't be paid), and Trade buys it. The art holds 7
 ## squares; the 8th and 9th (the Black Market's Relics) go either side of the
 ## 7th, framed with a copy of the art's own first square. Several may be bought
-## in one visit; one sold leaves its square empty.
+## in one visit; one sold leaves its square empty, with the Days until
+## new stock in place of its price. Its Relics shine (RareShine).
 ##
-## request: {title, stock: [artifact ids], price: func(id, resource) -> int,
+## request: {title, stock: [artifact ids, "" for one sold], price: func(id, resource) -> int,
 ## buy: func(id, resource) -> bool}, as sell_artifacts.gd makes it.
 
 signal closed
@@ -16,12 +17,15 @@ const BACKGROUND := "ui/market/artifacts_bg"
 ## An artifact's square within its slot, and the one at the bottom.
 const ARTIFACT := Vector2(13, -1)
 const GET_ARTIFACT := Vector2(14, -2)
+const ARTIFACT_SIZE := Vector2(44, 44)
 ## The slots past the art's 7, beside the last row's one.
 const EXTRA_SLOTS: Array[Vector2] = [Vector2(0, 158), Vector2(166, 158)]
 ## A square and its price box on the art, from a slot's corner, copied for them.
 const FRAME := Rect2(0, -3, 69, 70)
 const HINT_START := "Pick a resource of yours on the left, then the artifact you want on the right."
 const HINT_DONE := "Done. Anything else?"
+## Always the last line of what the trader says.
+const RESTOCK := "New stock comes only next Month."
 
 var give := "gold"
 ## The artifact picked, "" for none.
@@ -29,6 +33,8 @@ var wanted := ""
 var give_slots: Dictionary[String, ChoiceIcon] = {}
 ## By position in the stock; an empty square once sold.
 var artifact_slots: Array[ChoiceIcon] = []
+## The glints by position in the stock, for the rare ones still for sale.
+var shines: Dictionary[int, RareShine] = {}
 var trade_button: HommButton
 var exit_button: HommButton
 ## What the trader says, for tests.
@@ -71,9 +77,12 @@ func _init(request: Dictionary) -> void:
 		if i >= MARKET.SLOTS.size():
 			_add_frame(at)
 		_pictures.append(picture("artifact/" + String(_stock[i]), at + ARTIFACT))
+		if RareShine.is_rare(String(_stock[i])):
+			shines[i] = RareShine.new(Rect2(at + ARTIFACT, ARTIFACT_SIZE))
+			add_child(shines[i])
 		_prices.append(label(_in(at, MARKET.AMOUNT), ""))
 		var artifact_name: String = ArtifactManager.find(_stock[i]).get("name", _stock[i])
-		var spot := hotspot(Rect2(at, MARKET.SLOT), "Buy the %s" % artifact_name, pick_wanted.bind(i))
+		var spot := hotspot(Rect2(at, MARKET.SLOT), "" if String(_stock[i]).is_empty() else "Buy the %s" % artifact_name, pick_wanted.bind(i))
 		spot.focus_exited.connect(_show_picked)
 		InfoPopup.attach(spot, func() -> Control:
 			return InfoCards.artifact(String(_stock[i])) if not String(_stock[i]).is_empty() else null)
@@ -124,6 +133,9 @@ func buy() -> bool:
 	_stock[index] = ""
 	_pictures[index].texture = null
 	artifact_slots[index].hint = ""
+	if shines.has(index):
+		shines[index].queue_free()
+		shines.erase(index)
 	wanted = ""
 	_bought = true
 	_show_picked()
@@ -154,7 +166,7 @@ func _update() -> void:
 		_give_amounts[resource].text = str(int(owned.get(resource, 0)))
 	for i in _prices.size():
 		var asked := price(i, give)
-		_prices[i].text = "" if String(_stock[i]).is_empty() else str(asked)
+		_prices[i].text = days_text(Calendar.days_to_next_month()) if String(_stock[i]).is_empty() else str(asked)
 		MARKET.mark_short(_prices[i], int(owned.get(give, 0)) < asked)
 	var cost := price(_stock.find(wanted), give) if not wanted.is_empty() else 0
 	var can_pay := cost > 0 and int(owned.get(give, 0)) >= cost
@@ -168,8 +180,14 @@ func _update() -> void:
 			trader_text += " " + UIText.t("You have too little.")
 	else:
 		trader_text = UIText.t(HINT_DONE) if _bought else UIText.t(HINT_START)
+	trader_text += "\n" + UIText.t(RESTOCK)
 	_trader.text = UIKit.balanced(trader_text, MARKET.TRADER.size.x, _trader.theme_type_variation)
 	trade_button.set_enabled(can_pay)
+
+
+## How long a sold square waits for new stock: "12 Days".
+static func days_text(days: int) -> String:
+	return UIText.t("1 Day") if days == 1 else UIText.t("%d Days") % days
 
 
 # A copy of the art's first artifact square and price box, for a slot it lacks.

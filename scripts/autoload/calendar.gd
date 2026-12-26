@@ -52,6 +52,12 @@ func week_of_month() -> int:
 	return (week - 1) % WEEKS_PER_MONTH + 1
 
 
+## Days until the next Month starts: 28 on a Month's first Day, 1 on its last.
+func days_to_next_month() -> int:
+	var length := DAYS_PER_WEEK * WEEKS_PER_MONTH
+	return length - (day - 1) % length
+
+
 ## The Week of the usual run's curve that a Week of this run stands for (pace):
 ## what the enemies' strength follows, so a longer run stretches it.
 func curve_week(of_week := -1) -> int:
