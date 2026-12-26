@@ -64,6 +64,35 @@ const NOTE := "H3 Survivors run data, for balancing. player: a random id made on
 		+ "Runs from before the log existed have none."
 
 
+## What of NOTE tells of Ultimate, left out while hides_ultimate().
+const ULTIMATE_NOTES: Array[String] = [
+	" ultimate (Grail buildings, unlocks, Prestige and the Secondary Hero as it began; Twinfacts, Quarterfacts, Ultimate "
+			+ "skills, spells and Upgrades used; wishes: the places a Market of Wishes became; moved_from after a "
+			+ "Town Portal),",
+	"Since log format 5: ultimate's secondary_hero and wishes. Since log format 6: pandora (opened, "
+			+ "the Day it was opened, 0 while shut, and score_mult). ",
+	", with ultimate as it stands (Grail buildings, unlocks, Prestige)",
+]
+
+
+## Whether the file leaves Ultimate out: none of it was ever unlocked in this
+## save, and nothing may hint at it before.
+static func hides_ultimate() -> bool:
+	return Ultimate.unlocked().is_empty() and SaveData.prestige() <= 0
+
+
+# A run's log without what tells of Ultimate, all of it empty while it is locked.
+static func _without_ultimate(run_log: Dictionary) -> Dictionary:
+	var shown := run_log.duplicate()
+	for part: String in ["ultimate", "pandora"]:
+		shown.erase(part)
+	for part: Array in [["settings", "town_portal_cancel"], ["data_md5", "ultimate"]]:
+		if shown.get(part[0]) is Dictionary:
+			shown[part[0]] = (shown[part[0]] as Dictionary).duplicate()
+			shown[part[0]].erase(part[1])
+	return shown
+
+
 ## A random id for this computer's exports, made once and kept in the exports
 ## folder, so files from several players can be told apart. It is drawn from
 ## nothing about the player or the computer.
@@ -87,13 +116,18 @@ static func data(since := "") -> Dictionary:
 	var towns := {}
 	for town: String in SaveData.towns_unlocked():
 		towns[town] = SaveData.built(town)
-	return {"format": FORMAT, "note": NOTE, "player": player_id(),
+	var note := NOTE
+	var progress := {"towns": towns, "heroes_freed": SaveData.heroes_freed(), "resources": SaveData.resources()}
+	if hides_ultimate():
+		for told in ULTIMATE_NOTES:
+			note = note.replace(told, "")
+	else:
+		progress["ultimate"] = {"grail_buildings": Ultimate.grail_buildings(), "prestige": SaveData.prestige(),
+				"unlocked": Ultimate.unlocked().map(func(entry: Dictionary) -> String: return entry["id"])}
+	return {"format": FORMAT, "note": note, "player": player_id(),
 			"game_version": String(ProjectSettings.get_setting("application/config/version", "")),
 			"exported": Time.get_datetime_string_from_system(),
-			"progress": {"towns": towns, "heroes_freed": SaveData.heroes_freed(),
-					"resources": SaveData.resources(),
-					"ultimate": {"grail_buildings": Ultimate.grail_buildings(), "prestige": SaveData.prestige(),
-							"unlocked": Ultimate.unlocked().map(func(entry: Dictionary) -> String: return entry["id"])}},
+			"progress": progress,
 			"high_scores": SaveData.high_scores(), "since": since, "runs": runs_since(since)}
 
 
@@ -101,6 +135,7 @@ static func data(since := "") -> Dictionary:
 ## from before the log existed has no start time and goes only with all.
 static func runs_since(since: String) -> Array:
 	var runs := []
+	var hides := hides_ultimate()
 	for run: Dictionary in SaveData.recent_runs():
 		var run_log: Dictionary = run.get("log", {})
 		if not since.is_empty() and str(run_log.get("started", "")) <= since:
@@ -108,6 +143,8 @@ static func runs_since(since: String) -> Array:
 		run = run.duplicate()
 		if not run_log.is_empty():
 			run.erase("history")
+			if hides:
+				run["log"] = _without_ultimate(run_log)
 		runs.append(run)
 	return runs
 

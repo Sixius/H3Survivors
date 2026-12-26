@@ -37,6 +37,8 @@ func test_every_old_run_is_exported_as_saved() -> void:
 		if not (save.begins_with("save-v") and save.get_extension() == "json"):
 			continue
 		_load_with(old, SAVES + save)
+		# With a Grail building: before one the file leaves Ultimate out.
+		SaveData.add_building("castle", TownRules.GRAIL, {})
 		var exported: Dictionary = _same(RunExport.data())
 		assert_eq(exported["runs"].size(), old["runs"].size(), "%s: every saved run is exported" % save)
 		assert_eq(exported["high_scores"].size(), old["high_scores"].size(), "%s: every High Score is exported" % save)
@@ -51,6 +53,22 @@ func test_every_old_run_is_exported_as_saved() -> void:
 		var with_pandora: Array = exported["runs"].filter(func(run: Dictionary) -> bool:
 			return run.get("log", {}).has("pandora"))
 		assert_eq(with_pandora.size(), 2, "%s: only the runs of format 6 and later tell of Pandora's Box" % save)
+
+
+func test_nothing_tells_of_ultimate_before_it_is_unlocked() -> void:
+	var old: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(OLD_RUNS))
+	_load_with(old, SAVES + "save-v%d.json" % SaveData.VERSION)
+	assert_true(RunExport.hides_ultimate())
+	var exported := RunExport.data()
+	assert_eq(exported["runs"].size(), old["runs"].size())
+	for word: String in ["ltimate", "Grail", "Prestige", "Wishes", "andora"]:
+		assert_false(word in exported["note"], "the note: " + word)
+	assert_false(exported["progress"].has("ultimate"))
+	for run: Dictionary in exported["runs"]:
+		for part: String in ["ultimate", "pandora"]:
+			assert_false(run.get("log", {}).has(part), part)
+	SaveData.add_building("castle", TownRules.GRAIL, {})
+	assert_true(RunExport.data()["progress"].has("ultimate"))
 
 
 func test_export_runs_writes_the_old_runs() -> void:
