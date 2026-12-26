@@ -392,6 +392,12 @@ func select(hero_id: String) -> void:
 	_show_war_machines()
 
 
+## Picks a Hero by name: unlike select(), it leaves Random.
+func pick_hero(hero_id: String) -> void:
+	random_hero = false
+	select(hero_id)
+
+
 ## Ultimate Heroes: the Heroes who may join the chosen Hero, as ids.
 func secondary_choices() -> Array:
 	if random_hero:
@@ -608,9 +614,7 @@ func open_picker() -> void:
 		picker.show_choice(town_id, "" if random_hero else selected_id))
 	picker.offers_random = true
 	picker.random_on = random_hero
-	picker.hero_chosen.connect(func(hero_id: String) -> void:
-		random_hero = false
-		select(hero_id))
+	picker.hero_chosen.connect(pick_hero)
 	picker.random_chosen.connect(func() -> void:
 		random_hero = true
 		select(selected_id))
@@ -774,6 +778,8 @@ func _build_war_machines() -> void:
 func _press_war_machine(id: String) -> void:
 	if open_blacksmith(id) == null:
 		toggle_war_machine(id)
+		# Its box goes with the buy.
+		UIKit.refocus(self, machine_spots.values() + [begin_button])
 
 
 ## Buys the war machine for the next run, at the chosen Hero's Town's
@@ -885,8 +891,7 @@ func _step(kind: String, by: int) -> void:
 		var ids: Array = _playable_of(_town_of(selected_id)).map(
 				func(hero: Dictionary) -> String: return hero["id"])
 		# From Random, on to a Hero.
-		random_hero = false
-		select(ids[posmod(ids.find(selected_id) + by, ids.size())])
+		pick_hero(ids[posmod(ids.find(selected_id) + by, ids.size())])
 
 
 # How a run is won and lost.
@@ -1221,13 +1226,6 @@ func starting_hero() -> String:
 	return drawn
 
 
-# A window over New Game, top level so that the arrows and Tab stay in it.
-func _open_over(window: Control) -> void:
-	window.top_level = true
-	add_child(window)
-	window.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-
-
 ## The chosen Hero's Town's artifact collection and its presets, over New Game.
 func open_artifacts() -> Control:
 	var screen := ARTIFACTS.new()
@@ -1240,7 +1238,7 @@ func open_artifacts() -> Control:
 		# What the preset wears counts in the primary skills.
 		select(selected_id)
 		artifacts_button.grab_focus())
-	_open_over(screen)
+	UIKit.open_over(self, screen)
 	return screen
 
 
@@ -1254,7 +1252,9 @@ func open_tavern() -> Control:
 		window.queue_free()
 		select(selected_id)
 		tavern_button.grab_focus())
-	_open_over(window)
+	UIKit.open_over(self, window)
+	window.exit_button.hint = UIText.t("Return to New Game")
+	window.exit_button.refresh_hint()
 	var card: Control = window.first_card()
 	(card if card != null else window.exit_button).grab_focus()
 	return window
@@ -1271,7 +1271,7 @@ func open_favored_skill() -> Control:
 		window.queue_free()
 		_show_town_buttons()
 		favored_button.grab_focus())
-	_open_over(window)
+	UIKit.open_over(self, window)
 	window.first_spot().grab_focus()
 	return window
 
@@ -1288,7 +1288,7 @@ func open_blacksmith(machine_id := "") -> Control:
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	holder.add_child(center)
-	var shop := BLACKSMITH.new()
+	var shop := BLACKSMITH.new("Return to New Game")
 	center.add_child(shop)
 	shop.closed.connect(func() -> void:
 		holder.queue_free()
@@ -1298,7 +1298,7 @@ func open_blacksmith(machine_id := "") -> Control:
 		if not back.visible:
 			back = blacksmith_button
 		back.grab_focus())
-	_open_over(holder)
+	UIKit.open_over(self, holder)
 	_shop = shop
 	if shop.slots.has(machine_id):
 		shop.pick(machine_id)
@@ -1319,12 +1319,13 @@ func open_mage_guild() -> Control:
 	holder.add_child(center)
 	var guild := MAGE_GUILD.new(town_id)
 	center.add_child(guild)
+	guild.exit_button.hint = UIText.t("Return to New Game")
 	guild.closed.connect(func() -> void:
 		holder.queue_free()
 		# Research bought there (Favored Skill, rerolls) shows on New Game at once.
 		select(selected_id)
 		mage_guild_button.grab_focus())
-	_open_over(holder)
+	UIKit.open_over(self, holder)
 	_shop = guild
 	guild.first_button().grab_focus()
 	return guild

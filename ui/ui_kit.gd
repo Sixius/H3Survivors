@@ -116,6 +116,13 @@ static func add_dim(holder: Control) -> ColorRect:
 	return dim
 
 
+## Lays a window over a screen, top level so that the arrows and Tab stay in it.
+static func open_over(screen: Control, window: Control) -> void:
+	window.top_level = true
+	screen.add_child(window)
+	window.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+
 ## Sets a screen up to hold one window: the theme, the whole view, the dark sheet
 ## and a container that keeps the window in the middle, which is returned.
 ## while_paused: it goes on running while the game is paused.

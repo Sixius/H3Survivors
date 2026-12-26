@@ -314,8 +314,8 @@ func _show_main_menu() -> void:
 # A Town's RUN: the New Game screen with that Town's Hero picked.
 func _show_new_game_with(hero_id: String) -> void:
 	_show_hero_select()
-	if _screen.has_method("select") and _screen.has_signal("begin_requested"):
-		_screen.select(hero_id)
+	if _screen.has_method("pick_hero"):
+		_screen.pick_hero(hero_id)
 
 
 # The main menu with Towns open over it, as its own Towns button opens it.

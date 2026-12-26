@@ -3,7 +3,12 @@ extends GutTest
 ## Impossible+ text beside the war machines' row.
 
 
+var _last_hero := Settings.last_hero
+var _last_random := Settings.last_hero_random
+
+
 func before_each() -> void:
+	Settings.last_hero_random = false
 	SaveData.reset_progress()
 	SaveData.unlock_town("castle")
 	for id: String in ["orrin", "rion"]:
@@ -12,6 +17,8 @@ func before_each() -> void:
 
 func after_all() -> void:
 	SaveData.reset_progress()
+	Settings.last_hero = _last_hero
+	Settings.last_hero_random = _last_random
 	Settings.impossible_plus = 0
 	Settings.difficulty = "normal"
 
@@ -27,6 +34,28 @@ func test_random_names_no_hero_until_the_arrows_pick_one() -> void:
 	lobby._step("hero", 1)
 	assert_false(lobby.random_hero, "an arrow leaves Random")
 	assert_eq(_label(lobby, "hero_name"), String(HeroData.find(lobby.selected_id)["name"]))
+
+
+func test_a_hero_named_by_a_town_leaves_random() -> void:
+	Settings.last_hero = "orrin"
+	Settings.last_hero_random = true
+	var lobby := _lobby()
+	assert_true(lobby.random_hero, "the last run's Random")
+	lobby.pick_hero("rion")
+	assert_false(lobby.random_hero)
+	assert_eq(lobby.starting_hero(), "rion", "so Begin starts with them")
+
+
+func test_a_war_machine_undone_without_a_blacksmith_leaves_the_focus_on_the_page() -> void:
+	SaveData.set_war_machine_option("ballista", "in_new_run", true)
+	SaveData.add_war_machine("ballista", {})
+	var lobby := _lobby()
+	lobby.select("orrin")
+	var box: Control = lobby.machine_spots["ballista"]
+	box.grab_focus()
+	lobby._press_war_machine("ballista")
+	assert_false(box.visible, "the box goes with the buy")
+	assert_not_null(get_viewport().gui_get_focus_owner())
 
 
 func test_a_long_impossible_plus_text_stays_under_the_war_machines() -> void:
