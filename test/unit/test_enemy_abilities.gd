@@ -178,6 +178,33 @@ func test_a_vampire_lord_drains_life_and_a_wight_regenerates() -> void:
 	assert_eq(wight.hp, 1.0, "once a round")
 
 
+# A wave's blue stack of that many, as the Spawner sends it.
+func _wave_stack(id: String, count: int) -> Creature:
+	var stack := _enemy(id)
+	var raw := EnemyAbilities.raw_of(id)
+	stack.launch(EnemyFactory.create_stack(raw, "blue", count, raw), hero, null)
+	stack.set_process(false)
+	return stack
+
+
+func test_in_a_waves_stack_the_dead_stay_dead() -> void:
+	var wights := _wave_stack("wight", 10)
+	assert_eq(wights.stack_count(), 10)
+	assert_null(wights._count_box, "only a bank's guard shows its count")
+	var each := wights.max_hp / 10.0
+	wights.hp = each * 4.5
+	wights.ability_next = 0.0
+	EnemyAbilities.update(wights)
+	assert_almost_eq(wights.hp, each * 5.0, 0.01, "the fifth is whole again, no sixth rises")
+
+
+func test_a_death_stare_kills_one_of_a_waves_stack() -> void:
+	var pikemen := _wave_stack("pikeman", 20)
+	assert_almost_eq(AllyAbilities.death_stare_damage("mighty_gorgon", pikemen, 10, 0.0), pikemen.max_hp / 20.0, 0.01)
+	var lone := _enemy("pikeman")
+	assert_almost_eq(AllyAbilities.death_stare_damage("mighty_gorgon", lone, 10, 0.0), lone.max_hp, 0.01)
+
+
 func test_a_phoenix_may_rise_once() -> void:
 	var phoenix := _enemy("phoenix")
 	var risen := 0

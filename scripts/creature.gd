@@ -91,8 +91,9 @@ var shots: EnemyShots
 var flags: Array[String] = []
 ## "flying" is among flags, kept so the crowding needn't search them for each neighbor.
 var flies := false
-## Creatures in the stack this one stands for when it started (a creature
-## bank's guard), or 0 for a single creature. See make_stack().
+## Creatures in the stack this one stands for when it started (a wave's stack
+## or a creature bank's guard), or 0 for a single creature. Only a bank's shows
+## its count: see make_stack().
 var stack_size := 0
 ## Its ability ids (EnemyAbilities), set as it takes the field.
 var abilities: Array = []
@@ -254,6 +255,7 @@ func launch(stats: Dictionary, hero: Hero, enemy_shots: EnemyShots) -> void:
 	life_rule = String(stats.get("life", {}).get("rule", ""))
 	came_in_month = int(stats.get("came_in_month", 0))
 	stack_tier = stats.get("stack_tier", "")
+	stack_size = int(stats.get("stack", 0))
 	# A bordered creature's resistance (EnemyFactory): slowing and Blind and Berserk.
 	slow_resist_floor = float(stats.get("resist", 0.0))
 	control_resist = slow_resist_floor
